@@ -62,6 +62,15 @@ public class AppStylesheetSharedComponentsTests
     private static readonly string[] _severities = ["critical", "high", "medium", "low"];
 
     /// <summary>
+    /// Selectors of the floating label of a field that is shrunk, focused or autofilled
+    /// </summary>
+    private static readonly string[] _shrunkLabelSelectors = [
+                                                                 ".mud-shrink ~ label.mud-input-label.mud-input-label-inputcontrol",
+                                                                 ".mud-input:focus-within ~ label.mud-input-label.mud-input-label-inputcontrol",
+                                                                 ".mud-input:has(:-webkit-autofill) ~ label.mud-input-label.mud-input-label-inputcontrol",
+                                                             ];
+
+    /// <summary>
     /// Pseudo classes of an interaction state a button reacts to
     /// </summary>
     private static readonly string[] _interactionStates = [":hover", ":active", ":focus-visible"];
@@ -435,7 +444,7 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
-    /// Verify text fields and selects are at least 44 px high, outlined fields have the control border and radius, and labels are 13 px with weight 500, in rules at least as specific as MudBlazor's own
+    /// Verify text fields and selects are at least 44 px high, outlined fields have the control border and radius, and labels are 13 px with weight 500, in rules at least as specific as MudBlazor's own, and the shrunk floating label (shrunk, focused, autofilled) is 16 px
     /// </summary>
     [TestMethod]
     [TestCategory("AC9")]
@@ -451,6 +460,7 @@ public class AppStylesheetSharedComponentsTests
                                                                                                                                                           .Concat(FindExactMismatches(borderSelector, border, [("border-radius", "var(--dug-radius-md)")]))
                                                                                                                                                           .Concat(FindLengthMismatches(labelSelector, label, [("font-size", "13px")]))
                                                                                                                                                           .Concat(FindExactMismatches(labelSelector, label, [("font-weight", "500")]))
+                                                                                                                                                          .Concat(_shrunkLabelSelectors.SelectMany(selector => FindLengthMismatches(selector, GetDeclarations(selector), [("font-size", "16px")])))
                                                                                                                                                           .ToList();
 
         AssertNoMismatches(mismatches, "Fields must be control height with the control border and a medium weight label");
