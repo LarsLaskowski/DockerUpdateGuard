@@ -173,6 +173,16 @@ never their values.
 - If the browser storage cannot be read or written, the toggle still works for the session and the choice is not
   remembered.
 - Users who ask their system for reduced motion get (practically) no transitions or animations.
+- Both themes are flat and come from one set of design values with a light and a dark variant: opaque surfaces
+  with a 1 px hairline border, no blur, gradient or drop shadow (including the shadows MudBlazor draws under tables,
+  the drawer and filled buttons), and no lift, scaling or shadow when a card, link or button is hovered or pressed.
+  Menus, popovers (tooltips excepted) and dialogs are separated from the content by a hairline border.
+- In the dark theme the dark values apply to the whole document, so menus, popovers and dialogs are dark too.
+- Text and status labels keep a contrast of at least 4.5:1 against their background in both themes; filled status
+  chips and buttons of the dark theme draw their label in the dark page color.
+- Text is set in Inter; page titles, entity names, the figures of the dashboard's metric cards and the product name
+  are set in Space Grotesk. Both fonts and the styles are served by the application itself; the browser loads
+  nothing from another host for them, and until a font has loaded the text shows in a fallback font.
 
 ### Secrets
 
@@ -258,6 +268,10 @@ never their values.
   missing record or a failed load inline.
 - [0060](../decisions/0060-a-detail-page-acts-only-on-the-state-of-its-current-route.md) — A detail page
   acts only on the state of its current route.
+- [0077](../decisions/0077-the-dark-theme-tokens-apply-to-the-whole-document-while-the-layout-is-dark.md) — The dark
+  theme's tokens apply to the whole document while the layout is dark.
+- [0078](../decisions/0078-mudblazor-elevation-shadows-are-switched-off-in-the-theme.md) — MudBlazor elevation
+  shadows are switched off in the theme.
 
 ## Not here
 
