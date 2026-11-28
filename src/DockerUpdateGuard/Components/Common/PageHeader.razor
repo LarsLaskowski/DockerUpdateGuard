@@ -1,1 +1,22 @@
-<header class="@CssClass">@Title</header>
+<header class="dug-page-header">
+    @if (Breadcrumb is not null)
+    {
+        <div class="dug-page-header__breadcrumb">@Breadcrumb</div>
+    }
+    <div class="dug-page-header__main">
+        <div class="dug-page-header__text">
+            <div class="dug-page-header__title-row">
+                <h1 class="dug-page-header__title">@Title</h1>
+                @TitleContent
+            </div>
+            @if (string.IsNullOrWhiteSpace(Description) == false)
+            {
+                <p class="dug-page-header__description">@Description</p>
+            }
+        </div>
+        @if (Actions is not null)
+        {
+            <div class="dug-page-header__actions">@Actions</div>
+        }
+    </div>
+</header>

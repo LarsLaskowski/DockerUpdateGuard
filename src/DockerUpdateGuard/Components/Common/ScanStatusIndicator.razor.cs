@@ -1,3 +1,5 @@
+using DockerUpdateGuard.UI;
+
 using Microsoft.AspNetCore.Components;
 
 namespace DockerUpdateGuard.Components.Common;
@@ -7,15 +9,6 @@ namespace DockerUpdateGuard.Components.Common;
 /// </summary>
 public partial class ScanStatusIndicator
 {
-    #region Constants
-
-    /// <summary>
-    /// Skeleton failure message
-    /// </summary>
-    private const string SkeletonMessage = "Skeleton: not implemented";
-
-    #endregion // Constants
-
     #region Properties
 
     /// <summary>
@@ -24,12 +17,10 @@ public partial class ScanStatusIndicator
     [Parameter]
     public string? Status { get; set; }
 
-#pragma warning disable S2325, CA1822 // Skeleton: removed with the implementation
     /// <summary>
     /// CSS classes of the indicator
     /// </summary>
-    private string CssClass => throw new InvalidOperationException(SkeletonMessage);
-#pragma warning restore S2325, CA1822 // Skeleton: removed with the implementation
+    private string CssClass => $"dug-status dug-status--{StatusToneFormatter.GetCssName(StatusToneFormatter.GetStatusTone(Status))}";
 
     #endregion // Properties
 }

@@ -7,15 +7,6 @@ namespace DockerUpdateGuard.Components.Common;
 /// </summary>
 public partial class SectionPanel
 {
-    #region Constants
-
-    /// <summary>
-    /// Skeleton failure message
-    /// </summary>
-    private const string SkeletonMessage = "Skeleton: not implemented";
-
-    #endregion // Constants
-
     #region Properties
 
     /// <summary>
@@ -32,7 +23,7 @@ public partial class SectionPanel
     public string? Meta { get; set; }
 
     /// <summary>
-    /// Extra header content
+    /// Header content shown instead of the meta text
     /// </summary>
     [Parameter]
     public RenderFragment? HeaderContent { get; set; }
@@ -49,12 +40,10 @@ public partial class SectionPanel
     [Parameter]
     public bool Flush { get; set; }
 
-#pragma warning disable S2325, CA1822 // Skeleton: removed with the implementation
     /// <summary>
     /// CSS classes of the panel
     /// </summary>
-    private string CssClass => throw new InvalidOperationException(SkeletonMessage);
-#pragma warning restore S2325, CA1822 // Skeleton: removed with the implementation
+    private string CssClass => Flush ? "dug-panel dug-panel--flush" : "dug-panel";
 
     #endregion // Properties
 }

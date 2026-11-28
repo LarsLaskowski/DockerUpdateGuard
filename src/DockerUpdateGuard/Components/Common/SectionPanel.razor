@@ -1,1 +1,14 @@
-<section class="@CssClass">@Title@ChildContent</section>
+<section class="@CssClass">
+    <div class="dug-panel__header">
+        <h2 class="dug-panel__title">@Title</h2>
+        @if (HeaderContent is not null)
+        {
+            <div class="dug-panel__header-content">@HeaderContent</div>
+        }
+        else if (string.IsNullOrWhiteSpace(Meta) == false)
+        {
+            <span class="dug-panel__meta">@Meta</span>
+        }
+    </div>
+    <div class="dug-panel__body">@ChildContent</div>
+</section>
