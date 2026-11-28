@@ -8,11 +8,43 @@ internal static class StatusToneFormatter
     #region Constants
 
     /// <summary>
-    /// Skeleton failure message
+    /// Status text of detected findings, whose tone follows the severity summary
     /// </summary>
-    private const string SkeletonMessage = "Skeleton: not implemented";
+    private const string FindingsDetected = "Findings detected";
 
     #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Tone per status text, compared case-insensitively
+    /// </summary>
+    private static readonly Dictionary<string, StatusTone> _statusTones = new(StringComparer.OrdinalIgnoreCase)
+                                                                          {
+                                                                              ["Succeeded"] = StatusTone.Success,
+                                                                              ["Partial"] = StatusTone.Warning,
+                                                                              ["Failed"] = StatusTone.Danger,
+                                                                              ["Running"] = StatusTone.Info,
+                                                                              ["Pending"] = StatusTone.Neutral,
+                                                                              ["NotSet"] = StatusTone.Neutral,
+                                                                              ["NotScanned"] = StatusTone.Neutral,
+                                                                              ["Update available"] = StatusTone.Warning,
+                                                                              ["Up to date"] = StatusTone.Success,
+                                                                              ["Manual review required"] = StatusTone.Info,
+                                                                              ["No tag data"] = StatusTone.Neutral,
+                                                                              ["Not evaluated"] = StatusTone.Neutral,
+                                                                              ["Unsupported"] = StatusTone.Neutral,
+                                                                              ["No findings"] = StatusTone.Success,
+                                                                              ["Not scanned"] = StatusTone.Neutral,
+                                                                              ["Not configured"] = StatusTone.Neutral,
+                                                                              ["Unavailable"] = StatusTone.Neutral,
+                                                                              ["Paused"] = StatusTone.Warning,
+                                                                              ["Restarting"] = StatusTone.Warning,
+                                                                              ["Exited"] = StatusTone.Neutral,
+                                                                              ["Dead"] = StatusTone.Neutral,
+                                                                          };
+
+    #endregion // Fields
 
     #region Static methods
 
@@ -23,7 +55,7 @@ internal static class StatusToneFormatter
     /// <returns>Tone</returns>
     public static StatusTone GetStatusTone(string? status)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return GetStatusTone(status, null);
     }
 
     /// <summary>
@@ -34,7 +66,17 @@ internal static class StatusToneFormatter
     /// <returns>Tone</returns>
     public static StatusTone GetStatusTone(string? status, VulnerabilitySeveritySummaryViewData? severitySummary)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return StatusTone.Neutral;
+        }
+
+        if (string.Equals(status, FindingsDetected, StringComparison.OrdinalIgnoreCase))
+        {
+            return GetHighestSeverityTone(severitySummary);
+        }
+
+        return _statusTones.GetValueOrDefault(status, StatusTone.Neutral);
     }
 
     /// <summary>
@@ -44,7 +86,22 @@ internal static class StatusToneFormatter
     /// <returns>Tone</returns>
     public static StatusTone GetSeverityTone(string? severity)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        if (string.Equals(severity, "Critical", StringComparison.OrdinalIgnoreCase))
+        {
+            return StatusTone.Critical;
+        }
+
+        if (string.Equals(severity, "High", StringComparison.OrdinalIgnoreCase))
+        {
+            return StatusTone.High;
+        }
+
+        if (string.Equals(severity, "Medium", StringComparison.OrdinalIgnoreCase))
+        {
+            return StatusTone.Medium;
+        }
+
+        return StatusTone.Low;
     }
 
     /// <summary>
@@ -54,7 +111,48 @@ internal static class StatusToneFormatter
     /// <returns>CSS name</returns>
     public static string GetCssName(StatusTone tone)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return tone switch
+               {
+                   StatusTone.Info => "info",
+                   StatusTone.Success => "success",
+                   StatusTone.Warning => "warning",
+                   StatusTone.Danger => "danger",
+                   StatusTone.Critical => "critical",
+                   StatusTone.High => "high",
+                   StatusTone.Medium => "medium",
+                   StatusTone.Low => "low",
+                   _ => "neutral",
+               };
+    }
+
+    /// <summary>
+    /// Resolve the tone of the highest severity with a count above zero
+    /// </summary>
+    /// <param name="severitySummary">Severity summary of the findings</param>
+    /// <returns>Tone, low when no known severity is counted</returns>
+    private static StatusTone GetHighestSeverityTone(VulnerabilitySeveritySummaryViewData? severitySummary)
+    {
+        if (severitySummary is null)
+        {
+            return StatusTone.Low;
+        }
+
+        if (severitySummary.CriticalCount > 0)
+        {
+            return StatusTone.Critical;
+        }
+
+        if (severitySummary.HighCount > 0)
+        {
+            return StatusTone.High;
+        }
+
+        if (severitySummary.MediumCount > 0)
+        {
+            return StatusTone.Medium;
+        }
+
+        return StatusTone.Low;
     }
 
     #endregion // Static methods
