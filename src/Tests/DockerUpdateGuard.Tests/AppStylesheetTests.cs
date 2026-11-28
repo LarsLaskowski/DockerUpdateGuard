@@ -192,6 +192,8 @@ public class AppStylesheetTests
 
             yield return [theme, "--dug-on-primary", "--dug-primary"];
 
+            yield return [theme, "--dug-chip-high-fg", "--dug-surface"];
+
             foreach (var chip in _chips)
             {
                 yield return [theme, $"--dug-chip-{chip.Chip}-fg", $"--dug-chip-{chip.Chip}-bg"];
@@ -592,7 +594,7 @@ public class AppStylesheetTests
     }
 
     /// <summary>
-    /// Verify below 960 px a table row is a flat card: surface, hairline border, control radius
+    /// Verify below 960 px a table row is a flat card: surface, hairline border, panel radius
     /// </summary>
     [TestMethod]
     [TestCategory("AC7")]
@@ -607,7 +609,7 @@ public class AppStylesheetTests
 
         var declarations = StylesheetReader.GetDeclarationList(body).ToDictionary(declaration => declaration.Name, declaration => declaration.Value);
 
-        var mismatches = FindDeclarationMismatches("row card", declarations, [("border", HairlineBorder), ("border-radius", "var(--dug-radius-md)")]).Concat(FindDeclarationMismatches("row card", ReadBackground(declarations), [("background", "var(--dug-surface)")]))
+        var mismatches = FindDeclarationMismatches("row card", declarations, [("border", HairlineBorder), ("border-radius", "var(--dug-radius-lg)")]).Concat(FindDeclarationMismatches("row card", ReadBackground(declarations), [("background", "var(--dug-surface)")]))
                                                                                                                                                      .ToList();
 
         AssertNoMismatches(mismatches, "A row card must be flat");
