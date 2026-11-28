@@ -1,6 +1,6 @@
 # 0077: The dark theme's tokens apply to the whole document while the layout is dark
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Area:** Web UI
 - **Source:** Issue #451

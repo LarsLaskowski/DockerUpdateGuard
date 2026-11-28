@@ -1,6 +1,6 @@
 # 0078: MudBlazor elevation shadows are switched off in the theme
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Area:** Web UI
 - **Source:** Issue #451
