@@ -1,6 +1,6 @@
 # 0074: A Docker Engine stats or image inspect answer that is not a JSON object is an invalid response
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Area:** Docker instances
 - **Source:** Issue #583
