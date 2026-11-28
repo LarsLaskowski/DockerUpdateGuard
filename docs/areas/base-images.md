@@ -108,7 +108,8 @@ a base-image update or vulnerability reaches; vulnerability refreshes and the da
 
 - **.NET:** `releases-index.json` under `DockerUpdateGuard:ReleaseMetadata:DotNetBaseUrl` (default
   `https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/`). Per channel (`channel-version`) the latest
-  runtime (`latest-runtime`) and whether that release is a security release (`security`).
+  runtime (`latest-runtime`) and whether that release is a security release (`security`). An entry of `releases-index`
+  that is not a JSON object is left out; the other entries still count.
 - **nginx:** the `download/` page under `DockerUpdateGuard:ReleaseMetadata:NginxBaseUrl` (default
   `https://nginx.org/`). Every `nginx-x.y.z.tar.gz` link counts; a channel's latest is its highest version.
 - Both URLs are fixed at startup and must be absolute `http`/`https` URLs without an `@` outside their user info ([Hosting](hosting.md)). A feed is loaded at
@@ -140,12 +141,14 @@ a base-image update or vulnerability reaches; vulnerability refreshes and the da
 - Chain depth is capped at 5; base-tag resolution searches at most 150 tags.
 - Registry outcomes other than *succeeded* never abort the scan; they set *partial* or *failed* and add the registry's
   message (status code and an excerpt of the response body, see [Integration failures](integration-failures.md#excerpts-of-remote-text)).
-- Feed failures (non-success status, missing `releases-index` array, unreadable content) only suppress the runtime
+- Feed failures (non-success status, missing `releases-index` array, unreadable content: malformed JSON, a string that does not decode, or a root that is
+  not a JSON object) only suppress the runtime
   finding and keep the previous one (observed image and running container); they do not change the scan status.
   Unreadable content is logged as a warning.
 
 ## Related decisions
 
+- [0076: The .NET release index is parsed as a remote JSON object, and an entry that is not one is left out](../decisions/0076-the-dotnet-release-index-is-parsed-as-a-remote-json-object-and-an-entry-that-is-not-one-is-left-out.md)
 - [0054: A base image is shared from two users among enabled observed images and their containers](../decisions/0054-a-base-image-is-shared-from-two-users-among-enabled-observed-images-and-their-containers.md)
 - [0042: A runtime container keeps its derived runtime finding while its runtime check cannot be completed](../decisions/0042-a-runtime-container-keeps-its-derived-runtime-finding-while-its-runtime-check-cannot-be-completed.md)
 

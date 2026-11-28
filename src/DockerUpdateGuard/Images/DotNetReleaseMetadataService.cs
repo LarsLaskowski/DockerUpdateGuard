@@ -152,8 +152,8 @@ public partial class DotNetReleaseMetadataService : IDotNetReleaseMetadataServic
 
             await using (responseStream.ConfigureAwait(false))
             {
-                using var jsonDocument = await ExternalJson.ParseAsync(responseStream, cancellationToken)
-                                                           .ConfigureAwait(false);
+                using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken)
+                                                                 .ConfigureAwait(false);
 
                 if (jsonDocument.RootElement.TryGetProperty("releases-index", out var releasesIndexElement) == false
                     || releasesIndexElement.ValueKind != JsonValueKind.Array)
@@ -163,6 +163,11 @@ public partial class DotNetReleaseMetadataService : IDotNetReleaseMetadataServic
 
                 foreach (var releaseElement in releasesIndexElement.EnumerateArray())
                 {
+                    if (releaseElement.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
                     var channelVersion = TryGetString(releaseElement, "channel-version");
                     var latestRuntime = TryGetString(releaseElement, "latest-runtime");
 
