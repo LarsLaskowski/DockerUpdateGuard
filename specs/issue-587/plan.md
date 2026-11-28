@@ -179,3 +179,12 @@ Neither message contains the surrounding remote text: at most the surrogate's co
 **Findings**
 
 1. [NON-BLOCKING] *Security areas touched* is missing an area. The plan lists only "Failure messages and remote text". But it changes which exception warning 2101 logs: the new "not a JSON object" refusal, plus the decoding error now raised for fields the service doesn't read. It also edits `docs/areas/telemetry.md` *Credentials and external data*, the area document of "Logging and telemetry of external data" (`.squad/project.md`, *Security areas*). Smallest fix: add that area to the line, for example `Security areas touched: Failure messages and remote text (…); Logging and telemetry of external data (the exception warning 2101 logs for the .NET release index; no log call changes)`. Recommendation: fix now
+
+## Security review
+
+- Finding 1 (non-blocking, *Security areas touched* lacks "Logging and telemetry of external data"): accepted. The
+  area now stands on the *Security areas touched* line with the wording Security proposed. The orchestrator wrote it
+  and I confirm it unchanged: the change alters which exception warning 2101 logs and edits
+  `docs/areas/telemetry.md`, the area document of that security area. No log call, message parameter or other part of
+  the plan changes. Security measured the claim that the decoding error carries no remote text, so it stays in
+  *Security considerations* as fact.
