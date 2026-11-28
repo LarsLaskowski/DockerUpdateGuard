@@ -914,13 +914,16 @@ a {
     text-transform: none;
 }
 
-.mud-button-filled.mud-button-filled-primary:not(:disabled) {
+.mud-button-filled.mud-button-filled-primary {
     min-height: 44px;
     padding: 0 18px;
-    background: var(--dug-primary);
-    color: var(--dug-on-primary);
     border-radius: var(--dug-radius-md);
     font-weight: 600;
+}
+
+.mud-button-filled.mud-button-filled-primary:not(:disabled) {
+    background: var(--dug-primary);
+    color: var(--dug-on-primary);
 }
 
 .mud-button-filled.mud-button-filled-primary:not(:disabled):hover,
@@ -932,15 +935,19 @@ a {
     background: color-mix(in srgb, var(--dug-primary) 72%, var(--dug-text));
 }
 
-.mud-button-outlined.mud-button-outlined-default:not(:disabled),
-.mud-button-outlined.mud-button-outlined-primary:not(:disabled) {
+.mud-button-outlined.mud-button-outlined-default,
+.mud-button-outlined.mud-button-outlined-primary {
     min-height: 44px;
     padding: 0 18px;
+    border-radius: var(--dug-radius-md);
+    font-weight: 600;
+}
+
+.mud-button-outlined.mud-button-outlined-default:not(:disabled),
+.mud-button-outlined.mud-button-outlined-primary:not(:disabled) {
     background: var(--dug-surface);
     color: var(--dug-text);
     border: 1px solid var(--dug-border-control);
-    border-radius: var(--dug-radius-md);
-    font-weight: 600;
 }
 
 .mud-button-outlined.mud-button-outlined-default:not(:disabled):hover,
@@ -972,14 +979,19 @@ a {
     min-height: 44px;
 }
 
-.mud-input-outlined-border {
+.mud-input.mud-input-outlined .mud-input-outlined-border {
     border-color: var(--dug-border-control);
     border-radius: var(--dug-radius-md);
 }
 
-.mud-input-label {
+.mud-input-control > .mud-input-control-input-container > .mud-input-label {
     font-size: 13px;
     font-weight: 500;
+}
+
+.mud-shrink ~ label.mud-input-label.mud-input-label-inputcontrol,
+.mud-input:focus-within ~ label.mud-input-label.mud-input-label-inputcontrol {
+    font-size: 16px;
 }
 
 .dug-rail-critical {
