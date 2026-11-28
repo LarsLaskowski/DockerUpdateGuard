@@ -23,3 +23,4 @@ are quoted in full.
 | 2026-11-28 13:45 | 8 Fix tests | Tester | NginxTagRecord moved to Data/DockerHubSamples and used by the AC6 test; gates pass (sonnet/medium · 4,854 tokens · 4 tool uses · 87 s · 10 in · 2,378 out · 435,210 cache read · 5,281 cache write · 62,022 weighted · continued) |
 | 2026-11-28 13:46 | 7 Gate stamp | Orchestrator | PASS on 06deedd81678ad4f8d173bb6ed9d617312f1b120 (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 0 hit(s) |
 | 2026-11-28 13:46 | 8 Review delta | Reviewer | VERDICT: APPROVE on 06deedd81678ad4f8d173bb6ed9d617312f1b120 (opus/medium · 3,375 tokens · 3 tool uses · 17 s · 8 in · 1,520 out · 238,554 cache read · 4,016 cache write · 49,111 weighted · continued) |
+| 2026-11-28 13:46 | 9 PR approval | Orchestrator | approved by checklist; record 0073 set to Accepted |

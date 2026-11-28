@@ -1,6 +1,6 @@
 # 0073: A registry answer that is not a JSON object is an invalid response, and an entry that is not one is left out
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Area:** Registries
 - **Source:** Issue #581
