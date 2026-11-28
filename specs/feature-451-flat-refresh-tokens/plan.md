@@ -202,3 +202,20 @@ As the spec's *Out of scope*; the detail page's chart series colors go with #456
 Image build check (Dev, before step 8): the change adds static web assets and edits a `.razor` file, so the Dev runs
 the *Image build check* of `.squad/stack.md` and lists `publish/wwwroot/fonts/` with the Space Grotesk file and its
 license.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, specs/feature-451-flat-refresh-tokens/
+
+The plan holds up. I checked these claims myself and they are true:
+- **Five use sites (fact 2).** The removed tokens are used by exactly five rules outside the ones that get deleted: `/home/user/DockerUpdateGuard/src/DockerUpdateGuard/wwwroot/app.css` lines 426–427, 557, 609, 710 and 746. Line 392 is the accent stripe, which is removed anyway. No `.razor`, `.cs` or `.js` file references a `--dug-*` property.
+- **Headings (fact 3).** The code has 14 `Typo.h3` (including Error and NotFound), 5 `Typo.h4` (the entity names), 31 `Typo.h5` and no h1 or h2. Every h5 is a section-header title except the top-bar brand title, and `.app-brand__title` sets its own font-size (app.css line 141), so the theme's new H5 does not resize it. `.page-header h1` (line 346) and `.section-header h2` (line 523) match no element.
+- **Button shadows (fact 6).** In `MudBlazor.min.css` 9.14.0 the shadows of `.mud-button-filled` and its `:hover`, `:focus-visible` and `:active` states are literal values. No color variant (`-primary` and so on) sets its own shadow. `app.css` is linked after `MudBlazor.min.css` (`App.razor` lines 9–10), so a `box-shadow: none` with the same specificity wins.
+- **Providers (fact 7).** The popover, dialog and snackbar providers sit beside `MudLayout` (`MainLayout.razor` lines 3–8). The drawer is the only `Elevation="1"` in the markup. `ContainerActionConfirmation` is a `MudDialog`, which keeps MudBlazor's literal dialog shadow and gains the border, so E4 holds.
+- **Contrast.** I recomputed the theme pairs: white on the light Primary, Secondary, Info, Success, Warning and Error is 5.17 to 6.70:1. `#0F1216` on the dark status colors is 7.87 to 10.19:1.
+- **Files (facts 9, 10, 12).** The font file is 22,288 bytes and its license text is next to it. `.dockerignore` excludes only `*.md`, `docs/` and secrets, not `wwwroot/fonts`. No Content-Security-Policy exists in `src`.
+- **No-change outcome.** None applies: the feature does not exist yet and no accepted record covers it.
+
+Objections:
+
+1. **minor:** Scope the floating-layer border rule to `.mud-popover:not(.mud-tooltip), .mud-dialog`, not bare `.mud-popover`. Why: MudBlazor renders `MudTooltip` as a popover carrying the `mud-tooltip` class, and this app uses tooltips (`RuntimeContainerDetail.razor` lines 44, 390, 442; `ObservedImageDetail.razor` line 197; `MyImageDetail.razor` line 181). They are dark-grey (`.mud-tooltip-default` uses `--mud-palette-gray-darker`), so bare `.mud-popover` would put a hairline around them and their arrow that no criterion asks for. My evidence for the tooltip markup is indirect: the CSS gives `.mud-tooltip` its own z-index, which only makes sense on the popover element, and the class names appear in the 9.14.0 DLL. The Dev should confirm it with the rendered markup while doing the screenshots: hover a digest on the Runtime Container detail page in both themes.
