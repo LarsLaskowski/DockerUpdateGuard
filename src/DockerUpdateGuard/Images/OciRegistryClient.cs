@@ -688,7 +688,7 @@ public partial class OciRegistryClient : IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
             tagNames.AddRange(JsonStringListReader.ReadStrings(jsonDocument.RootElement, "tags")
                                                   .Where(RegistryReferenceValidator.IsValidTag));
@@ -782,7 +782,7 @@ public partial class OciRegistryClient : IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
             if (IsManifestListContentType(contentType))
             {
@@ -798,6 +798,7 @@ public partial class OciRegistryClient : IRegistryMetadataClient
                                                                        {
                                                                            Digest = digest,
                                                                            ConfigDigest = jsonDocument.RootElement.TryGetProperty(ConfigPropertyName, out var configElement)
+                                                                                          && configElement.ValueKind == JsonValueKind.Object
                                                                                               ? TryGetString(configElement, DigestPropertyName)
                                                                                               : null,
                                                                            PublishedAtUtc = TryReadPublishedAtUtc(jsonDocument.RootElement),
@@ -996,7 +997,7 @@ public partial class OciRegistryClient : IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
             var token = TryGetString(jsonDocument.RootElement, "token")
                             ?? TryGetString(jsonDocument.RootElement, "access_token");
@@ -1289,7 +1290,7 @@ public partial class OciRegistryClient : IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
             return ExternalOperationResult.Succeeded<T>(parse(jsonDocument.RootElement));
         }

@@ -31,7 +31,7 @@ operator's logs rely on it; each integration area states only what it adds.
   failed` (transport failures and responses that break off), `invalid response` or `unexpected error`. The error
   itself is logged with the failure (a JSON parse failure with a fixed message, [Telemetry](telemetry.md#credentials-and-external-data)).
 - `invalid response` covers malformed JSON and a JSON string that does not decode as Unicode text, such as a lone
-  surrogate escape like `\ud800` or bytes that are not UTF-8, and a Docker Hub access token whose payload segment is not
+  surrogate escape like `\ud800` or bytes that are not UTF-8, a registry answer whose root is not a JSON object, and a Docker Hub access token whose payload segment is not
   base64url. The Docker Hub, OCI and Docker Engine clients refuse the
   whole body for one in any string value or property name; the Portainer client and the vulnerability providers for one
   in a field they read; the release feeds report it as `unexpected error`.
