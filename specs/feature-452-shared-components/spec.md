@@ -1,7 +1,7 @@
 # Spec: Flat refresh 2/9 — shared components for status, severity, page header, panel and tables
 
 Source: Issue #452 (part of #450, after #451)
-Status: Draft
+Status: Approved by Lead
 
 ## Problem
 
@@ -65,6 +65,8 @@ issue's *Target* mockups show them.
   (Q8).
 - E9: Long titles, meta texts and actions on a narrow screen wrap below the text; nothing overflows the panel.
 - E10: Status texts with markup characters are shown as text, never as markup.
+- E11: A disabled button (an action that is running) keeps MudBlazor's disabled look; the §8 color rules do not make it
+  look enabled ([Web UI](../../docs/areas/web-ui.md#actions)).
 
 ## Non-functional requirements
 
@@ -113,8 +115,10 @@ issue's *Target* mockups show them.
 - AC9: `app.css` styles buttons as issue §8 says: no button is uppercase; the primary background and text rule
   matches filled buttons of the primary color only, the secondary rule outlined buttons of the default and primary
   color only, the row icon button rule icon buttons in `.section-table` body rows only (not the table pager or the top
-  bar); text fields and selects as §8. A stylesheet test asserts that no color rule of §8 matches a filled or outlined
-  button of the error color (S8, E8, N3).
+  bar), none of them a disabled button; text fields and selects at least 44 px high, outlined fields with a 1 px
+  `--dug-border-control` border and radius `--dug-radius-md`, labels 13 px weight 500, and the findings table's search
+  field outlined. A stylesheet test asserts that no color rule of §8 matches a filled or outlined
+  button of the error color (S8, E8, E11, N3).
 - AC10: The rescan control is an icon button with `aria-label="Rescan vulnerabilities"` inside the tooltip `Rescan
   for vulnerabilities now`, disabled while the rescan runs, with `Checked <time>` / `Never scanned` and the error
   message as today (S9, E7).
@@ -128,6 +132,8 @@ issue's *Target* mockups show them.
 - Converting any page, the dashboard or the app shell, and removing the pages' private mappings,
   `ScanStatusDisplayFormatter` or the page uses of `VulnerabilityDisplayFormatter` — the page sub-issues of #450.
 - Coloring a status by anything other than the mapping; a progress spinner on the rescan button (it has none today).
+- Moving the label of a text field or select above the field: MudBlazor draws it inside the field, and only the
+  page's markup can change that (the page sub-issues of #450 that convert the forms).
 - The `aria-label` of icon buttons in page markup (the Vulnerabilities expand button gets the row style now, its
   label with its page sub-issue).
 
