@@ -40,6 +40,11 @@ internal static class ManifestPlatformSelector
 
         foreach (var manifest in manifestsElement.EnumerateArray())
         {
+            if (manifest.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
             var digest = TryGetString(manifest, "digest");
 
             if (string.IsNullOrWhiteSpace(digest))
@@ -84,7 +89,8 @@ internal static class ManifestPlatformSelector
     /// <returns>Operating system and architecture, each null when the entry does not state it</returns>
     private static (string? OperatingSystem, string? Architecture) ReadPlatform(JsonElement manifest)
     {
-        if (manifest.TryGetProperty("platform", out var platformElement) == false)
+        if (manifest.TryGetProperty("platform", out var platformElement) == false
+            || platformElement.ValueKind != JsonValueKind.Object)
         {
             return (null, null);
         }

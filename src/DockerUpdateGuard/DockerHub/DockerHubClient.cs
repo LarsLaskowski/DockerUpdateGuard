@@ -466,6 +466,11 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         foreach (var resultElement in resultsElement.EnumerateArray())
         {
+            if (resultElement.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
             var tagData = ParseTag(resultElement);
 
             if (tagData is null)
@@ -511,8 +516,26 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         foreach (var resultElement in resultsElement.EnumerateArray())
         {
+            if (resultElement.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
             repositories.Add(ParseRepository(resultElement));
         }
+    }
+
+    /// <summary>
+    /// Read the configuration blob digest of a manifest
+    /// </summary>
+    /// <param name="rootElement">Root element of the manifest</param>
+    /// <returns>Digest of the configuration blob or null when the manifest names none</returns>
+    private static string? ReadConfigDigest(JsonElement rootElement)
+    {
+        return rootElement.TryGetProperty(ConfigPropertyName, out var configElement)
+               && configElement.ValueKind == JsonValueKind.Object
+                   ? TryGetString(configElement, DigestPropertyName)
+                   : null;
     }
 
     #endregion // Static methods
@@ -557,7 +580,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
             return TryGetString(jsonDocument.RootElement, "token")
                        ?? TryGetString(jsonDocument.RootElement, "access_token");
@@ -599,7 +622,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
             if (string.Equals(contentType, "application/vnd.docker.distribution.manifest.list.v2+json", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(contentType, "application/vnd.oci.image.index.v1+json", StringComparison.OrdinalIgnoreCase))
@@ -607,13 +630,8 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
                 return await GetConfigDigestFromManifestListAsync(imageReference, jsonDocument.RootElement, registryToken, cancellationToken).ConfigureAwait(false);
             }
 
-            if (jsonDocument.RootElement.TryGetProperty(ConfigPropertyName, out var configElement))
-            {
-                return TryGetString(configElement, DigestPropertyName);
-            }
+            return ReadConfigDigest(jsonDocument.RootElement);
         }
-
-        return null;
     }
 
     /// <summary>
@@ -668,15 +686,10 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
-            if (jsonDocument.RootElement.TryGetProperty(ConfigPropertyName, out var configElement))
-            {
-                return TryGetString(configElement, DigestPropertyName);
-            }
+            return ReadConfigDigest(jsonDocument.RootElement);
         }
-
-        return null;
     }
 
     /// <summary>
@@ -714,7 +727,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
             var rootElement = jsonDocument.RootElement;
             var environmentVariables = rootElement.TryGetProperty(ConfigPropertyName, out var configElement)
                                        && configElement.ValueKind == JsonValueKind.Object
@@ -1008,7 +1021,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         await using (responseStream.ConfigureAwait(false))
         {
-            using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken)
+            using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken)
                                                              .ConfigureAwait(false);
             var token = TryGetString(jsonDocument.RootElement, "token");
 
@@ -1097,7 +1110,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
             await using (responseStream.ConfigureAwait(false))
             {
-                using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken)
+                using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken)
                                                                  .ConfigureAwait(false);
 
                 nextLink = AppendTagPage(jsonDocument.RootElement,
@@ -1177,7 +1190,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
             await using (responseStream.ConfigureAwait(false))
             {
-                using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken)
+                using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken)
                                                                  .ConfigureAwait(false);
 
                 AppendRepositoryPage(jsonDocument.RootElement, repositories);
@@ -1249,7 +1262,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
                                       await using (responseStream.ConfigureAwait(false))
                                       {
-                                          using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken)
+                                          using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken)
                                                                                            .ConfigureAwait(false);
                                           var userName = ResponseBodyExcerpt.ReplaceControlCharacters(TryGetString(jsonDocument.RootElement, "username"));
 
@@ -1340,7 +1353,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
                                       await using (responseStream.ConfigureAwait(false))
                                       {
-                                          using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken)
+                                          using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken)
                                                                                            .ConfigureAwait(false);
                                           var root = jsonDocument.RootElement;
                                           var repositoryData = new DockerHubRepositoryData
@@ -1416,7 +1429,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
                                       await using (responseStream.ConfigureAwait(false))
                                       {
-                                          using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken)
+                                          using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken)
                                                                                            .ConfigureAwait(false);
 
                                           var tagData = CreateTagData(jsonDocument.RootElement, imageReference.Tag);

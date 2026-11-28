@@ -14,6 +14,11 @@ internal static class RemoteJsonDocument
     /// </summary>
     private const string UndecodableStringMessage = "A JSON string of the remote response does not decode as Unicode text";
 
+    /// <summary>
+    /// Message of the exception for a response whose root is not a JSON object
+    /// </summary>
+    private const string NotAnObjectMessage = "The remote response is not a JSON object";
+
     #endregion // Constants
 
     #region Static methods
@@ -37,6 +42,26 @@ internal static class RemoteJsonDocument
             document.Dispose();
 
             throw new JsonException(UndecodableStringMessage, exception);
+        }
+
+        return document;
+    }
+
+    /// <summary>
+    /// Parse a stream into a JSON document whose root is an object and verify that every string decodes
+    /// </summary>
+    /// <param name="stream">Stream to parse</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Parsed document</returns>
+    public static async Task<JsonDocument> ParseObjectAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var document = await ParseAsync(stream, cancellationToken).ConfigureAwait(false);
+
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            document.Dispose();
+
+            throw new JsonException(NotAnObjectMessage);
         }
 
         return document;

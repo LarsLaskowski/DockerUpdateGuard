@@ -52,7 +52,7 @@ the other items are still read. The rules are in [Registries](../areas/registrie
 - The reader only filters on the kind: a string item that does not decode (a lone surrogate) still makes the call an
   `invalid response` ([0019](0019-remote-json-with-undecodable-strings-is-an-invalid-response.md)).
 - A configuration blob or listing page whose root, or a manifest whose `config`, is not a JSON object, and a Docker
-  Hub listing item that is not an object, still fail the call with `unexpected error` under 0029; that is a separate
-  issue.
+  Hub listing item that is not an object, are decided by
+  [0073](0073-a-registry-answer-that-is-not-a-json-object-is-an-invalid-response-and-an-entry-that-is-not-one-is-left-out.md).
 - The string lists of the Docker Engine and these registry lists share one reader, so a change of the rule changes all
   of them.

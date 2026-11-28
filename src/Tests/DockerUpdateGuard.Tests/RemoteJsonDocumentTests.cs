@@ -130,6 +130,77 @@ public class RemoteJsonDocumentTests
         JsonParseFailureAssert.IsRewritten(exception, expectedMessage, expectedLineNumber, expectedBytePosition, $"The refusal of case '{label}'");
     }
 
+    /// <summary>
+    /// Verify a body whose root is an object is returned as a parsed document
+    /// </summary>
+    /// <param name="json">Response body</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("{}")]
+    [DataRow("""{ "a": [ 1, "x", null ] }""")]
+    public async Task RemoteJsonDocumentParseObjectAsyncWhenRootIsAnObjectReturnsDocumentAsync(string json)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+
+        using var document = await RemoteJsonDocument.ParseObjectAsync(stream, TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(JsonValueKind.Object, document.RootElement.ValueKind, $"The document of '{json}' must be returned with its root object");
+    }
+
+    /// <summary>
+    /// Verify a body whose root is not an object is refused as a JSON exception with the fixed message and no inner exception
+    /// </summary>
+    /// <param name="json">Response body</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("[]")]
+    [DataRow("""["x"]""")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("1.5")]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("null")]
+    public async Task RemoteJsonDocumentParseObjectAsyncWhenRootIsNoObjectThrowsJsonExceptionAsync(string json)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+
+        var exception = await Assert.ThrowsExactlyAsync<JsonException>(() => RemoteJsonDocument.ParseObjectAsync(stream, TestContext.CancellationToken),
+                                                                       $"The root '{json}' must be refused as a JSON exception")
+                                    .ConfigureAwait(false);
+
+        Assert.AreEqual("The remote response is not a JSON object", exception.Message, $"The refusal of '{json}' must carry the fixed message");
+        Assert.IsNull(exception.InnerException, $"The refusal of '{json}' must carry no inner exception");
+    }
+
+    /// <summary>
+    /// Verify a body with one string or property name that does not decode is refused by the object parse as by the plain parse
+    /// </summary>
+    /// <param name="label">Name of the case</param>
+    /// <param name="body">Response body</param>
+    /// <param name="isEscape">Whether the case is a JSON escape that must keep its backslash</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DynamicData(nameof(GetUndecodableBodies))]
+    public async Task RemoteJsonDocumentParseObjectAsyncWhenAStringDoesNotDecodeThrowsJsonExceptionAsync(string label, byte[] body, bool isEscape)
+    {
+        if (isEscape)
+        {
+            Assert.Contains((byte)Backslash, body, $"The input of case '{label}' must still carry the backslash of its escape");
+        }
+
+        using var stream = new MemoryStream(body);
+
+        var exception = await Assert.ThrowsExactlyAsync<JsonException>(() => RemoteJsonDocument.ParseObjectAsync(stream, TestContext.CancellationToken),
+                                                                       $"Case '{label}' must be refused as a JSON exception")
+                                    .ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException, $"The refusal of case '{label}' must keep the decoding error as inner exception");
+    }
+
     #endregion // Methods
 
     #region Static methods

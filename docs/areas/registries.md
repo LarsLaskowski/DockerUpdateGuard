@@ -75,7 +75,7 @@ go through its retry of transient HTTP failures.
     to its maximum count). That value is the image's build time, not the time it was pushed to the registry as Docker
     Hub's `last_pushed` is. A `created` that is missing, not a string, unparseable or at or before
     `1970-01-01T00:00:00Z` (the epoch of reproducible builds) is unknown. A blob that cannot be read (any answer but
-    success, a transport error, a timeout, malformed JSON) leaves the time unknown and the lookup *succeeded* with its
+    success, a transport error, a timeout, malformed JSON, a body that is not a JSON object) leaves the time unknown and the lookup *succeeded* with its
     digest; an error, not an answer status, is logged as a warning. The caller's cancellation still ends the lookup.
   - Both clients accept only a requested tag that matches the OCI tag grammar (1 to 128 characters of
     `[A-Za-z0-9_][A-Za-z0-9_.-]*`, ASCII only); for any other tag the lookup is answered *not found*, "Requested tag
@@ -84,14 +84,17 @@ go through its retry of transient HTTP failures.
     (`algorithm:encoded`, ASCII only) and has at most 255 characters; any other digest is unknown (no digest).
 - **Image configuration** — environment variables, labels (keys compared case-insensitively; of labels whose names
   are equal case-insensitively, or repeat, the one that comes last in the configuration is kept, with its name and
-  value), creation time, operating system and architecture, read from the image's configuration blob; an environment
+  value), creation time, operating system and architecture, read from the image's configuration blob; a manifest whose
+  `config` is not a JSON object names no configuration blob (the lookup is answered *not found* as for a manifest
+  without one, and a tag lookup has no publication time from it, without a request or a log entry; [0073](../decisions/0073-a-registry-answer-that-is-not-a-json-object-is-an-invalid-response-and-an-entry-that-is-not-one-is-left-out.md)); an environment
   variable that is not a JSON string (a number, `true`/`false`, `null`, an object, an array) is left out and the other
   variables are still read ([0072](../decisions/0072-a-registry-string-list-item-that-is-not-a-json-string-is-left-out.md)). For a
   multi-platform index one platform manifest
   is chosen by one rule in both clients: entries without a digest and entries whose operating system or architecture is
   `unknown` (attestations) are skipped; of the rest, the entry matching the caller's operating system and architecture,
   then the first entry matching the architecture, then the first `linux` entry, then the first remaining entry
-  (compared case-insensitively; the caller's values are trimmed, and a blank one is not requested). An image
+  (compared case-insensitively; the caller's values are trimmed, and a blank one is not requested); an index entry that
+  is not a JSON object is skipped and a `platform` that is not a JSON object reads as no platform. An image
   configuration lookup passes no platform, so it takes the first `linux` entry (without one, the first remaining entry), and Docker Hub always passes none. An
   index without such an entry is answered *failed* with "Manifest list for '<reference>' did not expose a target
   manifest digest" for other registries. For other registries, a chosen entry answered with an index (either index
@@ -108,7 +111,9 @@ go through its retry of transient HTTP failures.
   - A name outside the tag grammar is skipped without a log entry: a Docker Hub record with such a `name` is left out,
     and a name of an other registry's `tags/list` is neither listed nor inspected; so is a `tags/list` item that is not a
     JSON string ([0072](../decisions/0072-a-registry-string-list-item-that-is-not-a-json-string-is-left-out.md)). A digest outside its grammar leaves
-    the tag listed without a digest. A skipped name or item does not count toward the maximum count.
+    the tag listed without a digest. A skipped name or item does not count toward the maximum count. An item of a
+    Docker Hub tag or repository listing page that is not a JSON object is left out in the same way, without a log
+    entry ([0073](../decisions/0073-a-registry-answer-that-is-not-a-json-object-is-an-invalid-response-and-an-entry-that-is-not-one-is-left-out.md)).
 
 ### Bounded tag listings
 
@@ -207,7 +212,8 @@ go through its retry of transient HTTP failures.
   enabled; an existing one gets its name set to the repository (cut to 200 characters), its
   description set to the Docker Hub description, its current version set to the tracked tag, and is enabled again.
   The catalog entry is created as described in [Image catalog](image-catalog.md), with the tag's digest and push time.
-- Discovered observed images whose repository is no longer listed are disabled, never deleted.
+- Discovered observed images whose repository is no longer listed are disabled, never deleted; a listing item that is
+  not a JSON object is left out, so its repository counts as not listed.
 - A repository whose tag listing does not succeed or has no tags is skipped; its observed image keeps its state. When
   the account listing does not succeed, nothing changes.
 - All changes of a run are saved together at its end. Discovery does not scan; discovered images are scanned by the
@@ -282,9 +288,9 @@ go through its retry of transient HTTP failures.
   tag, tag-listing and image configuration calls answer an error raised during the call as *failed* with
   `<call message>: <reason>`, a fixed reason ([Integration failures](integration-failures.md#fixed-failure-reasons)):
   `connection failed` (a transport error or a body read error left after the retries), `timed out after <n> seconds`
-  (`RequestTimeoutSeconds`), `invalid response` (malformed JSON, a string that does not decode, a Docker Hub token
-  payload that is not base64url) or `unexpected error` (anything else, such as a JSON value of an unexpected kind as the
-  root or an item of a list other than the string lists of [0072](../decisions/0072-a-registry-string-list-item-that-is-not-a-json-string-is-left-out.md)). Each logs one warning with the error (3213 Docker Hub, 2100 OCI). The caller's own
+  (`RequestTimeoutSeconds`), `invalid response` (malformed JSON, a string that does not decode, a body whose root is not a JSON object, a Docker Hub token
+  payload that is not base64url) or `unexpected error` (anything else, such as an error of the client itself;
+  [0073](../decisions/0073-a-registry-answer-that-is-not-a-json-object-is-an-invalid-response-and-an-entry-that-is-not-one-is-left-out.md)). Each logs one warning with the error (3213 Docker Hub, 2100 OCI). The caller's own
   cancellation is thrown, not answered. A listing fails as a whole; an OCI tag whose own lookup fails is listed by
   name only
   ([0029](../decisions/0029-registry-calls-answer-every-error-but-the-callers-cancellation-as-failed.md), [0072](../decisions/0072-a-registry-string-list-item-that-is-not-a-json-string-is-left-out.md)).
@@ -300,6 +306,8 @@ go through its retry of transient HTTP failures.
 
 ## Related decisions
 
+- [0073](../decisions/0073-a-registry-answer-that-is-not-a-json-object-is-an-invalid-response-and-an-entry-that-is-not-one-is-left-out.md): a registry answer that is not a JSON object is an invalid response and an entry that is not
+  one is left out.
 - [0067](../decisions/0067-an-image-index-whose-chosen-entry-is-again-an-index-answers-failed.md): an image index whose
   chosen entry is again an index answers failed.
 - [0062](../decisions/0062-both-registry-clients-choose-a-platform-manifest-by-one-shared-rule.md): both registry

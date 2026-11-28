@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 
 using DockerUpdateGuard.DockerHub;
 using DockerUpdateGuard.Images;
@@ -610,6 +611,78 @@ public class OciRegistryClientPublicationTimeTests
                                 RequestedUris(handler).Where(uri => uri.Contains("/blobs/", StringComparison.Ordinal))
                                                       .ToArray(),
                                 "Each inspected tag without a created time must request its blob once, and the tag with one none");
+    }
+
+    /// <summary>
+    /// Verify a configuration blob that is not a JSON object leaves the publication time unknown, succeeds with the digest and logs one warning
+    /// </summary>
+    /// <param name="blobJson">Body of the configuration blob</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("null")]
+    public async Task OciRegistryClientGetTagAsyncWhenConfigurationBlobIsNoObjectLeavesPublicationTimeUnknownAsync(string blobJson)
+    {
+        var logger = new TestLogger<OciRegistryClient>();
+
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddResponse(ManifestUri, CreateManifestResponse(TagDigest, ManifestWithoutCreated));
+        handler.AddJsonResponse(BlobUri, blobJson);
+
+        var client = new OciRegistryClient(httpClient, logger);
+
+        var result = await client.GetTagAsync(CreateReference(), "linux", "amd64", TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "A blob that is not a JSON object must not fail the tag lookup");
+        Assert.IsNotNull(result.Data, "The lookup must return tag data");
+        Assert.AreEqual(TagDigest, result.Data.Digest, "The digest must stay the one of the manifest answer");
+        Assert.IsNull(result.Data.PublishedAtUtc, "A blob that is not a JSON object must leave the publication time unknown");
+        Assert.Contains(BlobUri, RequestedUris(handler), "The configuration blob must have been requested");
+
+        var warning = Assert.ContainsSingle(entry => entry.EventId.Id == 2100 && entry.LogLevel == LogLevel.Warning,
+                                            logger.Entries,
+                                            "A blob that is not a JSON object must be logged once as warning 2100");
+
+        Assert.IsInstanceOfType<JsonException>(warning.Exception, "The warning must carry the refusal of an answer that is not a JSON object");
+        Assert.AreEqual("The remote response is not a JSON object", warning.Exception.Message, "The refusal must carry the fixed message");
+    }
+
+    /// <summary>
+    /// Verify a manifest whose config is not a JSON object names no configuration blob: the tag lookup succeeds with its digest, no publication time, no blob request and no warning
+    /// </summary>
+    /// <param name="configJson">Value of the config of the manifest</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("null")]
+    [DataRow("true")]
+    public async Task OciRegistryClientGetTagAsyncWhenManifestConfigIsNoObjectLeavesPublicationTimeUnknownAsync(string configJson)
+    {
+        var logger = new TestLogger<OciRegistryClient>();
+
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddResponse(ManifestUri, CreateManifestResponse(TagDigest, ImageManifestSamples.CreateOciExampleManifest(configJson)));
+
+        var client = new OciRegistryClient(httpClient, logger);
+
+        var result = await client.GetTagAsync(CreateReference(), "linux", "amd64", TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"A config {configJson} that is not an object must not fail the tag lookup");
+        Assert.IsNotNull(result.Data, "The lookup must return tag data");
+        Assert.AreEqual(TagDigest, result.Data.Digest, "The digest must stay the one of the manifest answer");
+        Assert.IsNull(result.Data.PublishedAtUtc, "Without a configuration blob the publication time must stay unknown");
+        Assert.AreSequenceEqual([ManifestUri], RequestedUris(handler), "Only the manifest may be requested");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "A config that is not an object must not be logged as a failure");
     }
 
     #endregion // Methods

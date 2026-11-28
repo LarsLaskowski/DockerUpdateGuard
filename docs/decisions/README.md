@@ -133,4 +133,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0070](0070-discovery-leaves-out-a-docker-engine-container-without-an-id.md) | Discovery leaves out a Docker Engine container without an ID | Accepted | 2026-11-28 |
 | [0071](0071-a-docker-engine-string-list-item-that-is-not-a-json-string-is-left-out.md) | A Docker Engine string list item that is not a JSON string is left out | Accepted | 2026-11-28 |
 | [0072](0072-a-registry-string-list-item-that-is-not-a-json-string-is-left-out.md) | A registry string list item that is not a JSON string is left out | Accepted | 2026-11-28 |
+| [0073](0073-a-registry-answer-that-is-not-a-json-object-is-an-invalid-response-and-an-entry-that-is-not-one-is-left-out.md) | A registry answer that is not a JSON object is an invalid response, and an entry that is not one is left out | Accepted | 2026-11-28 |
 <!-- project:end index -->
