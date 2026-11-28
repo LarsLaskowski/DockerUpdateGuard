@@ -27,9 +27,24 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
     /// </summary>
     private const string DarkModeStorageKey = "dug-dark-mode";
 
+    /// <summary>
+    /// Contrast text of the dark status colors, the page ground color of the dark theme
+    /// </summary>
+    private const string DarkContrastText = "#0F1216";
+
     #endregion // Constants
 
     #region Fields
+
+    /// <summary>
+    /// Font stack of text, the same as <c>--dug-font-text</c> in <c>app.css</c>
+    /// </summary>
+    private static readonly string[] _textFonts = ["Inter", "Segoe UI", "Arial", "Helvetica", "sans-serif"];
+
+    /// <summary>
+    /// Font stack of titles and figures, the same as <c>--dug-font-display</c> in <c>app.css</c>
+    /// </summary>
+    private static readonly string[] _displayFonts = ["Space Grotesk", "Inter", "Segoe UI", "Arial", "sans-serif"];
 
     /// <summary>
     /// Application theme
@@ -38,37 +53,107 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
                                        {
                                            LayoutProperties = new LayoutProperties
                                                               {
-                                                                  DefaultBorderRadius = "18px",
+                                                                  DefaultBorderRadius = "6px",
                                                               },
+                                           Shadows = new Shadow
+                                                     {
+                                                         Elevation = [.. Enumerable.Repeat("none", 26)],
+                                                     },
+                                           Typography = new Typography
+                                                        {
+                                                            Default = new DefaultTypography
+                                                                      {
+                                                                          FontFamily = _textFonts,
+                                                                          FontSize = ".875rem",
+                                                                          LineHeight = "1.45",
+                                                                          FontWeight = "400",
+                                                                      },
+                                                            Body1 = new Body1Typography
+                                                                    {
+                                                                        FontFamily = _textFonts,
+                                                                        FontSize = ".875rem",
+                                                                        LineHeight = "1.45",
+                                                                        FontWeight = "400",
+                                                                    },
+                                                            H1 = new H1Typography
+                                                                 {
+                                                                     FontFamily = _displayFonts,
+                                                                 },
+                                                            H2 = new H2Typography
+                                                                 {
+                                                                     FontFamily = _displayFonts,
+                                                                 },
+                                                            H3 = new H3Typography
+                                                                 {
+                                                                     FontFamily = _displayFonts,
+                                                                     FontSize = "1.75rem",
+                                                                     FontWeight = "600",
+                                                                     LetterSpacing = "-0.02em",
+                                                                     LineHeight = "1.2",
+                                                                 },
+                                                            H4 = new H4Typography
+                                                                 {
+                                                                     FontFamily = _displayFonts,
+                                                                     FontSize = "1.25rem",
+                                                                     FontWeight = "600",
+                                                                     LetterSpacing = "0",
+                                                                     LineHeight = "1.3",
+                                                                 },
+                                                            H5 = new H5Typography
+                                                                 {
+                                                                     FontSize = ".9375rem",
+                                                                     FontWeight = "600",
+                                                                     LetterSpacing = "0",
+                                                                     LineHeight = "1.4",
+                                                                 },
+                                                        },
                                            PaletteLight = new PaletteLight
                                                           {
-                                                              Primary = "#2563eb",
-                                                              Secondary = "#0891b2",
-                                                              Info = "#0284c7",
-                                                              Success = "#15803d",
-                                                              Warning = "#b45309",
-                                                              Error = "#b91c1c",
-                                                              Background = "#f3f6fb",
-                                                              Surface = "#ffffff",
-                                                              AppbarBackground = "rgba(255,255,255,0.82)",
-                                                              DrawerBackground = "#0f172a",
-                                                              DrawerText = "#e2e8f0",
+                                                              Primary = "#2563EB",
+                                                              Secondary = "#5B6471",
+                                                              Info = "#1D4ED8",
+                                                              Success = "#067647",
+                                                              Warning = "#B54708",
+                                                              Error = "#B42318",
+                                                              Background = "#F6F7F9",
+                                                              Surface = "#FFFFFF",
+                                                              AppbarBackground = "#FFFFFF",
+                                                              DrawerBackground = "#FFFFFF",
+                                                              DrawerText = "#16191D",
+                                                              TextPrimary = "#16191D",
+                                                              TextSecondary = "#5B6471",
+                                                              Divider = "#E3E6EB",
+                                                              LinesDefault = "#E3E6EB",
+                                                              TableLines = "#EEF0F3",
+                                                              LinesInputs = "#C9CED6",
+                                                              TableHover = "#FAFBFC",
                                                           },
                                            PaletteDark = new PaletteDark
                                                          {
-                                                             Primary = "#3b82f6",
-                                                             Secondary = "#22d3ee",
-                                                             Info = "#38bdf8",
-                                                             Success = "#4ade80",
-                                                             Warning = "#fbbf24",
-                                                             Error = "#f87171",
-                                                             Background = "#0b1220",
-                                                             Surface = "#111a2e",
-                                                             AppbarBackground = "rgba(15, 23, 42, 0.82)",
-                                                             DrawerBackground = "#0b1220",
-                                                             DrawerText = "#e2e8f0",
-                                                             TextPrimary = "#e2e8f0",
-                                                             TextSecondary = "#94a3b8",
+                                                             Primary = "#7AA7FF",
+                                                             Secondary = "#9BA5B3",
+                                                             Info = "#9CC0FF",
+                                                             Success = "#5FD39A",
+                                                             Warning = "#F2A54A",
+                                                             Error = "#FF8A80",
+                                                             PrimaryContrastText = DarkContrastText,
+                                                             SecondaryContrastText = DarkContrastText,
+                                                             InfoContrastText = DarkContrastText,
+                                                             SuccessContrastText = DarkContrastText,
+                                                             WarningContrastText = DarkContrastText,
+                                                             ErrorContrastText = DarkContrastText,
+                                                             Background = "#0F1216",
+                                                             Surface = "#171B21",
+                                                             AppbarBackground = "#171B21",
+                                                             DrawerBackground = "#171B21",
+                                                             DrawerText = "#E7EAEE",
+                                                             TextPrimary = "#E7EAEE",
+                                                             TextSecondary = "#9BA5B3",
+                                                             Divider = "#272D36",
+                                                             LinesDefault = "#272D36",
+                                                             TableLines = "#20262E",
+                                                             LinesInputs = "#3A424E",
+                                                             TableHover = "#1B2027",
                                                          },
                                        };
 
