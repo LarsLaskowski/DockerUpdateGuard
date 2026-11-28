@@ -1,6 +1,6 @@
 # 0075: A Docker Engine container list or image history that is not a JSON array is an invalid response
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Area:** Docker instances
 - **Source:** Issue #585
