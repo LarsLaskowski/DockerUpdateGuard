@@ -765,6 +765,80 @@ public partial class DockerHubClientTests
     }
 
     /// <summary>
+    /// Verify an environment item that is no JSON string is skipped and the other values of the configuration are read
+    /// </summary>
+    /// <param name="itemJson">JSON of the environment item that is no string</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("7")]
+    [DataRow("1.5")]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("null")]
+    [DataRow("{ \"a\": \"b\" }")]
+    [DataRow("[\"x\"]")]
+    public async Task DockerHubClientGetImageConfigurationAsyncWhenEnvironmentItemIsNoStringSkipsItAsync(string itemJson)
+    {
+        var blobJson = ImageConfigurationSamples.OciExampleConfiguration.Replace("ITEM", itemJson, StringComparison.Ordinal);
+
+        using var handler = new DelegateHttpMessageHandler(request => CreateBaseImageChainResponse(request, blobJson));
+        using var httpClient = new HttpClient(handler);
+
+        var logger = new TestLogger<DockerHubClient>();
+        var client = CreateClient(httpClient, logger: logger);
+        var imageReference = new ImageReference
+                             {
+                                 Registry = "docker.io",
+                                 Repository = "library/app",
+                                 Tag = "latest",
+                             };
+
+        var result = await client.GetImageConfigurationAsync(imageReference, TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"An environment item {itemJson} that is no string must not fail the lookup");
+        Assert.IsNotNull(result.Data, "The lookup must return the configuration");
+        Assert.AreSequenceEqual(["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "FOO=oci_is_a", "BAR=well_written_spec"],
+                                result.Data.EnvironmentVariables.ToArray(),
+                                "Exactly the string items must be read in order");
+        Assert.HasCount(2, result.Data.Labels, "Both labels must be read");
+        Assert.AreEqual("https://example.com/project.git", result.Data.Labels["com.example.project.git.url"], "The git url label must be read");
+        Assert.AreEqual("45a939b2999782a3f005621a8d0f29aa387e1d6b", result.Data.Labels["com.example.project.git.commit"], "The git commit label must be read");
+        Assert.AreEqual("linux", result.Data.OperatingSystem, "The operating system must be read");
+        Assert.AreEqual("amd64", result.Data.Architecture, "The architecture must be read");
+        Assert.IsNotNull(result.Data.CreatedAtUtc, "The creation time must be read");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "A skipped item must not be logged as a failure");
+    }
+
+    /// <summary>
+    /// Verify an environment of only items that are no strings gives no variables and succeeds
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task DockerHubClientGetImageConfigurationAsyncWhenEnvironmentHoldsOnlyNoStringItemsReturnsNoVariablesAsync()
+    {
+        using var handler = new DelegateHttpMessageHandler(request => CreateBaseImageChainResponse(request, """{ "config": { "Env": [1, null, true, {}, []] } }"""));
+        using var httpClient = new HttpClient(handler);
+
+        var logger = new TestLogger<DockerHubClient>();
+        var client = CreateClient(httpClient, logger: logger);
+        var imageReference = new ImageReference
+                             {
+                                 Registry = "docker.io",
+                                 Repository = "library/app",
+                                 Tag = "latest",
+                             };
+
+        var result = await client.GetImageConfigurationAsync(imageReference, TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "An environment of only items that are no strings must still succeed");
+        Assert.IsNotNull(result.Data, "The lookup must return the configuration");
+        Assert.IsEmpty(result.Data.EnvironmentVariables, "An environment of only items that are no strings must give no variables");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "Skipped items must not be logged as a failure");
+    }
+
+    /// <summary>
     /// Verify registry values with an empty URI host or a port are judged by the plain host check without throwing
     /// </summary>
     /// <param name="registry">Registry value</param>
