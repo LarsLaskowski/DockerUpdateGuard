@@ -176,7 +176,7 @@ never their values.
 - Both themes are flat and come from one set of design values with a light and a dark variant: opaque surfaces
   with a 1 px hairline border, no blur, gradient or drop shadow (including the shadows MudBlazor draws under tables,
   the drawer and filled buttons), and no lift, scaling or shadow when a card, link or button is hovered or pressed.
-  Menus, popovers (tooltips excepted) and dialogs are separated from the content by a hairline border.
+  Menus, popovers (tooltips excepted) and dialogs are separated from the content by a hairline border; dialogs and snackbars also keep the drop shadow MudBlazor's own stylesheet gives them.
 - In the dark theme the dark values apply to the whole document, so menus, popovers and dialogs are dark too.
 - Text and status labels keep a contrast of at least 4.5:1 against their background in both themes; filled status
   chips and buttons of the dark theme draw their label in the dark page color.

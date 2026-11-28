@@ -11,7 +11,7 @@
 The flat refresh (#450) draws no shadows: panels are separated by hairlines. Besides the shadows of `app.css`,
 MudBlazor draws its own: every surface with an elevation above zero (each table, the dashboard's hero panel, the
 drawer) takes it from the theme's elevation levels, and filled buttons carry shadows written into MudBlazor's
-stylesheet. Menus, popovers and dialogs use the same elevation levels to stand out from the content below. The pages
+stylesheet. Menus and popovers use the same elevation levels to stand out from the content below; dialogs and snackbars carry shadows written into MudBlazor's stylesheet. The pages
 themselves are rebuilt only in later sub-issues, so this one may not change their markup.
 
 ## Options considered
