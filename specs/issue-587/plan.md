@@ -2,7 +2,7 @@
 
 Source: Issue #587
 Tier: standard — the .NET release feed answers a different fixed reason for malformed bodies and skips malformed index entries (a behavior change of input handling, no security control created, changed or removed).
-Security areas touched: Failure messages and remote text (the fixed reason the .NET release feed's result carries and the exception its load-failure warning 2101 logs; no file listed for the area changes)
+Security areas touched: Failure messages and remote text (the fixed reason the .NET release feed's result carries and the exception its load-failure warning 2101 logs; no file listed for the area changes); Logging and telemetry of external data (the exception warning 2101 logs for the .NET release index; no log call changes)
 
 ## Problem / root cause
 
@@ -153,3 +153,29 @@ still carries only a fixed reason, now the more precise one. External JSON still
 ## Out of scope / follow-ups
 
 - The nginx feed (HTML text, no JSON) is unaffected.
+
+## Security notes
+
+Security plan review: specs/issue-587 (`/home/user/DockerUpdateGuard/specs/issue-587/plan.md`, `/home/user/DockerUpdateGuard/docs/decisions/0076-the-dotnet-release-index-is-parsed-as-a-remote-json-object-and-an-entry-that-is-not-one-is-left-out.md`)
+
+The plan is approved. I found no blocking issues and one non-blocking one.
+
+**Tier is right at `standard`.** The change swaps `ExternalJson.ParseAsync` for `RemoteJsonDocument.ParseObjectAsync` and skips entries of `releases-index` that are not JSON objects. That is a parser's validation that only keeps malformed input from breaking the program, which the `security` row of *Tiers* (`.squad/routing.md` line 100) classes as input handling. It is not a guard that limits what an attacker can reach. It adds no new path, URL, credential or listener. The `releases.json` URL taken from each entry is read the same way as before.
+
+**What I checked by reading the code**
+- `RemoteJsonDocument.ParseRootAsync` (`src/DockerUpdateGuard/Infrastructure/RemoteJsonDocument.cs` lines 85-97) throws `JsonException("The remote response is not a JSON object")` with no inner exception, and disposes the document first. `RemoteJsonDocumentTests.cs` lines 174-175 already test this.
+- For malformed JSON, the fixed `ExternalJson` message is kept (lines 37-53).
+- `EnsureStringsDecode` recursion is limited by the default `JsonDocument` maximum depth of 64, because the parse fails before the walk on anything deeper. It allocates nothing that is kept, since each decoded string is thrown away. "No limits" is therefore accurate: the index is held whole as before.
+- Every exception still goes through the existing catch at `DotNetReleaseMetadataService.cs` lines 193-197. The result carries only the fixed reason. Warning 2101 (`ImageHostLoggingExtensions.cs`) has no message parameters, only the exception.
+- The entry guard (`ValueKind != Object` → `continue`, placed before any property is read) closes every remaining path to `InvalidOperationException` from `TryGetProperty`. That leaves the root, the entries, and `GetString` on strings that are already decoded.
+
+**Measurement.** The security consideration says the logged decoding error carries no remote text. That rests on library behavior, and the change now also logs it for strings in fields the service never reads. So I measured it on .NET SDK 11.0.100 with a file-based program in `/tmp/claude-0/-home-user-DockerUpdateGuard/706e9084-0cbd-583b-a79c-d9b87f2dff75/scratchpad/m/m.cs`, run as `dotnet run m.cs`. It calls `JsonDocument.Parse`, then `GetString()` on `"SECRETTEXT\ud800SECRET"` and `"abc\udc00def"`. Output:
+```
+InvalidOperationException: Cannot read incomplete UTF-16 JSON text as string with missing low surrogate. | inner: :
+InvalidOperationException: Cannot read invalid UTF-16 JSON text as string. Invalid surrogate value: '0xDC00'. | inner: :
+```
+Neither message contains the surrounding remote text: at most the surrogate's code-unit value, and no inner exception. So the claim holds, and so does the matching sentence in `docs/areas/telemetry.md` line 125.
+
+**Findings**
+
+1. [NON-BLOCKING] *Security areas touched* is missing an area. The plan lists only "Failure messages and remote text". But it changes which exception warning 2101 logs: the new "not a JSON object" refusal, plus the decoding error now raised for fields the service doesn't read. It also edits `docs/areas/telemetry.md` *Credentials and external data*, the area document of "Logging and telemetry of external data" (`.squad/project.md`, *Security areas*). Smallest fix: add that area to the line, for example `Security areas touched: Failure messages and remote text (…); Logging and telemetry of external data (the exception warning 2101 logs for the .NET release index; no log call changes)`. Recommendation: fix now
