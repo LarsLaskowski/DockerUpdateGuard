@@ -57,7 +57,8 @@ to read the state the other areas compute and to start manual scans; it computes
 - The shared components show a status as a chip in the tone of its text, compared ignoring letter case: green for
   `Succeeded`, `Up to date` and `No findings`; orange for `Partial`, `Update available`, `Paused` and `Restarting`;
   red for `Failed`; blue for `Running` and `Manual review required`; every other text, an unknown, empty or missing
-  one included, is neutral. The colors come from the theme's chip color pairs.
+  one included, is neutral. A status chip takes its colors from the theme's chip color pairs; the scan status
+  indicator shows a dot in the tone's color beside the status text, which alone carries the meaning.
 - The status of a vulnerability assessment, `Findings detected`, takes the tone of its highest severity with at least
   one finding (critical, high, medium or low); without a counted known severity it is low. Any other status ignores
   the severities, so `Failed` stays red. A severity chip uses the tone of its own severity; an unknown one is low.
