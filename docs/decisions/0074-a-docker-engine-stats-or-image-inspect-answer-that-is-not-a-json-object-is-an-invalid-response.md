@@ -33,7 +33,8 @@ The planning of #581 found the difference.
 3. **Refuse a non-object host info answer too** — 0068 rejected it (its option 4): the collector takes a failed and a
    zero host memory alike as 0, so only a log entry would change.
 4. **Refuse a container list or image history root that is not an array in the same change** — the same kind of
-   defect, but a new parse rule for arrays beyond what the issue asks; proposed as a follow-up issue.
+   defect, but a new parse rule for arrays beyond what the issue asks; decided by
+   [0075](0075-a-docker-engine-container-list-or-image-history-that-is-not-a-json-array-is-an-invalid-response.md).
 5. **Map the reader's `InvalidOperationException` to `invalid response`** — rejected by 0019 and 0029 for the misuse
    the runtime reports with the same type.
 
@@ -48,5 +49,5 @@ in [Docker instances](../areas/docker-instances.md) and
 
 - Warnings 3111 and 3112 and the failed inspect result read `invalid response` for such a body instead of
   `unexpected error`; which container or image is affected, and how, does not change.
-- A container list or image history whose root is not an array still reads `unexpected error` until the follow-up
-  issue decides it.
+- A container list or image history whose root is not an array reads `invalid response` by
+  [0075](0075-a-docker-engine-container-list-or-image-history-that-is-not-a-json-array-is-an-invalid-response.md).

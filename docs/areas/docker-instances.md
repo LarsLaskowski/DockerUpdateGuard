@@ -93,6 +93,7 @@ on the snapshots and samples it produces.
 
 - Discovery lists **all** containers of an instance, including stopped ones. A container without an ID, with an empty or
   blank ID, or with an ID longer than 200 characters, and an item of the list that is not a JSON object, is left out.
+  A container list whose root is not a JSON array fails discovery with `invalid response`, and no image is inspected.
 - Per container it records: the container ID; the name (the first listed name that is a string, without its leading `/`, or the
   container ID when it has none); the image reference as the Engine reports it; the local image ID; the compose
   project (`com.docker.compose.project` label), the stack name (`com.docker.stack.namespace`) and the swarm service
@@ -121,7 +122,7 @@ on the snapshots and samples it produces.
   control characters replaced by spaces ([Integration failures](integration-failures.md#remote-text-fields)). The
   creation time of a history entry is the Engine's Unix time in seconds, read as UTC; `0`, a negative, an out-of-range
   or an unreadable value is unknown. A history entry that is not a JSON object is left out and the other entries are
-  still read.
+  still read. A history whose root is not a JSON array answers *failed* with `invalid response`.
   An item of the repo tags, repo digests, environment variables, root file-system layers or of a history entry's tags that is
   not a JSON string (a number, `true`/`false`, `null`, an object, an array) is left out and the other items are still
   read ([0071](../decisions/0071-a-docker-engine-string-list-item-that-is-not-a-json-string-is-left-out.md)).
@@ -227,7 +228,8 @@ on the snapshots and samples it produces.
   shown in the UI.
 - A message or log entry that names an endpoint shows its URL with the user info replaced by `***`; connecting still
   uses the configured URL.
-- A resource collection fails for an instance when the list request fails or times out, or when stats were requested
+- A resource collection fails for an instance when the list request fails or times out, when the list's root is not a JSON
+  array (`invalid response`, no stats request), or when stats were requested
   and no container could be sampled (`Docker container resource sampling failed for '<name>': no container stats
   could be read`); it records **no** samples for that instance in that round and logs the failure once as warning 2103, besides
   warning 3107 for a list request that broke and warning 3111 for each container left out; other instances are not
@@ -257,6 +259,8 @@ on the snapshots and samples it produces.
   Docker Engine container without an ID.
 - [0074](../decisions/0074-a-docker-engine-stats-or-image-inspect-answer-that-is-not-a-json-object-is-an-invalid-response.md):
   a Docker Engine stats or image inspect answer that is not a JSON object is an invalid response.
+- [0075](../decisions/0075-a-docker-engine-container-list-or-image-history-that-is-not-a-json-array-is-an-invalid-response.md):
+  a Docker Engine container list or image history that is not a JSON array is an invalid response.
 
 ## Not here
 
