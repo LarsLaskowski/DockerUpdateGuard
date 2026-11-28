@@ -182,3 +182,33 @@ set, the new exception message is fixed text without remote content, and the par
 
 - The host info's non-object root stays read as no total memory (0068).
 - Record 0071 still says a history that is not a JSON array keeps failing the call, which stays true; no edit.
+- `DotNetReleaseMetadataService.cs` reads a release index whose root is not an object as `unexpected error`; a different client, tracked in #587.
+
+## Challenge notes
+
+The plan holds up. I found two minor objections and nothing that needs a plan change before the build.
+
+**Claims I checked against the code**
+- All three array parses still use `RemoteJsonDocument.ParseAsync`:
+  - history at `src/DockerUpdateGuard/Docker/DockerInstanceClient.cs:922`, enumerated at `:926`
+  - discovery at `:1218`, enumerated in `ParseContainers` at `:958`
+  - sampling at `:1285`, enumerated in `ReadContainerSamplesAsync` at `:1137`
+- Each call has a catch-all (`:1242`, `:1302`, `:1380`) that logs the exception and returns `FailureReason.FromException`, so a `JsonException` takes the existing path to `invalid response`.
+- `ParseObjectAsync` (`src/DockerUpdateGuard/Infrastructure/RemoteJsonDocument.cs:56-68`) is the pattern the new method copies. It runs the string check first and then throws a `JsonException` with no inner exception.
+- After the swap, the only production `ParseAsync` caller left is the host info at `:1423`, as fact 8 says.
+- **Sibling paths:** every other `EnumerateArray` in production code checks the kind first or is only called after its caller checked:
+  - `DockerInstanceClient.cs:530-532`
+  - `DockerHubClient.cs:237/467/517`, and `:656` before `ManifestPlatformSelector`
+  - `OciRegistryClient.cs:826-832`
+  - `JsonStringListReader.cs:21-26`
+- **Request counts in AC2/AC3:** with `ParseArrayAsync` the throw comes before `PopulateRepositoryDigestsAsync` and before any stats request, so one request is right. `SequenceHttpMessageHandler.Requests` exists, and `TestLogger` records the exception, so "3104 once with a `JsonException`" can be asserted.
+- The only existing test whose input changes meaning is the one at `src/Tests/DockerUpdateGuard.Tests/DockerInstanceClientListItemsTests.cs:536`, as the plan says.
+- Need, alternatives and tier: option 1 is the least invasive choice, and 0075's options cover the alternatives. Standard tier fits.
+
+**Objections**
+
+1. `minor` — The AC1 undecodable test has no array bodies to reuse. All ten rows of `GetUndecodableBodies` (`src/Tests/DockerUpdateGuard.Tests/RemoteJsonDocumentTests.cs:224-234`) have an object root, so "only for its array bodies" gives an empty data source. Instruction for the Tester:
+   - Wrap each body of `GetUndecodableBodies` in `[` … `]` (for example a `GetUndecodableArrayBodies` source built from it), keeping the backslash guard in front.
+   - Also pin the order the plan states in Approach step 1: an undecodable body with an object root passed to `ParseArrayAsync` throws a `JsonException` whose inner exception is the `InvalidOperationException`, not the root refusal.
+
+2. `minor` — The same defect remains outside the Docker Engine, and the plan does not mention it. `src/DockerUpdateGuard/Images/DotNetReleaseMetadataService.cs:155-158` parses the .NET release index with `ExternalJson.ParseAsync` and calls `RootElement.TryGetProperty` with no root-kind check. A root that is not an object throws `InvalidOperationException`, and the catch at `:193-197` reports `unexpected error`. Instruction for the Lead or orchestrator: add it under *Out of scope / follow-ups* and open a linked issue. Do not widen this change: it is a different client, and `docs/areas/integration-failures.md:37` already documents `unexpected error` for the release feeds' undecodable strings.
