@@ -182,6 +182,41 @@ public class StatusToneFormatterTests
         Assert.AreEqual(StatusTone.Success, noFindings, "No findings must stay Success whatever the summary holds");
     }
 
+    /// <summary>
+    /// Verify every tone maps to its lowercase CSS name
+    /// </summary>
+    /// <param name="tone">Tone</param>
+    /// <param name="expectedName">Expected CSS name</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(StatusTone.Neutral, "neutral")]
+    [DataRow(StatusTone.Info, "info")]
+    [DataRow(StatusTone.Success, "success")]
+    [DataRow(StatusTone.Warning, "warning")]
+    [DataRow(StatusTone.Danger, "danger")]
+    [DataRow(StatusTone.Critical, "critical")]
+    [DataRow(StatusTone.High, "high")]
+    [DataRow(StatusTone.Medium, "medium")]
+    [DataRow(StatusTone.Low, "low")]
+    public void StatusToneFormatterGetCssNameKnownToneReturnsLowercaseName(StatusTone tone, string expectedName)
+    {
+        var name = StatusToneFormatter.GetCssName(tone);
+
+        Assert.AreEqual(expectedName, name, $"Tone {tone} must map to '{expectedName}'");
+    }
+
+    /// <summary>
+    /// Verify an undefined tone value maps to the neutral CSS name
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void StatusToneFormatterGetCssNameUndefinedToneReturnsNeutral()
+    {
+        var name = StatusToneFormatter.GetCssName((StatusTone)999);
+
+        Assert.AreEqual("neutral", name, "An undefined tone must map to 'neutral'");
+    }
+
     #endregion // Methods
 
     #region Static methods
