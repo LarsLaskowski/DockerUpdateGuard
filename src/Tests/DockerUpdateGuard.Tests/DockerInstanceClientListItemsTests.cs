@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.Docker;
 using DockerUpdateGuard.Infrastructure;
@@ -524,7 +526,7 @@ public class DockerInstanceClientListItemsTests
     }
 
     /// <summary>
-    /// Verify an image history answer that is not a JSON array still fails with the fixed unexpected-error reason
+    /// Verify an image history answer that is not a JSON array fails with the fixed invalid-response reason
     /// </summary>
     /// <param name="bodyJson">JSON of the answer</param>
     /// <returns>Task</returns>
@@ -533,7 +535,9 @@ public class DockerInstanceClientListItemsTests
     [DataRow("{}")]
     [DataRow("\"text\"")]
     [DataRow("7")]
-    public async Task DockerInstanceClientGetImageHistoryAsyncWhenBodyIsNoArrayReturnsUnexpectedErrorAsync(string bodyJson)
+    [DataRow("true")]
+    [DataRow("null")]
+    public async Task DockerInstanceClientGetImageHistoryAsyncWhenBodyIsNoArrayReturnsInvalidResponseAsync(string bodyJson)
     {
         using var handler = new SequenceHttpMessageHandler();
         using var httpClient = CreateHttpClient(handler);
@@ -545,7 +549,70 @@ public class DockerInstanceClientListItemsTests
         var result = await client.GetImageHistoryAsync(CreateInstanceOptions(), "sha256:local-image", TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, $"An answer {bodyJson} that is no array must fail the history");
-        Assert.AreEqual("Docker image history failed for 'Production': unexpected error", result.Message, "The failure must carry the fixed reason");
+        Assert.AreEqual("Docker image history failed for 'Production': invalid response", result.Message, "The failure must carry the fixed reason");
+    }
+
+    /// <summary>
+    /// Verify a container list that is not a JSON array fails the discovery with the fixed invalid-response reason, logs it once and sends no further request
+    /// </summary>
+    /// <param name="bodyJson">JSON of the answer</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("{}")]
+    [DataRow("\"text\"")]
+    [DataRow("7")]
+    [DataRow("true")]
+    [DataRow("null")]
+    public async Task DockerInstanceClientDiscoverContainersAsyncWhenListBodyIsNoArrayReturnsInvalidResponseAsync(string bodyJson)
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = CreateHttpClient(handler);
+
+        handler.AddJsonResponse("https://docker.example.test/v1.41/containers/json?all=1", bodyJson);
+
+        var logger = new TestLogger<DockerInstanceClient>();
+        var client = new DockerInstanceClient(logger, (_, _) => httpClient);
+
+        var result = await client.DiscoverContainersAsync(CreateInstanceOptions(), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, $"A list {bodyJson} that is no array must fail the discovery");
+        Assert.AreEqual("Docker container discovery failed for 'Production': invalid response", result.Message, "The failure must carry the fixed reason");
+
+        var entry = Assert.ContainsSingle(logger.Entries.Where(logEntry => logEntry.EventId.Id == 3104).ToList(), "The failed discovery must be logged once");
+
+        Assert.IsInstanceOfType<JsonException>(entry.Exception, "The log entry must carry the JSON exception of the refusal");
+        Assert.HasCount(1, handler.Requests, "No request after the list request may be sent");
+    }
+
+    /// <summary>
+    /// Verify a container list that is not a JSON array fails the resource collection with the fixed invalid-response reason and sends no stats request
+    /// </summary>
+    /// <param name="bodyJson">JSON of the answer</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("{}")]
+    [DataRow("\"text\"")]
+    [DataRow("7")]
+    [DataRow("true")]
+    [DataRow("null")]
+    public async Task DockerInstanceClientCollectContainerResourceUsageAsyncWhenListBodyIsNoArrayReturnsInvalidResponseAsync(string bodyJson)
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = CreateHttpClient(handler);
+
+        handler.AddJsonResponse("https://docker.example.test/v1.41/containers/json", bodyJson);
+
+        var client = new DockerInstanceClient(new TestLogger<DockerInstanceClient>(), (_, _) => httpClient);
+
+        var result = await client.CollectContainerResourceUsageAsync(CreateInstanceOptions(), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, $"A list {bodyJson} that is no array must fail the sampling");
+        Assert.AreEqual("Docker container resource sampling failed for 'Production': invalid response", result.Message, "The failure must carry the fixed reason");
+        Assert.DoesNotContain(request => request.RequestUri.Contains("/stats", StringComparison.Ordinal),
+                              handler.Requests,
+                              "No stats request must be sent");
     }
 
     /// <summary>
