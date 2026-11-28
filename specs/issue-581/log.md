@@ -16,3 +16,4 @@ are quoted in full.
 | 2026-11-28 13:36 | 6 Coverage skipped | Orchestrator | gate passes (new code 100%, overall 94.9%); no deferred tests, no uncovered lines, test docs not open |
 | 2026-11-28 13:37 | 6 Documentation | Orchestrator | written in 6 Implement |
 | 2026-11-28 13:38 | 7 Gate stamp | Orchestrator | PASS on 2b3dfbee84118920850d73bb609a6154123d77df (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 0 hit(s) |
+| 2026-11-28 13:39 | 8 Review | Reviewer | VERDICT: BLOCKING 1 \| NON-BLOCKING 0 on 2b3dfbee84118920850d73bb609a6154123d77df; dot-named partial test file DockerHubClientTests.NonObjectAnswers.cs breaks the one-type-per-file test convention, make it a split class DockerHubClientNonObjectAnswersTests (opus/medium · 69,167 tokens · 14 tool uses · 83 s · 28 in · 6,950 out · 675,580 cache read · 67,357 cache write · 305,506 weighted) |
