@@ -43,7 +43,8 @@ The planning of #578 found the defect.
    them** — one item a real registry never sends discards every readable one (0069, option 2), and one answer would
    follow two rules for the same kind of item.
 8. **Refuse a root that is not an object for every remote body, the Docker Engine's included** — the Engine's
-   container list and image history are arrays; its non-object bodies are its own area's decision.
+   container list and image history are arrays; its non-object bodies are its own area's decision
+   ([0074](0074-a-docker-engine-stats-or-image-inspect-answer-that-is-not-a-json-object-is-an-invalid-response.md)).
 
 ## Decision
 
@@ -64,4 +65,5 @@ are in [Registries](../areas/registries.md) and
   lookup succeed that failed before.
 - A left-out repository item counts as not listed, as one with a blank name does, so account discovery disables the
   observed image it would have named until a later listing names it again.
-- The Docker Engine still answers a stats or inspect body that is not a JSON object with `unexpected error`.
+- The Docker Engine's stats and image inspect answers follow the same rule by
+  [0074](0074-a-docker-engine-stats-or-image-inspect-answer-that-is-not-a-json-object-is-an-invalid-response.md).

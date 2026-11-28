@@ -167,8 +167,8 @@ on the snapshots and samples it produces.
   non-success, times out, fails at the transport level, or returns a body that is not valid JSON or not a JSON object
   is left out of that round and the others are still sampled. Each one is logged once per round as warning 3111 with
   the instance, the container name and ID and the reason: `returned <status code>`, `timed out after <n> seconds`,
-  `connection failed`, `invalid response` for a body that is not valid JSON (or has a string that does not decode),
-  `unexpected error` for a body that is not a JSON object. The container name of a sample is cut to 200 characters
+  `connection failed`, `invalid response` for a body that is not valid JSON, has a string that does not decode, or is not a JSON
+  object. The container name of a sample is cut to 200 characters
   with a trailing `…`.
 - A round sends one request after the other, so with hung containers it can take up to one `RequestTimeoutSeconds`
   per container (plus the list and the host info request); rounds do not overlap ([Scan engine](scan-engine.md)), a
@@ -255,6 +255,8 @@ on the snapshots and samples it produces.
   item that is not a JSON object is left out.
 - [0070](../decisions/0070-discovery-leaves-out-a-docker-engine-container-without-an-id.md): discovery leaves out a
   Docker Engine container without an ID.
+- [0074](../decisions/0074-a-docker-engine-stats-or-image-inspect-answer-that-is-not-a-json-object-is-an-invalid-response.md):
+  a Docker Engine stats or image inspect answer that is not a JSON object is an invalid response.
 
 ## Not here
 

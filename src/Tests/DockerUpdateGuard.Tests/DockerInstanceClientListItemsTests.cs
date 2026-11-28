@@ -4,6 +4,8 @@ using DockerUpdateGuard.Infrastructure;
 using DockerUpdateGuard.Tests.Data;
 using DockerUpdateGuard.Tests.Helper;
 
+using Microsoft.Extensions.Logging;
+
 namespace DockerUpdateGuard.Tests;
 
 /// <summary>
@@ -458,16 +460,55 @@ public class DockerInstanceClientListItemsTests
     }
 
     /// <summary>
-    /// Verify an image inspect answer that is not a JSON object still fails with the fixed unexpected-error reason
+    /// Verify a stats body that is not a JSON object leaves only its container out, logged once with the invalid-response reason
+    /// </summary>
+    /// <param name="bodyJson">JSON of the stats answer of the second container</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("[]")]
+    [DataRow("\"text\"")]
+    [DataRow("7")]
+    [DataRow("true")]
+    [DataRow("null")]
+    public async Task DockerInstanceClientCollectContainerResourceUsageAsyncWhenStatsBodyIsNoObjectLogsInvalidResponseAsync(string bodyJson)
+    {
+        using var handler = new DelegateHttpMessageHandler(request => AnswerStatsRequest(request, bodyJson));
+        using var httpClient = CreateHttpClient(handler);
+
+        var logger = new TestLogger<DockerInstanceClient>();
+        var client = new DockerInstanceClient(logger, (_, _) => httpClient);
+
+        var result = await client.CollectContainerResourceUsageAsync(CreateInstanceOptions(), TestContext.CancellationToken).ConfigureAwait(false);
+
+        var skippedEntry = Assert.ContainsSingle(logger.Entries.Where(entry => entry.EventId.Id == 3111).ToList(),
+                                                 "Exactly one entry with event id 3111 must be logged for the one container left out");
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"A stats body {bodyJson} that is no object must not fail the sampling");
+        Assert.IsNotNull(result.Data, "Sampling must return the samples of the other containers");
+        Assert.AreSequenceEqual(["c1", "c3"],
+                                result.Data.Select(sample => sample.ContainerId).ToArray(),
+                                "Only the container with the body that is no object must be left out");
+        Assert.AreEqual(LogLevel.Warning, skippedEntry.LogLevel, "A container left out must be logged as a warning");
+        Assert.AreEqual("Docker container web-2 (c2) of Production was left out of resource sampling: invalid response",
+                        skippedEntry.Message,
+                        "The entry must name the container and the invalid-response reason");
+        Assert.IsNotNull(skippedEntry.Exception, "The entry must carry the exception");
+    }
+
+    /// <summary>
+    /// Verify an image inspect answer that is not a JSON object fails with the fixed invalid-response reason
     /// </summary>
     /// <param name="bodyJson">JSON of the answer</param>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
+    [TestCategory("AC2")]
     [DataRow("[]")]
     [DataRow("\"text\"")]
     [DataRow("7")]
-    public async Task DockerInstanceClientInspectImageAsyncWhenBodyIsNoObjectReturnsUnexpectedErrorAsync(string bodyJson)
+    [DataRow("true")]
+    [DataRow("null")]
+    public async Task DockerInstanceClientInspectImageAsyncWhenBodyIsNoObjectReturnsInvalidResponseAsync(string bodyJson)
     {
         using var handler = new SequenceHttpMessageHandler();
         using var httpClient = CreateHttpClient(handler);
@@ -479,7 +520,7 @@ public class DockerInstanceClientListItemsTests
         var result = await client.InspectImageAsync(CreateInstanceOptions(), "sha256:local-image", TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, $"An answer {bodyJson} that is no object must fail the inspect");
-        Assert.AreEqual("Docker image inspect failed for 'Production': unexpected error", result.Message, "The failure must carry the fixed reason");
+        Assert.AreEqual("Docker image inspect failed for 'Production': invalid response", result.Message, "The failure must carry the fixed reason");
     }
 
     /// <summary>
@@ -505,6 +546,31 @@ public class DockerInstanceClientListItemsTests
 
         Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, $"An answer {bodyJson} that is no array must fail the history");
         Assert.AreEqual("Docker image history failed for 'Production': unexpected error", result.Message, "The failure must carry the fixed reason");
+    }
+
+    /// <summary>
+    /// Answer a request of resource sampling with three containers whose second one answers the given stats body
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <param name="statsBodyOfSecondContainer">JSON of the stats answer of c2</param>
+    /// <returns>Response</returns>
+    private static HttpResponseMessage AnswerStatsRequest(HttpRequestMessage request, string statsBodyOfSecondContainer)
+    {
+        var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+
+        if (path.EndsWith("/containers/json", StringComparison.Ordinal))
+        {
+            return ResourceSamplingEngineHandlerFactory.CreateJsonResponse(ResourceSamplingEngineHandlerFactory.ThreeContainersJson);
+        }
+
+        if (path.EndsWith("/containers/c2/stats", StringComparison.Ordinal))
+        {
+            return ResourceSamplingEngineHandlerFactory.CreateJsonResponse(statsBodyOfSecondContainer);
+        }
+
+        return path.EndsWith("/stats", StringComparison.Ordinal)
+                   ? ResourceSamplingEngineHandlerFactory.CreateStatsResponse("2025-06-01T12:00:00Z", 1000)
+                   : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
     }
 
     /// <summary>
