@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using DockerUpdateGuard.Images.Helper;
+using DockerUpdateGuard.Tests.Data;
 
 namespace DockerUpdateGuard.Tests;
 
@@ -10,66 +11,6 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class ManifestPlatformSelectorTests
 {
-    #region Constants
-
-    /// <summary>
-    /// Image index of a BuildKit build with attestation manifests (real sample of ghcr.io/home-assistant/home-assistant:stable)
-    /// </summary>
-    private const string BuildKitIndex = """
-                                         {
-                                           "schemaVersion": 2,
-                                           "mediaType": "application/vnd.oci.image.index.v1+json",
-                                           "manifests": [
-                                             {
-                                               "mediaType": "application/vnd.oci.image.manifest.v1+json",
-                                               "digest": "sha256:fbbd521bd989893b6c350877d17e1eb1126b6a1bfb715c28e6945f1c82ae0093",
-                                               "size": 4488,
-                                               "platform": {
-                                                 "architecture": "amd64",
-                                                 "os": "linux"
-                                               }
-                                             },
-                                             {
-                                               "mediaType": "application/vnd.oci.image.manifest.v1+json",
-                                               "digest": "sha256:74ce6925ef89e320a513225ca1ceb74ee90879400cd9fc89303e7bf420ea630f",
-                                               "size": 838,
-                                               "annotations": {
-                                                 "vnd.docker.reference.digest": "sha256:fbbd521bd989893b6c350877d17e1eb1126b6a1bfb715c28e6945f1c82ae0093",
-                                                 "vnd.docker.reference.type": "attestation-manifest"
-                                               },
-                                               "platform": {
-                                                 "architecture": "unknown",
-                                                 "os": "unknown"
-                                               }
-                                             },
-                                             {
-                                               "mediaType": "application/vnd.oci.image.manifest.v1+json",
-                                               "digest": "sha256:ee500645d61b5483d0b05eebd4f2de22c390618ec178df0e1114a77d40d6d650",
-                                               "size": 4488,
-                                               "platform": {
-                                                 "architecture": "arm64",
-                                                 "os": "linux"
-                                               }
-                                             },
-                                             {
-                                               "mediaType": "application/vnd.oci.image.manifest.v1+json",
-                                               "digest": "sha256:9902d80d91773d0f4147cc401bb19ea03637c1e80a5f6f4e8334be1c493e2623",
-                                               "size": 838,
-                                               "annotations": {
-                                                 "vnd.docker.reference.digest": "sha256:ee500645d61b5483d0b05eebd4f2de22c390618ec178df0e1114a77d40d6d650",
-                                                 "vnd.docker.reference.type": "attestation-manifest"
-                                               },
-                                               "platform": {
-                                                 "architecture": "unknown",
-                                                 "os": "unknown"
-                                               }
-                                             }
-                                           ]
-                                         }
-                                         """;
-
-    #endregion // Constants
-
     #region Methods
 
     /// <summary>
@@ -292,11 +233,66 @@ public class ManifestPlatformSelectorTests
     [DataRow("linux", "s390x", "sha256:fbbd521bd989893b6c350877d17e1eb1126b6a1bfb715c28e6945f1c82ae0093")]
     public void ManifestPlatformSelectorSelectManifestDigestRealBuildKitIndexReturnsLinuxAmd64(string? operatingSystem, string? architecture, string expectedDigest)
     {
-        using var document = JsonDocument.Parse(BuildKitIndex);
+        using var document = JsonDocument.Parse(ImageManifestSamples.BuildKitIndex);
 
         var digest = ManifestPlatformSelector.SelectManifestDigest(document.RootElement.GetProperty("manifests"), operatingSystem, architecture);
 
         Assert.AreEqual(expectedDigest, digest, "The real index must select a platform manifest, never an attestation manifest");
+    }
+
+    /// <summary>
+    /// Verify an index entry that is not an object is skipped and the next entry is chosen
+    /// </summary>
+    /// <param name="entryJson">JSON of the entry that is not an object</param>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("1.5")]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("null")]
+    public void ManifestPlatformSelectorSelectManifestDigestEntryIsNoObjectIsSkipped(string entryJson)
+    {
+        var digest = Select($$"""
+                              [
+                                {{entryJson}},
+                                { "digest": "sha256:amd64", "platform": { "os": "linux", "architecture": "amd64" } }
+                              ]
+                              """,
+                            null,
+                            null);
+
+        Assert.AreEqual("sha256:amd64", digest, $"An entry {entryJson} that is not an object must be skipped and the next entry chosen");
+    }
+
+    /// <summary>
+    /// Verify a platform that is not an object reads as no platform: the entry stays selectable, as the entry without a platform
+    /// </summary>
+    /// <param name="platformJson">JSON of the platform that is not an object</param>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("1.5")]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("null")]
+    public void ManifestPlatformSelectorSelectManifestDigestPlatformIsNoObjectReadsAsNoPlatform(string platformJson)
+    {
+        // Without a requested platform no entry matches and no windows entry is preferred, so the first usable entry wins: the entry with the odd platform, which a skip of the entry would not return
+        var digest = Select($$"""
+                              [
+                                { "digest": "sha256:odd", "platform": {{platformJson}} },
+                                { "digest": "sha256:windows", "platform": { "os": "windows", "architecture": "amd64" } }
+                              ]
+                              """,
+                            null,
+                            null);
+
+        Assert.AreEqual("sha256:odd", digest, $"An entry with the platform {platformJson} must be read as an entry without a platform, never skipped");
     }
 
     #endregion // Methods

@@ -2,6 +2,7 @@ using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 
 using DockerUpdateGuard.DockerHub;
 using DockerUpdateGuard.Images;
@@ -2669,28 +2670,6 @@ public partial class OciRegistryClientTests
     }
 
     /// <summary>
-    /// Verify an index entry whose platform is null is answered as an unexpected error
-    /// </summary>
-    /// <returns>Task</returns>
-    [TestMethod]
-    public async Task OciRegistryClientGetImageConfigurationAsyncNullPlatformReturnsFailedAsync()
-    {
-        using var handler = new SequenceHttpMessageHandler();
-        using var httpClient = new HttpClient(handler);
-
-        handler.AddResponse("https://ghcr.io/v2/acme/api/manifests/1.0",
-                            CreateManifestListResponse("sha256:index", """{ "manifests": [ { "digest": "sha256:a", "platform": null } ] }"""));
-
-        var logger = new TestLogger<OciRegistryClient>();
-        var client = new OciRegistryClient(httpClient, logger);
-
-        var result = await client.GetImageConfigurationAsync(CreateGhcrReference(), TestContext.CancellationToken).ConfigureAwait(false);
-
-        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "A null platform must be answered as failed");
-        Assert.Contains("unexpected error", result.Message ?? string.Empty, "A null platform must be reported as an unexpected error");
-    }
-
-    /// <summary>
     /// Verify a token answer whose expiry fields cannot be read as a lifetime still lets the lookup succeed
     /// </summary>
     /// <param name="tokenJson">Token answer</param>
@@ -3008,9 +2987,290 @@ public partial class OciRegistryClientTests
         Assert.HasCount(2, handler.Requests, "Only the index and its chosen entry may be requested");
     }
 
+    /// <summary>
+    /// Verify a tag listing page whose root is not a JSON object is answered as an invalid response
+    /// </summary>
+    /// <param name="pageJson">Body of the tag listing page</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("null")]
+    public async Task OciRegistryClientGetTagsAsyncWhenTagPageIsNoObjectReturnsInvalidResponseAsync(string pageJson)
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddJsonResponse("https://mcr.microsoft.com/v2/mssql/server/tags/list?n=100", pageJson);
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+
+        var result = await client.GetTagsAsync("mcr.microsoft.com", "mssql/server", cancellationToken: TestContext.CancellationToken).ConfigureAwait(false);
+
+        AssertInvalidResponse(result, "Tag lookup failed for 'mcr.microsoft.com/mssql/server': invalid response", "mcr.microsoft.com/mssql/server", logger);
+        AssertNotAnObjectRefusal(logger);
+    }
+
+    /// <summary>
+    /// Verify a tag lookup whose manifest or index root is not a JSON object is answered as an invalid response
+    /// </summary>
+    /// <param name="mediaType">Media type of the answer</param>
+    /// <param name="manifestJson">Body of the answer</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DynamicData(nameof(GetNoObjectManifestAnswers))]
+    public async Task OciRegistryClientGetTagAsyncWhenManifestIsNoObjectReturnsInvalidResponseAsync(string mediaType, string manifestJson)
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddResponse("https://mcr.microsoft.com/v2/mssql/server/manifests/latest", CreateTypedManifestResponse("sha256:manifest", manifestJson, mediaType));
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+        var imageReference = CreateSqlServerReference();
+
+        var result = await client.GetTagAsync(imageReference, "linux", "amd64", TestContext.CancellationToken).ConfigureAwait(false);
+
+        AssertInvalidResponse(result, $"Registry tag lookup failed for '{imageReference.FullReference}': invalid response", imageReference.FullReference, logger);
+        AssertNotAnObjectRefusal(logger);
+    }
+
+    /// <summary>
+    /// Verify an image configuration lookup whose configuration blob root is not a JSON object is answered as an invalid response
+    /// </summary>
+    /// <param name="blobJson">Body of the configuration blob</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("null")]
+    public async Task OciRegistryClientGetImageConfigurationAsyncWhenConfigurationBlobIsNoObjectReturnsInvalidResponseAsync(string blobJson)
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddResponse("https://mcr.microsoft.com/v2/dotnet/aspnet/manifests/8.0",
+                            CreateManifestResponse("sha256:aspnet", """{ "schemaVersion": 2, "config": { "digest": "sha256:aspnet-config" } }"""));
+        handler.AddJsonResponse("https://mcr.microsoft.com/v2/dotnet/aspnet/blobs/sha256%3Aaspnet-config", blobJson);
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+        var imageReference = CreateAspNetReference();
+
+        var result = await client.GetImageConfigurationAsync(imageReference, TestContext.CancellationToken).ConfigureAwait(false);
+
+        AssertInvalidResponse(result, $"Registry image configuration lookup failed for '{imageReference.FullReference}': invalid response", imageReference.FullReference, logger);
+        AssertNotAnObjectRefusal(logger);
+    }
+
+    /// <summary>
+    /// Verify a tag lookup whose bearer token answer is not a JSON object is answered as an invalid response
+    /// </summary>
+    /// <param name="tokenJson">Body of the token answer</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("null")]
+    public async Task OciRegistryClientGetTagAsyncWhenTokenAnswerIsNoObjectReturnsInvalidResponseAsync(string tokenJson)
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddResponse("https://mcr.microsoft.com/v2/mssql/server/manifests/latest",
+                            CreateUnauthorizedResponse("https://mcr.microsoft.com/oauth2/token",
+                                                       "mcr.microsoft.com",
+                                                       "repository:mssql/server:pull"));
+        handler.AddJsonResponse("https://mcr.microsoft.com/oauth2/token?service=mcr.microsoft.com&scope=repository%3Amssql%2Fserver%3Apull", tokenJson);
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+        var imageReference = CreateSqlServerReference();
+
+        var result = await client.GetTagAsync(imageReference, "linux", "amd64", TestContext.CancellationToken).ConfigureAwait(false);
+
+        AssertInvalidResponse(result, $"Registry tag lookup failed for '{imageReference.FullReference}': invalid response", imageReference.FullReference, logger);
+        AssertNotAnObjectRefusal(logger);
+    }
+
+    /// <summary>
+    /// Verify a tag listing in which only one manifest is not a JSON object succeeds and lists that tag by name only
+    /// </summary>
+    /// <param name="manifestJson">Body of the manifest of the second tag</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("null")]
+    public async Task OciRegistryClientGetTagsAsyncWhenInspectedManifestIsNoObjectListsTagByNameAsync(string manifestJson)
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddJsonResponse("https://mcr.microsoft.com/v2/mssql/server/tags/list?n=100", """{ "name": "mssql/server", "tags": [ "1.0", "2.0" ] }""");
+        handler.AddResponse("https://mcr.microsoft.com/v2/mssql/server/manifests/1.0",
+                            CreateManifestResponse("sha256:one", """{ "schemaVersion": 2, "config": { "digest": "sha256:config1" } }"""));
+        handler.AddResponse("https://mcr.microsoft.com/v2/mssql/server/manifests/2.0", CreateManifestResponse("sha256:two", manifestJson));
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+
+        var result = await client.GetTagsAsync("mcr.microsoft.com", "mssql/server", cancellationToken: TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "One manifest that is not a JSON object must not fail the tag listing");
+        Assert.IsNotNull(result.Data, "The tag listing must return its tags");
+        Assert.HasCount(2, result.Data, "Both listed tags must be returned");
+
+        var readable = Assert.ContainsSingle(entry => entry.Tag == "1.0", result.Data, "The tag with a readable manifest must be listed");
+        var unreadable = Assert.ContainsSingle(entry => entry.Tag == "2.0", result.Data, "The tag with a manifest that is not a JSON object must be listed by name");
+
+        Assert.AreEqual("sha256:one", readable.Digest, "The readable tag must keep its digest");
+        Assert.IsNull(unreadable.Digest, "The tag with a manifest that is not a JSON object must be listed by name only, without a digest");
+        AssertNotAnObjectRefusal(logger);
+    }
+
+    /// <summary>
+    /// Verify a manifest whose config is not a JSON object names no configuration blob: the configuration lookup answers not found without a blob request or a warning
+    /// </summary>
+    /// <param name="configJson">Value of the config of the manifest</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("null")]
+    [DataRow("true")]
+    public async Task OciRegistryClientGetImageConfigurationAsyncWhenManifestConfigIsNoObjectReturnsNotFoundAsync(string configJson)
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddResponse("https://mcr.microsoft.com/v2/dotnet/aspnet/manifests/8.0",
+                            CreateManifestResponse("sha256:aspnet", ImageManifestSamples.CreateOciExampleManifest(configJson)));
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+        var imageReference = CreateAspNetReference();
+
+        var result = await client.GetImageConfigurationAsync(imageReference, TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.NotFound, result.Status, $"A config {configJson} that is not an object must be answered as not found");
+        Assert.AreEqual($"Registry image '{imageReference.FullReference}' did not expose a config digest", result.Message, "The message must name the image");
+        Assert.DoesNotContain(request => request.RequestUri.Contains("/blobs/", StringComparison.Ordinal), handler.Requests, "No configuration blob may be requested");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "A config that is not an object must not be logged as a failure");
+    }
+
+    /// <summary>
+    /// Verify an image index with an entry that is not a JSON object is read without it: the lookup succeeds with the configuration of the chosen entry and no warning
+    /// </summary>
+    /// <param name="entryJson">JSON of the index entry that is not an object</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("[]")]
+    [DataRow("\"x\"")]
+    [DataRow("7")]
+    [DataRow("null")]
+    public async Task OciRegistryClientGetImageConfigurationAsyncWhenIndexEntryIsNoObjectSkipsItAsync(string entryJson)
+    {
+        var indexJson = ImageManifestSamples.BuildKitIndex.Replace("\"manifests\": [", $"\"manifests\": [ {entryJson},", StringComparison.Ordinal);
+
+        Assert.Contains($"[ {entryJson},", indexJson, "The index must carry the entry that is not an object");
+
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddResponse("https://ghcr.io/v2/acme/api/manifests/1.0", CreateManifestListResponse("sha256:index", indexJson));
+        handler.AddResponse("https://ghcr.io/v2/acme/api/manifests/sha256%3Afbbd521bd989893b6c350877d17e1eb1126b6a1bfb715c28e6945f1c82ae0093",
+                            CreateManifestResponse("sha256:fbbd521bd989893b6c350877d17e1eb1126b6a1bfb715c28e6945f1c82ae0093",
+                                                   """{ "schemaVersion": 2, "config": { "digest": "sha256:313029fcb3acece69f9f3294eb1344c8e1ade8ab93d3b42b03e368994da1b587" } }"""));
+        handler.AddJsonResponse("https://ghcr.io/v2/acme/api/blobs/sha256%3A313029fcb3acece69f9f3294eb1344c8e1ade8ab93d3b42b03e368994da1b587",
+                                """{ "architecture": "amd64", "os": "linux", "config": { "Labels": { "io.hass.type": "core" } } }""");
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+
+        var result = await client.GetImageConfigurationAsync(CreateGhcrReference(), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"An entry {entryJson} that is not an object must not fail the lookup");
+        Assert.IsNotNull(result.Data, "The lookup must return the configuration");
+        Assert.AreEqual("amd64", result.Data.Architecture, "The configuration must be the one of the chosen linux/amd64 entry");
+        Assert.AreEqual("core", result.Data.Labels["io.hass.type"], "The labels must come from the chosen entry");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "A skipped entry must not be logged as a failure");
+    }
+
     #endregion // Methods
 
     #region Static methods
+
+    /// <summary>
+    /// Media types of a manifest or an index that the tag lookup reads, each with the bodies that are not a JSON object
+    /// </summary>
+    /// <returns>Rows of media type and body</returns>
+    public static IEnumerable<object[]> GetNoObjectManifestAnswers()
+    {
+        string[] mediaTypes = [
+                                  "application/vnd.oci.image.manifest.v1+json",
+                                  "application/vnd.docker.distribution.manifest.v2+json",
+                                  "application/vnd.oci.image.index.v1+json",
+                                  "application/vnd.docker.distribution.manifest.list.v2+json",
+                              ];
+        string[] bodies = ["[]", "\"x\"", "7", "null"];
+
+        foreach (var mediaType in mediaTypes)
+        {
+            foreach (var body in bodies)
+            {
+                yield return [mediaType, body];
+            }
+        }
+    }
+
+    /// <summary>
+    /// Create a manifest response of a given media type with a digest header
+    /// </summary>
+    /// <param name="digest">Manifest digest</param>
+    /// <param name="jsonContent">Manifest JSON</param>
+    /// <param name="mediaType">Media type of the content</param>
+    /// <returns>Manifest response</returns>
+    private static HttpResponseMessage CreateTypedManifestResponse(string digest, string jsonContent, string mediaType)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+                       {
+                           Content = new StringContent(jsonContent,
+                                                       Encoding.UTF8,
+                                                       mediaType),
+                       };
+
+        response.Headers.TryAddWithoutValidation("Docker-Content-Digest", digest);
+
+        return response;
+    }
+
+    /// <summary>
+    /// Assert the one warning 2100 carries the refusal of an answer whose root is not a JSON object: a JSON exception with the fixed message and no inner exception
+    /// </summary>
+    /// <param name="logger">Captured logger</param>
+    private static void AssertNotAnObjectRefusal(TestLogger<OciRegistryClient> logger)
+    {
+        var exception = AssertSingleFailureWarning(logger).Exception;
+
+        Assert.IsInstanceOfType<JsonException>(exception, "The warning must carry the refusal of an answer that is not a JSON object");
+        Assert.AreEqual("The remote response is not a JSON object", exception.Message, "The refusal must carry the fixed message");
+        Assert.IsNull(exception.InnerException, "The refusal must carry no inner exception");
+    }
 
     /// <summary>
     /// Assert a lookup was refused for a registry that is not a host with an optional port: not found with the fixed message, no request and no log entry

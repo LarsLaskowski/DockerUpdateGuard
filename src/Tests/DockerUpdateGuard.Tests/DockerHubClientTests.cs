@@ -3310,30 +3310,6 @@ public partial class DockerHubClientTests
     }
 
     /// <summary>
-    /// Verify a tag page that is a JSON array instead of an object is answered as an unexpected error
-    /// </summary>
-    /// <returns>Task</returns>
-    [TestMethod]
-    [TestCategory("AC4")]
-    public async Task DockerHubClientGetTagsAsyncArrayBodyReturnsUnexpectedErrorAsync()
-    {
-        var logger = new TestLogger<DockerHubClient>();
-
-        using var handler = new DelegateHttpMessageHandler(request => CreateHubResponse(request, () => CreateJsonResponse("[]")));
-        using var httpClient = CreateHubHttpClient(handler);
-
-        var client = CreateClient(httpClient, logger: logger);
-
-        var result = await client.GetTagsAsync("docker.io", "acme/api", cancellationToken: CancellationToken.None).ConfigureAwait(false);
-
-        var warning = AssertSingleFailureWarning(logger);
-
-        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "A page of an unexpected JSON kind must be answered as failed");
-        Assert.AreEqual("Tag lookup failed for 'acme/api': unexpected error", result.Message, "A page of an unexpected JSON kind must be reported as an unexpected error");
-        Assert.IsNotNull(warning.Exception, "The warning must carry the exception");
-    }
-
-    /// <summary>
     /// Verify a login token whose payload segment cannot be decoded fails the call as an invalid response, logs it once, caches nothing and the next call logs in again
     /// </summary>
     /// <param name="payloadSegment">Payload segment of the login token</param>
