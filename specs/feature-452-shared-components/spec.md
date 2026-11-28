@@ -34,8 +34,9 @@ issue's *Target* mockups show them.
   a table skeleton has the same shape.
 - S7: Given any page with a table, then its head reads in sentence case without letter spacing, rows are separated by
   hairlines, and below 960 px each row is a flat card (issue §7).
-- S8: Given any page with buttons, text fields or selects, then they follow issue §8: no uppercase, at least 44 px
-  high, flat colors from the tokens.
+- S8: Given any page, then no button label is uppercase; filled primary buttons, icon buttons in table body rows,
+  text fields and selects are at least 44 px high with the flat token colors of issue §8; pager buttons, top bar
+  buttons and buttons of another color keep their look apart from the case.
 - S9: Given a list row with the per-image rescan, then the user sees a 44 px icon button announced as `Rescan
   vulnerabilities`, the tooltip `Rescan for vulnerabilities now`, and next to it `Checked <time>` or `Never scanned`;
   the action behaves as before ([Web UI](../../docs/areas/web-ui.md#actions)).
@@ -45,8 +46,9 @@ issue's *Target* mockups show them.
 ## Errors and edge cases
 
 - E1: A status value of another case (`succeeded`, `UP TO DATE`), an empty or missing value, or one the mapping does
-  not know (`NotSet`, `NotScanned`, `No tag data`, `Not evaluated`) — case is ignored; unknown and empty are `Neutral`;
-  the text is shown as delivered.
+  not know (`NotSet`, `NotScanned`, `No tag data`, `Not evaluated`) — case is ignored; unknown and empty status values
+  are `Neutral`; the text is shown as delivered. A severity value is mapped on its own: any value outside the four
+  (empty, missing, `Unknown`) is `Low`, never `Neutral`.
 - E2: `Findings detected` with a summary whose findings all have another severity, or with no summary or no counted
   finding — the tone is `Low` (Q5).
 - E3: A vulnerability status other than `Findings detected` together with a summary that has findings (a `Failed`
@@ -54,11 +56,13 @@ issue's *Target* mockups show them.
 - E4: A severity summary with a total of 0, or none at all — the `SeverityBar` renders nothing, no empty bar and no
   label.
 - E5: Findings of another severity only — the bar shows one low segment and the legend `N low`.
-- E6: A very unequal summary (1 critical, 500 low) — every non-zero severity keeps a visible segment; widths stay in
-  proportion otherwise.
+- E6: A very unequal summary (1 critical, 500 low) — every non-zero severity keeps a visible segment: each segment's
+  share is weighted by its count, and a minimum width keeps the smallest one visible.
 - E7: A rescan that is running or fails — the button is disabled while it runs; a failure shows the fixed message
   next to the button as today; the button can be pressed again afterwards.
-- E8: Outlined buttons in the error color (Stop, Restart on Runtime Container detail) keep their error color (Q8).
+- E8: Buttons in the error color keep it: the outlined Stop and Restart on Runtime Container detail and the filled
+  Stop/Restart confirm button of the confirmation dialog ([Web UI](../../docs/areas/web-ui.md#container-actions-section))
+  (Q8).
 - E9: Long titles, meta texts and actions on a narrow screen wrap below the text; nothing overflows the panel.
 - E10: Status texts with markup characters are shown as text, never as markup.
 
@@ -78,9 +82,10 @@ issue's *Target* mockups show them.
 
 ## Acceptance criteria
 
-- AC1: The tone mapping yields, for every value of the issue's table (§1) and the values Q4 adds, its tone, ignoring
-  case; unknown and empty values yield `Neutral`; severities other than the four yield `Low`; the runtime tones are
-  those of Q2 (S1, E1).
+- AC1: The status mapping yields, for every status value of the issue's table (§1) and the values Q4 adds, its tone,
+  ignoring case, and `Neutral` for unknown, empty and missing values; the runtime tones are those of Q2. A separate
+  severity mapping yields `Critical`, `High`, `Medium` or `Low` for those four (any case) and `Low` for every other
+  value, empty, missing and `Unknown` included (S1, E1).
 - AC2: `Findings detected` yields the tone of the highest severity with a count above 0, and `Low` when the summary
   counts only other severities, is empty or missing; any other vulnerability status yields its own tone whatever the
   summary holds (E2, E3).
@@ -89,8 +94,9 @@ issue's *Target* mockups show them.
 - AC4: `ScanStatusIndicator` renders a dot hidden from assistive technology and the status text for every scan status
   and an unknown one, with the tone class that gives `Succeeded` the success and `Partial` the warning styling of
   issue §3 (S3, N2, N3).
-- AC5: `SeverityBar` renders, for a summary with findings, one segment per non-zero severity with widths proportional
-  to the counts (other severities counted as low), the legend of the non-zero counts in order critical, high, medium,
+- AC5: `SeverityBar` renders, for a summary with findings, one segment per non-zero severity whose flex weight equals its
+  count (other severities counted as low) and which has a minimum width that keeps it visible (tests assert the
+  weights, not pixel widths), the legend of the non-zero counts in order critical, high, medium,
   low, and `role="img"` with the `aria-label` `Severity distribution: <legend joined by ", ">`; for a total of 0 or no
   summary it renders nothing (S4, E4, E5, E6).
 - AC6: `PageHeader` renders one `h1` with the title, no eyebrow label, and its description, actions, breadcrumb and
@@ -101,10 +107,14 @@ issue's *Target* mockups show them.
   panel's shape (S6, E9).
 - AC8: `app.css` styles `.section-table` as issue §7 says: sentence-case head of 13 px weight 500 without letter
   spacing, hairline rule above and below the head, `--dug-border-inner` between rows, the cell padding of §7,
-  tabular figures, no container border, radius or background inside a flush panel, and flat cards with a sentence-case
-  12 px label below 960 px (S7).
-- AC9: `app.css` styles buttons, icon buttons in table rows, text fields and selects as issue §8 says, and outlined
-  buttons in the error color keep it (S8, E8, N3).
+  tabular figures, no container border, radius or background inside a flush panel, and below 960 px flat cards on
+  `--dug-surface` with a 1 px `--dug-border` and radius `--dug-radius-lg` (today `--dug-radius-md`), whose label in
+  front of a value is 12 px, sentence case, without letter spacing, in `--dug-text-faint` (S7).
+- AC9: `app.css` styles buttons as issue §8 says: no button is uppercase; the primary background and text rule
+  matches filled buttons of the primary color only, the secondary rule outlined buttons of the default and primary
+  color only, the row icon button rule icon buttons in `.section-table` body rows only (not the table pager or the top
+  bar); text fields and selects as §8. A stylesheet test asserts that no color rule of §8 matches a filled or outlined
+  button of the error color (S8, E8, N3).
 - AC10: The rescan control is an icon button with `aria-label="Rescan vulnerabilities"` inside the tooltip `Rescan
   for vulnerabilities now`, disabled while the rescan runs, with `Checked <time>` / `Never scanned` and the error
   message as today (S9, E7).
@@ -148,15 +158,37 @@ issue's *Target* mockups show them.
   severities. Today any summary with findings decides the color whatever the status.
 - Q8: Issue §8 gives every outlined button the neutral secondary look, which would take the error color from Stop and
   Restart ([Web UI](../../docs/areas/web-ui.md#container-actions-section)). Answered: (Lead) the secondary look applies
-  to outlined buttons of the default and primary color; outlined error buttons keep their color.
+  to outlined buttons of the default and primary color, and the primary look to filled buttons of the primary color;
+  error buttons, outlined or filled (the dialog's Stop/Restart confirm button), keep their color.
 
 ## Area documents
 
 - `docs/areas/web-ui.md`, *Light and dark mode* (or a new *Shared display* subsection): tables in sentence case with
   hairline rows and flat cards below 960 px; buttons and fields not uppercase and at least 44 px high; status chips
   colored by tone from the theme's chip pairs; the tone of vulnerability statuses and severities (the scan, update and
-  runtime rows join with the page sub-issues that show them, replacing the scan status chip sentence); the per-image
+  runtime rows join with the page sub-issues that show them, replacing the scan status chip sentence); in *Light and
+  dark mode* the contrast sentence's clause "filled status chips and buttons of the dark theme draw their label in the
+  dark page color" is reworded: the shared components' chips take their label from the tone's chip token pair; the per-image
   rescan announced as `Rescan vulnerabilities`; the severity bar's legend and spoken distribution. About +250 words on
   3870, below `AREA_MAX_WORDS`.
 - `docs/ARCHITECTURE.md` section 9: `Components\Common` also holds the status, severity, header and panel building
   blocks, and `UI\` the one tone mapping they share.
+
+## Challenge
+
+- 1 (major) Filled error buttons unprotected: accepted. E8, AC9 and Q8 now keep the error color for filled buttons
+  too (the confirmation dialog's Stop/Restart button), limit the primary rule to filled primary-color buttons, and
+  AC9 requires a stylesheet test that no §8 color rule matches an error button.
+- 2 (minor) S8 wider than §8: accepted. S8 and AC9 follow §8: no uppercase for all buttons; 44 px for filled primary
+  buttons, icon buttons in `.section-table` body rows, text fields and selects; pager and top bar buttons keep their
+  look.
+- 3 (minor) Row card radius: accepted, decided `--dug-radius-lg` as issue §7 says (cards then match the panels'
+  radius). AC8 states it with the card label (12 px, sentence case, no letter spacing, `--dug-text-faint`, replacing
+  the uppercase label). `AppStylesheetTests.AppStylesheetRowCardsBelowBreakpointAreFlatSurfaceCards` asserts
+  `--dug-radius-md` today and must follow; the plan names it.
+- 4 (minor) Dark-theme contrast sentence: accepted. *Area documents* lists the rewording of that clause of
+  `docs/areas/web-ui.md`, *Light and dark mode*.
+- 5 (minor) Severity default vs status default: accepted. E1 and AC1 now name two mappings: status values default to
+  `Neutral`, severity values (empty, missing, `Unknown` included) to `Low`.
+- 6 (minor) AC5 vs E6: accepted. A segment's flex weight equals its count and a minimum width keeps it visible; tests
+  assert the weights, not pixel widths (AC5, E6).
