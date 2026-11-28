@@ -919,7 +919,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
             await using (responseStream.ConfigureAwait(false))
             {
-                using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, requestTimeoutSource.Token)
+                using var jsonDocument = await RemoteJsonDocument.ParseArrayAsync(responseStream, requestTimeoutSource.Token)
                                                                  .ConfigureAwait(false);
                 var historyEntries = new List<DockerImageHistoryEntryData>();
 
@@ -1215,7 +1215,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
             await using (responseStream.ConfigureAwait(false))
             {
-                using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, requestTimeoutSource.Token)
+                using var jsonDocument = await RemoteJsonDocument.ParseArrayAsync(responseStream, requestTimeoutSource.Token)
                                                                  .ConfigureAwait(false);
                 var containers = ParseContainers(jsonDocument.RootElement);
 
@@ -1282,7 +1282,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
             await using (responseStream.ConfigureAwait(false))
             {
-                using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, requestTimeoutSource.Token)
+                using var jsonDocument = await RemoteJsonDocument.ParseArrayAsync(responseStream, requestTimeoutSource.Token)
                                                                  .ConfigureAwait(false);
 
                 return await ReadContainerSamplesAsync(httpClient,

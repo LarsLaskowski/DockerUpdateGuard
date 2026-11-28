@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace DockerUpdateGuard.Infrastructure;
 
 /// <summary>
-/// Parses a remote JSON response and refuses a body whose strings do not decode as Unicode text; a parse failure carries no remote text
+/// Parses a remote JSON response and refuses a body whose strings do not decode as Unicode text or, where asked, whose root is not of the expected kind; a parse failure carries no remote text
 /// </summary>
 internal static class RemoteJsonDocument
 {
@@ -18,6 +18,11 @@ internal static class RemoteJsonDocument
     /// Message of the exception for a response whose root is not a JSON object
     /// </summary>
     private const string NotAnObjectMessage = "The remote response is not a JSON object";
+
+    /// <summary>
+    /// Message of the exception for a response whose root is not a JSON array
+    /// </summary>
+    private const string NotAnArrayMessage = "The remote response is not a JSON array";
 
     #endregion // Constants
 
@@ -53,18 +58,9 @@ internal static class RemoteJsonDocument
     /// <param name="stream">Stream to parse</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Parsed document</returns>
-    public static async Task<JsonDocument> ParseObjectAsync(Stream stream, CancellationToken cancellationToken)
+    public static Task<JsonDocument> ParseObjectAsync(Stream stream, CancellationToken cancellationToken)
     {
-        var document = await ParseAsync(stream, cancellationToken).ConfigureAwait(false);
-
-        if (document.RootElement.ValueKind != JsonValueKind.Object)
-        {
-            document.Dispose();
-
-            throw new JsonException(NotAnObjectMessage);
-        }
-
-        return document;
+        return ParseRootAsync(stream, JsonValueKind.Object, NotAnObjectMessage, cancellationToken);
     }
 
     /// <summary>
@@ -75,7 +71,29 @@ internal static class RemoteJsonDocument
     /// <returns>Parsed document</returns>
     public static Task<JsonDocument> ParseArrayAsync(Stream stream, CancellationToken cancellationToken)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return ParseRootAsync(stream, JsonValueKind.Array, NotAnArrayMessage, cancellationToken);
+    }
+
+    /// <summary>
+    /// Parse a stream into a JSON document, verify that every string decodes and that the root is of the expected kind
+    /// </summary>
+    /// <param name="stream">Stream to parse</param>
+    /// <param name="rootKind">Expected kind of the root</param>
+    /// <param name="refusalMessage">Message of the exception for a root of another kind</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Parsed document</returns>
+    private static async Task<JsonDocument> ParseRootAsync(Stream stream, JsonValueKind rootKind, string refusalMessage, CancellationToken cancellationToken)
+    {
+        var document = await ParseAsync(stream, cancellationToken).ConfigureAwait(false);
+
+        if (document.RootElement.ValueKind != rootKind)
+        {
+            document.Dispose();
+
+            throw new JsonException(refusalMessage);
+        }
+
+        return document;
     }
 
     /// <summary>
