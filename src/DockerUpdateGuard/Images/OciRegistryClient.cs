@@ -450,18 +450,12 @@ public partial class OciRegistryClient : IRegistryMetadataClient
     private static string[] TryReadEnvironmentVariables(JsonElement rootElement)
     {
         if (rootElement.TryGetProperty(ConfigPropertyName, out var configElement) == false
-            || configElement.ValueKind != JsonValueKind.Object
-            || configElement.TryGetProperty("Env", out var envElement) == false
-            || envElement.ValueKind != JsonValueKind.Array)
+            || configElement.ValueKind != JsonValueKind.Object)
         {
             return [];
         }
 
-        return envElement.EnumerateArray()
-                         .Select(element => ResponseBodyExcerpt.ReplaceControlCharacters(element.GetString()))
-                         .Where(value => string.IsNullOrWhiteSpace(value) == false)
-                         .Cast<string>()
-                         .ToArray();
+        return JsonStringListReader.ReadStrings(configElement, "Env");
     }
 
     /// <summary>
@@ -696,21 +690,8 @@ public partial class OciRegistryClient : IRegistryMetadataClient
         {
             using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
-            if (jsonDocument.RootElement.TryGetProperty("tags", out var tagsElement) == false
-                || tagsElement.ValueKind != JsonValueKind.Array)
-            {
-                return tagNames;
-            }
-
-            foreach (var tagElement in tagsElement.EnumerateArray())
-            {
-                var tagName = tagElement.GetString();
-
-                if (RegistryReferenceValidator.IsValidTag(tagName))
-                {
-                    tagNames.Add(tagName);
-                }
-            }
+            tagNames.AddRange(JsonStringListReader.ReadStrings(jsonDocument.RootElement, "tags")
+                                                  .Where(RegistryReferenceValidator.IsValidTag));
         }
 
         return tagNames;

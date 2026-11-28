@@ -2533,58 +2533,139 @@ public partial class OciRegistryClientTests
     }
 
     /// <summary>
-    /// Verify a tag list whose entries are not strings is answered as an unexpected error
+    /// Verify a tag that is no JSON string is skipped, neither inspected nor counted toward the maximum, and nothing is logged as a failure
     /// </summary>
+    /// <param name="itemJson">JSON of the tag that is no string</param>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
-    public async Task OciRegistryClientGetTagsAsyncNonStringTagReturnsUnexpectedErrorAsync()
+    [TestCategory("AC5")]
+    [DataRow("7")]
+    [DataRow("1.5")]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("null")]
+    [DataRow("{ \"a\": \"b\" }")]
+    [DataRow("[\"x\"]")]
+    public async Task OciRegistryClientGetTagsAsyncWhenTagIsNoStringSkipsItAsync(string itemJson)
     {
-        using var handler = new SequenceHttpMessageHandler();
-        using var httpClient = new HttpClient(handler);
+        var tagListJson = $$"""{ "name": "acme/api", "tags": ["1.0", {{itemJson}}, "2.0", "3.0"] }""";
 
-        handler.AddJsonResponse("https://mcr.microsoft.com/v2/mssql/server/tags/list?n=100", """{ "tags": [1, 2] }""");
+        using var handler = new DelegateHttpMessageHandler(CreateTagInspectionResponse(tagListJson));
+        using var httpClient = CreateRegistryHttpClient(handler);
 
         var logger = new TestLogger<OciRegistryClient>();
         var client = new OciRegistryClient(httpClient, logger);
 
-        var result = await client.GetTagsAsync("mcr.microsoft.com", "mssql/server", cancellationToken: CancellationToken.None).ConfigureAwait(false);
+        var result = await client.GetTagsAsync("ghcr.io",
+                                               "acme/api",
+                                               queryOptions: new RegistryTagQueryOptions
+                                                             {
+                                                                 MaximumTags = 3,
+                                                             },
+                                               cancellationToken: TestContext.CancellationToken)
+                                 .ConfigureAwait(false);
 
-        var warning = AssertSingleFailureWarning(logger);
-
-        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "A tag of an unexpected JSON kind must be answered as failed");
-        Assert.AreEqual("Tag lookup failed for 'mcr.microsoft.com/mssql/server': unexpected error", result.Message, "A tag of an unexpected JSON kind must be reported as an unexpected error");
-        Assert.IsNotNull(warning.Exception, "The warning must carry the exception");
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"A tag {itemJson} that is no string must not fail the listing");
+        Assert.IsNotNull(result.Data, "The listing must return the tags");
+        Assert.AreSequenceEqual(["1.0", "2.0", "3.0"],
+                                result.Data.Select(entity => entity.Tag)
+                                           .ToArray(),
+                                "Exactly the string tags must be listed in order, the skipped item must not count toward the maximum");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "A skipped tag must not be logged as a failure");
     }
 
     /// <summary>
-    /// Verify a configuration blob whose environment entry is not a string is answered as an unexpected error
+    /// Verify a tag page of only items that are no strings gives no tags and succeeds
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
-    public async Task OciRegistryClientGetImageConfigurationAsyncNonStringEnvironmentEntryReturnsUnexpectedErrorAsync()
+    [TestCategory("AC5")]
+    public async Task OciRegistryClientGetTagsAsyncWhenTagsHoldOnlyNoStringItemsReturnsNoTagsAsync()
+    {
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddJsonResponse("https://mcr.microsoft.com/v2/mssql/server/tags/list?n=100", """{ "tags": [1, 2, null, true, {}, []] }""");
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+
+        var result = await client.GetTagsAsync("mcr.microsoft.com", "mssql/server", cancellationToken: TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "A page of only tags that are no strings must still succeed");
+        Assert.IsNotNull(result.Data, "The listing must return a list");
+        Assert.IsEmpty(result.Data, "A page of only tags that are no strings must give no tags");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "Skipped tags must not be logged as a failure");
+    }
+
+    /// <summary>
+    /// Verify an environment item that is no JSON string is skipped and the other values of the configuration are read
+    /// </summary>
+    /// <param name="itemJson">JSON of the environment item that is no string</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("7")]
+    [DataRow("1.5")]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("null")]
+    [DataRow("{ \"a\": \"b\" }")]
+    [DataRow("[\"x\"]")]
+    public async Task OciRegistryClientGetImageConfigurationAsyncWhenEnvironmentItemIsNoStringSkipsItAsync(string itemJson)
+    {
+        var blobJson = ImageConfigurationSamples.OciExampleConfiguration.Replace("ITEM", itemJson, StringComparison.Ordinal);
+
+        using var handler = new SequenceHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+
+        handler.AddResponse("https://mcr.microsoft.com/v2/dotnet/aspnet/manifests/8.0",
+                            CreateManifestResponse("sha256:aspnet", """{ "schemaVersion": 2, "config": { "digest": "sha256:aspnet-config" } }"""));
+        handler.AddJsonResponse("https://mcr.microsoft.com/v2/dotnet/aspnet/blobs/sha256%3Aaspnet-config", blobJson);
+
+        var logger = new TestLogger<OciRegistryClient>();
+        var client = new OciRegistryClient(httpClient, logger);
+
+        var result = await client.GetImageConfigurationAsync(CreateAspNetReference(), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"An environment item {itemJson} that is no string must not fail the lookup");
+        Assert.IsNotNull(result.Data, "The lookup must return the configuration");
+        Assert.AreSequenceEqual(["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "FOO=oci_is_a", "BAR=well_written_spec"],
+                                result.Data.EnvironmentVariables.ToArray(),
+                                "Exactly the string items must be read in order");
+        Assert.HasCount(2, result.Data.Labels, "Both labels must be read");
+        Assert.AreEqual("https://example.com/project.git", result.Data.Labels["com.example.project.git.url"], "The git url label must be read");
+        Assert.AreEqual("45a939b2999782a3f005621a8d0f29aa387e1d6b", result.Data.Labels["com.example.project.git.commit"], "The git commit label must be read");
+        Assert.AreEqual("linux", result.Data.OperatingSystem, "The operating system must be read");
+        Assert.AreEqual("amd64", result.Data.Architecture, "The architecture must be read");
+        Assert.IsNotNull(result.Data.CreatedAtUtc, "The creation time must be read");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "A skipped item must not be logged as a failure");
+    }
+
+    /// <summary>
+    /// Verify an environment of only items that are no strings gives no variables and succeeds
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task OciRegistryClientGetImageConfigurationAsyncWhenEnvironmentHoldsOnlyNoStringItemsReturnsNoVariablesAsync()
     {
         using var handler = new SequenceHttpMessageHandler();
         using var httpClient = new HttpClient(handler);
 
         handler.AddResponse("https://mcr.microsoft.com/v2/dotnet/aspnet/manifests/8.0",
                             CreateManifestResponse("sha256:aspnet", """{ "schemaVersion": 2, "config": { "digest": "sha256:aspnet-config" } }"""));
-        handler.AddJsonResponse("https://mcr.microsoft.com/v2/dotnet/aspnet/blobs/sha256%3Aaspnet-config", """{ "config": { "Env": [1] } }""");
+        handler.AddJsonResponse("https://mcr.microsoft.com/v2/dotnet/aspnet/blobs/sha256%3Aaspnet-config", """{ "config": { "Env": [1, null, true, {}, []] } }""");
 
         var logger = new TestLogger<OciRegistryClient>();
         var client = new OciRegistryClient(httpClient, logger);
-        var imageReference = CreateAspNetReference();
 
-        var result = await client.GetImageConfigurationAsync(imageReference, CancellationToken.None).ConfigureAwait(false);
+        var result = await client.GetImageConfigurationAsync(CreateAspNetReference(), TestContext.CancellationToken).ConfigureAwait(false);
 
-        var warning = AssertSingleFailureWarning(logger);
-
-        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "An environment entry of an unexpected JSON kind must be answered as failed");
-        Assert.AreEqual($"Registry image configuration lookup failed for '{imageReference.FullReference}': unexpected error",
-                        result.Message,
-                        "An environment entry of an unexpected JSON kind must be reported as an unexpected error");
-        Assert.IsNotNull(warning.Exception, "The warning must carry the exception");
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "An environment of only items that are no strings must still succeed");
+        Assert.IsNotNull(result.Data, "The lookup must return the configuration");
+        Assert.IsEmpty(result.Data.EnvironmentVariables, "An environment of only items that are no strings must give no variables");
+        Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "Skipped items must not be logged as a failure");
     }
 
     /// <summary>
@@ -3272,6 +3353,37 @@ public partial class OciRegistryClientTests
         return new HttpResponseMessage(HttpStatusCode.OK)
                {
                    Content = new StreamContent(body.Reader.AsStream()),
+               };
+    }
+
+    /// <summary>
+    /// Create the answer function of a registry whose tag listing is the given body and whose tags all have a manifest and a configuration
+    /// </summary>
+    /// <param name="tagListJson">Body of the tag listing</param>
+    /// <returns>Answer function</returns>
+    private static Func<HttpRequestMessage, HttpResponseMessage> CreateTagInspectionResponse(string tagListJson)
+    {
+        return request =>
+               {
+                   var path = request.RequestUri!.AbsolutePath;
+
+                   if (path.EndsWith("/tags/list", StringComparison.Ordinal))
+                   {
+                       return new HttpResponseMessage(HttpStatusCode.OK)
+                              {
+                                  Content = new StringContent(tagListJson, Encoding.UTF8, "application/json"),
+                              };
+                   }
+
+                   if (path.Contains("/manifests/", StringComparison.Ordinal))
+                   {
+                       return CreateManifestResponse("sha256:tag", """{ "schemaVersion": 2, "config": { "digest": "sha256:tag-config" } }""");
+                   }
+
+                   return new HttpResponseMessage(HttpStatusCode.OK)
+                          {
+                              Content = new StringContent("""{ "created": "2025-01-01T00:00:00Z", "os": "linux", "architecture": "amd64" }""", Encoding.UTF8, "application/json"),
+                          };
                };
     }
 
