@@ -1957,7 +1957,7 @@ public partial class DockerInstanceClientTests
     [DataRow("Transport", "connection failed", true)]
     [DataRow("NonSuccess", "returned 500", false)]
     [DataRow("InvalidJson", "invalid response", true)]
-    [DataRow("WrongShape", "unexpected error", true)]
+    [DataRow("WrongShape", "invalid response", true)]
     public async Task DockerInstanceClientCollectContainerResourceUsageAsyncWhenOneStatsRequestFailsLogsSkippedContainerAsync(string failureKind, string expectedReason, bool hasException)
     {
         var logger = new TestLogger<DockerInstanceClient>();
@@ -2172,7 +2172,7 @@ public partial class DockerInstanceClientTests
     [DataRow("Transport", "connection failed")]
     [DataRow("InvalidJson", "invalid response")]
     [DataRow("UndecodableString", "invalid response")]
-    [DataRow("RootNotObject", "unexpected error")]
+    [DataRow("RootNotObject", "invalid response")]
     public async Task DockerInstanceClientDiscoverContainersAsyncWhenImageInspectThrowsLogsSkippedImageAsync(string failureKind, string expectedReason)
     {
         var (_, logger) = await DiscoverWithFailingInspectAsync(failureKind, 30).ConfigureAwait(false);
