@@ -194,3 +194,32 @@ message is fixed text that reaches only the log. Layering and the integration su
 - Proposed issue: "[Docker] A Docker Engine stats or inspect body that is not a JSON object reads `unexpected error`" —
   body: `docs/areas/docker-instances.md:167–171` answers such a body `unexpected error` while registries answer
   `invalid response` since #581; decide whether the Engine follows (`RemoteJsonDocument.ParseObjectAsync` exists).
+
+## Challenge notes
+
+### Devil's Advocate, plan mode: `specs/issue-581/plan.md`
+
+The plan holds. I checked its claims in the code and none is refuted:
+
+- **The 14 parses.** All registry answers go through `RemoteJsonDocument.ParseAsync`: `OciRegistryClient.cs` 691, 785, 999, 1292 and `DockerHubClient.cs` 560, 602, 671, 717, 1011, 1100, 1180, 1252, 1343, 1419. The Docker Engine calls in `DockerInstanceClient.cs` stay on `ParseAsync`.
+- **Unchecked sites.**
+  - The manifest `config` is read without a kind check at `OciRegistryClient.cs:800`, `DockerHubClient.cs:610` and `DockerHubClient.cs:673`.
+  - `AppendTagPage:467` and `AppendRepositoryPage:512` read listing items unchecked, as does `ManifestPlatformSelector.cs:41–44, 87–92`.
+- **Mapping.** `FailureReason.cs` maps `JsonException` to `invalid response`. A new `JsonException` carries no `ReportableException`, so the message stays fixed.
+- **One warning per call.**
+  - The OCI wrapper `ExecuteAsync` is called only at 1314, 1352, 1417 and 1434.
+  - For Docker Hub, the token, manifest, platform-manifest and blob steps all run inside the single `ExecuteAsync` of `GetImageConfigurationAsync` (lines 1490–1517). A thrown exception adds no other log entry.
+- **Absent `config`.** A null `ConfigDigest` gives *not found* and sends no blob request, through `OciRegistryClient.cs:1238–1240`, `ReadConfigurationPublishedAtUtcAsync:1309` and `DockerHubClient.cs:1503–1505`.
+- **Tests to change.** Only two existing tests pin the defect: `DockerHubClientTests.cs:3313–3332` and `OciRegistryClientTests.cs:2672–2690`. The plan names both.
+- **Sibling paths are already safe.** The other JSON readers check the root kind already: `DockerHubAccessTokenCache.cs:226`, `DockerScoutVulnerabilityProvider.cs:302`, and the token expiry check at `OciRegistryClient.cs:415`. Decision record 0073 is in the index, and 0029 is amended under *Supersedes* without being edited, as the record rules require.
+
+### Objections
+
+1. **minor: AC7 `platform` test (Tester).** In `ManifestPlatformSelectorSelectManifestDigestPlatformIsNoObjectReadsAsNoPlatform`, call `SelectManifestDigest` with no requested platform (`null, null`). Otherwise give the `windows` entry an architecture different from the requested one.
+   - Why: if the requested architecture matches the `windows` entry, `architectureDigest` picks the `windows` entry (`ManifestPlatformSelector.cs:57–66`). The test then fails on a correct build and cannot tell skipping from no-platform.
+   - With `null, null`, `IsSame` is false for every entry, so the result is `firstDigest`. That is the non-object-`platform` entry when it comes first, and the `windows` entry when it is skipped.
+
+2. **minor: shared sample (Tester).** `BuildKitIndex` is a `private const` of `ManifestPlatformSelectorTests.cs:17`, so `OciRegistryClientTests` cannot read it.
+   - Move it into the new `src/Tests/DockerUpdateGuard.Tests/Data/ImageManifestSamples.cs`, keeping its real-sample summary.
+   - Have both `ManifestPlatformSelectorTests` and `OciRegistryClientGetImageConfigurationAsyncWhenIndexEntryIsNoObjectSkipsItAsync` use it from there. Do not copy it.
+   - Why: the plan's AC7 OCI test needs this sample, and a second copy would drift from the first.
