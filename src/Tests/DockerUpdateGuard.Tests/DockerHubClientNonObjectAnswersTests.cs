@@ -26,11 +26,6 @@ public class DockerHubClientNonObjectAnswersTests
     /// </summary>
     private const string LoginResponseJson = """{ "token": "header.eyJleHAiOjQxMDI0NDQ4MDB9.signature" }""";
 
-    /// <summary>
-    /// Tag record of a listing item that can be read
-    /// </summary>
-    private const string ReadableTagRecordJson = """{ "name": "1.27", "digest": "sha256:ab" }""";
-
     #endregion // Constants
 
     #region Properties
@@ -343,7 +338,7 @@ public class DockerHubClientNonObjectAnswersTests
     [DataRow("null")]
     public async Task DockerHubClientGetTagsAsyncWhenTagItemIsNoObjectLeavesItOutAsync(string itemJson)
     {
-        var pageJson = $$"""{ "next": null, "results": [ {{itemJson}}, {{ReadableTagRecordJson}} ] }""";
+        var pageJson = $$"""{ "next": null, "results": [ {{itemJson}}, {{DockerHubSamples.NginxTagRecord}} ] }""";
         var logger = new TestLogger<DockerHubClient>();
 
         using var handler = new DelegateHttpMessageHandler(request => CreateHubResponse(request, () => CreateJsonResponse(pageJson)));
