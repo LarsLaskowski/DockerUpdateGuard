@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 using DockerUpdateGuard.Images;
 using DockerUpdateGuard.Images.Data;
@@ -362,6 +363,121 @@ public partial class DotNetReleaseMetadataServiceTests
 
         Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "An index without a releases-index array must fail");
         Assert.AreEqual("The .NET release index does not contain a valid releases-index array", result.Message, "The failure must name the missing array");
+    }
+
+    /// <summary>
+    /// Verify an index whose root is not a JSON object reports the fixed invalid-response reason
+    /// </summary>
+    /// <param name="body">Index body</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("[]")]
+    [DataRow("\"text\"")]
+    [DataRow("42")]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("null")]
+    public async Task DotNetReleaseMetadataServiceGetChannelReleaseAsyncWhenIndexRootIsNotAnObjectReportsInvalidResponseAsync(string body)
+    {
+        using var handler = new StaticHttpJsonMessageHandler(body);
+        using var httpClient = new HttpClient(handler)
+                               {
+                                   BaseAddress = new Uri("https://dotnet.example.test/"),
+                               };
+        var service = new DotNetReleaseMetadataService(httpClient, new TestLogger<DotNetReleaseMetadataService>());
+
+        var result = await service.GetChannelReleaseAsync("9.0", TestContext.CancellationToken)
+                                  .ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "An index whose root is not an object must fail the lookup");
+        Assert.AreEqual("Loading .NET release metadata failed: invalid response", result.Message, "A root that is not an object must report the fixed invalid-response reason");
+    }
+
+    /// <summary>
+    /// Verify an index whose root is not a JSON object is logged with the fixed refusal and no inner exception
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task DotNetReleaseMetadataServiceGetChannelReleaseAsyncWhenIndexRootIsNotAnObjectLogsFixedRefusalAsync()
+    {
+        var logger = new TestLogger<DotNetReleaseMetadataService>();
+
+        using var handler = new StaticHttpJsonMessageHandler("[]");
+        using var httpClient = new HttpClient(handler)
+                               {
+                                   BaseAddress = new Uri("https://dotnet.example.test/"),
+                               };
+        var service = new DotNetReleaseMetadataService(httpClient, logger);
+
+        await service.GetChannelReleaseAsync("9.0", TestContext.CancellationToken).ConfigureAwait(false);
+
+        var loadFailure = Assert.ContainsSingle(entry => entry.EventId.Id == 2101,
+                                                logger.Entries,
+                                                "A root that is not an object must be logged once as load failure 2101");
+
+        Assert.IsInstanceOfType<JsonException>(loadFailure.Exception, "The warning must carry the refusal of a root that is not an object");
+        Assert.AreEqual("The remote response is not a JSON object", loadFailure.Exception.Message, "The refusal must carry its fixed message");
+        Assert.IsNull(loadFailure.Exception.InnerException, "The refusal must carry no inner exception");
+    }
+
+    /// <summary>
+    /// Verify an index with a string that does not decode reports the fixed invalid-response reason
+    /// </summary>
+    /// <param name="body">Index body</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("""{"releases-index":[{"channel-version":"9\ud800","latest-runtime":"9.0.15"}]}""")]
+    [DataRow("""{"releases-index":[{"channel-version":"9.0","latest-runtime":"9.0.15","unread":"a\ud800b"}]}""")]
+    public async Task DotNetReleaseMetadataServiceGetChannelReleaseAsyncWhenIndexStringDoesNotDecodeReportsInvalidResponseAsync(string body)
+    {
+        Assert.Contains("\\ud800", body, "The test input must carry the escaped lone surrogate");
+
+        using var handler = new StaticHttpJsonMessageHandler(body);
+        using var httpClient = new HttpClient(handler)
+                               {
+                                   BaseAddress = new Uri("https://dotnet.example.test/"),
+                               };
+        var service = new DotNetReleaseMetadataService(httpClient, new TestLogger<DotNetReleaseMetadataService>());
+
+        var result = await service.GetChannelReleaseAsync("9.0", TestContext.CancellationToken)
+                                  .ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "A string that does not decode must fail the lookup");
+        Assert.AreEqual("Loading .NET release metadata failed: invalid response", result.Message, "A string that does not decode must report the fixed invalid-response reason");
+    }
+
+    /// <summary>
+    /// Verify an index entry that is not a JSON object is left out and a valid entry beside it is returned
+    /// </summary>
+    /// <param name="entry">Entry that is not an object</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("42")]
+    [DataRow("\"text\"")]
+    [DataRow("[]")]
+    [DataRow("null")]
+    [DataRow("true")]
+    public async Task DotNetReleaseMetadataServiceGetChannelReleaseAsyncWhenIndexEntryIsNotAnObjectLeavesItOutAsync(string entry)
+    {
+        var body = $$"""{"releases-index":[{{entry}},{"channel-version":"9.0","latest-runtime":"9.0.15"}]}""";
+
+        using var handler = new StaticHttpJsonMessageHandler(body);
+        using var httpClient = new HttpClient(handler)
+                               {
+                                   BaseAddress = new Uri("https://dotnet.example.test/"),
+                               };
+        var service = new DotNetReleaseMetadataService(httpClient, new TestLogger<DotNetReleaseMetadataService>());
+
+        var result = await service.GetChannelReleaseAsync("9.0", TestContext.CancellationToken)
+                                  .ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "An entry that is not an object must not fail the index");
+        Assert.IsNotNull(result.Data, "The valid entry beside it must be returned");
+        Assert.AreEqual(new Version(9, 0, 15), result.Data.LatestRuntimeVersion, "The valid entry must carry its latest runtime");
     }
 
     #endregion // Methods

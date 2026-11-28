@@ -31,10 +31,10 @@ operator's logs rely on it; each integration area states only what it adds.
   failed` (transport failures and responses that break off), `invalid response` or `unexpected error`. The error
   itself is logged with the failure (a JSON parse failure with a fixed message, [Telemetry](telemetry.md#credentials-and-external-data)).
 - `invalid response` covers malformed JSON and a JSON string that does not decode as Unicode text, such as a lone
-  surrogate escape like `\ud800` or bytes that are not UTF-8, a registry answer, or a Docker Engine stats or image inspect answer, whose root is not a JSON object, a Docker Engine container list or image history whose root is not a JSON array, and a Docker Hub access token whose payload segment is not
-  base64url. The Docker Hub, OCI and Docker Engine clients refuse the
+  surrogate escape like `\ud800` or bytes that are not UTF-8, a registry answer, a Docker Engine stats or image inspect answer, or the .NET release index, whose root is not a JSON object, a Docker Engine container list or image history whose root is not a JSON array, and a Docker Hub access token whose payload segment is not
+  base64url. The Docker Hub, OCI and Docker Engine clients and the .NET release feed refuse the
   whole body for one in any string value or property name; the Portainer client and the vulnerability providers for one
-  in a field they read; the release feeds report it as `unexpected error`.
+  in a field they read.
 - A message the application composed itself from fixed text, configuration names and masked URLs
   ([Telemetry](telemetry.md#credentials-and-external-data)), and for a rejected registration the stored name of an own
   image with its control characters replaced, is passed on as it is; it never contains an error's own
@@ -185,6 +185,8 @@ negative or an unreadable number is unknown), and the .NET release feed's `lates
   remembered process-wide.
 - [0019](../decisions/0019-remote-json-with-undecodable-strings-is-an-invalid-response.md): remote JSON with a string
   that does not decode is an invalid response.
+- [0076](../decisions/0076-the-dotnet-release-index-is-parsed-as-a-remote-json-object-and-an-entry-that-is-not-one-is-left-out.md): the .NET
+  release index is parsed as a remote JSON object and an entry that is not one is left out.
 - [0029](../decisions/0029-registry-calls-answer-every-error-but-the-callers-cancellation-as-failed.md): registry calls
   answer every error but the caller's cancellation as *failed*.
 - [0066](../decisions/0066-remote-timestamps-without-an-offset-are-read-as-utc.md): remote timestamps without an
