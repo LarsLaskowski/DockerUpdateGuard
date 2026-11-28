@@ -209,9 +209,12 @@ a {
     background: var(--dug-surface-subtle);
 }
 
-.app-nav-menu .mud-nav-link.active {
+.mud-navmenu.app-nav-menu .mud-nav-link.active:not(.mud-nav-link-disabled),
+.mud-navmenu.app-nav-menu .mud-nav-link.active:not(.mud-nav-link-disabled):hover:not(.mud-nav-link-disabled),
+.mud-navmenu.app-nav-menu .mud-nav-link.active:not(.mud-nav-link-disabled):focus-visible:not(.mud-nav-link-disabled),
+.mud-navmenu.app-nav-menu .mud-nav-link.active:not(.mud-nav-link-disabled):active:not(.mud-nav-link-disabled) {
     color: var(--dug-text);
-    font-weight: 600;
+    font-weight: 600 !important;
     background: var(--dug-surface-subtle);
     border-color: transparent;
     box-shadow: none;

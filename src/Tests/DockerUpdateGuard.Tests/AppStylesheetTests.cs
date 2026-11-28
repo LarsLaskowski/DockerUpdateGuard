@@ -535,11 +535,11 @@ public class AppStylesheetTests
         var css = ReadStylesheet();
 
         var drawer = StylesheetReader.GetDeclarations(css, ".app-drawer .mud-drawer-content");
-        var activeLink = StylesheetReader.GetDeclarations(css, ".app-nav-menu .mud-nav-link.active");
+        var activeLink = StylesheetReader.GetDeclarations(css, ".mud-navmenu.app-nav-menu .mud-nav-link.active:not(.mud-nav-link-disabled)");
         var hoverLink = StylesheetReader.GetDeclarations(css, ".app-nav-menu .mud-nav-link:hover");
 
         var mismatches = FindDeclarationMismatches("drawer", ReadBackground(drawer), [("background", "var(--dug-surface)")]).Concat(FindDeclarationMismatches("drawer", drawer, [("border-right", HairlineBorder)]))
-                                                                                                                            .Concat(FindDeclarationMismatches("active link", activeLink, [("font-weight", "600"), ("color", "var(--dug-text)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches("active link", activeLink, [("font-weight", "600 !important"), ("color", "var(--dug-text)")]))
                                                                                                                             .Concat(FindDeclarationMismatches("active link", ReadBackground(activeLink), [("background", "var(--dug-surface-subtle)")]))
                                                                                                                             .Concat(FindDeclarationMismatches("hovered link", ReadBackground(hoverLink), [("background", "var(--dug-surface-subtle)")]))
                                                                                                                             .Concat(FindDeclarationMismatches(".nav-section-label", StylesheetReader.GetDeclarations(css, ".nav-section-label"), [("color", "var(--dug-text-muted)")]))
