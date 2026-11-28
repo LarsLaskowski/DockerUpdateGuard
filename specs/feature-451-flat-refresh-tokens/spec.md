@@ -1,7 +1,7 @@
 # Spec: Flat refresh 1/9 — design tokens, typography and MudBlazor theme
 
 Source: Issue #451 (part of #450)
-Status: Draft
+Status: Approved by Lead
 
 ## Problem
 
@@ -107,7 +107,8 @@ The target values are the tables of issue #451 (*Scope*, sections 1–4) and the
   at 15 px semibold in Inter; figures (`.metric-value`) and the product name are in Space Grotesk, and the page body
   is 14 px / 1.45 in Inter (S3, E2).
 - AC5: The theme the layout hands to MudBlazor carries, in light and in dark mode, the default radius `6px` and the
-  palette values of issue #451 section 4 (Secondary = the muted text color of each theme), and in dark mode the
+  palette values of issue #451 section 4 (Secondary = the muted text color of each theme; of its "line colors"
+  the input lines take the control border color, which the concept assigns to inputs, and row hover the subtle surface), and in dark mode the
   contrast text `#0F1216` for Primary, Info, Success, Warning and Error (S4, E3).
 - AC6: Each pair named in N3 reaches 4.5:1 in both themes, including the dark values the issue lets the implementer
   adjust (N3, E3).
