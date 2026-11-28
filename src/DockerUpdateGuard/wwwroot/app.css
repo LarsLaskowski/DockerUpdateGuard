@@ -994,6 +994,10 @@ a {
     font-size: 16px;
 }
 
+.mud-input:has(:-webkit-autofill) ~ label.mud-input-label.mud-input-label-inputcontrol {
+    font-size: 16px;
+}
+
 .dug-rail-critical {
     box-shadow: inset 3px 0 0 var(--dug-sev-critical);
 }
