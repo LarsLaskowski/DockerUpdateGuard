@@ -14,3 +14,4 @@ are quoted in full.
 | 2026-11-28 14:19 | 6 Documentation | Orchestrator | written in 6 Implement |
 | 2026-11-28 14:20 | 7 Gate stamp | Orchestrator | PASS on 7cacc80861ce0f52f43a8974ef00cfb3f085965a (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 0 hit(s) |
 | 2026-11-28 14:21 | 8 Review | Reviewer | VERDICT: BLOCKING 0 \| NON-BLOCKING 1 on 7cacc80861ce0f52f43a8974ef00cfb3f085965a. Non-blocking: telemetry.md:125 should also name Engine stats/inspect refusals (opus/medium · 54,574 tokens · 10 tool uses · 62 s · 20 in · 4,686 out · 398,589 cache read · 42,697 cache write · 193,501 weighted) |
+| 2026-11-28 14:22 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/areas/telemetry.md:125 |
