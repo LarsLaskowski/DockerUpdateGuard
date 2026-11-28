@@ -45,5 +45,5 @@ and the other items are still read. The rules are in [Docker instances](../areas
   remaining repo digests (also as the only one left), and derived runtime findings are replaced by the runtime check
   instead of kept. An Engine able to send such items can send the list without them to the same effect today.
 - An inspect answer that is not a JSON object, and a history that is not a JSON array, keep failing the call.
-- The registry clients read the environment variables of an image configuration by the same rule, through the same
-  reader ([0072](0072-a-registry-image-configuration-environment-variable-that-is-not-a-json-string-is-left-out.md)).
+- The registry clients read the environment variables of an image configuration and the OCI tag names by the same
+  rule, through the same reader ([0072](0072-a-registry-string-list-item-that-is-not-a-json-string-is-left-out.md)).
