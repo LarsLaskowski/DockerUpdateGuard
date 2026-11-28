@@ -1,6 +1,6 @@
 # 0079: Statuses map to tones in one mapping, beside the chip colors of unconverted pages
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Area:** Web UI
 - **Source:** Issue #452
