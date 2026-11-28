@@ -496,7 +496,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <returns>Resource descriptor</returns>
     private static async Task<RuntimeContainerResourceDescriptor> ReadResourceSampleAsync(JsonElement containerElement, Stream statsStream, CancellationToken cancellationToken)
     {
-        using var statsDocument = await RemoteJsonDocument.ParseAsync(statsStream, cancellationToken).ConfigureAwait(false);
+        using var statsDocument = await RemoteJsonDocument.ParseObjectAsync(statsStream, cancellationToken).ConfigureAwait(false);
 
         return ParseResourceSample(containerElement, statsDocument.RootElement);
     }
@@ -866,7 +866,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
             await using (responseStream.ConfigureAwait(false))
             {
-                using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, requestTimeoutSource.Token)
+                using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, requestTimeoutSource.Token)
                                                                  .ConfigureAwait(false);
 
                 return ExternalOperationResult.Succeeded<DockerImageInspectData>(ParseImageInspect(jsonDocument.RootElement));
