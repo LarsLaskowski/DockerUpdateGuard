@@ -163,6 +163,13 @@ public class AppStylesheetTests
                                                           RegexOptions.CultureInvariant,
                                                           TimeSpan.FromSeconds(5));
 
+    /// <summary>
+    /// An http(s) address or a protocol-relative url() target
+    /// </summary>
+    private static readonly Regex _externalAddressPattern = new(@"https?://|url\(\s*[""']?//",
+                                                                RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+                                                                TimeSpan.FromSeconds(5));
+
     #endregion // Fields
 
     #region Static methods
@@ -632,6 +639,38 @@ public class AppStylesheetTests
         AssertNoMismatches(mismatches, "Filled buttons must be flat and floating layers must be bordered");
     }
 
+    /// <summary>
+    /// Verify the reduced-motion media rule stays and zeroes the transition and animation durations of every element
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetKeepsReducedMotionRule()
+    {
+        const string context = "@media (prefers-reduced-motion: reduce)";
+
+        var declarations = StylesheetReader.GetRules(ReadStylesheet())
+                                           .Where(rule => rule.Context == context && rule.Selector == "*, *::before, *::after")
+                                           .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                           .ToList();
+
+        Assert.AreSequenceEqual(new[] { ("transition-duration", "0.01ms !important"), ("animation-duration", "0.01ms !important") },
+                                declarations,
+                                "The reduced-motion rule must set both durations to 0.01ms !important for every element and pseudo-element");
+    }
+
+    /// <summary>
+    /// Verify neither the document nor the stylesheet names an external address: no http(s) address and no protocol-relative url
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppAndStylesheetReferenceNoExternalAddress()
+    {
+        var offenders = new[] { "Components/App.razor", StylesheetPath }.SelectMany(path => FindExternalAddresses(path))
+                                                                        .ToList();
+
+        AssertNoMismatches(offenders, "App.razor and app.css must not reference an external address");
+    }
+
     #endregion // Methods
 
     #region Helper methods
@@ -800,6 +839,17 @@ public class AppStylesheetTests
 
         return declarations.Keys.Where(name => name.StartsWith("background", StringComparison.Ordinal))
                                 .Select(name => $"{selector} sets {name}");
+    }
+
+    /// <summary>
+    /// Find the external addresses of a host file
+    /// </summary>
+    /// <param name="relativePath">Path below the host project directory</param>
+    /// <returns>Findings naming the file and the address</returns>
+    private static IEnumerable<string> FindExternalAddresses(string relativePath)
+    {
+        return _externalAddressPattern.Matches(StylesheetReader.ReadHostFile(relativePath))
+                                      .Select(match => $"{relativePath} contains {match.Value}");
     }
 
     /// <summary>
