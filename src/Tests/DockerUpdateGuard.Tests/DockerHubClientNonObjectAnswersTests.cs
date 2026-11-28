@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 
+using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.DockerHub;
 using DockerUpdateGuard.Images.Data;
 using DockerUpdateGuard.Infrastructure;
@@ -15,8 +16,32 @@ namespace DockerUpdateGuard.Tests;
 /// <summary>
 /// Tests for <see cref="DockerHubClient"/>: answers and listing items that are not a JSON object
 /// </summary>
-public partial class DockerHubClientTests
+[TestClass]
+public class DockerHubClientNonObjectAnswersTests
 {
+    #region Constants
+
+    /// <summary>
+    /// Docker Hub login response
+    /// </summary>
+    private const string LoginResponseJson = """{ "token": "header.eyJleHAiOjQxMDI0NDQ4MDB9.signature" }""";
+
+    /// <summary>
+    /// Tag record of a listing item that can be read
+    /// </summary>
+    private const string ReadableTagRecordJson = """{ "name": "1.27", "digest": "sha256:ab" }""";
+
+    #endregion // Constants
+
+    #region Properties
+
+    /// <summary>
+    /// Context for the tests
+    /// </summary>
+    public TestContext TestContext { get; set; }
+
+    #endregion // Properties
+
     #region Static methods
 
     /// <summary>
@@ -318,7 +343,7 @@ public partial class DockerHubClientTests
     [DataRow("null")]
     public async Task DockerHubClientGetTagsAsyncWhenTagItemIsNoObjectLeavesItOutAsync(string itemJson)
     {
-        var pageJson = $$"""{ "next": null, "results": [ {{itemJson}}, {{NginxTagRecordJson}} ] }""";
+        var pageJson = $$"""{ "next": null, "results": [ {{itemJson}}, {{ReadableTagRecordJson}} ] }""";
         var logger = new TestLogger<DockerHubClient>();
 
         using var handler = new DelegateHttpMessageHandler(request => CreateHubResponse(request, () => CreateJsonResponse(pageJson)));
@@ -420,6 +445,131 @@ public partial class DockerHubClientTests
         Assert.IsInstanceOfType<JsonException>(exception, "The warning must carry the refusal of an answer that is not a JSON object");
         Assert.AreEqual("The remote response is not a JSON object", exception.Message, "The refusal must carry the fixed message");
         Assert.IsNull(exception.InnerException, "The refusal must carry no inner exception");
+    }
+
+    /// <summary>
+    /// Create a JSON response
+    /// </summary>
+    /// <param name="json">JSON content</param>
+    /// <returns>Response</returns>
+    private static HttpResponseMessage CreateJsonResponse(string json)
+    {
+        return new HttpResponseMessage(HttpStatusCode.OK)
+               {
+                   Content = new StringContent(json, Encoding.UTF8, "application/json"),
+               };
+    }
+
+    /// <summary>
+    /// Create a Docker Hub client for tests
+    /// </summary>
+    /// <param name="httpClient">Configured HTTP client</param>
+    /// <param name="registry">Configured Docker Hub registry value</param>
+    /// <param name="userName">Configured Docker Hub user name</param>
+    /// <param name="logger">Logger that captures the client's entries; null creates a new one</param>
+    /// <param name="loginRetryAfterRegistry">Registry of the login windows; null creates a new one</param>
+    /// <param name="accessTokenCache">Shared cache of the access token; null creates a new one</param>
+    /// <param name="pat">Configured personal access token</param>
+    /// <param name="requestLimiter">Shared request limiter; null creates a new one from the options</param>
+    /// <returns>Docker Hub client</returns>
+    private static DockerHubClient CreateClient(HttpClient httpClient,
+                                                string registry = "docker.io",
+                                                string? userName = "acme",
+                                                TestLogger<DockerHubClient>? logger = null,
+                                                LoginRetryAfterRegistry? loginRetryAfterRegistry = null,
+                                                DockerHubAccessTokenCache? accessTokenCache = null,
+                                                string pat = "test-pat",
+                                                DockerHubRequestLimiter? requestLimiter = null)
+    {
+        var options = new DockerUpdateGuardOptions
+                      {
+                          DockerHub = new DockerHubOptions
+                                      {
+                                          Registry = registry,
+                                          UserName = userName,
+                                          Pat = pat,
+                                          RequestTimeoutSeconds = 30,
+                                      },
+                      };
+
+        var optionsMonitor = new TestOptionsMonitor<DockerUpdateGuardOptions>(options);
+
+        return new DockerHubClient(httpClient,
+                                   logger ?? new TestLogger<DockerHubClient>(),
+                                   optionsMonitor,
+                                   loginRetryAfterRegistry ?? new LoginRetryAfterRegistry(TimeProvider.System),
+                                   accessTokenCache ?? new DockerHubAccessTokenCache(TimeProvider.System),
+                                   requestLimiter ?? new DockerHubRequestLimiter(optionsMonitor));
+    }
+
+    /// <summary>
+    /// Answer the Docker Hub login with a token and every other request with the given response
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <param name="otherResponse">Factory of the response to every other request</param>
+    /// <returns>Response</returns>
+    private static HttpResponseMessage CreateHubResponse(HttpRequestMessage request, Func<HttpResponseMessage> otherResponse)
+    {
+        if (request.RequestUri!.AbsolutePath.EndsWith("/users/login", StringComparison.Ordinal))
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
+                   {
+                       Content = new StringContent(LoginResponseJson, Encoding.UTF8, "application/json"),
+                   };
+        }
+
+        return otherResponse();
+    }
+
+    /// <summary>
+    /// Create an HTTP client for the Docker Hub API with the request timeout of the options
+    /// </summary>
+    /// <param name="handler">Handler that answers the requests</param>
+    /// <returns>HTTP client</returns>
+    private static HttpClient CreateHubHttpClient(HttpMessageHandler handler)
+    {
+        return new HttpClient(handler)
+               {
+                   BaseAddress = new Uri("https://hub.docker.com/"),
+                   Timeout = TimeSpan.FromSeconds(30),
+               };
+    }
+
+    /// <summary>
+    /// Assert exactly one warning 3213 was logged and return it
+    /// </summary>
+    /// <param name="logger">Captured logger</param>
+    /// <returns>Logged warning</returns>
+    private static TestLogEntry AssertSingleFailureWarning(TestLogger<DockerHubClient> logger)
+    {
+        return Assert.ContainsSingle(entry => entry.EventId.Id == 3213 && entry.LogLevel == LogLevel.Warning,
+                                     logger.Entries,
+                                     "A failed call must be logged once as warning 3213");
+    }
+
+    /// <summary>
+    /// Assert a call answered an unreadable body as failed with the fixed text and logged one warning 3213 with its exception
+    /// </summary>
+    /// <typeparam name="T">Result data type</typeparam>
+    /// <param name="result">Result of the call</param>
+    /// <param name="expectedMessage">Expected failure message</param>
+    /// <param name="targetName">Target the warning names</param>
+    /// <param name="logger">Captured logger</param>
+    private static void AssertInvalidResponse<T>(ExternalOperationResult<T> result,
+                                                 string expectedMessage,
+                                                 string targetName,
+                                                 TestLogger<DockerHubClient> logger)
+    {
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "An unreadable body must be answered as failed");
+        Assert.AreEqual(expectedMessage, result.Message, "An unreadable body must be reported as an invalid response");
+
+        var warning = Assert.ContainsSingle(entry => entry.EventId.Id == 3213 && entry.LogLevel == LogLevel.Warning,
+                                            logger.Entries,
+                                            "An unreadable body must be logged once as warning 3213");
+
+        Assert.IsNotNull(warning.Exception, "The warning must carry the exception");
+        Assert.StartsWith("Docker Hub ", warning.Message, "The warning must name Docker Hub");
+        Assert.EndsWith($" request for {targetName} failed", warning.Message, "The warning must name the target of the call");
     }
 
     #endregion // Methods

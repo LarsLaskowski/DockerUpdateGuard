@@ -21,7 +21,7 @@ namespace DockerUpdateGuard.Tests;
 /// Tests for <see cref="DockerHubClient"/>
 /// </summary>
 [TestClass]
-public partial class DockerHubClientTests
+public class DockerHubClientTests
 {
     #region Constants
 
