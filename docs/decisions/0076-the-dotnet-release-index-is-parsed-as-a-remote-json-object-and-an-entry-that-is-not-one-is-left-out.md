@@ -1,6 +1,6 @@
 # 0076: The .NET release index is parsed as a remote JSON object, and an entry that is not one is left out
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Area:** Base images
 - **Source:** Issue #587
