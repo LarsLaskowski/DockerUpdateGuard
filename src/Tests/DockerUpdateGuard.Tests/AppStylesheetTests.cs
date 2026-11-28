@@ -1,0 +1,866 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+
+using DockerUpdateGuard.Tests.Helper;
+
+namespace DockerUpdateGuard.Tests;
+
+/// <summary>
+/// Tests for the shipped stylesheet <c>wwwroot/app.css</c>: tokens, banned constructs, fonts and the rules of the flat refresh
+/// </summary>
+[TestClass]
+public class AppStylesheetTests
+{
+    #region Constants
+
+    /// <summary>
+    /// Selector of the dark token block: it reaches the document root while the layout is dark
+    /// </summary>
+    private const string DarkBlockSelector = ":is(.dug-dark, :root:has(.dug-dark))";
+
+    /// <summary>
+    /// Minimum contrast of a text against its background (WCAG AA for normal text)
+    /// </summary>
+    private const double MinimumContrast = 4.5;
+
+    /// <summary>
+    /// Shipped stylesheet below the host project directory
+    /// </summary>
+    private const string StylesheetPath = "wwwroot/app.css";
+
+    /// <summary>
+    /// Value of a panel's hairline border
+    /// </summary>
+    private const string HairlineBorder = "1px solid var(--dug-border)";
+
+    /// <summary>
+    /// Media context of the card layout of table rows
+    /// </summary>
+    private const string RowCardContext = "@media (max-width: 959.98px)";
+
+    #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Tokens of issue #451 section 1: name, light value, dark value (null when the table gives none)
+    /// </summary>
+    private static readonly (string Name, string Light, string? Dark)[] _tokens = [
+                                                                                      ("--dug-bg-page", "#F6F7F9", "#0F1216"),
+                                                                                      ("--dug-surface", "#FFFFFF", "#171B21"),
+                                                                                      ("--dug-surface-solid", "#FFFFFF", "#171B21"),
+                                                                                      ("--dug-surface-subtle", "#FAFBFC", "#1B2027"),
+                                                                                      ("--dug-border", "#E3E6EB", "#272D36"),
+                                                                                      ("--dug-border-inner", "#EEF0F3", "#20262E"),
+                                                                                      ("--dug-border-control", "#C9CED6", "#3A424E"),
+                                                                                      ("--dug-text", "#16191D", "#E7EAEE"),
+                                                                                      ("--dug-text-muted", "#5B6471", "#9BA5B3"),
+                                                                                      ("--dug-text-faint", "#5B6471", "#9BA5B3"),
+                                                                                      ("--dug-icon", "#3D4551", "#C5CCD6"),
+                                                                                      ("--dug-primary", "#2563EB", "#7AA7FF"),
+                                                                                      ("--dug-on-primary", "#FFFFFF", "#0F1216"),
+                                                                                      ("--dug-link", "#1D4ED8", "#7AA7FF"),
+                                                                                      ("--dug-attention", "#B54708", "#F2A54A"),
+                                                                                      ("--dug-danger", "#B42318", "#FF8A80"),
+                                                                                      ("--dug-success", "#067647", "#5FD39A"),
+                                                                                      ("--dug-info", "#1D4ED8", "#9CC0FF"),
+                                                                                      ("--dug-sev-critical", "#7A1C12", "#FF7B72"),
+                                                                                      ("--dug-sev-high", "#D9480F", "#E0762B"),
+                                                                                      ("--dug-sev-medium", "#E8A33D", "#A67C1F"),
+                                                                                      ("--dug-sev-low", "#C9CED6", "#4A5361"),
+                                                                                      ("--dug-scan-succeeded", "#9FB3C8", "#46566B"),
+                                                                                      ("--dug-scan-partial", "#E8A33D", "#E0A23D"),
+                                                                                      ("--dug-scan-failed", "#7A1C12", "#FF7B72"),
+                                                                                      ("--dug-chart-cpu", "#2563EB", "#7AA7FF"),
+                                                                                      ("--dug-chart-cpu-fill", "#E8EFFD", "#172A4D"),
+                                                                                      ("--dug-chart-memory", "#6D4AC4", "#A98BEB"),
+                                                                                      ("--dug-chart-memory-fill", "#EFEAFA", "#2A2145"),
+                                                                                      ("--dug-chart-net-rx", "#0F766E", "#4FD1C5"),
+                                                                                      ("--dug-chart-net-tx", "#B54708", "#F2A54A"),
+                                                                                      ("--dug-radius-lg", "8px", null),
+                                                                                      ("--dug-radius-md", "6px", null),
+                                                                                      ("--dug-radius-sm", "4px", null),
+                                                                                      ("--dug-font-text", "Inter, \"Segoe UI\", Arial, Helvetica, sans-serif", null),
+                                                                                      ("--dug-font-display", "\"Space Grotesk\", Inter, \"Segoe UI\", Arial, sans-serif", null),
+                                                                                      ("--dug-transition", "0.18s ease", null),
+                                                                                  ];
+
+    /// <summary>
+    /// Chip tokens of issue #451 section 1: chip name, light background, light text, dark background, dark text
+    /// </summary>
+    private static readonly (string Chip, string LightBackground, string LightText, string DarkBackground, string DarkText)[] _chips = [
+                                                                                                                                           ("critical", "#7A1C12", "#FFFFFF", "#FF7B72", "#1A0B0A"),
+                                                                                                                                           ("high", "#FFF1E6", "#9A3D00", "#3A2413", "#FFB877"),
+                                                                                                                                           ("medium", "#FDF3D7", "#7A5200", "#3A3013", "#F0CF7A"),
+                                                                                                                                           ("low", "#EEF0F3", "#3D4551", "#272D36", "#C5CCD6"),
+                                                                                                                                           ("success", "#E6F4EC", "#05603A", "#12301F", "#7BD8A4"),
+                                                                                                                                           ("info", "#E8EFFD", "#1D4ED8", "#172A4D", "#9CC0FF"),
+                                                                                                                                       ];
+
+    /// <summary>
+    /// Text tokens whose contrast is checked on each ground
+    /// </summary>
+    private static readonly string[] _textTokens = [
+                                                       "--dug-text",
+                                                       "--dug-text-muted",
+                                                       "--dug-text-faint",
+                                                       "--dug-icon",
+                                                       "--dug-primary",
+                                                       "--dug-link",
+                                                       "--dug-attention",
+                                                       "--dug-danger",
+                                                       "--dug-success",
+                                                       "--dug-info",
+                                                   ];
+
+    /// <summary>
+    /// Ground tokens text is drawn on
+    /// </summary>
+    private static readonly string[] _groundTokens = [
+                                                         "--dug-bg-page",
+                                                         "--dug-surface",
+                                                         "--dug-surface-subtle",
+                                                     ];
+
+    /// <summary>
+    /// Tokens removed by the refresh
+    /// </summary>
+    private static readonly string[] _removedTokens = [
+                                                          "--dug-secondary",
+                                                          "--dug-primary-strong",
+                                                          "--dug-warning",
+                                                          "--dug-shadow-card",
+                                                          "--dug-shadow-hover",
+                                                          "--dug-blur",
+                                                          "--dug-bg-gradient",
+                                                      ];
+
+    /// <summary>
+    /// Properties that take a color
+    /// </summary>
+    private static readonly Regex _colorPropertyPattern = new("^(color|background|background-color|border|border-(top|right|bottom|left)(-color)?|border-color|outline|outline-color|fill|stroke|text-decoration|text-decoration-color|caret-color|accent-color|column-rule)$",
+                                                              RegexOptions.CultureInvariant,
+                                                              TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// Color notations and hexadecimal colors a rule outside the token blocks may not carry
+    /// </summary>
+    private static readonly Regex _colorLiteralPattern = new(@"#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(",
+                                                             RegexOptions.CultureInvariant,
+                                                             TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// Named colors a color property of a rule outside the token blocks may not carry
+    /// </summary>
+    private static readonly Regex _namedColorPattern = new("(?<![\\w-])(white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|silver|navy|teal|cyan|magenta|brown|maroon|lime|olive|aqua|gold|indigo|violet|coral|crimson|salmon|tomato)(?![\\w-])",
+                                                           RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+                                                           TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// Box shadow declaration of a stylesheet
+    /// </summary>
+    private static readonly Regex _boxShadowPattern = new(@"box-shadow\s*:\s*([^;}]+)",
+                                                          RegexOptions.CultureInvariant,
+                                                          TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// An http(s) address or a protocol-relative url() target
+    /// </summary>
+    private static readonly Regex _externalAddressPattern = new(@"https?://|url\(\s*[""']?//",
+                                                                RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+                                                                TimeSpan.FromSeconds(5));
+
+    #endregion // Fields
+
+    #region Static methods
+
+    /// <summary>
+    /// Contrast pairs of both themes: theme, text token, ground token
+    /// </summary>
+    /// <returns>Rows of theme, text token and ground token</returns>
+    public static IEnumerable<object[]> GetContrastPairs()
+    {
+        foreach (var theme in new[] { "light", "dark" })
+        {
+            foreach (var textToken in _textTokens)
+            {
+                foreach (var groundToken in _groundTokens)
+                {
+                    yield return [theme, textToken, groundToken];
+                }
+            }
+
+            yield return [theme, "--dug-on-primary", "--dug-primary"];
+
+            foreach (var chip in _chips)
+            {
+                yield return [theme, $"--dug-chip-{chip.Chip}-fg", $"--dug-chip-{chip.Chip}-bg"];
+            }
+        }
+    }
+
+    /// <summary>
+    /// Name a contrast row by its pair
+    /// </summary>
+    /// <param name="methodInfo">Test method</param>
+    /// <param name="data">Data row</param>
+    /// <returns>Display name</returns>
+    public static string GetPairDisplayName(MethodInfo methodInfo, object?[] data)
+    {
+        return $"{methodInfo.Name} ({data[0]}: {data[1]} on {data[2]})";
+    }
+
+    #endregion // Static methods
+
+    #region Methods
+
+    /// <summary>
+    /// Verify the stylesheet carries no blur, no gradient and no box shadow that is neither <c>none</c> nor an inset line
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetContainsNoBlurGradientOrElevationShadow()
+    {
+        var css = StylesheetReader.StripComments(ReadStylesheet());
+
+        Assert.DoesNotContain("backdrop-filter", css, "The stylesheet must not blur what is behind a surface");
+        Assert.DoesNotContain("blur(", css, "The stylesheet must not blur anything");
+        Assert.DoesNotContain("gradient(", css, "The stylesheet must not draw a gradient");
+        AssertNoMismatches(FindElevationShadows(css), "Every box-shadow must be none or an inset line");
+    }
+
+    /// <summary>
+    /// Verify none of the removed tokens is declared or used
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetContainsNoRemovedToken()
+    {
+        var css = StylesheetReader.StripComments(ReadStylesheet());
+
+        var found = _removedTokens.Where(token => Regex.IsMatch(css, Regex.Escape(token) + @"(?![\w-])", RegexOptions.None, TimeSpan.FromSeconds(5)))
+                                  .ToList();
+
+        AssertNoMismatches(found, "No removed token may remain declared or referenced");
+    }
+
+    /// <summary>
+    /// Verify the only rule that names the dark class is the dark token block, and it holds nothing but custom properties
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [TestCategory("AC2")]
+    public void AppStylesheetHasNoDarkRuleBesideTokenBlock()
+    {
+        var darkRules = StylesheetReader.GetRules(ReadStylesheet())
+                                        .Where(rule => rule.Selector.Contains(".dug-dark", StringComparison.Ordinal))
+                                        .ToList();
+
+        Assert.HasCount(1, darkRules, "Exactly one rule may name .dug-dark: the dark token block");
+        Assert.AreEqual(DarkBlockSelector, darkRules[0].Selector, "The dark token block must use the document-wide selector");
+
+        var declarations = StylesheetReader.GetDeclarationList(darkRules[0].Body);
+        var customProperties = StylesheetReader.GetCustomProperties(darkRules[0].Body);
+
+        Assert.HasCount(declarations.Count, customProperties, "The dark token block must hold only custom properties");
+    }
+
+    /// <summary>
+    /// Verify rules outside the two token blocks use no color literal, only token references, inherit, transparent, currentColor or a color-mix of tokens
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetRulesOutsideTokenBlocksUseOnlyTokenColors()
+    {
+        var rules = StylesheetReader.GetRules(ReadStylesheet())
+                                    .Where(rule => rule.Selector != ":root" && rule.Selector != DarkBlockSelector && rule.Selector != "@font-face")
+                                    .ToList();
+
+        var offenders = rules.SelectMany(FindColorLiterals).ToList();
+
+        AssertNoMismatches(offenders, "Outside the token blocks every color must be a token reference");
+    }
+
+    /// <summary>
+    /// Verify :root holds every light token of the issue's tables with its light value
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetRootBlockHoldsEveryLightToken()
+    {
+        var properties = GetRootTokens();
+
+        var expected = _tokens.Select(token => (token.Name, token.Light))
+                              .Concat(_chips.SelectMany(chip => new[] { ($"--dug-chip-{chip.Chip}-bg", chip.LightBackground), ($"--dug-chip-{chip.Chip}-fg", chip.LightText) }));
+
+        AssertNoMismatches(FindTokenMismatches(properties, expected), "The :root block must hold every light token");
+    }
+
+    /// <summary>
+    /// Verify the dark block holds every token of the issue's tables that has a dark value, with that value
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetDarkBlockHoldsEveryDarkToken()
+    {
+        var properties = GetDarkBlockTokens();
+
+        var expected = _tokens.Where(token => token.Dark is not null)
+                              .Select(token => (token.Name, token.Dark!))
+                              .Concat(_chips.SelectMany(chip => new[] { ($"--dug-chip-{chip.Chip}-bg", chip.DarkBackground), ($"--dug-chip-{chip.Chip}-fg", chip.DarkText) }));
+
+        AssertNoMismatches(FindTokenMismatches(properties, expected), "The dark block must hold every dark token");
+    }
+
+    /// <summary>
+    /// Verify the dark block reaches the whole document while the layout carries the dark class and wins over :root
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetDarkBlockAppliesToDocumentWhileLayoutIsDark()
+    {
+        var rules = StylesheetReader.GetRules(ReadStylesheet()).ToList();
+
+        var rootIndex = rules.FindIndex(rule => rule.Selector == ":root");
+        var darkIndex = rules.FindIndex(rule => rule.Selector == DarkBlockSelector);
+
+        Assert.IsGreaterThanOrEqualTo(0, rootIndex, "The :root block must exist");
+        Assert.IsGreaterThan(rootIndex, darkIndex, "The dark block must follow :root so that it wins at equal specificity");
+    }
+
+    /// <summary>
+    /// Verify Space Grotesk is declared as a variable latin font face with a swap display, after Inter's
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetDeclaresSpaceGroteskFontFace()
+    {
+        var fontFaces = StylesheetReader.GetRules(ReadStylesheet())
+                                        .Where(rule => rule.Selector == "@font-face")
+                                        .Select(rule => StylesheetReader.GetDeclarationList(rule.Body).ToDictionary(declaration => declaration.Name, declaration => declaration.Value))
+                                        .ToList();
+
+        var interIndex = fontFaces.FindIndex(face => face.GetValueOrDefault("font-family") == "\"Inter\"");
+        var groteskIndex = fontFaces.FindIndex(face => face.GetValueOrDefault("font-family") == "\"Space Grotesk\"");
+
+        Assert.IsGreaterThanOrEqualTo(0, interIndex, "Inter's font face must stay");
+        Assert.IsGreaterThan(interIndex, groteskIndex, "The Space Grotesk font face must be declared after Inter's");
+
+        var grotesk = fontFaces[groteskIndex];
+        var expected = new (string Name, string Value)[]
+                       {
+                           ("src", "url(\"fonts/SpaceGrotesk-Variable-latin.woff2\") format(\"woff2\")"),
+                           ("font-weight", "300 700"),
+                           ("font-style", "normal"),
+                           ("font-display", "swap")
+                       };
+
+        AssertNoMismatches(FindDeclarationMismatches("@font-face Space Grotesk", grotesk, expected), "The Space Grotesk font face must name the shipped file, its weights and swap");
+    }
+
+    /// <summary>
+    /// Verify the body uses the text font at 14 px with a line height of 1.45 and figures and the product name use the display font
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetSetsTextAndDisplayFonts()
+    {
+        var css = ReadStylesheet();
+
+        var mismatches = FindDeclarationMismatches("body",
+                                                   StylesheetReader.GetDeclarations(css, "body"),
+                                                   [("font-family", "var(--dug-font-text)"), ("font-size", "0.875rem"), ("line-height", "1.45")]).Concat(FindDeclarationMismatches(".metric-value",
+                                                                                                                                                                                   StylesheetReader.GetDeclarations(css, ".metric-value"),
+                                                                                                                                                                                   [("font-family", "var(--dug-font-display)"), ("font-weight", "600")]))
+                                                                                                                                                 .Concat(FindDeclarationMismatches(".app-brand__title",
+                                                                                                                                                                                   StylesheetReader.GetDeclarations(css, ".app-brand__title"),
+                                                                                                                                                                                   [("font-family", "var(--dug-font-display)"), ("font-weight", "600")]))
+                                                                                                                                                 .ToList();
+
+        AssertNoMismatches(mismatches, "Text, figures and the product name must use the fonts of the refresh");
+    }
+
+    /// <summary>
+    /// Verify the dead heading rules that match no element are deleted, because the theme sizes the headings
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetHasNoRuleForHeadingsThatDoNotExist()
+    {
+        var selectors = StylesheetReader.GetRules(ReadStylesheet())
+                                        .Select(rule => rule.Selector)
+                                        .Where(selector => selector.Contains(".page-header h1", StringComparison.Ordinal) || selector.Contains(".section-header h2", StringComparison.Ordinal))
+                                        .ToList();
+
+        AssertNoMismatches(selectors, "No rule may target .page-header h1 or .section-header h2");
+    }
+
+    /// <summary>
+    /// Verify each text and chip pair of the token tables reaches the minimum contrast in the theme
+    /// </summary>
+    /// <param name="theme">Theme: light or dark</param>
+    /// <param name="textToken">Text token</param>
+    /// <param name="groundToken">Ground token</param>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DynamicData(nameof(GetContrastPairs), DynamicDataDisplayName = nameof(GetPairDisplayName))]
+    public void AppStylesheetTokenPairsReachMinimumContrast(string theme, string textToken, string groundToken)
+    {
+        var tokens = theme == "dark" ? GetEffectiveDarkTokens() : GetRootTokens();
+
+        var ratio = ContrastRatio.Calculate(GetColor(tokens, textToken), GetColor(tokens, groundToken));
+
+        Assert.IsGreaterThanOrEqualTo(MinimumContrast, ratio, $"{textToken} on {groundToken} in the {theme} theme has a contrast of {ratio:0.00}:1");
+    }
+
+    /// <summary>
+    /// Verify no hover or active rule moves, scales or rotates an element
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetInteractionRulesNeitherMoveNorScale()
+    {
+        string[] movingProperties = ["transform", "translate", "scale", "rotate"];
+
+        var offenders = StylesheetReader.GetRules(ReadStylesheet())
+                                        .Where(rule => rule.Selector.Contains(":hover", StringComparison.Ordinal) || rule.Selector.Contains(":active", StringComparison.Ordinal))
+                                        .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body)
+                                                                            .Where(declaration => movingProperties.Contains(declaration.Name))
+                                                                            .Select(declaration => $"{rule.Selector} sets {declaration.Name}"))
+                                        .ToList();
+
+        AssertNoMismatches(offenders, "Hovering or pressing must neither move nor scale anything");
+    }
+
+    /// <summary>
+    /// Verify a dashboard metric card changes only its border on hover, shows the 2 px primary outline on keyboard focus of its link, and the link has no own outline
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetMetricCardHoverChangesOnlyBorderAndFocusDrawsPrimaryOutline()
+    {
+        var css = ReadStylesheet();
+
+        var hover = StylesheetReader.GetDeclarations(css, ".metric-card-link:hover .metric-card");
+        var focus = StylesheetReader.GetDeclarations(css, ".metric-card-link:focus-visible .metric-card");
+        var link = StylesheetReader.GetDeclarations(css, ".metric-card-link:focus-visible");
+
+        var mismatches = FindDeclarationMismatches(".metric-card-link:hover .metric-card", hover, [("border-color", "var(--dug-border-control)")]).Concat(FindDeclarationMismatches(".metric-card-link:focus-visible .metric-card", focus, [("outline", "2px solid var(--dug-primary)"), ("outline-offset", "2px")]))
+                                                                                                                                                  .ToList();
+
+        Assert.HasCount(1, hover, "The hover rule of a metric card may change only its border color");
+        Assert.DoesNotContain("outline", link.Keys, "The link itself must not draw an outline, the card does");
+        AssertNoMismatches(mismatches, "The metric card must change its border on hover and draw the primary outline on focus");
+    }
+
+    /// <summary>
+    /// Verify summary cards, which are not clickable, have no hover rule and no focus rule of their own
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetSummaryAndMetricCardsHaveNoOwnHoverOrFocusRule()
+    {
+        var selectors = StylesheetReader.GetRules(ReadStylesheet())
+                                        .SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ','))
+                                        .Where(selector => selector is ".summary-card:hover" or ".summary-card:active" or ".summary-card:focus-visible" or ".metric-card:hover" or ".metric-card:active" or ".metric-card:focus-visible")
+                                        .ToList();
+
+        AssertNoMismatches(selectors, "Only the link of a metric card reacts to hover and focus");
+    }
+
+    /// <summary>
+    /// Verify transitions animate only border and background colors
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetTransitionsAnimateOnlyBorderAndBackgroundColors()
+    {
+        string[] allowed = ["border-color", "background-color", "none"];
+
+        var offenders = StylesheetReader.GetRules(ReadStylesheet())
+                                        .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body)
+                                                                            .Where(declaration => declaration.Name is "transition" or "transition-property")
+                                                                            .SelectMany(declaration => StylesheetReader.SplitTopLevel(declaration.Value, ',')
+                                                                                                                       .Select(part => part.Split(' ')[0])
+                                                                                                                       .Where(property => allowed.Contains(property) == false)
+                                                                                                                       .Select(property => $"{rule.Selector} transitions {property}")))
+                                        .ToList();
+
+        AssertNoMismatches(offenders, "Only border-color and background-color may transition");
+    }
+
+    /// <summary>
+    /// Verify each panel is an opaque surface with a hairline border and the large radius, and the page ground is the plain page color
+    /// </summary>
+    /// <param name="selector">Panel selector</param>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow(".hero-panel")]
+    [DataRow(".metric-card")]
+    [DataRow(".section-paper")]
+    [DataRow(".empty-state-panel")]
+    [DataRow(".summary-card")]
+    [DataRow(".mud-paper.app-topbar")]
+    public void AppStylesheetPanelsAreOpaqueSurfacesWithHairlineBorder(string selector)
+    {
+        var declarations = StylesheetReader.GetDeclarations(ReadStylesheet(), selector);
+        var mismatches = FindDeclarationMismatches(selector, declarations, [("border", HairlineBorder), ("border-radius", "var(--dug-radius-lg)")]).ToList();
+
+        mismatches.AddRange(FindDeclarationMismatches(selector, ReadBackground(declarations), [("background", "var(--dug-surface)")]));
+
+        AssertNoMismatches(mismatches, $"{selector} must be a flat surface panel");
+    }
+
+    /// <summary>
+    /// Verify the layout ground is the plain page color
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetLayoutGroundIsPlainPageColor()
+    {
+        var declarations = StylesheetReader.GetDeclarations(ReadStylesheet(), ".app-layout");
+
+        var mismatches = FindDeclarationMismatches(".app-layout", ReadBackground(declarations), [("background", "var(--dug-bg-page)")]);
+
+        AssertNoMismatches(mismatches, "The layout must have the plain page ground");
+    }
+
+    /// <summary>
+    /// Verify the drawer is a surface-colored panel with a hairline on its right and no shadow, with its texts in the token colors
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetDrawerIsSurfacePanelWithTokenTexts()
+    {
+        var css = ReadStylesheet();
+
+        var drawer = StylesheetReader.GetDeclarations(css, ".app-drawer .mud-drawer-content");
+        var activeLink = StylesheetReader.GetDeclarations(css, ".mud-navmenu.app-nav-menu .mud-nav-link.active:not(.mud-nav-link-disabled)");
+        var hoverLink = StylesheetReader.GetDeclarations(css, ".app-nav-menu .mud-nav-link:hover");
+
+        var mismatches = FindDeclarationMismatches("drawer", ReadBackground(drawer), [("background", "var(--dug-surface)")]).Concat(FindDeclarationMismatches("drawer", drawer, [("border-right", HairlineBorder)]))
+                                                                                                                            .Concat(FindDeclarationMismatches("active link", activeLink, [("font-weight", "600 !important"), ("color", "var(--dug-text)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches("active link", ReadBackground(activeLink), [("background", "var(--dug-surface-subtle)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches("hovered link", ReadBackground(hoverLink), [("background", "var(--dug-surface-subtle)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches(".nav-section-label", StylesheetReader.GetDeclarations(css, ".nav-section-label"), [("color", "var(--dug-text-muted)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches(".app-version__label", StylesheetReader.GetDeclarations(css, ".app-version__label"), [("color", "var(--dug-text-muted)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches(".app-version__value", StylesheetReader.GetDeclarations(css, ".app-version__value"), [("color", "var(--dug-text)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches(".app-brand__title", StylesheetReader.GetDeclarations(css, ".app-brand__title"), [("color", "var(--dug-text)")]))
+                                                                                                                            .ToList();
+
+        Assert.IsFalse(drawer.TryGetValue("box-shadow", out var shadow) && shadow != "none", "The drawer must have no shadow");
+        AssertNoMismatches(mismatches, "The drawer must be a flat surface panel with token texts");
+    }
+
+    /// <summary>
+    /// Verify links use the link color and the sparklines the four chart line colors
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetLinksAndSparklinesUseTokenColors()
+    {
+        var css = ReadStylesheet();
+        const string sparkline = ".runtime-containers-table .runtime-containers-table__sparkline-line--";
+
+        var mismatches = FindDeclarationMismatches(".table-link", StylesheetReader.GetDeclarations(css, ".table-link"), [("color", "var(--dug-link)")]).Concat(FindDeclarationMismatches(".table-link:hover", StylesheetReader.GetDeclarations(css, ".table-link:hover"), [("color", "var(--dug-link)"), ("text-decoration", "underline")]))
+                                                                                                                                                       .Concat(FindDeclarationMismatches("cpu sparkline", StylesheetReader.GetDeclarations(css, sparkline + "cpu"), [("stroke", "var(--dug-chart-cpu)")]))
+                                                                                                                                                       .Concat(FindDeclarationMismatches("memory sparkline", StylesheetReader.GetDeclarations(css, sparkline + "memory"), [("stroke", "var(--dug-chart-memory)")]))
+                                                                                                                                                       .Concat(FindDeclarationMismatches("received sparkline", StylesheetReader.GetDeclarations(css, sparkline + "network-rx"), [("stroke", "var(--dug-chart-net-rx)")]))
+                                                                                                                                                       .Concat(FindDeclarationMismatches("sent sparkline", StylesheetReader.GetDeclarations(css, sparkline + "network-tx"), [("stroke", "var(--dug-chart-net-tx)")]))
+                                                                                                                                                       .ToList();
+
+        AssertNoMismatches(mismatches, "Links and sparklines must use the link and chart tokens");
+    }
+
+    /// <summary>
+    /// Verify the warning and danger metric cards differ from other cards only by the color of their figure and icon
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetWarningAndDangerCardsColorOnlyFigureAndIcon()
+    {
+        var css = ReadStylesheet();
+
+        var mismatches = FindDeclarationMismatches(".metric-card--warning .metric-value", StylesheetReader.GetDeclarations(css, ".metric-card--warning .metric-value"), [("color", "var(--dug-attention)")]).Concat(FindDeclarationMismatches(".metric-card--danger .metric-value", StylesheetReader.GetDeclarations(css, ".metric-card--danger .metric-value"), [("color", "var(--dug-danger)")]))
+                                                                                                                                                                                                            .Concat(FindDeclarationMismatches(".metric-card--warning .metric-card__icon", StylesheetReader.GetDeclarations(css, ".metric-card--warning .metric-card__icon"), [("color", "var(--dug-attention)")]))
+                                                                                                                                                                                                            .Concat(FindDeclarationMismatches(".metric-card--danger .metric-card__icon", StylesheetReader.GetDeclarations(css, ".metric-card--danger .metric-card__icon"), [("color", "var(--dug-danger)")]))
+                                                                                                                                                                                                            .Concat(FindTintedBackgrounds(css, ".metric-card--warning"))
+                                                                                                                                                                                                            .Concat(FindTintedBackgrounds(css, ".metric-card--danger"))
+                                                                                                                                                                                                            .ToList();
+
+        AssertNoMismatches(mismatches, "Warning and danger cards must look like other cards except for their figure and icon color");
+    }
+
+    /// <summary>
+    /// Verify below 960 px a table row is a flat card: surface, hairline border, control radius
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetRowCardsBelowBreakpointAreFlatSurfaceCards()
+    {
+        var body = StylesheetReader.GetRules(ReadStylesheet())
+                                   .Where(rule => rule.Context == RowCardContext && rule.Selector == ".section-table .mud-table-body .mud-table-row")
+                                   .Select(rule => rule.Body)
+                                   .FirstOrDefault();
+
+        Assert.IsNotNull(body, "The row card rule must stay below 960 px");
+
+        var declarations = StylesheetReader.GetDeclarationList(body).ToDictionary(declaration => declaration.Name, declaration => declaration.Value);
+
+        var mismatches = FindDeclarationMismatches("row card", declarations, [("border", HairlineBorder), ("border-radius", "var(--dug-radius-md)")]).Concat(FindDeclarationMismatches("row card", ReadBackground(declarations), [("background", "var(--dug-surface)")]))
+                                                                                                                                                     .ToList();
+
+        AssertNoMismatches(mismatches, "A row card must be flat");
+    }
+
+    /// <summary>
+    /// Verify filled buttons show no shadow in any state and popovers other than tooltips and dialogs get a hairline border
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetFlattensFilledButtonsAndBordersFloatingLayers()
+    {
+        var css = ReadStylesheet();
+        string[] buttonSelectors = [".mud-button-filled", ".mud-button-filled:hover", ".mud-button-filled:active", ".mud-button-filled:focus-visible"];
+
+        var mismatches = buttonSelectors.SelectMany(selector => FindDeclarationMismatches(selector, StylesheetReader.GetDeclarations(css, selector), [("box-shadow", "none")]))
+                                        .Concat(FindDeclarationMismatches(".mud-dialog", StylesheetReader.GetDeclarations(css, ".mud-dialog"), [("border", HairlineBorder)]))
+                                        .ToList();
+
+        var popover = StylesheetReader.GetDeclarations(css, ".mud-popover:not(.mud-tooltip)");
+
+        if (popover.Count == 0)
+        {
+            popover = StylesheetReader.GetDeclarations(css, ".mud-popover");
+        }
+
+        mismatches.AddRange(FindDeclarationMismatches(".mud-popover", popover, [("border", HairlineBorder)]));
+
+        AssertNoMismatches(mismatches, "Filled buttons must be flat and floating layers must be bordered");
+    }
+
+    /// <summary>
+    /// Verify the reduced-motion media rule stays and zeroes the transition and animation durations of every element
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetKeepsReducedMotionRule()
+    {
+        const string context = "@media (prefers-reduced-motion: reduce)";
+
+        var declarations = StylesheetReader.GetRules(ReadStylesheet())
+                                           .Where(rule => rule.Context == context && rule.Selector == "*, *::before, *::after")
+                                           .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                           .ToList();
+
+        Assert.AreSequenceEqual(new[] { ("transition-duration", "0.01ms !important"), ("animation-duration", "0.01ms !important") },
+                                declarations,
+                                "The reduced-motion rule must set both durations to 0.01ms !important for every element and pseudo-element");
+    }
+
+    /// <summary>
+    /// Verify neither the document nor the stylesheet names an external address: no http(s) address and no protocol-relative url
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppAndStylesheetReferenceNoExternalAddress()
+    {
+        var offenders = new[] { "Components/App.razor", StylesheetPath }.SelectMany(path => FindExternalAddresses(path))
+                                                                        .ToList();
+
+        AssertNoMismatches(offenders, "App.razor and app.css must not reference an external address");
+    }
+
+    #endregion // Methods
+
+    #region Helper methods
+
+    /// <summary>
+    /// Read the shipped stylesheet with normalized line endings
+    /// </summary>
+    /// <returns>Stylesheet text</returns>
+    private static string ReadStylesheet()
+    {
+        return StylesheetReader.ReadHostFile(StylesheetPath);
+    }
+
+    /// <summary>
+    /// Read the custom properties of the :root block
+    /// </summary>
+    /// <returns>Custom property name to value</returns>
+    private static Dictionary<string, string> GetRootTokens()
+    {
+        var body = StylesheetReader.GetRuleBody(ReadStylesheet(), ":root");
+
+        Assert.IsNotNull(body, "The stylesheet must have a :root block");
+
+        return StylesheetReader.GetCustomProperties(body);
+    }
+
+    /// <summary>
+    /// Read the custom properties of the dark token block
+    /// </summary>
+    /// <returns>Custom property name to value</returns>
+    private static Dictionary<string, string> GetDarkBlockTokens()
+    {
+        var body = StylesheetReader.GetRuleBody(ReadStylesheet(), DarkBlockSelector);
+
+        Assert.IsNotNull(body, "The stylesheet must have the dark token block");
+
+        return StylesheetReader.GetCustomProperties(body);
+    }
+
+    /// <summary>
+    /// Read the tokens a dark layout resolves: the light tokens overridden by the dark block
+    /// </summary>
+    /// <returns>Custom property name to value</returns>
+    private static Dictionary<string, string> GetEffectiveDarkTokens()
+    {
+        var tokens = GetRootTokens();
+
+        foreach (var (name, value) in GetDarkBlockTokens())
+        {
+            tokens[name] = value;
+        }
+
+        return tokens;
+    }
+
+    /// <summary>
+    /// Read a color token, failing the test when it is missing
+    /// </summary>
+    /// <param name="tokens">Resolved tokens</param>
+    /// <param name="name">Token name</param>
+    /// <returns>Color as #RRGGBB</returns>
+    private static string GetColor(Dictionary<string, string> tokens, string name)
+    {
+        if (tokens.TryGetValue(name, out var value) == false)
+        {
+            Assert.Fail($"The token {name} must be declared");
+        }
+
+        return value;
+    }
+
+    /// <summary>
+    /// Pick the background declaration of a rule, as <c>background</c>, whichever of <c>background</c> and <c>background-color</c> it uses
+    /// </summary>
+    /// <param name="declarations">Declarations of the rule</param>
+    /// <returns>Map with the <c>background</c> entry, empty when the rule sets none</returns>
+    private static Dictionary<string, string> ReadBackground(Dictionary<string, string> declarations)
+    {
+        var background = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (declarations.TryGetValue("background-color", out var color))
+        {
+            background["background"] = color;
+        }
+        else if (declarations.TryGetValue("background", out var shorthand))
+        {
+            background["background"] = shorthand;
+        }
+
+        return background;
+    }
+
+    /// <summary>
+    /// Compare a token map with expected token values, ignoring the letter case of the values
+    /// </summary>
+    /// <param name="actual">Declared tokens</param>
+    /// <param name="expected">Expected name and value pairs</param>
+    /// <returns>One text per missing or different token</returns>
+    private static List<string> FindTokenMismatches(Dictionary<string, string> actual, IEnumerable<(string Name, string Value)> expected)
+    {
+        var mismatches = new List<string>();
+
+        foreach (var (name, value) in expected)
+        {
+            if (actual.TryGetValue(name, out var declared) == false)
+            {
+                mismatches.Add($"{name} is missing");
+            }
+            else if (string.Equals(declared, value, StringComparison.OrdinalIgnoreCase) == false)
+            {
+                mismatches.Add($"{name} is '{declared}', expected '{value}'");
+            }
+        }
+
+        return mismatches;
+    }
+
+    /// <summary>
+    /// Compare declarations with expected values
+    /// </summary>
+    /// <param name="subject">Name of what is checked</param>
+    /// <param name="actual">Declared properties</param>
+    /// <param name="expected">Expected property and value pairs</param>
+    /// <returns>One text per missing or different declaration</returns>
+    private static IEnumerable<string> FindDeclarationMismatches(string subject, Dictionary<string, string> actual, (string Name, string Value)[] expected)
+    {
+        return FindTokenMismatches(actual, expected).Select(mismatch => $"{subject}: {mismatch}");
+    }
+
+    /// <summary>
+    /// Find the box shadows of a stylesheet that are neither <c>none</c> nor an inset line
+    /// </summary>
+    /// <param name="css">Stylesheet text</param>
+    /// <returns>One text per offending shadow</returns>
+    private static List<string> FindElevationShadows(string css)
+    {
+        return _boxShadowPattern.Matches(css)
+                                .SelectMany(match => StylesheetReader.SplitTopLevel(match.Groups[1].Value, ','))
+                                .Where(shadow => shadow != "none" && shadow.StartsWith("inset ", StringComparison.Ordinal) == false)
+                                .Select(shadow => $"box-shadow: {shadow}")
+                                .ToList();
+    }
+
+    /// <summary>
+    /// Find the color literals and named colors in the declarations of a rule
+    /// </summary>
+    /// <param name="rule">Rule</param>
+    /// <returns>One text per offending declaration</returns>
+    private static IEnumerable<string> FindColorLiterals((string Selector, string Body, string Context) rule)
+    {
+        return StylesheetReader.GetDeclarationList(rule.Body)
+                               .Where(declaration => _colorLiteralPattern.IsMatch(declaration.Value)
+                                                     || (_colorPropertyPattern.IsMatch(declaration.Name) && _namedColorPattern.IsMatch(declaration.Value)))
+                               .Select(declaration => $"{rule.Selector} {{ {declaration.Name}: {declaration.Value} }}");
+    }
+
+    /// <summary>
+    /// Find a background of a metric card variant: the card must not be tinted
+    /// </summary>
+    /// <param name="css">Stylesheet text</param>
+    /// <param name="selector">Card variant selector</param>
+    /// <returns>One text when the variant sets a background</returns>
+    private static IEnumerable<string> FindTintedBackgrounds(string css, string selector)
+    {
+        var declarations = StylesheetReader.GetDeclarations(css, selector);
+
+        return declarations.Keys.Where(name => name.StartsWith("background", StringComparison.Ordinal))
+                                .Select(name => $"{selector} sets {name}");
+    }
+
+    /// <summary>
+    /// Find the external addresses of a host file
+    /// </summary>
+    /// <param name="relativePath">Path below the host project directory</param>
+    /// <returns>Findings naming the file and the address</returns>
+    private static IEnumerable<string> FindExternalAddresses(string relativePath)
+    {
+        return _externalAddressPattern.Matches(StylesheetReader.ReadHostFile(relativePath))
+                                      .Select(match => $"{relativePath} contains {match.Value}");
+    }
+
+    /// <summary>
+    /// Assert there is nothing to report
+    /// </summary>
+    /// <param name="mismatches">Findings</param>
+    /// <param name="message">What must hold</param>
+    private static void AssertNoMismatches(IEnumerable<string> mismatches, string message)
+    {
+        Assert.AreEqual(string.Empty, string.Join("; ", mismatches), message);
+    }
+
+    #endregion // Helper methods
+}

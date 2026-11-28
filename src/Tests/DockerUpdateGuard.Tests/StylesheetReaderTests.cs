@@ -1,0 +1,160 @@
+using DockerUpdateGuard.Tests.Helper;
+
+namespace DockerUpdateGuard.Tests;
+
+/// <summary>
+/// Tests for <see cref="StylesheetReader"/>
+/// </summary>
+[TestClass]
+public class StylesheetReaderTests
+{
+    #region Constants
+
+    /// <summary>
+    /// Stylesheet with a comment, a grouped selector over two lines, a media block and a font face
+    /// </summary>
+    private const string SampleCss = """
+                                     /* header { color: red; } */
+                                     @font-face {
+                                         font-family: "Demo";
+                                         src: url("fonts/a;b.woff2") format("woff2");
+                                     }
+
+                                     :root {
+                                         --dug-a: #AABBCC;
+                                         --dug-b: Inter, "Segoe UI",   sans-serif;
+                                         color: var(--dug-a);
+                                     }
+
+                                     .one,
+                                     .two:is(.x, .y) {
+                                         margin: 0;
+                                     }
+
+                                     .one {
+                                         margin: 4px;
+                                         padding: 1px
+                                     }
+
+                                     @media (max-width: 960px) {
+                                         .one {
+                                             margin: 9px;
+                                         }
+                                     }
+                                     """;
+
+    #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Parts expected from splitting the sample list
+    /// </summary>
+    private static readonly string[] _expectedSplitParts = ["a:is(b, c)", "\"d,e\"", "f"];
+
+    #endregion // Fields
+
+    #region Methods
+
+    /// <summary>
+    /// Verify CRLF and LF text both come out with LF only
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderNormalizeLineEndingsWithCrlfInputReturnsLfOnly()
+    {
+        var normalized = StylesheetReader.NormalizeLineEndings("a {\r\n    b: c;\r\n}\r\n");
+
+        Assert.AreEqual("a {\n    b: c;\n}\n", normalized, "Every CRLF must become LF");
+        Assert.AreEqual("a\nb", StylesheetReader.NormalizeLineEndings("a\nb"), "LF text must stay unchanged");
+    }
+
+    /// <summary>
+    /// Verify the app stylesheet is read without carriage returns even when it is checked out with CRLF
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderReadHostFileReturnsTextWithoutCarriageReturns()
+    {
+        var css = StylesheetReader.ReadHostFile("wwwroot/app.css");
+
+        Assert.DoesNotContain("\r", css, "The stylesheet text must carry no carriage return");
+        Assert.Contains(":root", css, "The stylesheet text must be the content of app.css");
+    }
+
+    /// <summary>
+    /// Verify a rule is found by its exact selector text whatever the line breaks between its selectors, and a comment is ignored
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderGetRuleBodyFindsRuleByExactSelectorText()
+    {
+        var crlfCss = StylesheetReader.NormalizeLineEndings(SampleCss).Replace("\n", "\r\n", StringComparison.Ordinal);
+
+        var body = StylesheetReader.GetRuleBody(crlfCss, ".one, .two:is(.x, .y)");
+
+        Assert.IsNotNull(body, "A grouped selector list must be found by its collapsed text");
+        Assert.AreEqual("margin: 0;", StylesheetReader.CollapseWhitespace(body), "The body of the first matching rule must be returned");
+        Assert.IsNull(StylesheetReader.GetRuleBody(crlfCss, "header"), "A rule inside a comment must not be found");
+        Assert.IsNull(StylesheetReader.GetRuleBody(crlfCss, ".two"), "A part of a selector list is not the exact selector text");
+    }
+
+    /// <summary>
+    /// Verify rules inside a media block carry its prelude as context and are not top-level rules
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderGetRulesReportsMediaContext()
+    {
+        var rules = StylesheetReader.GetRules(SampleCss);
+
+        var mediaRules = rules.Where(rule => rule.Context == "@media (max-width: 960px)").ToList();
+
+        Assert.HasCount(1, mediaRules, "The media block must hold one rule");
+        Assert.AreEqual(".one", mediaRules[0].Selector, "The rule of the media block must keep its selector");
+        Assert.HasCount(5, rules, "The font face, :root, the grouped rule, .one and the media rule must be found");
+        Assert.AreEqual("@font-face", rules[0].Selector, "The font face must be reported with its at-rule name");
+    }
+
+    /// <summary>
+    /// Verify the declarations of every top-level rule that names the selector are merged, a later one overriding an earlier one
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderGetDeclarationsMergesTopLevelRulesNamingTheSelector()
+    {
+        var declarations = StylesheetReader.GetDeclarations(SampleCss, ".one");
+
+        Assert.AreEqual("4px", declarations["margin"], "The later top-level rule must override the earlier one and the media rule must not count");
+        Assert.AreEqual("1px", declarations["padding"], "A last declaration without a semicolon must be read");
+        Assert.HasCount(2, declarations, "Only margin and padding must be declared");
+    }
+
+    /// <summary>
+    /// Verify custom properties are read with collapsed values and semicolons inside strings or parentheses do not split a declaration
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderGetCustomPropertiesReturnsOnlyCustomProperties()
+    {
+        var body = StylesheetReader.GetRuleBody(SampleCss, ":root");
+
+        var properties = StylesheetReader.GetCustomProperties(body!);
+
+        Assert.HasCount(2, properties, "The plain color declaration must not be a custom property");
+        Assert.AreEqual("#AABBCC", properties["--dug-a"], "A value must be read as written");
+        Assert.AreEqual("Inter, \"Segoe UI\", sans-serif", properties["--dug-b"], "White space inside a value must collapse");
+
+        var fontFace = StylesheetReader.GetRules(SampleCss)[0];
+        var declarations = StylesheetReader.GetDeclarationList(fontFace.Body);
+
+        Assert.AreEqual("url(\"fonts/a;b.woff2\") format(\"woff2\")", declarations[1].Value, "A semicolon inside parentheses must not split the declaration");
+    }
+
+    /// <summary>
+    /// Verify splitting honors parentheses and quotes
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderSplitTopLevelKeepsNestedAndQuotedSeparators()
+    {
+        var parts = StylesheetReader.SplitTopLevel("a:is(b, c), \"d,e\" ,, f", ',');
+
+        Assert.AreSequenceEqual(_expectedSplitParts, parts, "Only separators outside parentheses and quotes may split");
+    }
+
+    #endregion // Methods
+}

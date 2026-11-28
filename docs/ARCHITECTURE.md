@@ -391,10 +391,31 @@ behavior is in [Registries](areas/registries.md).
 
 Blazor Server (**Interactive Server** render mode, applied at the `App`
 root — no WebAssembly, no Auto mode) with **MudBlazor** as the component
-library, plus a hand-rolled CSS design-system layer
-(`wwwroot\app.css`, light/dark via a `.dug-dark` class) on top of it.
+library, plus a hand-rolled CSS token layer (`wwwroot\app.css`) on top of it.
 Pages, routes and what each page shows or triggers are specified in
 [Web UI](areas/web-ui.md).
+
+- **Design tokens** (`wwwroot\app.css`) are the `--dug-*` custom properties
+  for colors, radii, fonts and the transition. The light values sit in
+  `:root`; the dark values sit in one block with the selector
+  `:is(.dug-dark, :root:has(.dug-dark))`, which applies while the layout
+  carries `dug-dark` and reaches the whole document, so menus, popovers and
+  dialogs that MudBlazor renders beside the layout take the dark values too
+  ([decision 0077](decisions/0077-the-dark-theme-tokens-apply-to-the-whole-document-while-the-layout-is-dark.md)).
+  Every rule outside the two token blocks uses tokens only, with no blur,
+  gradient or drop shadow.
+- **Fonts** are self-hosted from `wwwroot\fonts` and declared with
+  `@font-face` and `font-display: swap`: Inter for text and Space Grotesk
+  (variable latin subset, with its SIL Open Font License text) for page
+  titles, entity names and figures. `App.razor` preloads both files; the
+  page loads no font or style from another host.
+- **MudBlazor theme** is the private `_theme` of `MainLayout`; it mirrors
+  the tokens: a 6 px default radius, the Inter stack as default font with
+  Space Grotesk for headings `h1`–`h4`, 14 px text with a line height of
+  1.45, both palettes with the token colors, the page ground color as
+  contrast text of the dark status colors, and all 26 elevation shadows set
+  to `none`
+  ([decision 0078](decisions/0078-mudblazor-elevation-shadows-are-switched-off-in-the-theme.md)).
 
 - **Pages** (`Components\Pages`) have one `@page` route each.
 - **`IApplicationViewService` (`UI\ApplicationViewService`)** is the single
