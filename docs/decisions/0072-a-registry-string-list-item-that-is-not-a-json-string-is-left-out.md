@@ -1,6 +1,6 @@
 # 0072: A registry string list item that is not a JSON string is left out
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Area:** Registries
 - **Source:** Issue #578
