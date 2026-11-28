@@ -770,20 +770,20 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
         if (element.TryGetProperty("Config", out var configElement)
             && configElement.ValueKind == JsonValueKind.Object)
         {
-            environmentVariables = ReadStringArray(configElement, "Env");
+            environmentVariables = JsonStringListReader.ReadStrings(configElement, "Env");
         }
 
         if (element.TryGetProperty("RootFS", out var rootFsElement)
             && rootFsElement.ValueKind == JsonValueKind.Object)
         {
-            rootFsLayers = ReadStringArray(rootFsElement, "Layers");
+            rootFsLayers = JsonStringListReader.ReadStrings(rootFsElement, "Layers");
         }
 
         return new DockerImageInspectData
                {
                    Id = TryGetString(element, "Id") ?? string.Empty,
-                   RepoTags = ReadStringArray(element, "RepoTags"),
-                   RepoDigests = ReadStringArray(element, "RepoDigests"),
+                   RepoTags = JsonStringListReader.ReadStrings(element, "RepoTags"),
+                   RepoDigests = JsonStringListReader.ReadStrings(element, "RepoDigests"),
                    EnvironmentVariables = environmentVariables,
                    RootFsLayers = rootFsLayers,
                    CreatedAtUtc = ExternalTimestamp.TryParseUtc(TryGetString(element, "Created")),
@@ -804,7 +804,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
                    CreatedAtUtc = TryGetHistoryCreatedAtUtc(element),
                    CreatedBy = TryGetString(element, "CreatedBy"),
                    Comment = TryGetString(element, "Comment"),
-                   Tags = ReadStringArray(element, "Tags"),
+                   Tags = JsonStringListReader.ReadStrings(element, "Tags"),
                };
     }
 
@@ -827,28 +827,6 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
         }
 
         return ExternalTimestamp.TryParseUtc(TryGetString(element, "Created"));
-    }
-
-    /// <summary>
-    /// Read a string array property; items that are not JSON strings are left out
-    /// </summary>
-    /// <param name="element">JSON element</param>
-    /// <param name="propertyName">Property name</param>
-    /// <returns>String values</returns>
-    private static string[] ReadStringArray(JsonElement element, string propertyName)
-    {
-        if (element.TryGetProperty(propertyName, out var property) == false
-            || property.ValueKind != JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        return property.EnumerateArray()
-                       .Where(item => item.ValueKind == JsonValueKind.String)
-                       .Select(item => ResponseBodyExcerpt.ReplaceControlCharacters(item.GetString()))
-                       .Where(value => string.IsNullOrWhiteSpace(value) == false)
-                       .Cast<string>()
-                       .ToArray();
     }
 
     /// <summary>

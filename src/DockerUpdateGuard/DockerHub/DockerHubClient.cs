@@ -718,13 +718,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
             var rootElement = jsonDocument.RootElement;
             var environmentVariables = rootElement.TryGetProperty(ConfigPropertyName, out var configElement)
                                        && configElement.ValueKind == JsonValueKind.Object
-                                       && configElement.TryGetProperty("Env", out var envElement)
-                                       && envElement.ValueKind == JsonValueKind.Array
-                                           ? envElement.EnumerateArray()
-                                                       .Select(element => ResponseBodyExcerpt.ReplaceControlCharacters(element.GetString()))
-                                                       .Where(value => string.IsNullOrWhiteSpace(value) == false)
-                                                       .Cast<string>()
-                                                       .ToArray()
+                                           ? JsonStringListReader.ReadStrings(configElement, "Env")
                                            : [];
             var labels = rootElement.TryGetProperty(ConfigPropertyName, out configElement)
                          && configElement.ValueKind == JsonValueKind.Object

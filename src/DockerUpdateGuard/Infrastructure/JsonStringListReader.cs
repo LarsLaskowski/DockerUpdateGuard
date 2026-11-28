@@ -17,7 +17,18 @@ internal static class JsonStringListReader
     /// <returns>String items, empty when the property is missing or not an array</returns>
     public static string[] ReadStrings(JsonElement element, string propertyName)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (element.TryGetProperty(propertyName, out var property) == false
+            || property.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return property.EnumerateArray()
+                       .Where(item => item.ValueKind == JsonValueKind.String)
+                       .Select(item => ResponseBodyExcerpt.ReplaceControlCharacters(item.GetString()))
+                       .Where(value => string.IsNullOrWhiteSpace(value) == false)
+                       .Cast<string>()
+                       .ToArray();
     }
 
     #endregion // Methods
