@@ -427,8 +427,11 @@ Pages, routes and what each page shows or triggers are specified in
   fairly wide surface (one method per page/section).
 - **`Components\Common`** holds cross-page building blocks: loading
   skeletons and the vulnerability widgets shared between the
-  Vulnerabilities page and image/container detail pages, and the
-  `ContainerActionConfirmation` dialog.
+  Vulnerabilities page and image/container detail pages, the
+  `ContainerActionConfirmation` dialog, and the status chip, scan status
+  indicator, severity bar, page header and section panel, which take their
+  tone from `UI\StatusToneFormatter`
+  ([decision 0079](decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md)).
 - **`IContainerActionService` (`Portainer\ContainerActionService`)** backs
   the *Container actions* section of `RuntimeContainerDetail`. It is a
   singleton that opens its own `IServiceScopeFactory` scope for every

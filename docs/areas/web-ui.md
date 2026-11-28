@@ -52,6 +52,23 @@ to read the state the other areas compute and to start manual scans; it computes
   availability answer that arrives for an earlier route. A re-render with the same route identifier keeps the shown
   record until its reload completes.
 
+### Shared display
+
+- The shared components show a status as a chip in the tone of its text, compared ignoring letter case: green for
+  `Succeeded`, `Up to date` and `No findings`; orange for `Partial`, `Update available`, `Paused` and `Restarting`;
+  red for `Failed`; blue for `Running` and `Manual review required`; every other text, an unknown, empty or missing
+  one included, is neutral. The colors come from the theme's chip color pairs.
+- The status of a vulnerability assessment, `Findings detected`, takes the tone of its highest severity with at least
+  one finding (critical, high, medium or low); without a counted known severity it is low. Any other status ignores
+  the severities, so `Failed` stays red. A severity chip uses the tone of its own severity; an unknown one is low.
+- The severity bar shows the active findings as segments in the order critical, high, medium, low, each as wide as
+  its count and at least 4 px; findings of an unknown severity count as low. A legend lists the counts and the bar
+  is announced as `Severity distribution: ...`. Without findings nothing is shown.
+- Tables use a sentence-case head with hairlines, hairline rows, tabular figures and a subtle hovered row. Below 960
+  px each row is a bordered card with the large radius.
+- Buttons are not uppercase. Primary and secondary buttons and the fields are at least 44 px high; error and
+  disabled buttons keep MudBlazor's look. The per-image rescan button is announced as `Rescan vulnerabilities`.
+
 ### Pages and routes
 
 | Route | Page | Shows |
@@ -88,7 +105,7 @@ to read the state the other areas compute and to start manual scans; it computes
 | Register and scan | Observed Images | Registers an image from name (trimmed), image reference and optional description ([Image catalog](image-catalog.md)), scans it immediately as a manual observed-image scan and opens its detail page; a reference already tracked as an enabled own image is rejected with an `Open own image` link to that image and starts no scan |
 | Check image updates | Runtime Containers | Runs a manual runtime container scan of all enabled Docker instances |
 | Refresh vulnerabilities | Scan History, shown only when vulnerability scanning is enabled | Runs a manual vulnerability refresh of all live images; the page also shows when the next scheduled refresh is expected |
-| Rescan (per image) | Observed Images, My Images, Runtime Containers | Runs a manual vulnerability refresh of that one image version; next to it the time of the last check or "Never scanned" |
+| Rescan (per image) | Observed Images, My Images, Runtime Containers | Runs a manual vulnerability refresh of that one image version; next to it the time of the last check or "Never scanned"; the button is announced as `Rescan vulnerabilities` |
 | Select / Clear selection | Runtime Container detail | Stores or removes a manual tag preference for that container ([Update detection](update-detection.md)); it does not change or redeploy the container |
 | Start / Stop / Restart | Runtime Container detail, *Container actions* section | Starts, stops or restarts that container through Portainer after a confirmation, and records the action as an action run ([Container actions](container-actions.md)) |
 
@@ -178,8 +195,9 @@ never their values.
   the drawer and filled buttons), and no lift, scaling or shadow when a card, link or button is hovered or pressed.
   Menus, popovers (tooltips excepted) and dialogs are separated from the content by a hairline border; dialogs and snackbars also keep the drop shadow MudBlazor's own stylesheet gives them.
 - In the dark theme the dark values apply to the whole document, so menus, popovers and dialogs are dark too.
-- Text and status labels keep a contrast of at least 4.5:1 against their background in both themes; filled status
-  chips and buttons of the dark theme draw their label in the dark page color.
+- Text and status labels keep a contrast of at least 4.5:1 against their background in both themes; filled
+  buttons and MudBlazor status chips of the dark theme draw their label in the dark page color; the shared
+  status chips take theirs from the tone's chip color pair.
 - Text is set in Inter; page titles, entity names, the figures of the dashboard's metric cards and the product name
   are set in Space Grotesk. Both fonts and the styles are served by the application itself; the browser loads
   nothing from another host for them, and until a font has loaded the text shows in a fallback font.
@@ -272,6 +290,9 @@ never their values.
   theme's tokens apply to the whole document while the layout is dark.
 - [0078](../decisions/0078-mudblazor-elevation-shadows-are-switched-off-in-the-theme.md) — MudBlazor elevation
   shadows are switched off in the theme.
+
+- [0079](../decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md) — Statuses
+  map to tones in one mapping, beside the chip colors of unconverted pages.
 
 ## Not here
 
