@@ -43,6 +43,19 @@ internal static class RemoteJsonDocument
     }
 
     /// <summary>
+    /// Parse a stream into a JSON document whose root is an object and verify that every string decodes
+    /// </summary>
+    /// <param name="stream">Stream to parse</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Parsed document</returns>
+    public static async Task<JsonDocument> ParseObjectAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        await Task.CompletedTask.ConfigureAwait(false);
+
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
+    /// <summary>
     /// Verify that every string value and property name of an element decodes
     /// </summary>
     /// <param name="element">Element to walk</param>
