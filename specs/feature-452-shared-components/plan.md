@@ -213,3 +213,48 @@ findings. The guarantees of `.squad/project.md` are untouched; the theme stays t
 
 The spec's *Out of scope*; the page sub-issues of #450 convert the pages, remove the private mappings and, with the
 last page, the two old formatters (record 0079).
+
+## Challenge notes
+
+Devil's Advocate, plan mode: specs/feature-452-shared-components/
+
+The plan is sound. I found three minor problems and no major one. Each is a CSS detail the Dev and Tester can fix without changing the plan.
+
+**What I checked and found correct**
+- **No collisions in the single dictionary.** `Failed` and `Unsupported` mean the same thing in every kind of status (`UI/ApplicationViewService.cs:214-223`, `UI/VulnerabilityViewMapper.cs:194-202`).
+- **Fallback to `Low` for unknown severity.** `HighestSeverity` returns `"Unknown"` or `null` when no known severity is counted (`UI/VulnerabilitySeveritySummaryViewData.cs:43-70`), so going through `GetSeverityTone` gives `Low`.
+- **Page tests are not affected (fact 13, AC12).**
+  - `ScanStatusChipAssert` only searches page `.section-paper` cells and the "Latest scan" summary card. The assessment card's label is "Vulnerability assessment".
+  - No page test selects `.mud-chip` or icon buttons inside the shared widgets.
+  - `RuntimeContainersTests` clicks the page's own `MudButton`, which comes first (`RuntimeContainers.razor:12`).
+- **Widget tests do not depend on `MudChip`.** The four widget tests use no `MudChip` markup; `VulnerabilityRescanControlTests` only uses `Find("button")`.
+- **Uppercase is removed.** MudBlazor's `.mud-button` sets the transform at equal specificity and `app.css` loads later, so `.mud-button-root{text-transform:none}` wins.
+- **Disabled colour stays (fact 9).** `.mud-button-root:disabled` sets its colour with `!important` in `MudBlazor.min.css`.
+- **Contrast pairs.** Every text token the indicator uses is already in `_textTokens` (`AppStylesheetTests.cs:103-115`) except `--dug-chip-high-fg`, which the plan adds.
+- **No CSP** blocks the inline `flex-grow` style. `Breakpoint.Md` matches the 959.98 px media rule.
+
+**Objections**
+
+1. (minor) The primary and secondary colour rules switch off MudBlazor's hover, active and focus feedback on every page.
+   - `.mud-button-filled.mud-button-filled-primary:not(:disabled)` has specificity (0,3,0), the same as MudBlazor's `.mud-button-filled.mud-button-filled-primary:hover` and `:active`/`:focus-visible` (primary-darken). Because `app.css` loads later, the plan's `background` wins in every state.
+   - The same happens to `.mud-button-outlined.mud-button-outlined-primary:hover` / `.mud-button-outlined:hover`, which the `--dug-surface` secondary background beats.
+   - The theme palette already sets Primary to `#2563EB`/`#7AA7FF` (`MainLayout.razor.cs:112,133`), the same values as `--dug-primary` (`app.css:29,81`).
+   - **Instruction (Dev):** do not let the §8 background rules override hover, active and focus-visible. Either add `:not(:hover):not(:active):not(:focus-visible)` to the background declaration, or add matching hover/active rules built from tokens.
+   - **Instruction (Tester):** add a stylesheet assertion that a filled-primary and an outlined button still have a hover background different from their resting one.
+
+2. (minor) The 20 px padding on first and last cells will leak into the mobile row cards.
+   - A rule like `.section-table .mud-table-body .mud-table-cell:first-child` has specificity (0,4,0). That beats the card rule `.section-table .mud-table-body .mud-table-cell { padding: 0.4rem 0 }` (0,3,0, `app.css:784-791`) inside `@media (max-width: 959.98px)`.
+   - Result: below 960 px, the first and last lines of each card get 20 px side padding.
+   - **Instruction (Dev):** put the first/last-cell padding inside `@media (min-width: 960px)`, or reset it in the card media rule.
+   - **Instruction (Tester):** have `AppStylesheetRowCardsBelowBreakpointAreFlatSurfaceCards` (or a new test) assert that no rule outside the card media context sets padding on `:first-child`/`:last-child` body cells.
+
+3. (minor) The row icon button selector in *Approach* contradicts AC9's "none of them a disabled button".
+   - *Approach* gives `.section-table .mud-table-body .mud-icon-button, .dug-icon-button` without `:not(:disabled)`. The rescan button is disabled while it runs (E7, E11).
+   - The colour stays disabled through MudBlazor's `!important`, but the border and size rule still match. The plan's own test `AppStylesheetPrimaryAndSecondaryRulesMatchOnlyTheirColors` fails if the Tester counts the row icon rule as a §8 colour rule.
+   - **Instruction (Dev):** add `:not(:disabled)` to both row icon selectors wherever they set colour or border.
+   - **Instruction (Tester):** extend the `:disabled` exclusion check to the row icon rule.
+
+Relevant files:
+- /home/user/DockerUpdateGuard/specs/feature-452-shared-components/plan.md
+- /home/user/DockerUpdateGuard/src/DockerUpdateGuard/wwwroot/app.css
+- /home/user/DockerUpdateGuard/src/Tests/DockerUpdateGuard.Tests/AppStylesheetTests.cs
