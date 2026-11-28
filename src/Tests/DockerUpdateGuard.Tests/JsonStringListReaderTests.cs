@@ -73,5 +73,23 @@ public class JsonStringListReaderTests
         Assert.AreSequenceEqual(["A=1 2 3", "plain"], result, "Control characters must be replaced and blank results left out");
     }
 
+    /// <summary>
+    /// Verify an element that is no JSON object throws as the property lookup of the registry body does
+    /// </summary>
+    /// <param name="json">JSON of the element that is no object</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("[]")]
+    [DataRow("\"text\"")]
+    [DataRow("7")]
+    public void JsonStringListReaderReadStringsWhenElementIsNoObjectThrows(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var element = document.RootElement;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => JsonStringListReader.ReadStrings(element, "list"),
+                                                        $"The element {json} that is no object must throw so the call fails as before");
+    }
+
     #endregion // Tests
 }
