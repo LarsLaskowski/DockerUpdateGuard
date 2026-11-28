@@ -4,9 +4,9 @@ Plan: [plan.md](plan.md)
 
 | # | Group | Task | Files | Criteria | Depends on | Owner | Done |
 | - | ----- | ---- | ----- | -------- | ---------- | ----- | ---- |
-| 1 | G1 | Skeleton: `StatusTone` (Neutral, Info, Success, Warning, Danger, Critical, High, Medium, Low) and `StatusToneFormatter` (`GetStatusTone`, `GetSeverityTone`, `GetCssName`) | `src/DockerUpdateGuard/UI/StatusTone.cs`, `src/DockerUpdateGuard/UI/StatusToneFormatter.cs` | AC1, AC2 | — | Dev | [ ] |
-| 2 | G1 | Failing tests for the mapping | `src/Tests/DockerUpdateGuard.Tests/StatusToneFormatterTests.cs` | AC1, AC2 | 1 | Tester | [ ] |
-| 3 | G1 | Implement the mapping | `src/DockerUpdateGuard/UI/StatusToneFormatter.cs` | AC1, AC2 | 2 | Dev | [ ] |
+| 1 | G1 | Skeleton: `StatusTone` (Neutral, Info, Success, Warning, Danger, Critical, High, Medium, Low) and `StatusToneFormatter` (`GetStatusTone`, `GetSeverityTone`, `GetCssName`) | `src/DockerUpdateGuard/UI/StatusTone.cs`, `src/DockerUpdateGuard/UI/StatusToneFormatter.cs` | AC1, AC2 | — | Dev | [x] |
+| 2 | G1 | Failing tests for the mapping | `src/Tests/DockerUpdateGuard.Tests/StatusToneFormatterTests.cs` | AC1, AC2 | 1 | Tester | [x] |
+| 3 | G1 | Implement the mapping | `src/DockerUpdateGuard/UI/StatusToneFormatter.cs` | AC1, AC2 | 2 | Dev | [x] |
 | 4 | G2 | Skeleton: `partial` classes `StatusChip`, `ScanStatusIndicator`, `SeverityBar`, `PageHeader`, `SectionPanel` with their `Parameter` properties | `src/DockerUpdateGuard/Components/Common/{StatusChip,ScanStatusIndicator,SeverityBar,PageHeader,SectionPanel}.razor*` | AC3–AC7 | 3 | Dev | [ ] |
 | 5 | G2 | Failing tests for the five components and the adapted skeleton tests | `src/Tests/DockerUpdateGuard.Tests/{StatusChip,ScanStatusIndicator,SeverityBar,PageHeader,SectionPanel,PageHeaderSkeleton,TableSkeleton}Tests.cs` | AC3–AC7 | 4 | Tester | [ ] |
 | 6 | G2 | Implement the components and convert `PageHeaderSkeleton` and `TableSkeleton` | `src/DockerUpdateGuard/Components/Common/*.razor*` | AC3–AC7 | 5 | Dev | [ ] |
