@@ -384,7 +384,7 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
-    /// Verify the primary button uses the primary tokens, is at least 44 px high with 18 px padding and the secondary button the surface and control border tokens
+    /// Verify the primary button uses the primary tokens and the secondary button the surface and control border tokens
     /// </summary>
     [TestMethod]
     [TestCategory("AC9")]
@@ -397,6 +397,19 @@ public class AppStylesheetSharedComponentsTests
         mismatches.AddRange(FindSecondaryButtonMismatches("primary"));
 
         AssertNoMismatches(mismatches, "The buttons must use the flat token colors of the issue");
+    }
+
+    /// <summary>
+    /// Verify the shape of filled primary, outlined default and outlined primary buttons (44 px height, 18 px padding, radius, weight) comes from rules that also reach disabled buttons, and the rules that exclude disabled buttons set no shape
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetButtonShapeRulesReachDisabledButtonsAndColorRulesDoNot()
+    {
+        var mismatches = new[] { ("filled", "primary"), ("outlined", "default"), ("outlined", "primary") }.SelectMany(kind => FindShapeMismatches(kind.Item1, kind.Item2))
+                                                                                                          .ToList();
+
+        AssertNoMismatches(mismatches, "The button shape must not depend on the button being enabled");
     }
 
     /// <summary>
@@ -422,19 +435,22 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
-    /// Verify text fields and selects are at least 44 px high, outlined fields have the control border and radius, and labels are 13 px with weight 500
+    /// Verify text fields and selects are at least 44 px high, outlined fields have the control border and radius, and labels are 13 px with weight 500, in rules at least as specific as MudBlazor's own
     /// </summary>
     [TestMethod]
     [TestCategory("AC9")]
     public void AppStylesheetFieldsAreAtLeastControlHeight()
     {
-        var border = GetDeclarations(".mud-input-outlined-border");
-        var label = GetDeclarations(".mud-input-label");
+        const string borderSelector = ".mud-input.mud-input-outlined .mud-input-outlined-border";
+        const string labelSelector = ".mud-input-control > .mud-input-control-input-container > .mud-input-label";
 
-        var mismatches = FindLengthMismatches(".mud-input-control .mud-input", GetDeclarations(".mud-input-control .mud-input"), [("min-height", "44px")]).Concat(FindBorderMismatches(".mud-input-outlined-border", border, "--dug-border-control"))
-                                                                                                                                                          .Concat(FindExactMismatches(".mud-input-outlined-border", border, [("border-radius", "var(--dug-radius-md)")]))
-                                                                                                                                                          .Concat(FindLengthMismatches(".mud-input-label", label, [("font-size", "13px")]))
-                                                                                                                                                          .Concat(FindExactMismatches(".mud-input-label", label, [("font-weight", "500")]))
+        var border = GetDeclarations(borderSelector);
+        var label = GetDeclarations(labelSelector);
+
+        var mismatches = FindLengthMismatches(".mud-input-control .mud-input", GetDeclarations(".mud-input-control .mud-input"), [("min-height", "44px")]).Concat(FindBorderMismatches(borderSelector, border, "--dug-border-control"))
+                                                                                                                                                          .Concat(FindExactMismatches(borderSelector, border, [("border-radius", "var(--dug-radius-md)")]))
+                                                                                                                                                          .Concat(FindLengthMismatches(labelSelector, label, [("font-size", "13px")]))
+                                                                                                                                                          .Concat(FindExactMismatches(labelSelector, label, [("font-weight", "500")]))
                                                                                                                                                           .ToList();
 
         AssertNoMismatches(mismatches, "Fields must be control height with the control border and a medium weight label");
@@ -918,17 +934,51 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Find the differences of the shape rules of a button kind: the rules without the enabled-only exclusion carry the shape, those with it carry none
+    /// </summary>
+    /// <param name="variant">Variant class suffix</param>
+    /// <param name="color">Color class suffix</param>
+    /// <returns>One text per missing or different declaration or misplaced shape declaration</returns>
+    private static IEnumerable<string> FindShapeMismatches(string variant, string color)
+    {
+        var subject = $"{variant} {color} button";
+        var kindRules = GetEntries().Where(rule => rule.Context.Length == 0 && IsButtonKind(rule.Entry, variant, color) && AppliesToState(rule.Entry, string.Empty))
+                                    .ToList();
+
+        var shape = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var (name, value) in kindRules.Where(rule => rule.Entry.Contains(EnabledOnly, StringComparison.Ordinal) == false).SelectMany(rule => ToDeclarationMap(rule.Body)))
+        {
+            shape[name] = value;
+        }
+
+        var padding = GetHorizontalPadding(shape);
+        var misplaced = kindRules.Where(rule => rule.Entry.Contains(EnabledOnly, StringComparison.Ordinal))
+                                 .SelectMany(rule => ToDeclarationMap(rule.Body).Keys.Where(IsShapeProperty).Select(name => $"{rule.Entry} sets {name}, which belongs in a rule that reaches disabled buttons"));
+
+        return FindLengthMismatches(subject, shape, [("min-height", "44px")]).Concat(FindExactMismatches(subject, shape, [("border-radius", "var(--dug-radius-md)"), ("font-weight", "600")]))
+                                                                             .Concat(padding == ("18", "18") ? [] : [$"{subject}: horizontal padding is {padding}, expected 18px on both sides"])
+                                                                             .Concat(misplaced);
+    }
+
+    /// <summary>
+    /// Tell whether a property belongs to the shape of a button
+    /// </summary>
+    /// <param name="name">Property name</param>
+    /// <returns><c>true</c> for height, padding, radius and weight</returns>
+    private static bool IsShapeProperty(string name)
+    {
+        return name.StartsWith("padding", StringComparison.Ordinal) || name is "min-height" or "height" or "border-radius" or "font-weight";
+    }
+
+    /// <summary>
     /// Find the differences of the primary button from the issue
     /// </summary>
     /// <param name="primary">Declarations of the primary button at rest</param>
     /// <returns>One text per missing or different declaration</returns>
     private static IEnumerable<string> FindPrimaryButtonMismatches(Dictionary<string, string> primary)
     {
-        var padding = GetHorizontalPadding(primary);
-
-        return FindExactMismatches("filled primary button", ReadBackground(primary), [("background", "var(--dug-primary)")]).Concat(FindExactMismatches("filled primary button", primary, [("color", "var(--dug-on-primary)"), ("border-radius", "var(--dug-radius-md)"), ("font-weight", "600")]))
-                                                                                                                            .Concat(FindLengthMismatches("filled primary button", primary, [("min-height", "44px")]))
-                                                                                                                            .Concat(padding == ("18", "18") ? [] : [$"filled primary button: horizontal padding is {padding}, expected 18px on both sides"]);
+        return FindExactMismatches("filled primary button", ReadBackground(primary), [("background", "var(--dug-primary)")]).Concat(FindExactMismatches("filled primary button", primary, [("color", "var(--dug-on-primary)")]));
     }
 
     /// <summary>
