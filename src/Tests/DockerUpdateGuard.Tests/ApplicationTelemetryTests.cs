@@ -262,7 +262,7 @@ public class ApplicationTelemetryTests
             await telemetry.RefreshInventoryMetricsAsync(dbContext, TestContext.CancellationToken)
                            .ConfigureAwait(false);
 
-            var summary = await service.GetDashboardSummaryAsync(TestContext.CancellationToken)
+            var summary = await service.GetDashboardAsync(TestContext.CancellationToken)
                                        .ConfigureAwait(false);
             var containers = await service.GetRuntimeContainersAsync(TestContext.CancellationToken)
                                           .ConfigureAwait(false);

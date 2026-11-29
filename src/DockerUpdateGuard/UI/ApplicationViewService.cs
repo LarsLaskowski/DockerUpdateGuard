@@ -2070,27 +2070,6 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     }
 
     /// <inheritdoc/>
-    public async Task<DashboardSummaryViewData> GetDashboardSummaryAsync(CancellationToken cancellationToken = default)
-    {
-        return await ExecuteSerializedAsync(async () =>
-                                            {
-                                                var recentScans = await GetScanHistoryCoreAsync(1, cancellationToken).ConfigureAwait(false);
-                                                var observedImageCount = await _dbContext.ObservedImages.CountAsync(entity => entity.Source == RegistrationSource.Manual, cancellationToken).ConfigureAwait(false);
-                                                var myImageCount = await _dbContext.ObservedImages.CountAsync(entity => entity.Source == RegistrationSource.Discovery, cancellationToken).ConfigureAwait(false);
-                                                var latestSnapshots = await GetLatestContainerSnapshotsAsync(cancellationToken).ConfigureAwait(false);
-
-                                                return new DashboardSummaryViewData
-                                                       {
-                                                           ObservedImageCount = observedImageCount,
-                                                           MyImageCount = myImageCount,
-                                                           RuntimeContainerCount = latestSnapshots.Count,
-                                                           LatestScan = recentScans.Count > 0 ? recentScans[0] : null,
-                                                       };
-                                            },
-                                            cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc/>
     public Task<IReadOnlyList<ObservedImageListItemData>> GetObservedImagesAsync(CancellationToken cancellationToken = default)
     {
         return GetObservedImagesCoreAsync(source: null, cancellationToken);

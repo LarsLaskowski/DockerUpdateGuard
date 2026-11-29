@@ -11,7 +11,7 @@ namespace DockerUpdateGuard.Components.Layout;
 /// <summary>
 /// Application navigation menu
 /// </summary>
-public partial class NavMenu
+public sealed partial class NavMenu : IDisposable
 {
     #region Fields
 
@@ -58,9 +58,41 @@ public partial class NavMenu
     [Inject]
     public ILogger<NavMenu> Logger { get; set; } = null!;
 
+    /// <summary>
+    /// Navigation state to render
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public NavigationViewData Navigation { get; set; } = null!;
+
+    /// <summary>
+    /// Callback invoked when a navigation entry is selected
+    /// </summary>
+    [Parameter]
+    public EventCallback OnEntrySelected { get; set; }
+
+    /// <summary>
+    /// Navigation manager
+    /// </summary>
+    [Inject]
+    public NavigationManager NavigationManager { get; set; } = null!;
+
     #endregion // Properties
 
     #region Static methods
+
+#pragma warning disable S1172 // Skeleton: removed with the implementation
+    /// <summary>
+    /// Determine whether the navigation entry with the given link target is the active one
+    /// </summary>
+    /// <param name="href">Link target of the entry, relative to the base address</param>
+    /// <param name="relativePath">Current location relative to the base address</param>
+    /// <returns>True when the entry is the active one</returns>
+    internal static bool IsActive(string href, string relativePath)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+#pragma warning restore S1172 // Skeleton: removed with the implementation
 
     /// <summary>
     /// Determine whether Docker Hub account discovery is configured for the given options
@@ -155,4 +187,13 @@ public partial class NavMenu
     }
 
     #endregion // ComponentBase
+
+    #region IDisposable
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+    }
+
+    #endregion // IDisposable
 }

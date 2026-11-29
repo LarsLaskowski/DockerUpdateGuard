@@ -1,10 +1,11 @@
 using System.Security.Cryptography;
 
+using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using Microsoft.Extensions.Options;
 
 using MudBlazor;
 
@@ -13,14 +14,16 @@ namespace DockerUpdateGuard.Components.Layout;
 /// <summary>
 /// Main application layout
 /// </summary>
-public sealed partial class MainLayout : LayoutComponentBase, IDisposable
+public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
 {
     #region Constants
 
+#pragma warning disable S1144 // Skeleton: removed with the implementation
     /// <summary>
-    /// Persistent-state key for the prerendered dashboard summary
+    /// Persistent-state key for the prerendered navigation state
     /// </summary>
-    private const string DashboardSummaryStateKey = "MainLayout.DashboardSummary";
+    private const string NavigationStateKey = "MainLayout.Navigation";
+#pragma warning restore S1144 // Skeleton: removed with the implementation
 
     /// <summary>
     /// Browser-storage key for the persisted dark-mode preference
@@ -158,19 +161,9 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
                                        };
 
     /// <summary>
-    /// Persisting-state subscription used to hand the prerendered summary to the interactive render
+    /// Navigation state
     /// </summary>
-    private PersistingComponentStateSubscription _persistingSubscription;
-
-    /// <summary>
-    /// Dashboard summary
-    /// </summary>
-    private DashboardSummaryViewData? _dashboardSummary;
-
-    /// <summary>
-    /// Whether the last load of the dashboard summary failed
-    /// </summary>
-    private bool _summaryLoadFailed;
+    private readonly NavigationViewData _navigation = new();
 
     /// <summary>
     /// Navigation-drawer state
@@ -198,18 +191,6 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
     public IApplicationViewService ViewService { get; set; } = null!;
 
     /// <summary>
-    /// Navigation manager
-    /// </summary>
-    [Inject]
-    public NavigationManager NavigationManager { get; set; } = null!;
-
-    /// <summary>
-    /// Dashboard refresh state
-    /// </summary>
-    [Inject]
-    public DashboardRefreshState DashboardRefreshState { get; set; } = null!;
-
-    /// <summary>
     /// Persistent component state used to reuse the prerendered summary on the interactive render
     /// </summary>
     [Inject]
@@ -227,74 +208,27 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
     [Inject]
     public ILogger<MainLayout> Logger { get; set; } = null!;
 
+    /// <summary>
+    /// Application configuration
+    /// </summary>
+    [Inject]
+    public IConfiguration Configuration { get; set; } = null!;
+
+    /// <summary>
+    /// Application options
+    /// </summary>
+    [Inject]
+    public IOptions<DockerUpdateGuardOptions> AppOptions { get; set; } = null!;
+
+    /// <summary>
+    /// Browser viewport service used to close the drawer when the window widens
+    /// </summary>
+    [Inject]
+    public IBrowserViewportService BrowserViewportService { get; set; } = null!;
+
     #endregion // Properties
 
     #region Methods
-
-    /// <summary>
-    /// Load the current dashboard summary
-    /// </summary>
-    /// <returns>Task</returns>
-    private async Task LoadSummaryAsync()
-    {
-        var dashboardSummary = await ViewService.GetDashboardSummaryAsync()
-                                                .ConfigureAwait(false);
-
-        await InvokeAsync(() =>
-                          {
-                              _dashboardSummary = dashboardSummary;
-
-                              StateHasChanged();
-                          }).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Load the current dashboard summary and keep whether the load failed
-    /// </summary>
-    /// <returns>Task</returns>
-    private async Task LoadSummaryOrReportAsync()
-    {
-        var loadErrorMessage = await PageLoader.LoadAsync(LoadSummaryAsync, Logger, "LoadDashboardSummary", "Loading the summary failed").ConfigureAwait(false);
-
-        await InvokeAsync(() =>
-                          {
-                              _summaryLoadFailed = loadErrorMessage is not null;
-
-                              StateHasChanged();
-                          }).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// React to application navigation changes
-    /// </summary>
-    /// <param name="sender">Event sender</param>
-    /// <param name="args">Navigation event arguments</param>
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
-    {
-        _ = InvokeAsync(LoadSummaryOrReportAsync);
-    }
-
-    /// <summary>
-    /// React to explicit dashboard refresh notifications
-    /// </summary>
-    private void OnDashboardRefreshRequested()
-    {
-        _ = InvokeAsync(LoadSummaryOrReportAsync);
-    }
-
-    /// <summary>
-    /// Persist the current dashboard summary so the interactive render can reuse the prerendered data
-    /// </summary>
-    /// <returns>Task</returns>
-    private Task PersistSummary()
-    {
-        if (_dashboardSummary is not null)
-        {
-            PersistentState.PersistAsJson(DashboardSummaryStateKey, _dashboardSummary);
-        }
-
-        return Task.CompletedTask;
-    }
 
     /// <summary>
     /// Toggle the navigation drawer state
@@ -361,55 +295,9 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
         }
     }
 
-    /// <summary>
-    /// Get the protected asset count
-    /// </summary>
-    /// <returns>Protected asset count</returns>
-    private int GetProtectedAssetCount()
-    {
-        if (_dashboardSummary is null)
-        {
-            return 0;
-        }
-
-        return _dashboardSummary.ObservedImageCount + _dashboardSummary.MyImageCount + _dashboardSummary.RuntimeContainerCount;
-    }
-
-    /// <summary>
-    /// Get the label for the most recent scan
-    /// </summary>
-    /// <returns>Formatted scan label</returns>
-    private string GetLatestScanLabel()
-    {
-        if (_dashboardSummary is null || _dashboardSummary.LatestScan is null)
-        {
-            return "No scans yet";
-        }
-
-        return TimestampFormatter.Format(_dashboardSummary.LatestScan.StartedAtUtc);
-    }
-
     #endregion // Methods
 
     #region ComponentBase
-
-    /// <inheritdoc/>
-    protected override async Task OnInitializedAsync()
-    {
-        NavigationManager.LocationChanged += OnLocationChanged;
-        DashboardRefreshState.Changed += OnDashboardRefreshRequested;
-        _persistingSubscription = PersistentState.RegisterOnPersisting(PersistSummary);
-
-        if (PersistentState.TryTakeFromJson<DashboardSummaryViewData>(DashboardSummaryStateKey, out var restoredSummary)
-            && restoredSummary is not null)
-        {
-            _dashboardSummary = restoredSummary;
-
-            return;
-        }
-
-        await LoadSummaryOrReportAsync().ConfigureAwait(false);
-    }
 
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -432,15 +320,13 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 
     #endregion // ComponentBase
 
-    #region IDisposable
+    #region IAsyncDisposable
 
     /// <inheritdoc/>
-    public void Dispose()
+    public ValueTask DisposeAsync()
     {
-        NavigationManager.LocationChanged -= OnLocationChanged;
-        DashboardRefreshState.Changed -= OnDashboardRefreshRequested;
-        _persistingSubscription.Dispose();
+        return ValueTask.CompletedTask;
     }
 
-    #endregion // IDisposable
+    #endregion // IAsyncDisposable
 }
