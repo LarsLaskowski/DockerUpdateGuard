@@ -43,5 +43,18 @@ public class DashboardTests
                         $"The dashboard metric card '{metricLabel}' must navigate to '{expectedRoute}'");
     }
 
+    /// <summary>
+    /// Verify an unknown dashboard metric label is rejected
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void DashboardGetMetricNavigationTargetUnknownMetricThrowsArgumentOutOfRange()
+    {
+        var exception = Assert.ThrowsExactly<TargetInvocationException>(() => _getMetricNavigationTargetMethod.Invoke(null, ["Unknown"]),
+                                                                        "An unknown metric label must make the route resolver throw");
+
+        Assert.IsInstanceOfType<ArgumentOutOfRangeException>(exception.InnerException, "The resolver must reject an unknown metric label with an ArgumentOutOfRangeException");
+    }
+
     #endregion // Methods
 }

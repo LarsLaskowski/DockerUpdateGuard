@@ -483,9 +483,9 @@ public class DashboardRenderTests
 
             var panel = FindPanel(component, "Own base runtime warnings");
 
-            Assert.AreEqual(1,
+            Assert.AreEqual(2,
                             panel.QuerySelectorAll("a.dug-dashboard__row").Length,
-                            "The panel must show the one warning");
+                            "The panel must show both warnings");
             Assert.IsNull(panel.QuerySelector("a.dug-dashboard__footer-link"), "The panel must have no footer when nothing remains");
         }
     }
@@ -682,7 +682,7 @@ public class DashboardRenderTests
 
             Assert.AreEqual("Everything is up to date.", Normalize(component.Find("h1.dug-dashboard__headline").TextContent), "The headline must be the all-clear sentence");
             Assert.AreEqual("No updates available, no own base runtime warnings and no vulnerabilities in running containers.",
-                            Normalize(nothingToDo.TextContent),
+                            Normalize(nothingToDo.QuerySelector("p.dug-dashboard__empty")!.TextContent),
                             "The panel must explain the all-clear state");
             Assert.AreSequenceEqual(new List<string>
                                     {
