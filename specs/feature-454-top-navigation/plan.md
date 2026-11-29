@@ -211,3 +211,42 @@ No guarantee of `.squad/project.md` is touched. Persisting layout state follows 
 ## Out of scope / follow-ups
 
 The spec's *Out of scope*.
+
+## Challenge notes
+
+Plan challenge (mode `plan`), feature #454, work folder /home/user/DockerUpdateGuard/specs/feature-454-top-navigation
+
+I checked these claims against the code and found them true:
+- Facts 1–6 hold: `MainLayout.razor:9-17`, `MainLayout.razor.cs:178`, `:399-411`, `NavMenu.razor.cs:174-180`, `:129-168`.
+- `GetDashboardSummaryAsync` / `DashboardSummaryViewData` are used only by `MainLayout`, `MainLayoutRenderTests`, `MainLayoutTests` and `ApplicationTelemetryTests.cs:265`. `GetDashboardAsync` and `DashboardViewData.RuntimeContainerCount` exist (`IApplicationViewService.cs:15`, `DashboardViewData.cs:28`).
+- `DashboardRefreshState` stays in use by the pages (`Dashboard.razor.cs:175`, `ObservedImages.razor.cs:179`, and others), so removing it from the layout breaks nothing.
+- Fact 8 holds: the `SubscribeAsync(Guid, Action<BrowserViewportEventArgs>, ResizeOptions, bool fireImmediately)` overload is in `MudBlazor.xml` 9.14.0 at line 35625.
+- Fact 9 holds: a temporary drawer gets the classes `mud-drawer-overlay mud-overlay-drawer` (from `MudBlazor.dll`), and `.mud-drawer-overlay--open.mud-drawer-overlay-temporary{display:block}` is in `MudBlazor.min.css`. So hiding `.mud-drawer-overlay` at 1360 px and up is correct.
+- Error and not-found pages use `MainLayout`: `Routes.razor` sets `DefaultLayout=MainLayout` and `NotFoundPage=NotFound`.
+- The list and detail routes match the `IsActive` rule (`@page` lines in `Components/Pages/*.razor`).
+
+The need for the change, the scope and the tier hold. A no-change outcome does not apply.
+
+Objections:
+
+1. minor. The Escape handler on the root wrapper sends every keydown of the whole app to the server. Plan *Markup of the layout* puts `<div class="app-shell" @onkeydown="OnShellKeyDown">` around `MudLayout`. In Blazor Server, every keystroke in every input on every page (search and filter fields) would then go to the server, and the handler triggers a `StateHasChanged` re-render of `MainLayout` and both `NavMenu` instances, even with the drawer closed.
+   Instruction for the Dev: attach the keydown handler only while `_drawerOpen` is true. For example, use a splatted attribute dictionary that holds the `EventCallback` only when open, or put the handler on an element rendered only while open. Instruction for the Tester: `MainLayoutEscapeClosesDrawer` keeps passing, and a check asserts that no keydown handler is attached while the drawer is closed.
+
+2. minor. The width rule `.app-drawer { width: min(360px, 92vw) }` (`app.css:138-140`) may leave the closed drawer partly on screen. MudBlazor moves a closed temporary drawer off by `left: calc(-1*var(--mud-drawer-width, var(--mud-drawer-width-left)))` (`MudBlazor.min.css`, `.mud-drawer-temporary.mud-drawer-pos-left.mud-drawer--closed`). `--mud-drawer-width` is only emitted when the `MudDrawer` `Width` parameter is set, and the theme sets no drawer width (`MainLayout.razor.cs:52-58`). The CSS width does not move that offset. If `--mud-drawer-width-left` stays at MudBlazor's default 240 px, about 120 px of the closed drawer would cover the content at 390 px, and the drawer now starts closed on every narrow load (E10).
+   Instruction for the Dev: set the drawer width through `MudDrawer Width="..."` (or `--mud-drawer-width` on `.app-drawer`) rather than `width` alone. In the step 7 manual check, confirm the closed drawer is fully off screen at 390 and 1359 px.
+
+3. minor. The closed drawer's links stay focusable off screen. A closed temporary drawer is only moved by `left` (same CSS rule as above). In the narrow layout, keyboard users tab through eight invisible links, and their focus outline (N3) is never visible.
+   Instruction for the Dev: hide the closed drawer from focus and from assistive technology, e.g. `.app-drawer.mud-drawer--closed { visibility: hidden; }`, applied after the slide-out transition (and none under `prefers-reduced-motion`). Instruction for the Tester: add a stylesheet assertion for that rule to the AC9 stylesheet tests. This also avoids a second, hidden `nav aria-label="Main"` landmark being exposed in the narrow layout.
+
+4. minor. Stacking order of the sticky header and the temporary drawer. The plan gives `.app-header` `position: sticky` but no `z-index`. Today's `.app-topbar` uses `z-index: 1100` (`app.css:264`). MudBlazor puts the temporary drawer at `calc(var(--mud-zindex-appbar) + 2)` and its overlay at `+ 1` (`MudBlazor.min.css`).
+   Instruction for the Dev: give `.app-header` a `z-index` below `var(--mud-zindex-appbar) + 1`, for example keep 1100. S4's "drawer over the content, with an overlay" then also covers the header. Check this in step 7.
+
+5. minor. Simpler option: `NavMenu`'s `LocationChanged` subscription is redundant. On every navigation the router passes a new `Body` to `MainLayout`, so `MainLayout` re-renders. That re-renders both `NavMenu` instances, because their `Navigation` parameter is a non-primitive type and Blazor always treats it as changed.
+   Instruction for the Dev: you may drop the subscription and `NavMenu`'s `IDisposable` (and drop them from *Signatures* and the skeleton step). Instruction for the Tester: a test that navigates with bUnit's `NavigationManager.NavigateTo` and asserts the moved `aria-current` must render `NavMenu` inside `MainLayout`, not alone. If the subscription is kept, keep its unsubscribe test.
+
+6. minor. Small inconsistencies in the plan.
+   - *Signatures* says "New sealed class" but gives `public class NavigationViewData`. The Dev writes `public sealed class`.
+   - Facts 11 and 12 assign the manual check to "the Dev in step 6", but `tasks.md` has it as step 7. Record the result under step 7.
+   - The markup list does not say whether `MudMainContent` stays. If it is removed, delete the `.app-main-content` rule at `app.css:250-252`. If it stays, keep the rule and leave `<main class="page-container">` inside it.
+
+The plan holds up apart from these six minor points; none needs a plan change before the Tester starts. All six go into the plan's *Challenge notes*.
