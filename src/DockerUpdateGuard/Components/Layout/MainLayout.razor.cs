@@ -512,16 +512,6 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
             return;
         }
 
-        await BrowserViewportService.SubscribeAsync(_viewportObserverId,
-                                                    OnViewportChanged,
-                                                    new ResizeOptions
-                                                    {
-                                                        NotifyOnBreakpointOnly = false
-                                                    },
-                                                    false).ConfigureAwait(false);
-
-        _viewportSubscribed = true;
-
         var storedPreference = await GetStoredDarkModePreferenceAsync().ConfigureAwait(false);
         var isDarkMode = storedPreference ?? await _themeProvider.GetSystemDarkModeAsync().ConfigureAwait(false);
 
@@ -531,6 +521,16 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
 
                               StateHasChanged();
                           }).ConfigureAwait(false);
+
+        await BrowserViewportService.SubscribeAsync(_viewportObserverId,
+                                                    OnViewportChanged,
+                                                    new ResizeOptions
+                                                    {
+                                                        NotifyOnBreakpointOnly = false
+                                                    },
+                                                    false).ConfigureAwait(false);
+
+        _viewportSubscribed = true;
     }
 
     #endregion // ComponentBase
