@@ -105,7 +105,7 @@ Rules: [Hosting and configuration](docs/areas/hosting.md).
 | `ConnectionStrings:DockerUpdateGuard` | none | Yes* | Named PostgreSQL connection string used when `DockerUpdateGuard:ConnectionString` is not set |
 | `DockerUpdateGuard:ConnectionString` | none | Yes* | Inline PostgreSQL connection string |
 | `DockerUpdateGuard:ConnectionStringName` | `DockerUpdateGuard` | No | Name of the `ConnectionStrings` entry to resolve |
-| `DockerUpdateGuard:DisplayVersion` | assembly version | No | Version string shown in the navigation drawer; the Docker image sets this automatically |
+| `DockerUpdateGuard:DisplayVersion` | assembly version | No | Version string shown at the end of every page and in the narrow-screen drawer; the Docker image sets this automatically |
 | `DockerUpdateGuard:Database:MaxConnectionRetryCount` | `8` | No | Retries of a transiently failing database command during normal operation |
 | `DockerUpdateGuard:Database:MaxConnectionRetryDelaySeconds` | `30` | No | Maximum back-off in seconds between those retries |
 | `DockerUpdateGuard:Database:MigrationStartupTimeoutSeconds` | `120` | No | How long startup waits for the database to become reachable |

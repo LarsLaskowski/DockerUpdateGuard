@@ -170,7 +170,7 @@ The summary cards become one *Details* column; status and available update sit n
 
 ## What the mockups do not show
 
-- **Narrow screens.** The mockups are drawn for the desktop. Below 1280 px the navigation collapses into a menu
+- **Narrow screens.** The mockups are drawn for the desktop. Below 1360 px the navigation collapses into a menu
   button that opens a drawer, and below 960 px table rows keep the card layout of the responsive redesign, in the
   flat style.
 - **The detail pages** of My Images, Observed Images and Docker Instances, and the error and not-found pages. They

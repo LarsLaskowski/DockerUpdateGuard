@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Security.Cryptography;
 
 using DockerUpdateGuard.Configuration;
@@ -5,9 +6,12 @@ using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
 
 using MudBlazor;
+using MudBlazor.Services;
 
 namespace DockerUpdateGuard.Components.Layout;
 
@@ -18,12 +22,15 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
 {
     #region Constants
 
-#pragma warning disable S1144 // Skeleton: removed with the implementation
     /// <summary>
     /// Persistent-state key for the prerendered navigation state
     /// </summary>
     private const string NavigationStateKey = "MainLayout.Navigation";
-#pragma warning restore S1144 // Skeleton: removed with the implementation
+
+    /// <summary>
+    /// Window width in pixels from which the navigation row replaces the drawer
+    /// </summary>
+    private const int WideLayoutMinWidth = 1360;
 
     /// <summary>
     /// Browser-storage key for the persisted dark-mode preference
@@ -161,14 +168,34 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
                                        };
 
     /// <summary>
-    /// Navigation state
+    /// Identifier under which the layout observes the browser viewport
     /// </summary>
-    private readonly NavigationViewData _navigation = new();
+    private readonly Guid _viewportObserverId = Guid.NewGuid();
 
     /// <summary>
-    /// Navigation-drawer state
+    /// Navigation state
     /// </summary>
-    private bool _drawerOpen = true;
+    private NavigationViewData _navigation = new();
+
+    /// <summary>
+    /// Whether the navigation state was loaded or restored, so it may be persisted
+    /// </summary>
+    private bool _navigationLoaded;
+
+    /// <summary>
+    /// Subscription that persists the navigation state for the interactive render
+    /// </summary>
+    private PersistingComponentStateSubscription _persistingSubscription;
+
+    /// <summary>
+    /// Whether the layout observes the browser viewport
+    /// </summary>
+    private bool _viewportSubscribed;
+
+    /// <summary>
+    /// Navigation-drawer state, closed when a page loads
+    /// </summary>
+    private bool _drawerOpen;
 
     /// <summary>
     /// Dark-mode state
@@ -191,7 +218,7 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     public IApplicationViewService ViewService { get; set; } = null!;
 
     /// <summary>
-    /// Persistent component state used to reuse the prerendered summary on the interactive render
+    /// Persistent component state used to reuse the prerendered navigation state on the interactive render
     /// </summary>
     [Inject]
     public PersistentComponentState PersistentState { get; set; } = null!;
@@ -228,7 +255,114 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
 
     #endregion // Properties
 
+    #region Static methods
+
+    /// <summary>
+    /// Determine whether Docker Hub account discovery is configured for the given options
+    /// </summary>
+    /// <param name="dockerHub">Docker Hub options to evaluate</param>
+    /// <returns>True when both UserName and Pat are non-empty</returns>
+    private static bool IsDockerHubAccountConfigured(DockerHubOptions dockerHub)
+    {
+        return string.IsNullOrWhiteSpace(dockerHub.UserName) == false
+               && string.IsNullOrWhiteSpace(dockerHub.Pat) == false;
+    }
+
+    #endregion // Static methods
+
     #region Methods
+
+    /// <summary>
+    /// Determine whether Docker Hub account discovery is configured
+    /// </summary>
+    /// <returns>True when both UserName and Pat are non-empty</returns>
+    private bool IsDockerHubAccountConfigured()
+    {
+        return IsDockerHubAccountConfigured(AppOptions.Value.DockerHub);
+    }
+
+    /// <summary>
+    /// Resolve the version to display
+    /// </summary>
+    /// <returns>Display version</returns>
+    private string ResolveDisplayVersion()
+    {
+        var configuredVersion = Configuration["DockerUpdateGuard:DisplayVersion"];
+
+        if (string.IsNullOrWhiteSpace(configuredVersion) == false)
+        {
+            return configuredVersion;
+        }
+
+        var environmentVersion = Environment.GetEnvironmentVariable("DockerUpdateGuard__DisplayVersion");
+
+        if (string.IsNullOrWhiteSpace(environmentVersion) == false)
+        {
+            return environmentVersion;
+        }
+
+        var entryAssembly = Assembly.GetEntryAssembly() ?? typeof(MainLayout).Assembly;
+        var informationalVersion = entryAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+
+        if (string.IsNullOrWhiteSpace(informationalVersion) == false)
+        {
+            return informationalVersion;
+        }
+
+        var fileVersion = entryAssembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
+
+        if (string.IsNullOrWhiteSpace(fileVersion) == false)
+        {
+            return fileVersion;
+        }
+
+        var assemblyVersion = entryAssembly.GetName().Version;
+
+        if (assemblyVersion is not null)
+        {
+            return assemblyVersion.ToString(3);
+        }
+
+        return "unknown";
+    }
+
+    /// <summary>
+    /// Build the navigation state: the entries that depend on the configuration and the shared base images, and the version
+    /// </summary>
+    /// <returns>Task</returns>
+    private async Task LoadNavigationAsync()
+    {
+        var showBaseImages = false;
+        var showMyImages = IsDockerHubAccountConfigured();
+        var displayVersion = ResolveDisplayVersion();
+
+        _ = await PageLoader.LoadAsync(async () => showBaseImages = await ViewService.HasBaseImagesAsync().ConfigureAwait(false), Logger, "LoadNavigation", "Loading the navigation failed").ConfigureAwait(false);
+
+        await InvokeAsync(() =>
+                          {
+                              _navigation = new NavigationViewData
+                                            {
+                                                ShowMyImages = showMyImages,
+                                                ShowBaseImages = showBaseImages,
+                                                DisplayVersion = displayVersion,
+                                            };
+                              _navigationLoaded = true;
+                          }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Persist the navigation state so the interactive render can reuse the prerendered one
+    /// </summary>
+    /// <returns>Task</returns>
+    private Task PersistNavigation()
+    {
+        if (_navigationLoaded)
+        {
+            PersistentState.PersistAsJson(NavigationStateKey, _navigation);
+        }
+
+        return Task.CompletedTask;
+    }
 
     /// <summary>
     /// Toggle the navigation drawer state
@@ -236,6 +370,60 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     private void ToggleDrawer()
     {
         _drawerOpen = _drawerOpen == false;
+    }
+
+    /// <summary>
+    /// Close the navigation drawer
+    /// </summary>
+    private void CloseDrawer()
+    {
+        _drawerOpen = false;
+    }
+
+    /// <summary>
+    /// Get the attributes of the layout wrapper: the key-down handler that closes the drawer on Escape, only while the drawer is open
+    /// </summary>
+    /// <returns>Attributes of the wrapper</returns>
+    private Dictionary<string, object> GetShellAttributes()
+    {
+        var attributes = new Dictionary<string, object>();
+
+        if (_drawerOpen)
+        {
+            attributes["onkeydown"] = EventCallback.Factory.Create<KeyboardEventArgs>(this, OnShellKeyDown);
+        }
+
+        return attributes;
+    }
+
+    /// <summary>
+    /// Close the open drawer on Escape
+    /// </summary>
+    /// <param name="args">Key-down event arguments</param>
+    private void OnShellKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CloseDrawer();
+        }
+    }
+
+    /// <summary>
+    /// Close the open drawer when the window reaches the width of the navigation row
+    /// </summary>
+    /// <param name="args">Viewport event arguments</param>
+    private void OnViewportChanged(BrowserViewportEventArgs args)
+    {
+        if (args.BrowserWindowSize.Width < WideLayoutMinWidth)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+                        {
+                            CloseDrawer();
+                            StateHasChanged();
+                        });
     }
 
     /// <summary>
@@ -300,12 +488,39 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     #region ComponentBase
 
     /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        _persistingSubscription = PersistentState.RegisterOnPersisting(PersistNavigation);
+
+        if (PersistentState.TryTakeFromJson<NavigationViewData>(NavigationStateKey, out var restoredNavigation)
+            && restoredNavigation is not null)
+        {
+            _navigation = restoredNavigation;
+            _navigationLoaded = true;
+
+            return;
+        }
+
+        await LoadNavigationAsync().ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender == false)
         {
             return;
         }
+
+        await BrowserViewportService.SubscribeAsync(_viewportObserverId,
+                                                    OnViewportChanged,
+                                                    new ResizeOptions
+                                                    {
+                                                        NotifyOnBreakpointOnly = false
+                                                    },
+                                                    false).ConfigureAwait(false);
+
+        _viewportSubscribed = true;
 
         var storedPreference = await GetStoredDarkModePreferenceAsync().ConfigureAwait(false);
         var isDarkMode = storedPreference ?? await _themeProvider.GetSystemDarkModeAsync().ConfigureAwait(false);
@@ -323,9 +538,25 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     #region IAsyncDisposable
 
     /// <inheritdoc/>
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        return ValueTask.CompletedTask;
+        _persistingSubscription.Dispose();
+
+        if (_viewportSubscribed == false)
+        {
+            return;
+        }
+
+        _viewportSubscribed = false;
+
+        try
+        {
+            await BrowserViewportService.UnsubscribeAsync(_viewportObserverId).ConfigureAwait(false);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, so the browser no longer observes the viewport.
+        }
     }
 
     #endregion // IAsyncDisposable

@@ -1,13 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
   <title id="title">DockerUpdateGuard logo</title>
-  <desc id="desc">Shield icon with the letters DG</desc>
-  <defs>
-    <linearGradient id="shieldGradient" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#1d4ed8"/>
-    </linearGradient>
-  </defs>
-  <path d="M64 8c20 14 37 18 52 20v34c0 28-18 47-52 58C30 109 12 90 12 62V28c15-2 32-6 52-20Z" fill="url(#shieldGradient)"/>
-  <path d="M64 17c16 10 30 14 43 16v28c0 22-14 38-43 48-29-10-43-26-43-48V33c13-2 27-6 43-16Z" fill="#0f172a" opacity=".22"/>
-  <text x="64" y="66" fill="#f8fafc" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="42" font-weight="800" letter-spacing="-4" text-anchor="middle" dominant-baseline="middle">DG</text>
+  <desc id="desc">Shield icon</desc>
+  <path d="M64 8c20 14 37 18 52 20v34c0 28-18 47-52 58C30 109 12 90 12 62V28c15-2 32-6 52-20Z" fill="#2563EB"/>
 </svg>

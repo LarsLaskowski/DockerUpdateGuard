@@ -15,25 +15,25 @@ to read the state the other areas compute and to start manual scans; it computes
   connection. Data loaded for the first render is reused when the page becomes interactive, not loaded twice.
 - There is no sign-in. Everyone who can reach the application can see every page and start every action
   ([Hosting and configuration](hosting.md) owns the security posture).
-- All pages share one layout: a navigation drawer, a top bar and the page content. The drawer collapses into a menu
-  button on narrow screens.
-- The top bar shows the product name, the dark-mode toggle, the number of *protected assets* (manual observed images
-  plus own images plus runtime containers) and *last activity* (the start time of the most recent scan run, or "No
-  scans yet"). The top bar reloads these values on every navigation and on every dashboard refresh signal (see
-  *Refresh without reload*). When its first load fails the top bar shows neither the values nor a placeholder; when
-  a reload fails it keeps the last values.
-- The navigation lists Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Shared Base
-  Images, Vulnerabilities and Scan History. *My Images* is listed only when both `DockerUpdateGuard:DockerHub:UserName`
-  and `DockerUpdateGuard:DockerHub:Pat` are set; *Shared Base Images* only when at least one shared base image exists. Both
-  conditions are evaluated when the session starts. The pages stay reachable by their routes either way. When the
-  check for shared base images fails, *Shared Base Images* is hidden.
+- All pages share one layout: a sticky header (the shield mark and product name as a link to the Dashboard, the
+  navigation and the dark-mode toggle) above the page content, which is at most 1280 px wide plus 32 px side padding
+  (16 px below 960 px, 12 px below 600 px). From a window width of 1360 px the navigation is a row in the header; below
+  it the row gives way to a menu button that opens a drawer over the content, closed whenever a page loads, closed again
+  by an entry, Escape, a click outside or a window widened to 1360 px
+  ([decision 0081](../decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md)).
+- The navigation lists Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
+  Vulnerabilities and Scan History, the same in the row and in the drawer; the entry of the open page (a list page, a
+  page below it, or either with a query string) is marked as the current page. *My Images* is listed only when both
+  `DockerUpdateGuard:DockerHub:UserName` and `DockerUpdateGuard:DockerHub:Pat` are set; *Base Images* only when at least
+  one shared base image exists. Both conditions are evaluated once per page load. The pages stay reachable by their
+  routes either way. When the check for shared base images fails, *Base Images* is hidden.
 - When the first load of the Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Shared Base
   Images, Vulnerabilities or Scan History page fails, the page shows an error alert in place of its loading skeleton
   (on Observed Images inside the *Manual images* section, the registration form stays usable) until a later load
   succeeds. A page whose load needs two answers (Docker Instances, Scan History) shows no part of its data when
   either fails. A reload that fails after a successful load keeps what is shown.
-- The drawer shows the application version: `DockerUpdateGuard:DisplayVersion` when set, otherwise the version of the
-  running build, otherwise "unknown".
+- The version line `DockerUpdateGuard <version>` ends every page and the drawer: `DockerUpdateGuard:DisplayVersion`
+  when set, otherwise the version of the running build, otherwise "unknown".
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process. The resource chart labels are UTC too: the first and the last label read
   `MM-dd HH:mm UTC`, the visible labels between them `HH:mm`.
@@ -167,10 +167,10 @@ to read the state the other areas compute and to start manual scans; it computes
 
 ### Refresh without reload
 
-- After a manual scan, registration or rescan finishes, every open dashboard and every open top bar in every browser
+- After a manual scan, registration or rescan finishes, every open dashboard in every browser
   session connected to the same application process reloads its data without a page reload.
 - Scheduled background runs do not send this signal: their results become visible when a page is opened or
-  navigated to again (the top bar also refreshes on every navigation). No page polls the server.
+  navigated to again. No page polls the server.
 
 ### Dashboard
 
@@ -229,7 +229,7 @@ never their values.
 
 ### Light and dark mode
 
-- The UI has a light and a dark theme, switched with the toggle in the top bar.
+- The UI has a light and a dark theme, switched with the toggle in the header.
 - The choice is remembered per browser in encrypted browser storage. Without a stored choice the theme follows the
   operating system's color-scheme preference, determined after the first render; the server-rendered first paint
   is always light.
@@ -289,8 +289,8 @@ never their values.
 
 - A failed first load of a list page or the dashboard shows one error alert `<prefix>: <reason>` with the fixed
   reason in place of the skeleton, no empty-state note and no rows, and is logged like a user action (event ID
-  4000). A failed reload after a successful load is logged and shows nothing. The layout's loads are logged the same
-  way and show no text: `LoadDashboardSummary` (top bar) and `LoadNavigation` (the *Shared Base Images* entry).
+  4000). A failed reload after a successful load is logged and shows nothing. The layout's load is logged the same
+  way and shows no text: `LoadNavigation` (the *Base Images* entry).
 
   | Page load | Prefix | Logged action |
   | --- | --- | --- |
