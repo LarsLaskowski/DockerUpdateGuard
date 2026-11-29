@@ -37,7 +37,7 @@ to read the state the other areas compute and to start manual scans; it computes
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process. The resource chart labels are UTC too: the first and the last label read
   `MM-dd HH:mm UTC`, the visible labels between them `HH:mm`.
-- The scan status chips of the dashboard, scan history, observed image, My Images, runtime container and image detail
+- The scan status chips of the scan history, observed image, My Images, runtime container and image detail
   pages share one color mapping: `Succeeded` green, `Partial` and `Pending` orange, `Failed` red, `Running` blue; any
   other value, such as `NotSet` or `NotScanned`, stays neutral. The chip text is the status name.
 - While a page loads its data it shows placeholder skeletons; a list without data shows an explanatory empty state. A
@@ -74,7 +74,7 @@ to read the state the other areas compute and to start manual scans; it computes
 
 | Route | Page | Shows |
 | --- | --- | --- |
-| `/` | Dashboard | Counts of my images, manual observed images, Docker instances, runtime containers and shared base images; active update findings; active derived-runtime warnings of own images; active vulnerability findings of currently running containers with a per-severity breakdown; a configuration hint for vulnerability scanning; the 10 most recent scan runs (observed image scans, runtime container scans and vulnerability refreshes, [Scan runs](scan-engine.md#scan-runs)) |
+| `/` | Dashboard | What needs attention: a headline sentence with the counts, the containers with an available update, the advisories of running containers, the own images with a base runtime warning, the last 10 scans and a strip of inventory counts; a configuration hint for vulnerability scanning (see [Dashboard](#dashboard)) |
 | `/my-images` | My Images | Images discovered from the configured Docker Hub account, with latest scan status and message, number of running containers, derived-runtime hint and vulnerability status |
 | `/my-images/{id}` | My Image details | One observed image: reference, latest scan, derived-runtime hint, running containers, base image chain, update findings with tag candidates, and — when there are any — vulnerability findings and its 20 most recent scan runs |
 | `/observed-images` | Observed Images | The registration form and the manually registered images with latest scan, active update findings, derived-runtime hint and vulnerability status |
@@ -172,6 +172,51 @@ to read the state the other areas compute and to start manual scans; it computes
 - Scheduled background runs do not send this signal: their results become visible when a page is opened or
   navigated to again (the top bar also refreshes on every navigation). No page polls the server.
 
+### Dashboard
+
+The page `/` opens with the headline sentence `{updates}, {runtime warnings} and {vulnerabilities} need attention.`:
+only the parts with a count above 0 appear, joined with `, ` and ` and `, and `needs` stands for a single part of count
+1. The parts are colored (updates and runtime warnings orange, vulnerabilities red), the rest of the sentence is not;
+with no count at all the headline reads `Everything is up to date.`. Below it the sub line
+`{n} protected assets on {m} Docker instances · last activity {time}` sums manual observed images, own images and current
+containers, and shows the start of the newest recorded scan run in UTC (`no scans yet` without one); a single asset or
+instance uses the singular. The vulnerability configuration hint follows.
+
+Each count is the number of the entries it counts, not of findings:
+
+| Panel | Counts | Listed | Order | Footer |
+| ----- | ------ | ------ | ----- | ------ |
+| Updates available | Current containers with the update state `Update available` | 5 | Container name, instance name, container id | `{n} more in Runtime Containers`, else `Open Runtime Containers` |
+| Vulnerabilities | Distinct active advisories that affect at least one current container; the severity bar counts the same advisories | 4 | Severity, CVSS score (none last), affected containers, advisory id | `{n} more in Vulnerabilities`, else `Open Vulnerabilities` |
+| Own base runtime warnings | Own images (source Discovery) with a base runtime alert | 5 | Name | `{n} more in My Images` when more exist, else none |
+| Last 10 scans | The ten newest scan runs | 10 | Newest first | `Open scan history` |
+
+A panel without an entry shows no count and its empty text (`No updates available.`, `No vulnerabilities in running
+containers.` without the bar, `No runtime warnings.`). The *Own base runtime warnings* panel is hidden when no Docker Hub
+account is configured and no warning exists. An update row shows the container name, the instance name, and the current
+tag (with the resolved version of an alias such as `latest (1.25.3)`) followed by `→` and the available tag when one is
+known; it opens the container's detail page. A vulnerability row shows the affected packages (the advisory id when it
+names none, which a screen reader announces with the row anyway), the severity chip and `Fixed in {versions}` or `No fix
+available`, then `{n} running containers`; the severity, score, packages and fixed versions come from all active
+findings of the advisory, as the Vulnerabilities page shows them, and a row opens `/vulnerabilities`. A warning row shows
+the image name and the alert summary and opens the image's detail page. Texts from Docker, registries and scanners are
+shown as text.
+
+With no update, no runtime warning and no vulnerability the three panels give way to one `Nothing to do` panel with
+`No updates available, no own base runtime warnings and no vulnerabilities in running containers.`, followed by *Last 10
+scans*, both over the full width. Otherwise the panels stand in three columns and stack in the order Updates available,
+Vulnerabilities, Own base runtime warnings, Last 10 scans on a narrow screen.
+
+*Last 10 scans* draws one segment per run, colored by status, with the tooltip `{type} · {target} · {status} · {start}`
+(the target and its separator left out when the run has none). The strip is announced as an image named by the counts
+(`8 succeeded, 1 partial, 1 failed`); below it the same counts above 0 stand in the order succeeded, running, pending,
+partial, failed joined with ` · `, the failed count emphasized. When one of the runs is `Failed` or `Partial` and has an
+error message, a line `{target} · {message}` names the newest such run, the message as stored. Without a run the panel
+shows `No scans have been recorded yet.` and no strip. The inventory strip below shows `My Images` (only with a Docker
+Hub account), `Observed Images`, `Runtime Containers`, `Docker Instances` and `Base Images` (only above 0), each with its
+figure and a link to its page. While the data loads, skeletons in the shape of the headline, three panels and the strip
+stand in.
+
 ### Vulnerability configuration hint
 
 The dashboard shows at most one hint about vulnerability scanning:
@@ -199,7 +244,7 @@ never their values.
 - Text and status labels keep a contrast of at least 4.5:1 against their background in both themes; filled
   buttons and MudBlazor status chips of the dark theme draw their label in the dark page color; the shared
   status chips take theirs from the tone's chip color pair.
-- Text is set in Inter; page titles, entity names, the figures of the dashboard's metric cards and the product name
+- Text is set in Inter; page titles, entity names, the figures of the dashboard's inventory strip and the product name
   are set in Space Grotesk. Both fonts and the styles are served by the application itself; the browser loads
   nothing from another host for them, and until a font has loaded the text shows in a fallback font.
 
@@ -294,6 +339,8 @@ never their values.
 
 - [0079](../decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md) — Statuses
   map to tones in one mapping, beside the chip colors of unconverted pages.
+- [0080](../decisions/0080-the-dashboard-counts-the-containers-advisories-and-own-images-it-lists.md) — The dashboard
+  counts the containers, advisories and own images it lists.
 
 ## Not here
 

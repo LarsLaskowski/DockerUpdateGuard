@@ -1252,6 +1252,235 @@ a {
     }
 }
 
+.dug-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.dug-dashboard__headline {
+    margin: 0;
+    font-family: var(--dug-font-display);
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--dug-text);
+}
+
+.dug-dashboard__headline-part--warning {
+    color: var(--dug-attention);
+}
+
+.dug-dashboard__headline-part--danger {
+    color: var(--dug-danger);
+}
+
+.dug-dashboard__headline-part--success {
+    color: var(--dug-success);
+}
+
+.dug-dashboard__subline {
+    margin: 4px 0 0;
+    color: var(--dug-text-muted);
+    font-size: 14px;
+}
+
+.dug-dashboard__columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+.dug-dashboard__column {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.dug-dashboard__column--wide {
+    grid-column: 1 / -1;
+}
+
+.dug-dashboard__count--warning,
+.dug-dashboard__count--danger {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.dug-dashboard__count--warning {
+    color: var(--dug-attention);
+}
+
+.dug-dashboard__count--danger {
+    color: var(--dug-danger);
+}
+
+.dug-dashboard__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dug-dashboard__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--dug-border-inner);
+    color: var(--dug-text);
+    text-decoration: none;
+}
+
+.dug-dashboard__row:hover,
+.dug-dashboard__row:focus-visible {
+    background: var(--dug-surface-subtle);
+}
+
+.dug-dashboard__row-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+.dug-dashboard__row-aside {
+    color: var(--dug-text-muted);
+    font-size: 13px;
+}
+
+.dug-dashboard__row-detail {
+    grid-column: 1 / -1;
+    color: var(--dug-text-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.dug-dashboard__row-target {
+    color: var(--dug-link);
+    font-weight: 600;
+}
+
+.dug-dashboard__footer-link {
+    display: inline-block;
+    margin-top: 12px;
+    color: var(--dug-link);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.dug-dashboard__footer-link:hover,
+.dug-dashboard__footer-link:focus-visible {
+    text-decoration: underline;
+}
+
+.dug-dashboard__empty {
+    margin: 0;
+    color: var(--dug-text-muted);
+}
+
+.dug-dashboard__scan-counts {
+    margin: 12px 0 0;
+    color: var(--dug-text-muted);
+    font-size: 13px;
+}
+
+.dug-dashboard__scan-failed {
+    color: var(--dug-danger);
+}
+
+.dug-dashboard__scan-problem {
+    margin: 4px 0 0;
+    color: var(--dug-text-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.dug-scan-strip {
+    display: flex;
+    gap: 3px;
+    height: 24px;
+}
+
+.dug-scan-strip__segment {
+    flex: 1 1 0;
+    min-width: 0;
+    border-radius: var(--dug-radius-sm);
+}
+
+.dug-scan-strip__segment--succeeded {
+    background: var(--dug-scan-succeeded);
+}
+
+.dug-scan-strip__segment--partial {
+    background: var(--dug-scan-partial);
+}
+
+.dug-scan-strip__segment--failed {
+    background: var(--dug-scan-failed);
+}
+
+.dug-scan-strip__segment--running {
+    background: var(--dug-primary);
+}
+
+.dug-scan-strip__segment--pending {
+    background: var(--dug-border-control);
+}
+
+.dug-inventory {
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--dug-surface);
+    border: 1px solid var(--dug-border);
+    border-radius: var(--dug-radius-lg);
+}
+
+.dug-inventory__cell {
+    display: flex;
+    flex: 1 1 140px;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 20px;
+    color: var(--dug-text);
+    text-decoration: none;
+}
+
+.dug-inventory__cell:hover,
+.dug-inventory__cell:focus-visible {
+    background: var(--dug-surface-subtle);
+}
+
+.dug-inventory__label {
+    color: var(--dug-text-muted);
+    font-size: 13px;
+}
+
+.dug-inventory__value {
+    font-family: var(--dug-font-display);
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.dug-dashboard-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+@media (max-width: 959.98px) {
+    .dug-dashboard__columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
