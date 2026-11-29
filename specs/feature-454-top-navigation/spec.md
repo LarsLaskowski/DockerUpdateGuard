@@ -68,7 +68,7 @@ Two terms used below (N1): the **wide layout** applies from 1360 px viewport wid
 - N1: The wide layout starts at the narrowest width at which the eight entries fit one row with the issue's values
   (10 px link padding, the mockup's 28 px gaps). Measured on the mockup in Chrome with the shipped Inter: at 1280 px
   the row wraps into two lines (header 121 px instead of 61 px), at 1360 px it fits with about 30 px to spare. Hence
-  1360 px, pending Q3.
+  1360 px (Q3).
 - N2: No horizontal overflow at 390, 768, 1280, 1359 and 1360 px viewport width, in both themes.
 - N3: Every control in the header and the drawer is a real `a` or `button`, at least 44 px high (entries in the row:
   60 px), and shows the 2 px focus outline of #451 when focused by keyboard. Text contrast stays at least 4.5:1 in both
@@ -122,9 +122,9 @@ Two terms used below (N1): the **wide layout** applies from 1360 px viewport wid
   the narrow-screen drawer (Lead decision), as the issue's section 5 and its proposal say; it is the only place the
   version is visible in the wide layout once the drawer is gone.
 - Q3: At 1280 px the issue's values do not fit the eight entries into one row (N1 measurement). Escalated to the
-  Product Manager: (a) wide layout from 1360 px, all values as in the issue (recommended; this spec is written so); (b)
-  keep 1280 px and tighten the row to 8 px link padding and 16 px header gaps (fits with about 22 px, about 7 px with a
-  classic scrollbar); (c) keep 1280 px and the values and let the row wrap. Not answered yet: blocks the plan.
+  Product Manager: (a) wide layout from 1360 px, all values as in the issue; (b) keep 1280 px and tighten the row to
+  8 px link padding and 16 px header gaps; (c) keep 1280 px and the values and let the row wrap. Answered: (a)
+  (Product Manager): the navigation row from 1360 px, the drawer below it, every value of the issue kept.
 
 ## Area documents
 
