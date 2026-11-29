@@ -35,6 +35,21 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     private const int SharedBaseImageMinimumUsageCount = 2;
 
     /// <summary>
+    /// Maximum number of containers with an available update listed on the dashboard
+    /// </summary>
+    private const int DashboardUpdateLimit = 5;
+
+    /// <summary>
+    /// Maximum number of advisories listed on the dashboard
+    /// </summary>
+    private const int DashboardVulnerabilityLimit = 4;
+
+    /// <summary>
+    /// Maximum number of own images with a base runtime warning listed on the dashboard
+    /// </summary>
+    private const int DashboardRuntimeWarningLimit = 5;
+
+    /// <summary>
     /// Resource-history window
     /// </summary>
     private static readonly TimeSpan _resourceHistoryWindow = TimeSpan.FromHours(24);
@@ -374,6 +389,117 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         detail.BaseImageVulnerabilitySummary = baseImageVulnerabilitySummary.Summary;
         detail.VulnerabilityAssessment = vulnerabilityAssessmentDetail.Assessment;
         detail.VulnerabilityFindings = vulnerabilityAssessmentDetail.Findings;
+    }
+
+    /// <summary>
+    /// Resolve the version tags of a current container snapshot, preferring the values stored on the snapshot over its tag candidates
+    /// </summary>
+    /// <param name="entity">Current container snapshot with its image version</param>
+    /// <param name="tagCandidates">Tag candidates of the snapshot's update findings</param>
+    /// <returns>Resolved version tag and available update version tag</returns>
+    private static (string? ResolvedVersionTag, string? AvailableUpdateVersionTag) ResolveRuntimeContainerTags(ContainerSnapshot entity, List<TagCandidateViewData> tagCandidates)
+    {
+        var imageVersion = entity.ImageVersion;
+
+        var resolvedVersionTag = string.IsNullOrWhiteSpace(entity.ResolvedVersionTag) == false
+                                     ? entity.ResolvedVersionTag
+                                     : TagCandidateViewHelper.ResolveResolvedVersionTag(imageVersion.Tag,
+                                                                                        imageVersion.Digest,
+                                                                                        tagCandidates);
+        var availableUpdateVersionTag = string.IsNullOrWhiteSpace(entity.AvailableUpdateVersionTag) == false
+                                            ? entity.AvailableUpdateVersionTag
+                                            : TagCandidateViewHelper.ResolveAvailableUpdateVersionTag(tagCandidates,
+                                                                                                      resolvedVersionTag ?? imageVersion.Tag);
+
+        return (resolvedVersionTag, availableUpdateVersionTag);
+    }
+
+    /// <summary>
+    /// Count the current containers running the image versions an advisory affects
+    /// </summary>
+    /// <param name="advisoryFindings">Active findings sharing the same advisory identifier</param>
+    /// <param name="containerCountsByImageVersion">Running container counts by image version identifier</param>
+    /// <returns>Number of affected containers</returns>
+    private static int CountAffectedContainers(IEnumerable<VulnerabilityFinding> advisoryFindings, Dictionary<Guid, int> containerCountsByImageVersion)
+    {
+        return advisoryFindings.Select(entity => entity.ImageVersionId)
+                               .Distinct()
+                               .Sum(imageVersionId => GetCountOrZero(containerCountsByImageVersion, imageVersionId));
+    }
+
+    /// <summary>
+    /// Select the distinct affected packages of an advisory
+    /// </summary>
+    /// <param name="advisoryFindings">Active findings sharing the same advisory identifier</param>
+    /// <returns>Affected packages ordered by name</returns>
+    private static List<string> SelectAffectedPackages(IEnumerable<VulnerabilityFinding> advisoryFindings)
+    {
+        return [
+                   .. advisoryFindings.Select(entity => entity.AffectedPackage)
+                                      .Where(package => string.IsNullOrWhiteSpace(package) == false)
+                                      .Select(package => package!)
+                                      .Distinct(StringComparer.OrdinalIgnoreCase)
+                                      .OrderBy(package => package, StringComparer.OrdinalIgnoreCase)
+               ];
+    }
+
+    /// <summary>
+    /// Select the distinct fixed versions of an advisory
+    /// </summary>
+    /// <param name="advisoryFindings">Active findings sharing the same advisory identifier</param>
+    /// <returns>Fixed versions ordered by value</returns>
+    private static List<string> SelectFixedVersions(IEnumerable<VulnerabilityFinding> advisoryFindings)
+    {
+        return [
+                   .. advisoryFindings.Select(entity => entity.FixedVersion)
+                                      .Where(fixedVersion => string.IsNullOrWhiteSpace(fixedVersion) == false)
+                                      .Select(fixedVersion => fixedVersion!)
+                                      .Distinct(StringComparer.OrdinalIgnoreCase)
+                                      .OrderBy(fixedVersion => fixedVersion, StringComparer.OrdinalIgnoreCase)
+               ];
+    }
+
+    /// <summary>
+    /// Find the base runtime alert of an observed image: its own newest finding, else that of a current container of its repository
+    /// </summary>
+    /// <param name="entity">Observed image with its current image version</param>
+    /// <param name="observedAlertLookup">Latest derived base runtime finding by observed image identifier</param>
+    /// <param name="runtimeAlertLookup">Latest derived base runtime finding by repository key</param>
+    /// <returns>Base runtime alert or null</returns>
+    private static UpdateFinding? FindBaseRuntimeAlert(ObservedImage entity,
+                                                       Dictionary<Guid, UpdateFinding> observedAlertLookup,
+                                                       Dictionary<string, UpdateFinding> runtimeAlertLookup)
+    {
+        var repositoryKey = CreateRepositoryKey(entity.CurrentImageVersion);
+
+        observedAlertLookup.TryGetValue(entity.Id, out var observedAlert);
+        runtimeAlertLookup.TryGetValue(repositoryKey, out var runtimeAlert);
+
+        return observedAlert ?? runtimeAlert;
+    }
+
+    /// <summary>
+    /// Create a dashboard advisory entry from the active findings of one advisory
+    /// </summary>
+    /// <param name="advisoryGroup">Active findings sharing the same advisory identifier</param>
+    /// <param name="containerCountsByImageVersion">Running container counts by image version identifier</param>
+    /// <returns>Dashboard advisory entry</returns>
+    private static DashboardVulnerabilityItemData CreateDashboardVulnerabilityItem(IGrouping<string, VulnerabilityFinding> advisoryGroup,
+                                                                                   Dictionary<Guid, int> containerCountsByImageVersion)
+    {
+        var representativeFinding = advisoryGroup.OrderByDescending(entity => entity.Severity)
+                                                 .ThenByDescending(entity => entity.CvssScore ?? decimal.MinValue)
+                                                 .First();
+
+        return new DashboardVulnerabilityItemData
+               {
+                   AdvisoryId = representativeFinding.AdvisoryId,
+                   Severity = advisoryGroup.Max(entity => entity.Severity).ToString(),
+                   CvssScore = advisoryGroup.Max(entity => entity.CvssScore),
+                   AffectedPackages = SelectAffectedPackages(advisoryGroup),
+                   FixedVersions = SelectFixedVersions(advisoryGroup),
+                   AffectedContainerCount = CountAffectedContainers(advisoryGroup, containerCountsByImageVersion),
+               };
     }
 
     #endregion // Static methods
@@ -1148,7 +1274,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         var affectedImageVersions = advisoryGroup.GroupBy(entity => entity.ImageVersionId)
                                                  .Select(imageGroup => CreateAffectedImage(imageGroup.First().ImageVersion))
                                                  .ToList();
-        var affectedContainerCount = affectedImageVersions.Sum(entity => GetCountOrZero(containerCountsByImageVersion, entity.ImageVersionId));
+        var affectedContainerCount = CountAffectedContainers(advisoryGroup, containerCountsByImageVersion);
         var affectedImages = affectedImageVersions.GroupBy(entity => ImageReferenceFormatter.GetReference(entity.ImageReference), StringComparer.OrdinalIgnoreCase)
                                                   .Select(referenceGroup => SelectRepresentativeAffectedImage(referenceGroup))
                                                   .OrderBy(entity => entity.ImageReference, StringComparer.OrdinalIgnoreCase)
@@ -1161,20 +1287,8 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    Severity = advisoryGroup.Max(entity => entity.Severity).ToString(),
                    CvssScore = advisoryGroup.Max(entity => entity.CvssScore),
                    ReferenceUrl = VulnerabilityViewMapper.SanitizeHttpUrl(representativeFinding.ReferenceUrl),
-                   AffectedPackages = [
-                                          .. advisoryGroup.Select(entity => entity.AffectedPackage)
-                                                          .Where(package => string.IsNullOrWhiteSpace(package) == false)
-                                                          .Select(package => package!)
-                                                          .Distinct(StringComparer.OrdinalIgnoreCase)
-                                                          .OrderBy(package => package, StringComparer.OrdinalIgnoreCase)
-                                      ],
-                   FixedVersions = [
-                                       .. advisoryGroup.Select(entity => entity.FixedVersion)
-                                                       .Where(fixedVersion => string.IsNullOrWhiteSpace(fixedVersion) == false)
-                                                       .Select(fixedVersion => fixedVersion!)
-                                                       .Distinct(StringComparer.OrdinalIgnoreCase)
-                                                       .OrderBy(fixedVersion => fixedVersion, StringComparer.OrdinalIgnoreCase)
-                                   ],
+                   AffectedPackages = SelectAffectedPackages(advisoryGroup),
+                   FixedVersions = SelectFixedVersions(advisoryGroup),
                    AffectedImages = affectedImages,
                    AffectedContainerCount = affectedContainerCount,
                };
@@ -1232,15 +1346,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         var baseImageVulnerabilitySummary = VulnerabilityViewMapper.SummarizeBaseImageVulnerabilities(baseImageRelationships);
         var availableTagCandidates = tagCandidates ?? [];
 
-        var resolvedVersionTag = string.IsNullOrWhiteSpace(entity.ResolvedVersionTag) == false
-                                     ? entity.ResolvedVersionTag
-                                     : TagCandidateViewHelper.ResolveResolvedVersionTag(imageVersion.Tag,
-                                                                                        imageVersion.Digest,
-                                                                                        availableTagCandidates);
-        var availableUpdateVersionTag = string.IsNullOrWhiteSpace(entity.AvailableUpdateVersionTag) == false
-                                            ? entity.AvailableUpdateVersionTag
-                                            : TagCandidateViewHelper.ResolveAvailableUpdateVersionTag(availableTagCandidates,
-                                                                                                      resolvedVersionTag ?? imageVersion.Tag);
+        var (resolvedVersionTag, availableUpdateVersionTag) = ResolveRuntimeContainerTags(entity, availableTagCandidates);
 
         return new RuntimeContainerListItemData
                {
@@ -1356,11 +1462,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                                Dictionary<string, int> runtimeLinkLookup)
     {
         var repositoryKey = CreateRepositoryKey(entity.CurrentImageVersion);
-
-        observedAlertLookup.TryGetValue(entity.Id, out var observedAlert);
-        runtimeAlertLookup.TryGetValue(repositoryKey, out var runtimeAlert);
-
-        var baseRuntimeAlert = observedAlert ?? runtimeAlert;
+        var baseRuntimeAlert = FindBaseRuntimeAlert(entity, observedAlertLookup, runtimeAlertLookup);
 
         baseImageRelationshipsByChildVersion.TryGetValue(entity.CurrentImageVersionId, out var baseImageRelationships);
 
@@ -1798,6 +1900,144 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                };
     }
 
+    /// <summary>
+    /// Load the dashboard's containers with an available update, limited to the first entries by container and instance name
+    /// </summary>
+    /// <param name="latestSnapshots">Current container snapshots</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Number of all such containers and the listed entries</returns>
+    private async Task<(int TotalCount, List<DashboardUpdateItemData> Items)> LoadDashboardUpdatesAsync(IReadOnlyList<ContainerSnapshot> latestSnapshots,
+                                                                                                        CancellationToken cancellationToken)
+    {
+        var updateSnapshots = latestSnapshots.Where(entity => entity.UpdateAssessmentStatus == UpdateAssessmentStatus.UpdateAvailable)
+                                             .OrderBy(entity => entity.Name, StringComparer.OrdinalIgnoreCase)
+                                             .ThenBy(entity => entity.DockerInstance.Name, StringComparer.OrdinalIgnoreCase)
+                                             .ThenBy(entity => entity.ContainerId, StringComparer.Ordinal)
+                                             .ToList();
+        var shownSnapshots = updateSnapshots.Take(DashboardUpdateLimit).ToList();
+        var latestFindings = await LoadLatestUpdateFindingsAsync([.. shownSnapshots.Select(entity => entity.Id)], cancellationToken).ConfigureAwait(false);
+        var tagCandidatesBySnapshot = GroupTagCandidatesBySnapshot(latestFindings);
+        var items = new List<DashboardUpdateItemData>();
+
+        foreach (var entity in shownSnapshots)
+        {
+            tagCandidatesBySnapshot.TryGetValue(entity.Id, out var tagCandidates);
+
+            var (resolvedVersionTag, availableUpdateVersionTag) = ResolveRuntimeContainerTags(entity, tagCandidates ?? []);
+
+            items.Add(new DashboardUpdateItemData
+                      {
+                          DockerInstanceId = entity.DockerInstanceId,
+                          ContainerId = entity.ContainerId,
+                          ContainerName = entity.Name,
+                          DockerInstanceName = entity.DockerInstance.Name,
+                          CurrentTag = entity.ImageVersion.Tag,
+                          ResolvedVersionTag = resolvedVersionTag,
+                          AvailableUpdateVersionTag = availableUpdateVersionTag,
+                      });
+        }
+
+        return (updateSnapshots.Count, items);
+    }
+
+    /// <summary>
+    /// Load the dashboard's advisories of the running image versions with the values of all their active findings
+    /// </summary>
+    /// <param name="latestSnapshots">Current container snapshots</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Number of all such advisories, the listed entries and the severity summary of all of them</returns>
+    private async Task<(int TotalCount, List<DashboardVulnerabilityItemData> Items, VulnerabilitySeveritySummaryViewData SeveritySummary)> LoadDashboardVulnerabilitiesAsync(IReadOnlyList<ContainerSnapshot> latestSnapshots,
+                                                                                                                                                                             CancellationToken cancellationToken)
+    {
+        var runtimeImageVersionIds = latestSnapshots.Select(entity => entity.ImageVersionId)
+                                                    .Distinct()
+                                                    .ToList();
+        var runningAdvisoryIds = await _dbContext.VulnerabilityFindings.Where(entity => entity.IsActive
+                                                                                        && runtimeImageVersionIds.Contains(entity.ImageVersionId))
+                                                                       .Select(entity => entity.AdvisoryId)
+                                                                       .Distinct()
+                                                                       .ToListAsync(cancellationToken)
+                                                                       .ConfigureAwait(false);
+
+        if (runningAdvisoryIds.Count == 0)
+        {
+            return (0, [], new VulnerabilitySeveritySummaryViewData());
+        }
+
+        var lowerCaseAdvisoryIds = runningAdvisoryIds.Select(advisoryId => advisoryId.ToLowerInvariant())
+                                                     .Distinct()
+                                                     .ToList();
+        var advisoryFindings = await _dbContext.VulnerabilityFindings.Where(entity => entity.IsActive
+                                                                                      && lowerCaseAdvisoryIds.Contains(entity.AdvisoryId.ToLowerInvariant()))
+                                                                     .AsNoTracking()
+                                                                     .Select(entity => new VulnerabilityFinding
+                                                                                       {
+                                                                                           AdvisoryId = entity.AdvisoryId,
+                                                                                           ImageVersionId = entity.ImageVersionId,
+                                                                                           Severity = entity.Severity,
+                                                                                           CvssScore = entity.CvssScore,
+                                                                                           AffectedPackage = entity.AffectedPackage,
+                                                                                           FixedVersion = entity.FixedVersion,
+                                                                                       })
+                                                                     .ToListAsync(cancellationToken)
+                                                                     .ConfigureAwait(false);
+        var containerCountsByImageVersion = latestSnapshots.GroupBy(entity => entity.ImageVersionId)
+                                                           .ToDictionary(group => group.Key, group => group.Count());
+        var advisories = advisoryFindings.GroupBy(entity => entity.AdvisoryId, StringComparer.OrdinalIgnoreCase)
+                                         .Select(group => (Severity: group.Max(entity => entity.Severity),
+                                                           Item: CreateDashboardVulnerabilityItem(group, containerCountsByImageVersion)))
+                                         .OrderByDescending(entry => entry.Severity)
+                                         .ThenByDescending(entry => entry.Item.CvssScore ?? decimal.MinValue)
+                                         .ThenByDescending(entry => entry.Item.AffectedContainerCount)
+                                         .ThenBy(entry => entry.Item.AdvisoryId, StringComparer.OrdinalIgnoreCase)
+                                         .ToList();
+        var severitySummary = new VulnerabilitySeveritySummaryViewData
+                              {
+                                  CriticalCount = advisories.Count(entry => entry.Severity == VulnerabilitySeverity.Critical),
+                                  HighCount = advisories.Count(entry => entry.Severity == VulnerabilitySeverity.High),
+                                  MediumCount = advisories.Count(entry => entry.Severity == VulnerabilitySeverity.Medium),
+                                  LowCount = advisories.Count(entry => entry.Severity == VulnerabilitySeverity.Low),
+                              };
+
+        severitySummary.OtherCount = advisories.Count - severitySummary.TotalCount;
+
+        return (advisories.Count, [.. advisories.Take(DashboardVulnerabilityLimit).Select(entry => entry.Item)], severitySummary);
+    }
+
+    /// <summary>
+    /// Load the dashboard's own images with a base runtime warning, limited to the first entries by name
+    /// </summary>
+    /// <param name="latestSnapshots">Current container snapshots</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Number of all such images and the listed entries</returns>
+    private async Task<(int TotalCount, List<DashboardRuntimeWarningItemData> Items)> LoadDashboardRuntimeWarningsAsync(IReadOnlyList<ContainerSnapshot> latestSnapshots,
+                                                                                                                        CancellationToken cancellationToken)
+    {
+        var observedImages = await LoadObservedImagesAsync(RegistrationSource.Discovery, cancellationToken).ConfigureAwait(false);
+        var latestSnapshotIds = latestSnapshots.Select(entity => entity.Id)
+                                               .ToList();
+        var repositoryKeyBySnapshotId = latestSnapshots.ToDictionary(entity => entity.Id,
+                                                                     CreateRepositoryKey);
+        var derivedBaseRuntimeFindings = await LoadDerivedBaseRuntimeFindingsAsync([.. observedImages.Select(entity => entity.Id)], latestSnapshotIds, cancellationToken).ConfigureAwait(false);
+        var runtimeAlertLookup = CreateRuntimeAlertLookup(derivedBaseRuntimeFindings, repositoryKeyBySnapshotId);
+        var observedAlertLookup = CreateObservedAlertLookup(derivedBaseRuntimeFindings);
+        var warnings = observedImages.Select(entity => (Image: entity, Alert: FindBaseRuntimeAlert(entity, observedAlertLookup, runtimeAlertLookup)))
+                                     .Where(entry => entry.Alert is not null)
+                                     .OrderBy(entry => entry.Image.Name, StringComparer.OrdinalIgnoreCase)
+                                     .ThenBy(entry => entry.Image.Id)
+                                     .ToList();
+
+        return (warnings.Count, [
+                                    .. warnings.Take(DashboardRuntimeWarningLimit)
+                                               .Select(entry => new DashboardRuntimeWarningItemData
+                                                                {
+                                                                    Id = entry.Image.Id,
+                                                                    Name = entry.Image.Name,
+                                                                    BaseRuntimeAlertSummary = entry.Alert!.Summary,
+                                                                })
+                                ]);
+    }
+
     #endregion // Methods
 
     #region IApplicationViewService
@@ -1813,34 +2053,9 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                 var dockerInstanceCount = await _dbContext.DockerInstances.CountAsync(cancellationToken).ConfigureAwait(false);
                                                 var latestRuntimeContainerSnapshots = await GetLatestContainerSnapshotsAsync(cancellationToken).ConfigureAwait(false);
                                                 var sharedBaseImages = await GetSharedBaseImageEntriesAsync(latestRuntimeContainerSnapshots, cancellationToken).ConfigureAwait(false);
-                                                var activeUpdateFindingCount = await _dbContext.UpdateFindings.CountAsync(entity => entity.IsActive, cancellationToken).ConfigureAwait(false);
-                                                var ownImageBaseRuntimeWarningCount = await _dbContext.UpdateFindings.Join(_dbContext.ObservedImages.Where(entity => entity.Source == RegistrationSource.Discovery),
-                                                                                                                           finding => finding.ObservedImageId,
-                                                                                                                           observedImage => (Guid?)observedImage.Id,
-                                                                                                                           (finding, observedImage) => new
-                                                                                                                                                       {
-                                                                                                                                                           finding.IsActive,
-                                                                                                                                                           finding.Type,
-                                                                                                                                                       })
-                                                                                                                     .CountAsync(entity => entity.IsActive
-                                                                                                                                           && entity.Type == UpdateFindingType.DerivedBaseRuntimeUpdate,
-                                                                                                                                 cancellationToken)
-                                                                                                                     .ConfigureAwait(false);
-                                                var runtimeImageVersionIds = latestRuntimeContainerSnapshots.Select(entity => entity.ImageVersionId)
-                                                                                                            .Distinct()
-                                                                                                            .ToList();
-
-                                                // Scoped to current runtime containers so the dashboard reflects live exposure; the fleet-wide
-                                                // vulnerability inventory (including retired image versions) remains available on /vulnerabilities.
-                                                var runtimeVulnerabilitySeveritySummaries = await LoadActiveVulnerabilitySeveritySummariesAsync(runtimeImageVersionIds, cancellationToken).ConfigureAwait(false);
-                                                var vulnerabilitySeveritySummary = new VulnerabilitySeveritySummaryViewData
-                                                                                   {
-                                                                                       CriticalCount = runtimeVulnerabilitySeveritySummaries.Values.Sum(summary => summary.CriticalCount),
-                                                                                       HighCount = runtimeVulnerabilitySeveritySummaries.Values.Sum(summary => summary.HighCount),
-                                                                                       MediumCount = runtimeVulnerabilitySeveritySummaries.Values.Sum(summary => summary.MediumCount),
-                                                                                       LowCount = runtimeVulnerabilitySeveritySummaries.Values.Sum(summary => summary.LowCount),
-                                                                                       OtherCount = runtimeVulnerabilitySeveritySummaries.Values.Sum(summary => summary.OtherCount),
-                                                                                   };
+                                                var updates = await LoadDashboardUpdatesAsync(latestRuntimeContainerSnapshots, cancellationToken).ConfigureAwait(false);
+                                                var vulnerabilities = await LoadDashboardVulnerabilitiesAsync(latestRuntimeContainerSnapshots, cancellationToken).ConfigureAwait(false);
+                                                var runtimeWarnings = await LoadDashboardRuntimeWarningsAsync(latestRuntimeContainerSnapshots, cancellationToken).ConfigureAwait(false);
                                                 var vulnerabilityConfigurationHint = await GetVulnerabilityConfigurationHintCoreAsync(cancellationToken).ConfigureAwait(false);
 
                                                 return new DashboardViewData
@@ -1850,10 +2065,13 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                            DockerInstanceCount = dockerInstanceCount,
                                                            RuntimeContainerCount = latestRuntimeContainerSnapshots.Count,
                                                            BaseImageCount = sharedBaseImages.Count,
-                                                           UpdateCount = activeUpdateFindingCount,
-                                                           RuntimeWarningCount = ownImageBaseRuntimeWarningCount,
-                                                           VulnerabilityCount = vulnerabilitySeveritySummary.TotalCount,
-                                                           VulnerabilityAdvisorySeveritySummary = vulnerabilitySeveritySummary,
+                                                           UpdateCount = updates.TotalCount,
+                                                           Updates = updates.Items,
+                                                           VulnerabilityCount = vulnerabilities.TotalCount,
+                                                           Vulnerabilities = vulnerabilities.Items,
+                                                           VulnerabilityAdvisorySeveritySummary = vulnerabilities.SeveritySummary,
+                                                           RuntimeWarningCount = runtimeWarnings.TotalCount,
+                                                           RuntimeWarnings = runtimeWarnings.Items,
                                                            VulnerabilityScanningEnabled = _optionsMonitor.CurrentValue.Vulnerabilities.Enabled,
                                                            VulnerabilityConfigurationHint = vulnerabilityConfigurationHint,
                                                            RecentScans = recentScans,
