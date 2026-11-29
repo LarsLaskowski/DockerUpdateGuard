@@ -174,3 +174,34 @@ containers of [Docker instances](../../docs/areas/docker-instances.md) — the s
   the *General* sentence on scan status chips without the dashboard; the font sentence naming the inventory figures
   instead of the metric cards. The document has about 4,200 words: the plan measures the addition against
   `AREA_MAX_WORDS` and moves the dashboard into its own area document if it would pass it.
+
+## Challenge notes
+
+Devil's Advocate, mode `spec`, feature #453 (parent #450). I checked /home/user/DockerUpdateGuard/specs/feature-453-dashboard-attention/spec.md against both issues, the code and the documents.
+
+**The Lead's deviations hold up against the code:**
+- **Two config alerts, not three:** `VulnerabilityConfigurationHintKind` has only `None`, `ScanningDisabled` and `DockerHubCredentialsMissing = 3` (value 2 is gone). `VulnerabilityConfigurationHintResolver.Resolve` produces only these. docs/areas/vulnerabilities.md:200-205 lists exactly these two.
+- **UTC last-activity format:** `TimestampFormatter` uses `"yyyy-MM-dd HH:mm 'UTC'"` (UI/TimestampFormatter.cs:15). The top bar formats with it (MainLayout.razor.cs, `GetLatestScanLabel`). Decision 0058 is accepted. The issue's `14.11.2026 09:42` is not today's behavior.
+- **Base Images cell condition:** today's cards use `BaseImageCount > 0` (Dashboard.razor:82). That count is `GetSharedBaseImageEntriesAsync(...).Count`, which needs at least two uses (ApplicationViewService.cs:463). The issue's "at least one resolved" would change a computed value, which #450 forbids.
+- **Nothing-to-do text:** `ActiveUpdateFindingCount` counts all active update findings (ApplicationViewService.cs:1817), not only those of running containers. So `No update findings` could be false under E11, and `No updates available` is the honest text.
+- **Nothing-to-do position:** in docs/ui-concept/flat-refresh/mockups/dashboard-all-clear.html:43-48, both panels sit in one `flex: 1 1 300px` column, the only item in the row, so they are full width and stacked. S8 matches the mockup.
+- **Other checks:**
+  - The `--dug-*` tokens the scope names exist in wwwroot/app.css.
+  - `SeverityBar` folds `OtherCount` into low, which matches E6.
+  - `ScanRunStatus` has exactly the five statuses plus `NotSet`, which matches E8.
+  - `MapScanRun` gives a null `SubjectName` when a run has neither image nor instance, which matches E7.
+  - docs/areas/web-ui.md has 4,178 words against `AREA_MAX_WORDS = 5000` and holds no note on #278.
+
+**Objections**
+
+1. `minor` — **E6/S4 leave open which findings feed the packages and fixed versions.** `CreateVulnerabilityOverviewItem` (ApplicationViewService.cs:1142-1180) builds severity, CVSS, `AffectedPackages` and `FixedVersions` from every active finding of the advisory. That includes findings on image versions that no current container runs. `AffectedContainerCount` alone is limited to current containers. With "as the Vulnerabilities page shows it", a dashboard row can show a package, a fixed version or a higher severity (and a severity-bar segment) that comes only from a retired image. Instruction for the Lead: state in E6 that severity, score, packages and fixed versions come from all active findings of the advisory, as the overview computes them (or limit them to the running ones, if that is wanted). Instruction for the Tester: include a fixture where the advisory also has a finding on a non-running image version, and assert the chosen behavior. Why minor: it is a clarity gap on a rare data shape, not the wrong feature.
+
+2. `minor` — **N1 drops a requirement from the issue.** Issue §8 says "no per-image vulnerability details beyond what the lists need". N1 and AC10 only forbid resource usage. `GetVulnerabilityOverviewCoreAsync` (ApplicationViewService.cs:1111-1134) loads every active finding with `ImageVersion.ObservedImages` and builds `AffectedImages` for every advisory. `GetRuntimeContainersCoreAsync` (ApplicationViewService.cs:413) loads resource histories. Reusing either one as is would break the issue's rule or N1. Instruction for the Lead: add the issue's sentence to N1. Instruction for the plan: reuse the per-advisory and per-container evaluation, not the full page loaders, and AC10 should check that neither the affected-image list nor resource histories are built. Why minor: N1 already demands shared evaluation; this only restores a dropped constraint.
+
+3. `minor` — **The all-clear state does not say what happens when nothing was evaluated.**
+   - With `Vulnerabilities:Enabled = false`, the page will show `Everything is up to date.` in the success color, the empty text "No vulnerabilities in running containers." and possibly the `Nothing to do` panel.
+   - The same happens when every container's update check is `Failed`, `No tag data` or `Manual review required` (`FormatUpdateAssessmentStatus`, ApplicationViewService.cs:212-224). Only `Update available` is counted.
+
+   Instruction for the Lead: state in S8 (or a new E-case) that the all-clear headline and panel are shown together with the *Scanning disabled* hint, and that containers in other update states never count. Instruction for the Tester: add a render test for the all-clear state with `ScanningDisabled` that asserts both the hint and the headline. Why minor: this is the issue's design and the hint covers the case; the spec should make it explicit and tested, not change it.
+
+4. `minor` — **S6/AC6 do not name the format of the segment tooltip's start time.** Instruction for the Dev: format it with `TimestampFormatter.Format` (UTC, decision 0058), as the old table did (Dashboard.razor:240). AC6 should name the tooltip text. Why minor: it follows from the general rule in web-ui.md, so the Dev can apply it without a plan change.
