@@ -247,3 +247,48 @@ Pages read only through `IApplicationViewService` (section 9): kept, the interfa
 
 - Removing the old dashboard styles and their `AppStylesheetTests`: #459.
 - `docs/ui-concept/README.md` (an older concept describing metric tiles) stays as a historical concept.
+
+## Challenge notes
+
+The plan holds up. I found no major objections and five minor ones, each written as an instruction the Dev and Tester can follow. Plan checked: /home/user/DockerUpdateGuard/specs/feature-453-dashboard-attention/plan.md (with spec.md, tasks.md and docs/decisions/0080-the-dashboard-counts-the-containers-advisories-and-own-images-it-lists.md).
+
+**Fact 15 and the test seam: confirmed.**
+- I loaded EF Core 11.0.0's `Microsoft.EntityFrameworkCore.dll` in a scratch console app and checked `DbContext` by reflection. `DbSet<TEntity> Set<TEntity>()` is `virtual=True final=False`, and so is `Set<TEntity>(string)`.
+- Every `DbSet` property in `src/DockerUpdateGuard.Data/DockerUpdateGuardDbContext.cs:30-100` calls `Set<T>()`.
+- No entity has a navigation to `DockerInstanceResourceSample` or `RuntimeContainerResourceSample`. So samples can only be read through `_dbContext.RuntimeContainerResourceSamples` (`ApplicationViewService.cs:828`, `:924`) or `DockerInstanceResourceSamples` (`:850`, `:945`), and the override sees every such read.
+- A subclass that takes `DbContextOptions<DockerUpdateGuardDbContext>` already works: `src/Tests/DockerUpdateGuard.Tests/Data/GatedSaveChangesDbContext.cs` does exactly that. `ApplicationViewService` takes the context directly (`ApplicationViewService.cs:83`).
+- Fact 17 (SQLite cannot order by `DateTimeOffset`) stands: `SqliteTestDatabase.cs` sets up no `DateTimeOffset` converter.
+
+**Other facts I checked: all confirmed.**
+- Fact 3: tag fallback at `:1235-1243`.
+- Fact 4: resource histories are loaded at `:413`.
+- Fact 5: the overview at `:1109-1180`.
+- Fact 6: alert lookups at `:283-307` and `:1360-1363`.
+- Fact 7: `GetScanHistoryCoreAsync` at `:540-552`.
+- Fact 8: protected assets in `MainLayout.razor.cs` around line 368.
+- Fact 9: `TimestampFormatter.cs:15` uses `yyyy-MM-dd HH:mm 'UTC'`.
+- Facts 12 to 14: `SeverityBar.razor.cs:37` folds `OtherCount` into low; `SectionPanel` has the parameters the plan names; `AppStylesheetTests.cs:446-467` asserts the `metric-card`/`summary-card` rules.
+- `StatusTone` has `Neutral`, `Warning`, `Danger` and `Success`, and `StatusToneFormatter.GetSeverityTone` exists.
+- The prescribed assertion for `ApplicationViewServiceDashboardExcludesFindingsForInactiveRuntimeImageVersionsAsync` (`VulnerabilityCount` 1, summary without the retired critical finding) matches its fixture. The retired finding has its own advisory id, CVE-2026-0002, at `ApplicationViewServiceTests.cs:805`, so E6 does not merge it.
+- `DashboardFailedRefreshKeepsDashboardAndLogs` still holds, because `kept-scan-subject` ends up in the new segment `title`.
+- `DashboardTests.cs:32-36` has no DataRow for `Vulnerabilities`, so removing that case breaks no test.
+- Tag selections (`:1621`) are read only on the detail page, so the list page and the dashboard agree on `Update available`.
+
+**Objections (all minor):**
+
+1. **The vulnerability query loads every active finding.** The *Vulnerabilities* step (plan, *Approach* step 2) loads all active `VulnerabilityFindings` across the fleet as full entities on every dashboard load and every refresh signal. Today's dashboard only runs a database-side grouped count limited to the running image versions (`ApplicationViewService.cs:753-767`). That makes the landing page's load grow with findings on images no container runs, against the spirit of N1. Instruction to the Dev:
+   - First query the distinct `AdvisoryId`s of active findings whose `ImageVersionId` is a running image version.
+   - Then load only the active findings of those advisories.
+   - Project to the columns the helpers need: `AdvisoryId`, `ImageVersionId`, `Severity`, `CvssScore`, `AffectedPackage`, `FixedVersion`.
+   - Compare advisory ids case-insensitively, as the `OrdinalIgnoreCase` grouping does.
+   - E6 results stay the same.
+
+2. **The resource test needs a positive control.** `ApplicationViewServiceDashboardRequestsNoResourceSampleSetsAsync` only asserts that something is absent, and today's `GetDashboardAsync` (`:1806-1863`) reads no samples either. So the test is green before the change and would stay green if the override recorded nothing, for example if it were declared `new` instead of `override`. Instruction to the Tester: also assert that `ContainerSnapshot` is among the recorded entity types, then assert that neither resource sample type is.
+
+3. **`PageHeaderSkeleton` would be left unused.** The dashboard is its only user (`Components/Pages/Dashboard.razor:14`; a grep of `src` finds no other page). The plan drops it from the dashboard and leaves the component and `src/Tests/DockerUpdateGuard.Tests/PageHeaderSkeletonTests.cs` orphaned. Instruction: delete `PageHeaderSkeleton.razor(.cs)` and its tests in the same task that deletes `MetricGridSkeleton` (tasks 7 and 8), or keep using it inside `DashboardSkeleton`.
+
+4. **`DashboardSkeleton` should have a code-behind.** The plan makes it markup-only, but every component under `Components/Common` has one, the skeletons included (`PageHeaderSkeleton.razor.cs:6` is `public sealed partial class PageHeaderSkeleton;`). Only `App`, `Routes`, `NotFound`, `Error` and `_Imports` have none. Instruction to the Dev: add `Components/Common/DashboardSkeleton.razor.cs` with a documented `public sealed partial class DashboardSkeleton;`, as `PageHeaderSkeleton` does.
+
+5. **`README.md` describes the old dashboard.** `README.md:20` says "**Dashboard**: summary view of the current inventory", which no longer describes the page. Instruction to the Dev: update that line in task 11, for example "what needs attention: containers with updates, advisories in running containers, own base runtime warnings and the last scans".
+
+I edited no files; the only thing I created is the reflection check project under `/tmp/claude-0/-home-user-DockerUpdateGuard/707101a9-b836-5ed5-ab6e-85e65ff789e1/scratchpad/efcheck`.
