@@ -723,15 +723,15 @@ public class ApplicationViewServiceTests
             Assert.AreEqual(1,
                             dashboard.RuntimeContainerCount,
                             "The dashboard must report the runtime container count");
-            Assert.AreEqual(3,
-                            dashboard.ActiveUpdateFindingCount,
-                            "The dashboard must report the active update finding count");
+            Assert.AreEqual(0,
+                            dashboard.UpdateCount,
+                            "The dashboard must count running containers with an available update, not update findings");
             Assert.AreEqual(1,
-                            dashboard.OwnImageBaseRuntimeWarningCount,
+                            dashboard.RuntimeWarningCount,
                             "The dashboard must only count derived base-runtime warnings for own images");
             Assert.AreEqual(1,
-                            dashboard.ActiveVulnerabilityFindingCount,
-                            "The dashboard must report the active vulnerability finding count");
+                            dashboard.VulnerabilityCount,
+                            "The dashboard must count the active advisories of the running image versions");
             Assert.HasCount(1,
                             dashboard.RecentScans,
                             "The dashboard must include the recent scan entry");
@@ -820,14 +820,14 @@ public class ApplicationViewServiceTests
                                          .ConfigureAwait(false);
 
             Assert.AreEqual(1,
-                            dashboard.ActiveVulnerabilityFindingCount,
-                            "The dashboard must exclude active findings for image versions not used by current runtime containers");
+                            dashboard.VulnerabilityCount,
+                            "The dashboard must exclude advisories only found on image versions not used by current runtime containers");
             Assert.AreEqual(0,
-                            dashboard.VulnerabilitySeveritySummary.CriticalCount,
-                            "The dashboard must exclude the critical finding from the retired image version");
+                            dashboard.VulnerabilityAdvisorySeveritySummary.CriticalCount,
+                            "The dashboard must exclude the critical advisory of the retired image version");
             Assert.AreEqual(1,
-                            dashboard.VulnerabilitySeveritySummary.HighCount,
-                            "The dashboard must retain the high finding from the current runtime image version");
+                            dashboard.VulnerabilityAdvisorySeveritySummary.HighCount,
+                            "The dashboard must retain the high advisory of the current runtime image version");
         }
     }
 

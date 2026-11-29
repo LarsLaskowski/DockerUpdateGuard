@@ -80,9 +80,9 @@ public class DashboardRenderTests
                                                     DockerInstanceCount = 1,
                                                     RuntimeContainerCount = 5,
                                                     BaseImageCount = 4,
-                                                    ActiveUpdateFindingCount = 1,
-                                                    OwnImageBaseRuntimeWarningCount = 0,
-                                                    ActiveVulnerabilityFindingCount = 2,
+                                                    UpdateCount = 1,
+                                                    RuntimeWarningCount = 0,
+                                                    VulnerabilityCount = 2,
                                                 }));
 
             var options = Options.Create(new DockerUpdateGuardOptions
