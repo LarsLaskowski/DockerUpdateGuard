@@ -15,6 +15,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
 
 using MudBlazor;
 using MudBlazor.Services;
@@ -532,6 +533,128 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
+    /// Verify the layout shows neither the protected-asset count nor the last activity and asks the view service only for the base-image check
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task MainLayoutRendersNoTopBarValues()
+    {
+        var viewService = CreateViewService(hasBaseImages: true);
+        var testContext = CreateContext(viewService);
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext, "layout body marker");
+
+            await component.WaitForAssertionAsync(() => Assert.HasCount(2, component.FindAll("a[href=\"base-images\"]"), "The navigation must be loaded"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            Assert.DoesNotContain("Protected assets", component.Markup, "The layout must not show the protected-asset count");
+            Assert.DoesNotContain("Last activity", component.Markup, "The layout must not show the last activity");
+            Assert.AreEqual(string.Empty, string.Join(", ", ReadRequestedMethods(viewService).Where(method => method != nameof(IApplicationViewService.HasBaseImagesAsync))), "The layout must request nothing from the view service but the base-image check");
+        }
+    }
+
+    /// <summary>
+    /// Verify neither a navigation nor the dashboard refresh signal makes the layout call the view service again
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task MainLayoutNavigationAndRefreshSignalLoadNothing()
+    {
+        var viewService = CreateViewService(hasBaseImages: true);
+        var testContext = CreateContext(viewService);
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext, "first page");
+
+            await component.WaitForAssertionAsync(() => Assert.HasCount(1, ReadRequestedMethods(viewService), "The navigation must be loaded once"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            await component.InvokeAsync(() => testContext.Services.GetRequiredService<NavigationManager>().NavigateTo("vulnerabilities")).ConfigureAwait(false);
+
+            component.Render(parameters => parameters.Add(layout => layout.Body, "second page"));
+
+            await component.InvokeAsync(() => testContext.Services.GetRequiredService<DashboardRefreshState>().NotifyChanged()).ConfigureAwait(false);
+
+            Assert.HasCount(1, ReadRequestedMethods(viewService), "A navigation and a refresh signal must not call the view service again");
+            Assert.Contains("second page", component.Markup, "The layout must render the new page");
+        }
+    }
+
+    /// <summary>
+    /// Verify the display version falls back to the environment variable when no configuration value is set, and ignores a blank one
+    /// </summary>
+    /// <param name="environmentValue">Value of the environment variable</param>
+    /// <param name="expectedVersion">Expected version text, or null when the resolved assembly version is expected</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DataRow("4.5.6", "4.5.6")]
+    [DataRow("   ", null)]
+    public async Task MainLayoutDisplayVersionComesFromEnvironmentVariable(string environmentValue, string? expectedVersion)
+    {
+        const string variableName = "DockerUpdateGuard__DisplayVersion";
+
+        var previousValue = Environment.GetEnvironmentVariable(variableName);
+
+        try
+        {
+            Environment.SetEnvironmentVariable(variableName, environmentValue);
+
+            var testContext = CreateContext();
+
+            await using (testContext)
+            {
+                var component = RenderLayout(testContext);
+                var text = component.Find("main.page-container .app-version").TextContent.Trim();
+
+                if (expectedVersion is null)
+                {
+                    Assert.DoesNotContain("DockerUpdateGuard unknown", text, "A blank environment variable must fall through to the assembly version");
+                    Assert.StartsWith("DockerUpdateGuard ", text, "The version line must name the product");
+                    Assert.IsGreaterThan("DockerUpdateGuard ".Length, text.Length, "The version line must carry a resolved version");
+                }
+                else
+                {
+                    Assert.AreEqual($"DockerUpdateGuard {expectedVersion}", text, "The environment variable must supply the version");
+                }
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variableName, previousValue);
+        }
+    }
+
+    /// <summary>
+    /// Verify disposing the layout after its circuit is gone does not throw
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task MainLayoutDisposeAfterDisconnectedCircuitDoesNotThrow()
+    {
+        var callback = new StrongBox<Action<BrowserViewportEventArgs>?>();
+        var viewport = CreateViewportService(callback);
+
+        viewport.UnsubscribeAsync(Arg.Any<Guid>())
+                .Returns(Task.FromException(new JSDisconnectedException("The circuit is gone")));
+
+        var testContext = CreateContext(viewport: viewport);
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.IsNotNull(callback.Value, "The layout must subscribe to the viewport service"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await component.Instance.DisposeAsync().ConfigureAwait(false);
+            await viewport.Received(1).UnsubscribeAsync(Arg.Any<Guid>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Verify toggling the dark-mode button applies the dark layout class
     /// </summary>
     /// <returns>Task</returns>
@@ -946,6 +1069,16 @@ public class MainLayoutRenderTests
     private static IRenderedComponent<MainLayout> RenderLayout(BunitContext testContext, string body = "")
     {
         return testContext.Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, body));
+    }
+
+    /// <summary>
+    /// Read the names of the methods called on a view service substitute
+    /// </summary>
+    /// <param name="viewService">View service substitute</param>
+    /// <returns>One method name per call</returns>
+    private static List<string> ReadRequestedMethods(IApplicationViewService viewService)
+    {
+        return [.. viewService.ReceivedCalls().Select(call => call.GetMethodInfo().Name)];
     }
 
     /// <summary>
