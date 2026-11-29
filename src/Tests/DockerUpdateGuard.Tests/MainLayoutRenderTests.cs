@@ -430,9 +430,7 @@ public class MainLayoutRenderTests
     /// <returns>One text per difference</returns>
     private static List<string> FindPaletteMismatches((string Name, MudColor Actual, string Expected)[] colors)
     {
-        return colors.Where(color => string.Equals(ToHex(color.Actual), color.Expected, StringComparison.OrdinalIgnoreCase) == false)
-                     .Select(color => $"{color.Name} is {ToHex(color.Actual)}, expected {color.Expected}")
-                     .ToList();
+        return [.. colors.Where(color => string.Equals(ToHex(color.Actual), color.Expected, StringComparison.OrdinalIgnoreCase) == false).Select(color => $"{color.Name} is {ToHex(color.Actual)}, expected {color.Expected}")];
     }
 
     /// <summary>
@@ -442,15 +440,14 @@ public class MainLayoutRenderTests
     /// <returns>Name, text and background</returns>
     private static (string Name, MudColor Text, MudColor Background)[] GetStatusPairs(Palette palette)
     {
-        return
-        [
-            ("Primary", palette.PrimaryContrastText, palette.Primary),
-            ("Secondary", palette.SecondaryContrastText, palette.Secondary),
-            ("Info", palette.InfoContrastText, palette.Info),
-            ("Success", palette.SuccessContrastText, palette.Success),
-            ("Warning", palette.WarningContrastText, palette.Warning),
-            ("Error", palette.ErrorContrastText, palette.Error),
-        ];
+        return [
+                   ("Primary", palette.PrimaryContrastText, palette.Primary),
+                   ("Secondary", palette.SecondaryContrastText, palette.Secondary),
+                   ("Info", palette.InfoContrastText, palette.Info),
+                   ("Success", palette.SuccessContrastText, palette.Success),
+                   ("Warning", palette.WarningContrastText, palette.Warning),
+                   ("Error", palette.ErrorContrastText, palette.Error),
+               ];
     }
 
     /// <summary>
@@ -468,7 +465,7 @@ public class MainLayoutRenderTests
     /// </summary>
     /// <param name="dashboardSummary">Dashboard summary returned by the view service, or null to keep the loading state</param>
     /// <returns>Configured test context</returns>
-    private static Bunit.BunitContext CreateContext(DashboardSummaryViewData? dashboardSummary)
+    private static BunitContext CreateContext(DashboardSummaryViewData? dashboardSummary)
     {
         var viewService = Substitute.For<IApplicationViewService>();
 
@@ -485,14 +482,14 @@ public class MainLayoutRenderTests
     /// </summary>
     /// <param name="viewService">View service the layout reads</param>
     /// <returns>Configured test context</returns>
-    private static Bunit.BunitContext CreateContext(IApplicationViewService viewService)
+    private static BunitContext CreateContext(IApplicationViewService viewService)
     {
         var testContext = BlazorTestContextFactory.Create();
 
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(new DashboardRefreshState());
         testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+        testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
         testContext.Services.AddSingleton(new ResourceAssetCollection([]));
         testContext.AddBunitPersistentComponentState();
 

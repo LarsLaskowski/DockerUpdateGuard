@@ -112,7 +112,7 @@ public class DockerHubAccessTokenCacheTests
     private static Func<CancellationToken, Task<ExternalOperationResult<string>>> CreateRequest(List<int> calls, params string[] tokens)
     {
         return CreateRequest(calls,
-                             tokens.Select(ExternalOperationResult.Succeeded<string>)
+                             tokens.Select(ExternalOperationResult.Succeeded)
                                    .ToArray());
     }
 
@@ -362,12 +362,12 @@ public class DockerHubAccessTokenCacheTests
 
         Assert.DoesNotContain(caller => caller.IsCompleted, callers, "No caller may finish before the pending login completes");
 
-        loginResult.SetResult(ExternalOperationResult.Succeeded<string>(token));
+        loginResult.SetResult(ExternalOperationResult.Succeeded(token));
 
         var results = await Task.WhenAll(callers).ConfigureAwait(false);
 
         Assert.AreEqual(1, calls, "Concurrent callers on an empty cache must log in exactly once");
-        Assert.AreSequenceEqual(new[] { token, token, token },
+        Assert.AreSequenceEqual([token, token, token],
                                 results.Select(result => result.Data)
                                        .ToArray(),
                                 "Every concurrent caller must receive the token of the one login");
@@ -385,7 +385,7 @@ public class DockerHubAccessTokenCacheTests
         var token = CreateToken(_now.AddMinutes(10), "first");
         var request = CreateRequest(calls,
                                     ExternalOperationResult.Failed<string>(LoginFailedMessage),
-                                    ExternalOperationResult.Succeeded<string>(token));
+                                    ExternalOperationResult.Succeeded(token));
 
         using var cache = new DockerHubAccessTokenCache(CreateClock());
 
@@ -430,7 +430,7 @@ public class DockerHubAccessTokenCacheTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => waiting, "A caller cancelled while waiting for another login must throw OperationCanceledException")
                     .ConfigureAwait(false);
 
-        loginResult.SetResult(ExternalOperationResult.Succeeded<string>(token));
+        loginResult.SetResult(ExternalOperationResult.Succeeded(token));
 
         var loggedIn = await login.ConfigureAwait(false);
         var next = await GetAsync(cache, CreateRequest(calls, "unexpected"), TestContext.CancellationToken).ConfigureAwait(false);
@@ -473,7 +473,7 @@ public class DockerHubAccessTokenCacheTests
 
                                    await Task.Delay(Timeout.Infinite, loginCancellationToken).ConfigureAwait(false);
 
-                                   return ExternalOperationResult.Succeeded<string>("unexpected");
+                                   return ExternalOperationResult.Succeeded("unexpected");
                                },
                                callerCancellation.Token);
 

@@ -160,7 +160,7 @@ public class ScheduledBackgroundServiceTests
             await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
             await runTask.ConfigureAwait(false);
 
-            Assert.AreSequenceEqual(new[] { TimeSpan.FromMinutes(6), TimeSpan.FromMinutes(6) },
+            Assert.AreSequenceEqual([TimeSpan.FromMinutes(6), TimeSpan.FromMinutes(6)],
                                     timeProvider.Waits,
                                     "A failing lookup must make the job wait the last interval it read successfully");
             Assert.AreEqual(2,
@@ -212,7 +212,7 @@ public class ScheduledBackgroundServiceTests
                                      && ReferenceEquals(entry.Exception, lookupException),
                             logger.Entries,
                             "A failing start-up lookup must be logged as warning 2005 with the exception");
-            Assert.AreSequenceEqual(new[] { TimeSpan.FromMinutes(7) },
+            Assert.AreSequenceEqual([TimeSpan.FromMinutes(7)],
                                     timeProvider.Waits,
                                     "The wait must use the interval of the lookup that succeeded");
         }
@@ -251,7 +251,7 @@ public class ScheduledBackgroundServiceTests
             await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
             await runTask.ConfigureAwait(false);
 
-            Assert.AreSequenceEqual(new[] { TimeSpan.FromMinutes(6), TimeSpan.FromMinutes(9) },
+            Assert.AreSequenceEqual([TimeSpan.FromMinutes(6), TimeSpan.FromMinutes(9)],
                                     timeProvider.Waits,
                                     "The wait after a recovered lookup must use the new interval");
         }
@@ -285,7 +285,7 @@ public class ScheduledBackgroundServiceTests
             await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
             await runTask.ConfigureAwait(false);
 
-            Assert.AreSequenceEqual(new[] { TimeSpan.FromMinutes(5) },
+            Assert.AreSequenceEqual([TimeSpan.FromMinutes(5)],
                                     timeProvider.Waits,
                                     "Before its first successful lookup the job must wait the initial interval");
             Assert.Contains(entry => entry.EventId.Id == 2005

@@ -220,7 +220,7 @@ public class ImageCatalogCanonicalizerTests
 
             Assert.AreEqual(0, moved, "A row whose canonical repository is too long must not be counted");
             Assert.AreEqual(versionId, versionIdAfter, "A row whose canonical repository is too long must stay on its version");
-            Assert.AreSequenceEqual(new[] { $"docker.io/{repository}" }, repositories, "No catalog entry may be created for the invalid canonical repository");
+            Assert.AreSequenceEqual([$"docker.io/{repository}"], repositories, "No catalog entry may be created for the invalid canonical repository");
         }
     }
 
@@ -245,7 +245,7 @@ public class ImageCatalogCanonicalizerTests
 
             Assert.AreEqual(0, moved, "A row whose canonical registry is too long must not be counted");
             Assert.AreEqual(versionId, versionIdAfter, "A row whose canonical registry is too long must stay on its version");
-            Assert.AreSequenceEqual(new[] { $"index.docker.io/{repository}" }, repositories, "No catalog entry may be created for the invalid canonical registry");
+            Assert.AreSequenceEqual([$"index.docker.io/{repository}"], repositories, "No catalog entry may be created for the invalid canonical registry");
         }
     }
 
@@ -560,8 +560,7 @@ public class ImageCatalogCanonicalizerTests
                                               .ToListAsync(TestContext.CancellationToken)
                                               .ConfigureAwait(false);
 
-            return repositories.Select(entity => $"{entity.Registry}/{entity.Repository}")
-                               .ToList();
+            return [.. repositories.Select(entity => $"{entity.Registry}/{entity.Repository}")];
         }
     }
 

@@ -136,9 +136,7 @@ public class ScanCleanupBackgroundService : ScheduledBackgroundService
                                                   .ToListAsync(cancellationToken)
                                                   .ConfigureAwait(false);
 
-        return oldTagCandidates.Concat(invalidTagCandidates)
-                               .DistinctBy(entity => entity.Id)
-                               .ToList();
+        return [.. oldTagCandidates.Concat(invalidTagCandidates).DistinctBy(entity => entity.Id)];
     }
 
     /// <summary>

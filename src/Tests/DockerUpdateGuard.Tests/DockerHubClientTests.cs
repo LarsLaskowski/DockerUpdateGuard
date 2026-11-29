@@ -566,7 +566,7 @@ public class DockerHubClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"An environment item {itemJson} that is no string must not fail the lookup");
         Assert.IsNotNull(result.Data, "The lookup must return the configuration");
         Assert.AreSequenceEqual(["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "FOO=oci_is_a", "BAR=well_written_spec"],
-                                result.Data.EnvironmentVariables.ToArray(),
+                                [.. result.Data.EnvironmentVariables],
                                 "Exactly the string items must be read in order");
         Assert.HasCount(2, result.Data.Labels, "Both labels must be read");
         Assert.AreEqual("https://example.com/project.git", result.Data.Labels["com.example.project.git.url"], "The git url label must be read");
@@ -901,8 +901,7 @@ public class DockerHubClientTests
                             "Tag listing must succeed when Docker Hub returns paged tag payloads");
             Assert.IsNotNull(result.Data, "Tag listing must return tag metadata");
             Assert.AreSequenceEqual(["latest", "2.4.1"],
-                                    result.Data.Select(entity => entity.Tag)
-                                               .ToArray(),
+                                    [.. result.Data.Select(entity => entity.Tag)],
                                     "Tag listing must include tags from every result page");
         }
         finally
@@ -978,8 +977,7 @@ public class DockerHubClientTests
                             "Bounded Docker Hub tag listing must still succeed");
             Assert.IsNotNull(result.Data, "Bounded Docker Hub tag listing must return tag data");
             Assert.AreSequenceEqual(["3.0.0", "2.4.1"],
-                                    result.Data.Select(entity => entity.Tag)
-                                               .ToArray(),
+                                    [.. result.Data.Select(entity => entity.Tag)],
                                     "Bounded Docker Hub tag listing must skip lower versions and stop before older pages");
             Assert.DoesNotContain(request => request.RequestUri == "https://hub.docker.com/v2/namespaces/acme/repositories/api/tags?page=2&page_size=100",
                                   handler.Requests,
@@ -1058,8 +1056,7 @@ public class DockerHubClientTests
                             "A stop condition must end the listing before the foreign link is looked at");
             Assert.IsNotNull(result.Data, "Bounded Docker Hub tag listing must return tag data");
             Assert.AreSequenceEqual(["3.0.0", "2.4.1"],
-                                    result.Data.Select(entity => entity.Tag)
-                                               .ToArray(),
+                                    [.. result.Data.Select(entity => entity.Tag)],
                                     "Bounded Docker Hub tag listing must skip lower versions and stop before older pages");
             Assert.DoesNotContain(request => request.RequestUri.StartsWith("https://attacker.example", StringComparison.Ordinal),
                                   handler.Requests,
@@ -1123,8 +1120,7 @@ public class DockerHubClientTests
                             "A page whose results are not an array must not fail the listing");
             Assert.IsNotNull(result.Data, "Repository listing must return repository data");
             Assert.AreSequenceEqual(["acme/web"],
-                                    result.Data.Select(entity => entity.Repository)
-                                               .ToArray(),
+                                    [.. result.Data.Select(entity => entity.Repository)],
                                     "Only the repositories of pages with a results array must be listed");
         }
         finally
@@ -1279,7 +1275,7 @@ public class DockerHubClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "Entries that are no objects must not fail the lookup");
         Assert.IsNotNull(result.Data, "The lookup must return tag metadata");
         Assert.AreEqual(topLevel, result.Data.Digest, "The top-level digest must stay the digest of the tag");
-        Assert.AreSequenceEqual(new[] { validFirst, validLast },
+        Assert.AreSequenceEqual([validFirst, validLast],
                                 result.Data.PlatformDigests,
                                 "Only the valid digests of object entries must be kept, in document order");
     }
@@ -1714,8 +1710,7 @@ public class DockerHubClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "The listing must succeed when some records have invalid names");
         Assert.IsNotNull(result.Data, "The listing must return the valid records");
         Assert.AreSequenceEqual(["1.0", "2.0"],
-                                result.Data.Select(entity => entity.Tag)
-                                           .ToArray(),
+                                [.. result.Data.Select(entity => entity.Tag)],
                                 "The listing must leave out records with invalid names and keep the others in order");
     }
 
@@ -1878,7 +1873,7 @@ public class DockerHubClientTests
         Assert.IsNotNull(result.Data, "The configuration lookup must return the configuration");
         Assert.AreEqual("li nux x", result.Data.OperatingSystem, "The operating system must be cleaned");
         Assert.AreEqual("am d 64", result.Data.Architecture, "The architecture must be cleaned");
-        Assert.AreSequenceEqual(["A=1 2 3"], result.Data.EnvironmentVariables.ToArray(), "The environment variables must be cleaned and one that is only replaced characters must be dropped like a blank one");
+        Assert.AreSequenceEqual(["A=1 2 3"], [.. result.Data.EnvironmentVariables], "The environment variables must be cleaned and one that is only replaced characters must be dropped like a blank one");
         Assert.AreEqual("1 .0 .2", result.Data.Labels["org.example.ver\u202Esion"], "The label value must be cleaned while the label name stays as received");
         Assert.AreEqual("unchanged", result.Data.Labels["plain"], "A label value without such a character must stay unchanged");
     }
@@ -1920,7 +1915,7 @@ public class DockerHubClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "Label names that differ only in case must not fail the configuration lookup");
         Assert.IsNotNull(result.Data, "The configuration lookup must return the configuration");
         Assert.AreEqual("second", result.Data.Labels["org.opencontainers.image.base.name"], "The label that comes last must win");
-        Assert.AreSequenceEqual(["A=1"], result.Data.EnvironmentVariables.ToArray(), "The environment variable must be kept");
+        Assert.AreSequenceEqual(["A=1"], [.. result.Data.EnvironmentVariables], "The environment variable must be kept");
     }
 
     /// <summary>
@@ -2000,8 +1995,8 @@ public class DockerHubClientTests
 
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "An invalid name must not fail the listing");
         Assert.IsNotNull(result.Data, "The listing must return the repositories");
-        Assert.AreSequenceEqual(new[] { string.Empty, string.Empty, string.Empty, string.Empty, "acme/ok" },
-                                result.Data.Select(repository => repository.Repository).ToArray(),
+        Assert.AreSequenceEqual([string.Empty, string.Empty, string.Empty, string.Empty, "acme/ok"],
+                                [.. result.Data.Select(repository => repository.Repository)],
                                 "A space, a total over 255 characters and the dot segments must give an empty repository, a valid name must stay");
     }
 
@@ -2734,9 +2729,8 @@ public class DockerHubClientTests
 
         Assert.AreEqual(ExternalOperationStatus.Succeeded, first.Status, "The request of the first instance must succeed");
         Assert.AreEqual(ExternalOperationStatus.Succeeded, second.Status, "The request of the second instance must succeed");
-        Assert.AreSequenceEqual(new[] { LoginUri, "https://hub.docker.com/v2/user/", "https://hub.docker.com/v2/user/" },
-                                requests.Select(request => request.Uri)
-                                        .ToArray(),
+        Assert.AreSequenceEqual([LoginUri, "https://hub.docker.com/v2/user/", "https://hub.docker.com/v2/user/"],
+                                [.. requests.Select(request => request.Uri)],
                                 "Two instances sharing one token cache must send one login for their requests");
         Assert.AreEqual($"Bearer {LoginToken}", requests[^1].Authorization, "The second instance must send its request with the first instance's token");
     }
@@ -2783,8 +2777,8 @@ public class DockerHubClientTests
 
         Assert.AreEqual(ExternalOperationStatus.Succeeded, loggedIn.Status, "The deferred login must have stored nothing, so the request after the window logs in and succeeds");
         Assert.AreEqual(ExternalOperationStatus.Succeeded, reused.Status, "The other instance must succeed with the shared token");
-        Assert.AreSequenceEqual(new[] { LoginUri, LoginUri, "https://hub.docker.com/v2/user/", "https://hub.docker.com/v2/user/" },
-                                requests.ToArray(),
+        Assert.AreSequenceEqual([LoginUri, LoginUri, "https://hub.docker.com/v2/user/", "https://hub.docker.com/v2/user/"],
+                                [.. requests],
                                 "After the window one login must be sent and its token used by both instances");
     }
 

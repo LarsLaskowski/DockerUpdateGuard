@@ -655,7 +655,7 @@ public class AppStylesheetTests
                                            .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
                                            .ToList();
 
-        Assert.AreSequenceEqual(new[] { ("transition-duration", "0.01ms !important"), ("animation-duration", "0.01ms !important") },
+        Assert.AreSequenceEqual([("transition-duration", "0.01ms !important"), ("animation-duration", "0.01ms !important")],
                                 declarations,
                                 "The reduced-motion rule must set both durations to 0.01ms !important for every element and pseudo-element");
     }
@@ -809,11 +809,12 @@ public class AppStylesheetTests
     /// <returns>One text per offending shadow</returns>
     private static List<string> FindElevationShadows(string css)
     {
-        return _boxShadowPattern.Matches(css)
-                                .SelectMany(match => StylesheetReader.SplitTopLevel(match.Groups[1].Value, ','))
-                                .Where(shadow => shadow != "none" && shadow.StartsWith("inset ", StringComparison.Ordinal) == false)
-                                .Select(shadow => $"box-shadow: {shadow}")
-                                .ToList();
+        return [
+                   .. _boxShadowPattern.Matches(css)
+                                       .SelectMany(match => StylesheetReader.SplitTopLevel(match.Groups[1].Value, ','))
+                                       .Where(shadow => shadow != "none" && shadow.StartsWith("inset ", StringComparison.Ordinal) == false)
+                                       .Select(shadow => $"box-shadow: {shadow}")
+               ];
     }
 
     /// <summary>

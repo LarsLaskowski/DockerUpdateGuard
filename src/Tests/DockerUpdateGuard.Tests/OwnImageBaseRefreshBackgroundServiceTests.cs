@@ -186,7 +186,7 @@ public class OwnImageBaseRefreshBackgroundServiceTests
                     await runTask.ConfigureAwait(false);
 
                     Assert.IsGreaterThan(TimeSpan.FromMinutes(FloorMinutes), expectedInterval, "The test data must lift the dynamic interval above the floor");
-                    Assert.AreSequenceEqual(new[] { expectedInterval },
+                    Assert.AreSequenceEqual([expectedInterval],
                                             clock.Waits,
                                             "The job must wait the last dynamic interval it read successfully");
                     Assert.Contains(entry => entry.EventId.Id == 2005
@@ -236,7 +236,7 @@ public class OwnImageBaseRefreshBackgroundServiceTests
                     await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
                     await runTask.ConfigureAwait(false);
 
-                    Assert.AreSequenceEqual(new[] { TimeSpan.FromMinutes(FloorMinutes) },
+                    Assert.AreSequenceEqual([TimeSpan.FromMinutes(FloorMinutes)],
                                             clock.Waits,
                                             "Before its first successful lookup the job must wait OwnImageBaseScanIntervalMinutes");
                     Assert.Contains(entry => entry.EventId.Id == 2005
@@ -294,7 +294,7 @@ public class OwnImageBaseRefreshBackgroundServiceTests
                     Assert.IsNotEmpty(interceptor.AsynchronousTokens, "The interval lookup must execute an asynchronous query");
                     Assert.IsTrue(interceptor.AsynchronousTokens.All(token => token == cancellationTokenSource.Token),
                                   "The interval lookup must hand the job's stopping token to its query");
-                    Assert.AreSequenceEqual(new[] { expectedInterval },
+                    Assert.AreSequenceEqual([expectedInterval],
                                             clock.Waits,
                                             "The job must wait the dynamic interval of the seeded enabled image count");
                 }

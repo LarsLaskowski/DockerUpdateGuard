@@ -117,9 +117,9 @@ public class DetailLoadStateTests
         state.SetRoute("b");
 
         var loadedEarlier = state.Found("a", "detail-a", "shown-b");
-        var notFoundEarlier = state.Found<string>("a", null, "shown-b");
+        var notFoundEarlier = state.Found("a", null, "shown-b");
         var isNotFoundAfterEarlier = state.IsNotFound;
-        var notFoundCurrent = state.Found<string>("b", null, "shown-b");
+        var notFoundCurrent = state.Found("b", null, "shown-b");
 
         Assert.AreEqual("shown-b", loadedEarlier, "A record of an earlier route must leave the shown detail unchanged");
         Assert.AreEqual("shown-b", notFoundEarlier, "A not-found answer of an earlier route must leave the shown detail unchanged");

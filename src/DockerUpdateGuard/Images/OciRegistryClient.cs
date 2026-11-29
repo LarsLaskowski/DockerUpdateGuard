@@ -794,15 +794,15 @@ public partial class OciRegistryClient : IRegistryMetadataClient
                                                                   architecture).ConfigureAwait(false);
             }
 
-            return ExternalOperationResult.Succeeded<ManifestMetadata>(new ManifestMetadata
-                                                                       {
-                                                                           Digest = digest,
-                                                                           ConfigDigest = jsonDocument.RootElement.TryGetProperty(ConfigPropertyName, out var configElement)
-                                                                                          && configElement.ValueKind == JsonValueKind.Object
-                                                                                              ? TryGetString(configElement, DigestPropertyName)
-                                                                                              : null,
-                                                                           PublishedAtUtc = TryReadPublishedAtUtc(jsonDocument.RootElement),
-                                                                       });
+            return ExternalOperationResult.Succeeded(new ManifestMetadata
+                                                     {
+                                                         Digest = digest,
+                                                         ConfigDigest = jsonDocument.RootElement.TryGetProperty(ConfigPropertyName, out var configElement)
+                                                                        && configElement.ValueKind == JsonValueKind.Object
+                                                                            ? TryGetString(configElement, DigestPropertyName)
+                                                                            : null,
+                                                         PublishedAtUtc = TryReadPublishedAtUtc(jsonDocument.RootElement),
+                                                     });
         }
     }
 
@@ -1007,11 +1007,11 @@ public partial class OciRegistryClient : IRegistryMetadataClient
                 return ExternalOperationResult.Failed<CachedBearerToken>($"Registry token response for '{tokenRequestUri}' did not contain a token");
             }
 
-            return ExternalOperationResult.Succeeded<CachedBearerToken>(new CachedBearerToken
-                                                                        {
-                                                                            Token = token,
-                                                                            ExpiresAtUtc = GetTokenExpirationUtc(jsonDocument.RootElement),
-                                                                        });
+            return ExternalOperationResult.Succeeded(new CachedBearerToken
+                                                     {
+                                                         Token = token,
+                                                         ExpiresAtUtc = GetTokenExpirationUtc(jsonDocument.RootElement),
+                                                     });
         }
     }
 
@@ -1292,7 +1292,7 @@ public partial class OciRegistryClient : IRegistryMetadataClient
         {
             using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, cancellationToken).ConfigureAwait(false);
 
-            return ExternalOperationResult.Succeeded<T>(parse(jsonDocument.RootElement));
+            return ExternalOperationResult.Succeeded(parse(jsonDocument.RootElement));
         }
     }
 
@@ -1367,15 +1367,15 @@ public partial class OciRegistryClient : IRegistryMetadataClient
                                           return manifestResult.PropagateFailure<DockerHubTagData>("Registry tag lookup failed");
                                       }
 
-                                      return ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                 {
-                                                                                                     Tag = imageReference.Tag,
-                                                                                                     Digest = RegistryReferenceValidator.ValidDigestOrNull(manifestResult.Data.Digest),
-                                                                                                     PublishedAtUtc = manifestResult.Data.PublishedAtUtc
-                                                                                                                          ?? await ReadConfigurationPublishedAtUtcAsync(imageReference,
-                                                                                                                                                                        manifestResult.Data.ConfigDigest,
-                                                                                                                                                                        cancellationToken).ConfigureAwait(false),
-                                                                                                 });
+                                      return ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                               {
+                                                                                   Tag = imageReference.Tag,
+                                                                                   Digest = RegistryReferenceValidator.ValidDigestOrNull(manifestResult.Data.Digest),
+                                                                                   PublishedAtUtc = manifestResult.Data.PublishedAtUtc
+                                                                                                        ?? await ReadConfigurationPublishedAtUtcAsync(imageReference,
+                                                                                                                                                      manifestResult.Data.ConfigDigest,
+                                                                                                                                                      cancellationToken).ConfigureAwait(false),
+                                                                               });
                                   },
                                   cancellationToken).ConfigureAwait(false);
     }

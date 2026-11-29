@@ -152,7 +152,7 @@ public class ContainerActionServiceTests
         Assert.IsFalse(availability.IsInProgress, "No action runs for the container");
         Assert.AreEqual("7", availability.EndpointId, "The environment of the capability check must be reported for the dialog");
         Assert.AreSequenceEqual(ParseActions(expectedActions),
-                                availability.OfferedActions.ToList(),
+                                [.. availability.OfferedActions],
                                 SequenceOrder.InAnyOrder,
                                 $"A container of status {status} must be offered exactly {expectedActions}");
     }
@@ -178,7 +178,7 @@ public class ContainerActionServiceTests
 
         Assert.IsTrue(availability.IsShown, "The configuration of the instance must be found although its configured name has surrounding whitespace");
         Assert.AreSequenceEqual(ParseActions("StopContainer,RestartContainer"),
-                                availability.OfferedActions.ToList(),
+                                [.. availability.OfferedActions],
                                 SequenceOrder.InAnyOrder,
                                 "A running container of that instance must be offered its actions");
     }
@@ -955,9 +955,7 @@ public class ContainerActionServiceTests
     /// <returns>Action types</returns>
     private static List<ContainerActionType> ParseActions(string actions)
     {
-        return actions.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                      .Select(Enum.Parse<ContainerActionType>)
-                      .ToList();
+        return [.. actions.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<ContainerActionType>)];
     }
 
     /// <summary>
@@ -990,7 +988,7 @@ public class ContainerActionServiceTests
         var listener = new ActivityListener
                        {
                            ShouldListenTo = source => source.Name == DockerUpdateGuardTelemetry.ActivitySourceName,
-                           Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+                           Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
                            ActivityStopped = activities.Enqueue,
                        };
 

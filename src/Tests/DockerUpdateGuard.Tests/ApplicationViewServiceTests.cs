@@ -915,7 +915,7 @@ public class ApplicationViewServiceTests
             Assert.AreEqual(2,
                             baseImages[0].ObservedImageCount,
                             "The base image must report the number of observed images that depend on it");
-            Assert.AreSequenceEqual(["docker.io/company/app-a:1.0.0@sha256:app-a", "docker.io/company/app-b:2.0.0@sha256:app-b"], baseImages[0].ParentImageReferences.ToArray(), Microsoft.VisualStudio.TestTools.UnitTesting.SequenceOrder.InAnyOrder, "The base image must list the parent images that use it");
+            Assert.AreSequenceEqual(["docker.io/company/app-a:1.0.0@sha256:app-a", "docker.io/company/app-b:2.0.0@sha256:app-b"], [.. baseImages[0].ParentImageReferences], Microsoft.VisualStudio.TestTools.UnitTesting.SequenceOrder.InAnyOrder, "The base image must list the parent images that use it");
         }
     }
 
@@ -2939,7 +2939,7 @@ public class ApplicationViewServiceTests
                                               .Reverse()
                                               .Select(index => baseTime.AddMinutes(index))
                                               .ToList(),
-                                    detail.ActionHistory.Select(run => run.RequestedAtUtc).ToList(),
+                                    [.. detail.ActionHistory.Select(run => run.RequestedAtUtc)],
                                     "The history must hold the 20 most recent runs of the container on its instance, newest first, from every snapshot of the container");
             Assert.AreEqual("Restart", detail.ActionHistory[0].Action, "A run must show the display name of its action");
             Assert.AreEqual("Succeeded", detail.ActionHistory[0].Status, "A run must show its status");
@@ -3094,7 +3094,7 @@ public class ApplicationViewServiceTests
             Assert.HasCount(1, baseImages, "The base used by two enabled images must be listed");
             Assert.AreEqual(2, baseImages[0].ObservedImageCount, "The disabled image must not be counted");
             Assert.AreSequenceEqual(["docker.io/company/app-a:1.0.0@sha256:company/app-a-1.0.0", "docker.io/company/app-b:1.0.0@sha256:company/app-b-1.0.0"],
-                                    baseImages[0].ParentImageReferences.ToArray(),
+                                    [.. baseImages[0].ParentImageReferences],
                                     SequenceOrder.InAnyOrder,
                                     "Only the enabled images must be listed as parents");
         }
@@ -3161,7 +3161,7 @@ public class ApplicationViewServiceTests
             Assert.HasCount(1, baseImages, "The base used by two current versions must be listed");
             Assert.AreEqual(2, baseImages[0].ObservedImageCount, "The entry must count the two observed images");
             Assert.AreSequenceEqual(["docker.io/company/app-a:2.0.0@sha256:company/app-a-2.0.0", "docker.io/company/app-b:1.0.0@sha256:company/app-b-1.0.0"],
-                                    baseImages[0].ParentImageReferences.ToArray(),
+                                    [.. baseImages[0].ParentImageReferences],
                                     SequenceOrder.InAnyOrder,
                                     "Only the current versions must be listed as parents");
             Assert.IsEmpty(baseImages[0].RuntimeContainers, "A container of a non-current version must not be listed");
@@ -3225,7 +3225,7 @@ public class ApplicationViewServiceTests
             Assert.HasCount(1, baseImages, "A base used by two enabled observed images must be listed");
             Assert.AreEqual(2, baseImages[0].ObservedImageCount, "The entry must count both observed images");
             Assert.AreSequenceEqual(["docker.io/company/app-a:1.0.0@sha256:company/app-a-1.0.0", "docker.io/company/app-b:1.0.0@sha256:company/app-b-1.0.0"],
-                                    baseImages[0].ParentImageReferences.ToArray(),
+                                    [.. baseImages[0].ParentImageReferences],
                                     SequenceOrder.InAnyOrder,
                                     "Both images must be listed as parents");
         }
@@ -3263,7 +3263,7 @@ public class ApplicationViewServiceTests
             Assert.HasCount(1, baseImages, "A base used by one image running in a current container must be listed");
             Assert.AreEqual(1, baseImages[0].ObservedImageCount, "The entry must count the single observed image");
             Assert.AreSequenceEqual(containerNames,
-                                    baseImages[0].RuntimeContainers.Select(container => container.ContainerName).ToArray(),
+                                    [.. baseImages[0].RuntimeContainers.Select(container => container.ContainerName)],
                                     SequenceOrder.InAnyOrder,
                                     "Exactly the current containers must be listed");
         }

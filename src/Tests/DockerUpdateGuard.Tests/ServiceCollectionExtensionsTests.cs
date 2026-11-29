@@ -438,7 +438,7 @@ public class ServiceCollectionExtensionsTests
         var exception = Assert.Throws<OptionsValidationException>(() => _ = monitor.CurrentValue, "A whitespace-only name must fail validation");
 
         Assert.Contains("'Name' must be configured for every entry of 'DockerUpdateGuard:DockerInstances'",
-                        exception.Failures.ToArray(),
+                        [.. exception.Failures],
                         "The failure must name the missing Name");
     }
 
@@ -461,7 +461,7 @@ public class ServiceCollectionExtensionsTests
         var exception = Assert.Throws<OptionsValidationException>(() => _ = monitor.CurrentValue, "Names differing only in whitespace must fail validation");
 
         Assert.Contains("'DockerUpdateGuard:DockerInstances' contains duplicate instance name 'Production'",
-                        exception.Failures.ToArray(),
+                        [.. exception.Failures],
                         "The failure must name the trimmed duplicate");
     }
 

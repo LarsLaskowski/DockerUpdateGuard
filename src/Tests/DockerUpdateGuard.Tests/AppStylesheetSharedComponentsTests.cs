@@ -525,9 +525,7 @@ public class AppStylesheetSharedComponentsTests
     /// <returns>Selector, rule body and media context</returns>
     private static List<(string Entry, string Body, string Context)> GetEntries()
     {
-        return StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath))
-                               .SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Select(entry => (entry, rule.Body, rule.Context)))
-                               .ToList();
+        return [.. StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath)).SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Select(entry => (entry, rule.Body, rule.Context)))];
     }
 
     /// <summary>

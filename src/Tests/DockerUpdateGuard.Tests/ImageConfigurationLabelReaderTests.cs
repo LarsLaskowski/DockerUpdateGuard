@@ -33,8 +33,8 @@ public class ImageConfigurationLabelReaderTests
         Assert.AreEqual("last", labels["org.opencontainers.image.base.name"], "A lookup by the lowercase name must find the last value");
         Assert.AreEqual("last", labels["ORG.OPENCONTAINERS.IMAGE.BASE.NAME"], "A lookup by any case must find the last value");
         Assert.AreEqual("kept", labels["other"], "The other label must be kept");
-        Assert.Contains("Org.Opencontainers.Image.Base.Name", labels.Keys.ToArray(), "The entry must carry the name of the last label");
-        Assert.DoesNotContain("org.opencontainers.image.base.name", labels.Keys.ToArray(), "The name of the earlier label must not be kept");
+        Assert.Contains("Org.Opencontainers.Image.Base.Name", [.. labels.Keys], "The entry must carry the name of the last label");
+        Assert.DoesNotContain("org.opencontainers.image.base.name", [.. labels.Keys], "The name of the earlier label must not be kept");
     }
 
     /// <summary>
@@ -105,7 +105,7 @@ public class ImageConfigurationLabelReaderTests
 
         Assert.AreEqual("empty", label.Key, "The empty string label must be kept");
         Assert.AreEqual(string.Empty, label.Value, "The empty string value must stay empty");
-        Assert.DoesNotContain("nothing", labels.Keys.ToArray(), "A null value must give no entry");
+        Assert.DoesNotContain("nothing", [.. labels.Keys], "A null value must give no entry");
     }
 
     /// <summary>

@@ -131,7 +131,7 @@ public partial class DotNetReleaseMetadataService : IDotNetReleaseMetadataServic
     {
         if (_indexLoaded)
         {
-            return ExternalOperationResult.Succeeded<bool>(true);
+            return ExternalOperationResult.Succeeded(true);
         }
 
         try
@@ -193,7 +193,7 @@ public partial class DotNetReleaseMetadataService : IDotNetReleaseMetadataServic
 
             _indexLoaded = true;
 
-            return ExternalOperationResult.Succeeded<bool>(true);
+            return ExternalOperationResult.Succeeded(true);
         }
         catch (Exception exception)
         {
@@ -214,7 +214,7 @@ public partial class DotNetReleaseMetadataService : IDotNetReleaseMetadataServic
 
         if (_channelCache.TryGetValue(channelVersion, out var cachedChannelData))
         {
-            return ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(cachedChannelData);
+            return ExternalOperationResult.Succeeded(cachedChannelData);
         }
 
         var indexResult = await LoadIndexAsync(cancellationToken).ConfigureAwait(false);
@@ -225,7 +225,7 @@ public partial class DotNetReleaseMetadataService : IDotNetReleaseMetadataServic
         }
 
         return _channelCache.TryGetValue(channelVersion, out var channelData)
-                   ? ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(channelData)
+                   ? ExternalOperationResult.Succeeded(channelData)
                    : ExternalOperationResult.NotFound<DotNetChannelReleaseData>($"No .NET release metadata is available for channel '{channelVersion}'");
     }
 

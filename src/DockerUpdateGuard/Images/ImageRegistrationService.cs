@@ -130,9 +130,7 @@ public class ImageRegistrationService : IImageRegistrationService
                                                         .ToListAsync(cancellationToken)
                                                         .ConfigureAwait(false);
 
-        candidates = candidates.OrderBy(entity => entity.CreatedAtUtc)
-                               .ThenBy(entity => entity.Id)
-                               .ToList();
+        candidates = [.. candidates.OrderBy(entity => entity.CreatedAtUtc).ThenBy(entity => entity.Id)];
 
         var ownImage = candidates.FirstOrDefault(entity => entity.Source == RegistrationSource.Discovery && entity.IsEnabled);
 

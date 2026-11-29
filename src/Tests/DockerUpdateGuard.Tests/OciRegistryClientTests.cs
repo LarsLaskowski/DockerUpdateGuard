@@ -475,8 +475,7 @@ public partial class OciRegistryClientTests
                             "Bounded OCI tag listing must still succeed");
             Assert.IsNotNull(result.Data, "Bounded OCI tag listing must return tag data");
             Assert.AreSequenceEqual(["2.4.1", "2.5.0"],
-                                    result.Data.Select(entity => entity.Tag)
-                                               .ToArray(),
+                                    [.. result.Data.Select(entity => entity.Tag)],
                                     "Bounded OCI tag listing must skip lower version tags before metadata lookups");
             Assert.DoesNotContain(request => request.RequestUri == "https://mcr.microsoft.com/v2/mssql/server/manifests/2.4.0",
                                   handler.Requests,
@@ -860,8 +859,7 @@ public partial class OciRegistryClientTests
                             "A root-relative Link target must be followed on the registry origin");
             Assert.IsNotNull(result.Data, "OCI registry tag lookup must return tag data");
             Assert.AreSequenceEqual(["2.0.0"],
-                                    result.Data.Select(entity => entity.Tag)
-                                               .ToArray(),
+                                    [.. result.Data.Select(entity => entity.Tag)],
                                     "The tags of the page a relative Link target points to must be listed");
             Assert.ContainsSingle(handler.Requests.Where(request => request.RequestUri == "https://mcr.microsoft.com/v2/mssql/server/tags/list?last=1.0.0&n=100"),
                                   "The second page must be requested at the resolved absolute address");
@@ -913,8 +911,7 @@ public partial class OciRegistryClientTests
                             "An absolute Link target on the registry origin must be followed");
             Assert.IsNotNull(result.Data, "OCI registry tag lookup must return tag data");
             Assert.AreSequenceEqual(["2.0.0"],
-                                    result.Data.Select(entity => entity.Tag)
-                                               .ToArray(),
+                                    [.. result.Data.Select(entity => entity.Tag)],
                                     "The tags of the page a same-origin Link target points to must be listed");
             Assert.ContainsSingle(handler.Requests.Where(request => request.RequestUri == "https://mcr.microsoft.com/v2/mssql/server/tags/list?last=1.0.0&n=100"),
                                   "The second page must be requested at the Link target");
@@ -966,7 +963,7 @@ public partial class OciRegistryClientTests
                             "A comma-bearing Link target must allow the tag listing to complete");
             Assert.IsNotNull(result.Data, "OCI registry tag lookup must return tag data");
             Assert.AreSequenceEqual(["2.0.0"],
-                                    result.Data.Select(entity => entity.Tag).ToArray(),
+                                    [.. result.Data.Select(entity => entity.Tag)],
                                     "The page selected by the complete Link target must contribute its tags");
             Assert.ContainsSingle(handler.Requests.Where(request => request.RequestUri == "https://mcr.microsoft.com/v2/mssql/server/tags/list?last=tag1,tag2&n=100"),
                                   "The complete comma-bearing continuation URI must be requested");
@@ -1021,7 +1018,7 @@ public partial class OciRegistryClientTests
                             "Multiple Link entries and header values must still produce a successful tag listing");
             Assert.IsNotNull(result.Data, "OCI registry tag lookup must return tag data");
             Assert.AreSequenceEqual(["2.0.0"],
-                                    result.Data.Select(entity => entity.Tag).ToArray(),
+                                    [.. result.Data.Select(entity => entity.Tag)],
                                     "Only the exact next relation must select the continuation page");
             Assert.ContainsSingle(handler.Requests.Where(request => request.RequestUri == "https://mcr.microsoft.com/v2/mssql/server/tags/list?last=tag1,tag2&n=100"),
                                   "The next relation must preserve its complete URI when other entries and quoted commas exist");
@@ -1498,16 +1495,14 @@ public partial class OciRegistryClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "The listing must succeed when some names are invalid");
         Assert.IsNotNull(result.Data, "The listing must return the valid tags");
         Assert.AreSequenceEqual(["1.0", "2.0"],
-                                result.Data.Select(entity => entity.Tag)
-                                           .ToArray(),
+                                [.. result.Data.Select(entity => entity.Tag)],
                                 "The listing must contain only the valid names of the page");
         Assert.AreSequenceEqual([
                                     "https://mcr.microsoft.com/v2/mssql/server/tags/list?n=100",
                                     "https://mcr.microsoft.com/v2/mssql/server/manifests/1.0",
                                     "https://mcr.microsoft.com/v2/mssql/server/manifests/2.0"
                                 ],
-                                handler.Requests.Select(request => request.RequestUri)
-                                                .ToArray(),
+                                [.. handler.Requests.Select(request => request.RequestUri)],
                                 "No manifest request may be sent for a name that is not a valid tag");
     }
 
@@ -1631,7 +1626,7 @@ public partial class OciRegistryClientTests
         Assert.IsNotNull(result.Data, "The configuration lookup must return the configuration");
         Assert.AreEqual("li nux x", result.Data.OperatingSystem, "The operating system must be cleaned");
         Assert.AreEqual("am d 64", result.Data.Architecture, "The architecture must be cleaned");
-        Assert.AreSequenceEqual(["A=1 2 3"], result.Data.EnvironmentVariables.ToArray(), "The environment variables must be cleaned and one that is only replaced characters must be dropped like a blank one");
+        Assert.AreSequenceEqual(["A=1 2 3"], [.. result.Data.EnvironmentVariables], "The environment variables must be cleaned and one that is only replaced characters must be dropped like a blank one");
         Assert.AreEqual("1 .0 .2", result.Data.Labels["org.example.ver\u202Esion"], "The label value must be cleaned while the label name stays as received");
         Assert.AreEqual("unchanged", result.Data.Labels["plain"], "A label value without such a character must stay unchanged");
     }
@@ -1680,7 +1675,7 @@ public partial class OciRegistryClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "Label names that differ only in case must not fail the configuration lookup");
         Assert.IsNotNull(result.Data, "The configuration lookup must return the configuration");
         Assert.AreEqual("second", result.Data.Labels["org.opencontainers.image.base.name"], "The label that comes last must win");
-        Assert.AreSequenceEqual(["A=1"], result.Data.EnvironmentVariables.ToArray(), "The environment variable must be kept");
+        Assert.AreSequenceEqual(["A=1"], [.. result.Data.EnvironmentVariables], "The environment variable must be kept");
     }
 
     /// <summary>
@@ -2036,8 +2031,7 @@ public partial class OciRegistryClientTests
         Assert.IsNotNull(result.Data, "The lookup must return tag data");
         Assert.AreEqual("sha256:port-tag", result.Data.Digest, "The digest must come from the manifest of the registry with the port");
         Assert.AreSequenceEqual([new Uri(manifestUri).AbsoluteUri],
-                                handler.Requests.Select(request => request.RequestUri)
-                                                .ToArray(),
+                                [.. handler.Requests.Select(request => request.RequestUri)],
                                 "Exactly one request must go to the host and the port of the registry");
     }
 
@@ -2064,8 +2058,7 @@ public partial class OciRegistryClientTests
 
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "The tag listing of a registry with a port must succeed");
         Assert.AreSequenceEqual([tagsUri],
-                                handler.Requests.Select(request => request.RequestUri)
-                                                .ToArray(),
+                                [.. handler.Requests.Select(request => request.RequestUri)],
                                 "The tag listing must request the lower-cased host with its port");
     }
 
@@ -2569,8 +2562,7 @@ public partial class OciRegistryClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"A tag {itemJson} that is no string must not fail the listing");
         Assert.IsNotNull(result.Data, "The listing must return the tags");
         Assert.AreSequenceEqual(["1.0", "2.0", "3.0"],
-                                result.Data.Select(entity => entity.Tag)
-                                           .ToArray(),
+                                [.. result.Data.Select(entity => entity.Tag)],
                                 "Exactly the string tags must be listed in order, the skipped item must not count toward the maximum");
         Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "A skipped tag must not be logged as a failure");
     }
@@ -2632,7 +2624,7 @@ public partial class OciRegistryClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"An environment item {itemJson} that is no string must not fail the lookup");
         Assert.IsNotNull(result.Data, "The lookup must return the configuration");
         Assert.AreSequenceEqual(["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "FOO=oci_is_a", "BAR=well_written_spec"],
-                                result.Data.EnvironmentVariables.ToArray(),
+                                [.. result.Data.EnvironmentVariables],
                                 "Exactly the string items must be read in order");
         Assert.HasCount(2, result.Data.Labels, "Both labels must be read");
         Assert.AreEqual("https://example.com/project.git", result.Data.Labels["com.example.project.git.url"], "The git url label must be read");
@@ -2780,8 +2772,7 @@ public partial class OciRegistryClientTests
         Assert.AreEqual("amd64", result.Data.Architecture, "The configuration must be the one of the linux/amd64 manifest");
         Assert.AreEqual("core", result.Data.Labels["io.hass.type"], "The labels must come from the linux/amd64 configuration");
         Assert.DoesNotContain("https://ghcr.io/v2/acme/api/manifests/sha256%3A74ce6925ef89e320a513225ca1ceb74ee90879400cd9fc89303e7bf420ea630f",
-                              handler.Requests.Select(request => request.RequestUri)
-                                              .ToArray(),
+                              [.. handler.Requests.Select(request => request.RequestUri)],
                               "The attestation manifest must never be requested");
     }
 
@@ -2851,8 +2842,7 @@ public partial class OciRegistryClientTests
 
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "The lookup must follow the windows entry");
         Assert.AreSequenceEqual(["https://ghcr.io/v2/acme/api/manifests/1.0", "https://ghcr.io/v2/acme/api/manifests/sha256%3Awindows"],
-                                handler.Requests.Select(request => request.RequestUri)
-                                                .ToArray(),
+                                [.. handler.Requests.Select(request => request.RequestUri)],
                                 "Only the index and the windows/amd64 manifest may be requested");
     }
 
@@ -2887,8 +2877,7 @@ public partial class OciRegistryClientTests
 
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "The lookup must follow the linux entry");
         Assert.AreSequenceEqual(["https://ghcr.io/v2/acme/api/manifests/1.0", "https://ghcr.io/v2/acme/api/manifests/sha256%3Aamd64"],
-                                handler.Requests.Select(request => request.RequestUri)
-                                                .ToArray(),
+                                [.. handler.Requests.Select(request => request.RequestUri)],
                                 "Only the index and the linux/amd64 manifest may be requested, never the attestation");
     }
 

@@ -168,9 +168,9 @@ public class RegistryBaseImageResolverTests
         var debianConfiguration = CreateConfiguration($"docker.io/{new string('a', 256)}:1");
 
         registryMetadataService.GetImageConfigurationAsync(Arg.Is<ImageReference>(reference => reference.Repository == "library/app"), Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(rootConfiguration));
+                               .Returns(ExternalOperationResult.Succeeded(rootConfiguration));
         registryMetadataService.GetImageConfigurationAsync(Arg.Is<ImageReference>(reference => reference.Repository == "library/debian"), Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(debianConfiguration));
+                               .Returns(ExternalOperationResult.Succeeded(debianConfiguration));
 
         var resolver = new RegistryBaseImageResolver(registryMetadataService);
 
@@ -202,7 +202,7 @@ public class RegistryBaseImageResolverTests
         var registryMetadataService = Substitute.For<IRegistryMetadataService>();
 
         registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(CreateConfiguration("/")));
+                               .Returns(ExternalOperationResult.Succeeded(CreateConfiguration("/")));
 
         var resolver = new RegistryBaseImageResolver(registryMetadataService);
 
@@ -279,7 +279,7 @@ public class RegistryBaseImageResolverTests
                                                               .OrderBy(name => name, StringComparer.Ordinal)
                                                               .ToArray();
 
-        Assert.AreSequenceEqual(new[] { nameof(IBaseImageResolver), nameof(RegistryBaseImageResolver) },
+        Assert.AreSequenceEqual([nameof(IBaseImageResolver), nameof(RegistryBaseImageResolver)],
                                 declaringTypes,
                                 "Only IBaseImageResolver and RegistryBaseImageResolver may declare a base-image chain resolution");
     }

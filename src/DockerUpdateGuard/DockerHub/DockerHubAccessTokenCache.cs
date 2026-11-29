@@ -142,7 +142,7 @@ public sealed class DockerHubAccessTokenCache : IDisposable
 
         if (TryGetValidToken(loginKey, trimmedUserName, fingerprint, out var cachedToken))
         {
-            return ExternalOperationResult.Succeeded<string>(cachedToken);
+            return ExternalOperationResult.Succeeded(cachedToken);
         }
 
         await _loginLock.WaitAsync(cancellationToken)
@@ -152,7 +152,7 @@ public sealed class DockerHubAccessTokenCache : IDisposable
         {
             if (TryGetValidToken(loginKey, trimmedUserName, fingerprint, out cachedToken))
             {
-                return ExternalOperationResult.Succeeded<string>(cachedToken);
+                return ExternalOperationResult.Succeeded(cachedToken);
             }
 
             using var timeoutSource = new CancellationTokenSource(loginTimeout, _timeProvider);

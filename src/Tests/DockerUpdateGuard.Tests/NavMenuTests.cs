@@ -132,7 +132,7 @@ public class NavMenuTests
 
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-            testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
 
             var component = testContext.Render<NavMenu>();
             var vulnerabilitiesLink = component.FindAll("a").SingleOrDefault(link => link.TextContent.Trim() == "Vulnerabilities");
@@ -206,7 +206,7 @@ public class NavMenuTests
 
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-            testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
             testContext.Services.AddSingleton<ILogger<NavMenu>>(logger);
 
             var component = testContext.Render<NavMenu>();
@@ -234,7 +234,7 @@ public class NavMenuTests
 
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+        testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
 
         return testContext.Render<NavMenu>();
     }

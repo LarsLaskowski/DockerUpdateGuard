@@ -27,7 +27,7 @@ public partial class RegistryMetadataService : IRegistryMetadataService
     /// <param name="clients">Registry metadata clients</param>
     public RegistryMetadataService(IEnumerable<IRegistryMetadataClient> clients)
     {
-        _clients = clients.ToList();
+        _clients = [.. clients];
     }
 
     #endregion // Constructors

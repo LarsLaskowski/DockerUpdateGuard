@@ -19,7 +19,7 @@ public class ExternalOperationResultTests
     {
         List<string> data = ["a", "b"];
 
-        var result = ExternalOperationResult.Succeeded<List<string>>(data);
+        var result = ExternalOperationResult.Succeeded(data);
 
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "The status must be Succeeded");
         Assert.AreSame(data, result.Data, "The data must be the given instance");

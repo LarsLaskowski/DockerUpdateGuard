@@ -87,7 +87,7 @@ internal sealed class WaitRecordingTimeProvider
         {
             lock (_lock)
             {
-                return _waits.ToList();
+                return [.. _waits];
             }
         }
     }

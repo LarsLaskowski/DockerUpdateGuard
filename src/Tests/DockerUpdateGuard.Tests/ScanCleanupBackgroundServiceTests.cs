@@ -664,7 +664,7 @@ public partial class ScanCleanupBackgroundServiceTests
 
             await harness.StopAsync().ConfigureAwait(false);
 
-            Assert.AreSequenceEqual(new[] { TimeSpan.FromMinutes(45), TimeSpan.FromMinutes(45) },
+            Assert.AreSequenceEqual([TimeSpan.FromMinutes(45), TimeSpan.FromMinutes(45)],
                                     harness.Clock.Waits,
                                     "The job must keep waiting the last valid interval while the configuration is invalid");
             Assert.Contains(entry => entry.EventId.Id == 2005
@@ -708,7 +708,7 @@ public partial class ScanCleanupBackgroundServiceTests
             await harness.StopAsync().ConfigureAwait(false);
 
             Assert.IsTrue(thirdWaitStarted, "The job must keep running after the configuration is valid again");
-            Assert.AreSequenceEqual(new[] { TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(60) },
+            Assert.AreSequenceEqual([TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(60)],
                                     harness.Clock.Waits,
                                     "The first wait after a valid reload must use the new interval");
         }
@@ -742,8 +742,7 @@ public partial class ScanCleanupBackgroundServiceTests
     /// <returns>Correlation ids</returns>
     private static List<string> RankIds(IEnumerable<int> ranks)
     {
-        return ranks.Select(rank => $"scan-{rank:D2}")
-                    .ToList();
+        return [.. ranks.Select(rank => $"scan-{rank:D2}")];
     }
 
     /// <summary>

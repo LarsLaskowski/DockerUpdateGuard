@@ -657,8 +657,8 @@ public partial class DockerInstanceClientTests
                             result.Status,
                             "Image inspect must succeed when the Docker engine returns an inspect payload");
             Assert.IsNotNull(result.Data, "Image inspect must expose the parsed inspect payload");
-            Assert.AreSequenceEqual(["DOTNET_VERSION=9.0.13", "ASPNET_VERSION=9.0.13"], result.Data.EnvironmentVariables.ToArray(), "Image inspect must expose environment variables from the Docker image config");
-            Assert.AreSequenceEqual(["sha256:layer-1", "sha256:layer-2"], result.Data.RootFsLayers.ToArray(), "Image inspect must expose the rootfs layer chain");
+            Assert.AreSequenceEqual(["DOTNET_VERSION=9.0.13", "ASPNET_VERSION=9.0.13"], [.. result.Data.EnvironmentVariables], "Image inspect must expose environment variables from the Docker image config");
+            Assert.AreSequenceEqual(["sha256:layer-1", "sha256:layer-2"], [.. result.Data.RootFsLayers], "Image inspect must expose the rootfs layer chain");
         }
         finally
         {
@@ -715,7 +715,7 @@ public partial class DockerInstanceClientTests
             Assert.AreEqual("/bin/sh -c #(nop)  ENV DOTNET_VERSION=9.0.13",
                             result.Data.Single().CreatedBy,
                             "Image history must expose the created-by command text");
-            Assert.AreSequenceEqual(["docker.io/company/api:1.0.0"], result.Data.Single().Tags.ToArray(), "Image history must expose tags when the Docker engine returns them");
+            Assert.AreSequenceEqual(["docker.io/company/api:1.0.0"], [.. result.Data.Single().Tags], "Image history must expose tags when the Docker engine returns them");
         }
         finally
         {
@@ -1722,10 +1722,10 @@ public partial class DockerInstanceClientTests
         Assert.AreEqual("sha256:lo cal 1", result.Data.Id, "The image ID must be cleaned");
         Assert.AreEqual("li nux x", result.Data.OperatingSystem, "The operating system must be cleaned");
         Assert.AreEqual("am d 64", result.Data.Architecture, "The architecture must be cleaned");
-        Assert.AreSequenceEqual(["docker.io/co mp any/api:1.0.0"], result.Data.RepoTags.ToArray(), "The repo tags must be cleaned");
-        Assert.AreSequenceEqual(["docker.io/company/api@sha256:cu rr ent"], result.Data.RepoDigests.ToArray(), "The repo digests must be cleaned");
-        Assert.AreSequenceEqual(["DOTNET_VERSION=9. 0 .13"], result.Data.EnvironmentVariables.ToArray(), "The environment variables must be cleaned and one that is only replaced characters must be dropped like a blank one");
-        Assert.AreSequenceEqual(["sha256:lay er -1"], result.Data.RootFsLayers.ToArray(), "The layers must be cleaned and one that is only replaced characters must be dropped like a blank one");
+        Assert.AreSequenceEqual(["docker.io/co mp any/api:1.0.0"], [.. result.Data.RepoTags], "The repo tags must be cleaned");
+        Assert.AreSequenceEqual(["docker.io/company/api@sha256:cu rr ent"], [.. result.Data.RepoDigests], "The repo digests must be cleaned");
+        Assert.AreSequenceEqual(["DOTNET_VERSION=9. 0 .13"], [.. result.Data.EnvironmentVariables], "The environment variables must be cleaned and one that is only replaced characters must be dropped like a blank one");
+        Assert.AreSequenceEqual(["sha256:lay er -1"], [.. result.Data.RootFsLayers], "The layers must be cleaned and one that is only replaced characters must be dropped like a blank one");
     }
 
     /// <summary>
@@ -1774,7 +1774,7 @@ public partial class DockerInstanceClientTests
 
         Assert.AreEqual("/bin/sh -c #(nop)  ENV A=1 2", entry.CreatedBy, "The created-by command must be cleaned");
         Assert.AreEqual("fi nal  stage", entry.Comment, "The comment must be cleaned");
-        Assert.AreSequenceEqual(["docker.io/co mp any/api:1.0.0"], entry.Tags.ToArray(), "The tags must be cleaned");
+        Assert.AreSequenceEqual(["docker.io/co mp any/api:1.0.0"], [.. entry.Tags], "The tags must be cleaned");
     }
 
     /// <summary>
@@ -1939,7 +1939,7 @@ public partial class DockerInstanceClientTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"A {failureKind} failure of one stats request must not fail the sampling");
         Assert.IsNotNull(result.Data, "Sampling must return the samples of the other containers");
         Assert.AreSequenceEqual(["c1", "c3"],
-                                result.Data.Select(sample => sample.ContainerId).ToArray(),
+                                [.. result.Data.Select(sample => sample.ContainerId)],
                                 "Only the failing container must be left out and the samples must keep the list order");
         Assert.Contains("/v1.41/containers/c3/stats", requestedPaths, "The stats of the container after the failing one must still be requested");
     }
@@ -2343,7 +2343,7 @@ public partial class DockerInstanceClientTests
         Assert.AreEqual("/bin/sh -c #(nop) ADD file:eb15dbd63394e063b805a3c32ca7bf0266ef64676d5a6fab4801f2e81e2a5148 in /",
                         first.CreatedBy,
                         "The other fields of the entry must still be read");
-        Assert.AreSequenceEqual(["ubuntu:lucid", "ubuntu:10.04"], first.Tags.ToArray(), "The tags of the entry must still be read");
+        Assert.AreSequenceEqual(["ubuntu:lucid", "ubuntu:10.04"], [.. first.Tags], "The tags of the entry must still be read");
         Assert.IsNotNull(result.Data[1].CreatedAtUtc, "The creation time of the next entry must still be read");
     }
 

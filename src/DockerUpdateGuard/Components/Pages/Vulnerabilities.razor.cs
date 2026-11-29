@@ -182,7 +182,7 @@ public sealed partial class Vulnerabilities : IDisposable
             items = items.Where(MatchesSearchText);
         }
 
-        return items.ToList();
+        return [.. items];
     }
 
     /// <summary>

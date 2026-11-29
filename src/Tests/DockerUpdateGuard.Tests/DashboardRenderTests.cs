@@ -43,7 +43,7 @@ public class DashboardRenderTests
 
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton(new DashboardRefreshState());
-            testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
 
             var component = testContext.Render<DashboardPage>();
             var header = component.FindAll(".section-header")
@@ -96,7 +96,7 @@ public class DashboardRenderTests
 
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton(new DashboardRefreshState());
-            testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(options);
+            testContext.Services.AddSingleton(options);
             testContext.AddBunitPersistentComponentState();
 
             var component = testContext.Render<DashboardPage>();
@@ -132,7 +132,7 @@ public class DashboardRenderTests
 
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton(new DashboardRefreshState());
-            testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
             testContext.AddBunitPersistentComponentState();
 
             var component = testContext.Render<DashboardPage>();
@@ -218,7 +218,7 @@ public class DashboardRenderTests
 
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton(new DashboardRefreshState());
-            testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
             testContext.AddBunitPersistentComponentState();
 
             var component = testContext.Render<DashboardPage>();
@@ -293,7 +293,7 @@ public class DashboardRenderTests
 
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton(refreshState);
-            testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
             testContext.Services.AddSingleton<ILogger<DashboardPage>>(logger);
 
             var page = testContext.Render<DashboardPage>();
@@ -343,7 +343,7 @@ public class DashboardRenderTests
 
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton(new DashboardRefreshState());
-            testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
             testContext.AddBunitPersistentComponentState();
 
             var page = testContext.Render<DashboardPage>();
@@ -374,7 +374,7 @@ public class DashboardRenderTests
 
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(new DashboardRefreshState());
-        testContext.Services.AddSingleton<IOptions<DockerUpdateGuardOptions>>(Options.Create(new DockerUpdateGuardOptions()));
+        testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
 
         var component = testContext.Render<DashboardPage>();
 

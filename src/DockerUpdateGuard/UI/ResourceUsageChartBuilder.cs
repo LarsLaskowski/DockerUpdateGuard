@@ -39,18 +39,19 @@ internal static class ResourceUsageChartBuilder
                                    ? 1
                                    : (int)Math.Ceiling((chronologicalHistory.Count - 1d) / (effectiveMaxVisibleLabels - 1d));
 
-        return chronologicalHistory.Select((point, index) =>
-                                           {
-                                               if (index != 0
-                                                   && index != chronologicalHistory.Count - 1
-                                                   && index % visibleLabelStep != 0)
-                                               {
-                                                   return string.Empty;
-                                               }
+        return [
+                   .. chronologicalHistory.Select((point, index) =>
+                                                  {
+                                                      if (index != 0
+                                                          && index != chronologicalHistory.Count - 1
+                                                          && index % visibleLabelStep != 0)
+                                                      {
+                                                          return string.Empty;
+                                                      }
 
-                                               return TimestampFormatter.FormatChartLabel(point.RecordedAtUtc, index == 0 || index == chronologicalHistory.Count - 1);
-                                           })
-                                   .ToArray();
+                                                      return TimestampFormatter.FormatChartLabel(point.RecordedAtUtc, index == 0 || index == chronologicalHistory.Count - 1);
+                                                  })
+               ];
     }
 
     /// <summary>
@@ -119,8 +120,7 @@ internal static class ResourceUsageChartBuilder
     /// <returns>Chronological history</returns>
     private static List<ResourceUsagePointViewData> GetChronologicalHistory(IReadOnlyList<ResourceUsagePointViewData> history)
     {
-        return history.OrderBy(point => point.RecordedAtUtc)
-                      .ToList();
+        return [.. history.OrderBy(point => point.RecordedAtUtc)];
     }
 
     /// <summary>

@@ -39,7 +39,7 @@ internal sealed class CommandTimeoutRecordingInterceptor : DbCommandInterceptor
         {
             lock (_lock)
             {
-                return _commandTimeouts.ToList();
+                return [.. _commandTimeouts];
             }
         }
     }

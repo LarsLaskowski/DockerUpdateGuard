@@ -468,7 +468,7 @@ public class MappingTests
                 Assert.AreEqual(3, (int)storedVersion.VulnerabilityAssessmentSource, "A retired assessment source must load with its stored number");
                 Assert.AreEqual(2, (int)storedRelationship.RelationshipType, "A retired relationship type must load with its stored number");
                 Assert.AreEqual(1, (int)storedUpdateFinding.Type, "A retired update finding type must load with its stored number");
-                Assert.AreSequenceEqual<int>([3, 4], storedSources, "Retired vulnerability finding sources must load with their stored numbers");
+                Assert.AreSequenceEqual([3, 4], storedSources, "Retired vulnerability finding sources must load with their stored numbers");
             }
         }
     }
