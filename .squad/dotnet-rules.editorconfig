@@ -201,8 +201,19 @@ dotnet_diagnostic.CA2241.severity = warning
 dotnet_diagnostic.CA2242.severity = warning
 
 # Diagnostics: IDE
-dotnet_diagnostic.IDE0001.severity = warning
+# the simplified name is the house style in every repository (#481)
+dotnet_diagnostic.IDE0001.severity = error
 dotnet_diagnostic.IDE0028.severity = error
+# target-typed new is the house style in every repository (#481)
+dotnet_diagnostic.IDE0090.severity = error
+# collection expressions are the house style in every repository (#481)
+dotnet_diagnostic.IDE0300.severity = error
+# collection expressions are the house style in every repository (#481)
+dotnet_diagnostic.IDE0301.severity = error
+# collection expressions are the house style in every repository (#481)
+dotnet_diagnostic.IDE0305.severity = error
+# implicitly typed lambdas are the house style in every repository (#481)
+dotnet_diagnostic.IDE0350.severity = error
 dotnet_diagnostic.IDE1006.severity = error
 
 # Diagnostics: MSTEST
@@ -298,6 +309,8 @@ dotnet_diagnostic.RH4118.severity = error
 dotnet_diagnostic.RH4120.severity = error
 dotnet_diagnostic.RH4121.severity = error
 dotnet_diagnostic.RH4124.severity = none
+# Reihitsu.Analyzer 1.6.0 adds the casing of local constants; every other casing rule is an error
+dotnet_diagnostic.RH4128.severity = error
 dotnet_diagnostic.RH5001.severity = error
 dotnet_diagnostic.RH5002.severity = error
 dotnet_diagnostic.RH5003.severity = error

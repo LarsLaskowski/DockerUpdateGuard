@@ -245,13 +245,17 @@ The `Skeleton` body above is the default. A zero-value stub is allowed only wher
 exists and passes today: the new tests must still fail on the stub, and the Dev reports it as a deviation.
 A skeleton raises diagnostics by construction, which the zero-diagnostic rule does not count against it: S1144
 (unused private member), S1172 (unused parameter), S4487 (a private field assigned but not read yet), S2325 (a member
-that does not use instance data yet), CS0067 (an event never raised yet), CS0649 (a field never assigned yet) and
-RH2003 (`NotImplementedException`, which the body above avoids). Wrap exactly the members that raise one in
+that does not use instance data yet), CA1822 (a member that could be static yet, such as a zero-value stub property),
+CS0067 and S3264 (an event never raised yet), CS0649 (a field never assigned yet) and RH2003 (`NotImplementedException`,
+which the body above avoids). Wrap exactly the members that raise one in
 `#pragma warning disable <the ids the build reports>` / `#pragma warning restore <the same ids>` with the comment
 `// Skeleton: removed with the implementation` — no other id; the Dev lists each pragma in its report and removes it in
 mode `implement`, and the Reviewer blocks one that is still there.
 A member that must not throw (`Dispose`, a finalizer: CA1065 rejects the throw) has an empty body as its skeleton; the Dev
-reports it as a deviation and the new tests for it must still fail on the empty body.
+reports it as a deviation and the new tests for it must still fail on the empty body. A UI event handler of code-behind
+(WPF, Windows Forms) is left out of the skeleton, and so is the markup attribute that names it (a XAML `Click="…"`
+without its handler fails the build with CS1061); both are added in mode `implement`: an empty handler raises a
+diagnostic of its own and a throwing one crashes the application on the first click.
 
 ## Dependencies
 
