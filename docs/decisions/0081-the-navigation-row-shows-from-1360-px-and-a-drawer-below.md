@@ -1,6 +1,6 @@
 # 0081: The navigation row shows from 1360 px, and a drawer below
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Area:** Web UI
 - **Source:** Issue #454
