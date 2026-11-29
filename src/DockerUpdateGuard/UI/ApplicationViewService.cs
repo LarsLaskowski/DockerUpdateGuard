@@ -1967,20 +1967,9 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         var lowerCaseAdvisoryIds = runningAdvisoryIds.Select(advisoryId => advisoryId.ToLowerInvariant())
                                                      .Distinct()
                                                      .ToList();
-        var advisoryFindings = await _dbContext.VulnerabilityFindings.Where(entity => entity.IsActive
-                                                                                      && lowerCaseAdvisoryIds.Contains(entity.AdvisoryId.ToLowerInvariant()))
-                                                                     .AsNoTracking()
-                                                                     .Select(entity => new VulnerabilityFinding
-                                                                                       {
-                                                                                           AdvisoryId = entity.AdvisoryId,
-                                                                                           ImageVersionId = entity.ImageVersionId,
-                                                                                           Severity = entity.Severity,
-                                                                                           CvssScore = entity.CvssScore,
-                                                                                           AffectedPackage = entity.AffectedPackage,
-                                                                                           FixedVersion = entity.FixedVersion,
-                                                                                       })
-                                                                     .ToListAsync(cancellationToken)
-                                                                     .ConfigureAwait(false);
+        var advisoryFindings = await DashboardVulnerabilityQuery.CreateAdvisoryFindingsQuery(_dbContext, lowerCaseAdvisoryIds)
+                                                                .ToListAsync(cancellationToken)
+                                                                .ConfigureAwait(false);
         var containerCountsByImageVersion = latestSnapshots.GroupBy(entity => entity.ImageVersionId)
                                                            .ToDictionary(group => group.Key, group => group.Count());
         var advisories = advisoryFindings.GroupBy(entity => entity.AdvisoryId, StringComparer.OrdinalIgnoreCase)
