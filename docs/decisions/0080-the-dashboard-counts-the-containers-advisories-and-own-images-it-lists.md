@@ -1,6 +1,6 @@
 # 0080: The dashboard counts the containers, advisories and own images it lists
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Area:** Web UI
 - **Source:** Issue #453
