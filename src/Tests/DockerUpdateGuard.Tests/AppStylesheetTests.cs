@@ -739,6 +739,19 @@ public class AppStylesheetTests
     }
 
     /// <summary>
+    /// Verify inline code in the content wraps anywhere, so a long digest or reference cannot widen the page
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetContentCodeWrapsAnywhere()
+    {
+        var declarations = StylesheetReader.GetDeclarations(ReadStylesheet(), ".page-container code");
+
+        Assert.IsTrue(declarations.TryGetValue("overflow-wrap", out var value), "The rule for code in the content must declare overflow-wrap");
+        Assert.AreEqual("anywhere", value, "Code in the content must wrap anywhere");
+    }
+
+    /// <summary>
     /// Verify every control of the header and the drawer is at least 44 px high and the links draw the 2 px primary outline on keyboard focus
     /// </summary>
     [TestMethod]

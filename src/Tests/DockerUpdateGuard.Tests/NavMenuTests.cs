@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using Bunit;
 
 using DockerUpdateGuard.Components.Layout;
@@ -254,6 +256,35 @@ public class NavMenuTests
 
             Assert.IsEmpty(component.FindAll("a[aria-current]"), "The detail of a hidden entry must not mark another entry with aria-current");
             Assert.IsEmpty(component.FindAll("a.app-nav__link--active"), "The detail of a hidden entry must not mark another entry as active");
+        }
+    }
+
+    /// <summary>
+    /// Verify the navigation subscribes to location changes while it lives and unsubscribes when it is disposed
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task NavMenuUnsubscribesFromLocationChangesWhenDisposed()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var navigationManager = testContext.Services.GetRequiredService<NavigationManager>();
+            var handlersField = typeof(NavigationManager).GetField("_locationChanged", BindingFlags.NonPublic | BindingFlags.Instance)
+                                    ?? throw new InvalidOperationException("NavigationManager must hold its LocationChanged handlers in _locationChanged");
+            var before = (handlersField.GetValue(navigationManager) as Delegate)?.GetInvocationList().Length ?? 0;
+            var component = RenderNavMenu(testContext, false, false);
+            var during = (handlersField.GetValue(navigationManager) as Delegate)?.GetInvocationList().Length ?? 0;
+
+            Assert.AreEqual(before + 1, during, "The navigation must subscribe to location changes while it is rendered");
+
+            await component.InvokeAsync(component.Instance.Dispose).ConfigureAwait(false);
+
+            var after = (handlersField.GetValue(navigationManager) as Delegate)?.GetInvocationList().Length ?? 0;
+
+            Assert.AreEqual(before, after, "Disposing the navigation must remove its location-change handler");
         }
     }
 
