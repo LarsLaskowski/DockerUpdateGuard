@@ -23,8 +23,7 @@ public class TagCandidateViewHelperTests
                                                                                     null);
 
         Assert.AreSequenceEqual(["2025-01-05"],
-                                candidates.Select(candidate => candidate.Tag)
-                                          .ToArray(),
+                                [.. candidates.Select(candidate => candidate.Tag)],
                                 "A calendar tag of a later year must stay visible and an older calendar tag must be dropped");
     }
 
@@ -41,8 +40,7 @@ public class TagCandidateViewHelperTests
                                                                                     null);
 
         Assert.AreSequenceEqual(["2019-CU33-ubuntu-20.04"],
-                                candidates.Select(candidate => candidate.Tag)
-                                          .ToArray(),
+                                [.. candidates.Select(candidate => candidate.Tag)],
                                 "A product-year tag of a later year must be dropped while the same-year successor stays");
     }
 

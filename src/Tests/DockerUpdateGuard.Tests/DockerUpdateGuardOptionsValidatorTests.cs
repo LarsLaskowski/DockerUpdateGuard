@@ -1376,8 +1376,7 @@ public class DockerUpdateGuardOptionsValidatorTests
     /// <returns>Failures naming the Docker Hub registry key</returns>
     private static string[] GetDockerHubRegistryFailures(string[] failures)
     {
-        return failures.Where(message => message.Contains("'DockerUpdateGuard:DockerHub:Registry'", StringComparison.Ordinal))
-                       .ToArray();
+        return [.. failures.Where(message => message.Contains("'DockerUpdateGuard:DockerHub:Registry'", StringComparison.Ordinal))];
     }
 
     /// <summary>

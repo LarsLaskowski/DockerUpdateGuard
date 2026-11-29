@@ -351,8 +351,7 @@ public class DockerHubClientNonObjectAnswersTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"An item {itemJson} that is not an object must not fail the listing");
         Assert.IsNotNull(result.Data, "The listing must return the readable tags");
         Assert.AreSequenceEqual(["1.27"],
-                                result.Data.Select(entity => entity.Tag)
-                                           .ToArray(),
+                                [.. result.Data.Select(entity => entity.Tag)],
                                 "Exactly the readable item must be listed");
         Assert.DoesNotContain(entry => entry.LogLevel >= LogLevel.Warning, logger.Entries, "A left-out item must not be logged as a failure");
     }
@@ -383,8 +382,7 @@ public class DockerHubClientNonObjectAnswersTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"An item {itemJson} that is not an object must not fail the listing");
         Assert.IsNotNull(result.Data, "The listing must return the readable repositories");
         Assert.AreSequenceEqual(["acme/web"],
-                                result.Data.Select(entity => entity.Repository)
-                                           .ToArray(),
+                                [.. result.Data.Select(entity => entity.Repository)],
                                 "Exactly the readable item must be listed, the item that is not an object must not appear as an empty repository");
         Assert.DoesNotContain(entry => entry.LogLevel >= LogLevel.Warning, logger.Entries, "A left-out item must not be logged as a failure");
     }

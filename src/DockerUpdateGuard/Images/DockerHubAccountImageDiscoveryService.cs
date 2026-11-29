@@ -133,11 +133,12 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
     /// <returns>Latest repository per path</returns>
     private static List<DockerHubRepositoryData> SelectLatestRepositories(IEnumerable<DockerHubRepositoryData> repositories)
     {
-        return repositories.Where(entity => string.IsNullOrWhiteSpace(entity.Repository) == false)
-                           .GroupBy(entity => entity.Repository, StringComparer.OrdinalIgnoreCase)
-                           .Select(group => group.OrderByDescending(entity => entity.LastUpdatedAtUtc)
-                                                 .First())
-                           .ToList();
+        return [
+                   .. repositories.Where(entity => string.IsNullOrWhiteSpace(entity.Repository) == false)
+                                  .GroupBy(entity => entity.Repository, StringComparer.OrdinalIgnoreCase)
+                                  .Select(group => group.OrderByDescending(entity => entity.LastUpdatedAtUtc)
+                                                        .First())
+               ];
     }
 
     /// <summary>

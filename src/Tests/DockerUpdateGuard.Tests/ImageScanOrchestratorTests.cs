@@ -62,18 +62,18 @@ public class ImageScanOrchestratorTests
 
                                             return imageReference.Repository switch
                                                    {
-                                                       "company/app" => ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                                            {
-                                                                                                                                Tag = "1.0.0-alpine",
-                                                                                                                                Digest = "sha256:app",
-                                                                                                                                PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                                            }),
-                                                       "dotnet/runtime" => ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                                               {
-                                                                                                                                   Tag = "10.0-alpine",
-                                                                                                                                   Digest = "sha256:base-current",
-                                                                                                                                   PublishedAtUtc = new DateTimeOffset(2025, 06, 02, 12, 00, 00, TimeSpan.Zero),
-                                                                                                                               }),
+                                                       "company/app" => ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                                          {
+                                                                                                              Tag = "1.0.0-alpine",
+                                                                                                              Digest = "sha256:app",
+                                                                                                              PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                                          }),
+                                                       "dotnet/runtime" => ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                                             {
+                                                                                                                 Tag = "10.0-alpine",
+                                                                                                                 Digest = "sha256:base-current",
+                                                                                                                 PublishedAtUtc = new DateTimeOffset(2025, 06, 02, 12, 00, 00, TimeSpan.Zero),
+                                                                                                             }),
                                                        _ => ExternalOperationResult.NotFound<DockerHubTagData>($"No tag metadata is available for '{imageReference.FullReference}'"),
                                                    };
                                         });
@@ -107,18 +107,18 @@ public class ImageScanOrchestratorTests
 
                                             return imageReference.Repository switch
                                                    {
-                                                       "company/app" => ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                                            {
-                                                                                                                                Tag = "1.0.0",
-                                                                                                                                Digest = "sha256:app",
-                                                                                                                                PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                                            }),
-                                                       "library/debian" => ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                                               {
-                                                                                                                                   Tag = "12.0.0",
-                                                                                                                                   Digest = "sha256:base-old",
-                                                                                                                                   PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                                               }),
+                                                       "company/app" => ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                                          {
+                                                                                                              Tag = "1.0.0",
+                                                                                                              Digest = "sha256:app",
+                                                                                                              PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                                          }),
+                                                       "library/debian" => ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                                             {
+                                                                                                                 Tag = "12.0.0",
+                                                                                                                 Digest = "sha256:base-old",
+                                                                                                                 PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                                             }),
                                                        _ => ExternalOperationResult.NotFound<DockerHubTagData>($"No tag metadata is available for '{imageReference.FullReference}'"),
                                                    };
                                         });
@@ -473,12 +473,12 @@ public class ImageScanOrchestratorTests
 
                                                     return imageReference.Repository switch
                                                            {
-                                                               "company/app" => ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                                                    {
-                                                                                                                                        Tag = "1.0.0",
-                                                                                                                                        Digest = "sha256:app",
-                                                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                                                    }),
+                                                               "company/app" => ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                                                  {
+                                                                                                                      Tag = "1.0.0",
+                                                                                                                      Digest = "sha256:app",
+                                                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                                                  }),
                                                                "library/debian" => ExternalOperationResult.Failed<DockerHubTagData>("The exact base image metadata is unavailable"),
                                                                _ => ExternalOperationResult.NotFound<DockerHubTagData>($"No tag metadata is available for '{imageReference.FullReference}'"),
                                                            };
@@ -721,12 +721,12 @@ public class ImageScanOrchestratorTests
                                  .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<BaseImageDescriptor>>([]));
 
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:app",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:app",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                        .Returns(ExternalOperationResult.NotFound<RegistryImageConfigurationData>("No registry config"));
@@ -959,12 +959,12 @@ public class ImageScanOrchestratorTests
                     baseImageResolver.ResolveAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                      .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<BaseImageDescriptor>>([]));
                     registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                           .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                        {
-                                                                                                            Tag = "1.0.0",
-                                                                                                            Digest = "sha256:app",
-                                                                                                            PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                        }));
+                                           .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                      {
+                                                                                          Tag = "1.0.0",
+                                                                                          Digest = "sha256:app",
+                                                                                          PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                      }));
                     registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                            .Returns(ExternalOperationResult.NotFound<RegistryImageConfigurationData>("No registry config"));
 
@@ -1115,19 +1115,19 @@ public class ImageScanOrchestratorTests
                 baseImageResolver.ResolveAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                  .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<BaseImageDescriptor>>([]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:app",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:app",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
                 registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(new RegistryImageConfigurationData
-                                                                                                                  {
-                                                                                                                      EnvironmentVariables = [
-                                                                                                                                                 "DOTNET_VERSION=9.0.13",
-                                                                                                                                             ],
-                                                                                                                  }));
+                                       .Returns(ExternalOperationResult.Succeeded(new RegistryImageConfigurationData
+                                                                                  {
+                                                                                      EnvironmentVariables = [
+                                                                                                                 "DOTNET_VERSION=9.0.13",
+                                                                                                             ],
+                                                                                  }));
                 derivedBaseRuntimeDetector.Detect(Arg.Any<DockerImageInspectData>(), Arg.Any<IReadOnlyList<DockerImageHistoryEntryData>>())
                                           .Returns(new DerivedBaseRuntimeDescriptor
                                                    {
@@ -1136,12 +1136,12 @@ public class ImageScanOrchestratorTests
                                                        ChannelVersion = "9.0",
                                                    });
                 dotNetReleaseMetadataService.GetChannelReleaseAsync("9.0", Arg.Any<CancellationToken>())
-                                            .Returns(ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(new DotNetChannelReleaseData
-                                                                                                                 {
-                                                                                                                     ChannelVersion = "9.0",
-                                                                                                                     LatestRuntimeVersion = new Version(9, 0, 15),
-                                                                                                                     IsSecurityRelease = true,
-                                                                                                                 }));
+                                            .Returns(ExternalOperationResult.Succeeded(new DotNetChannelReleaseData
+                                                                                       {
+                                                                                           ChannelVersion = "9.0",
+                                                                                           LatestRuntimeVersion = new Version(9, 0, 15),
+                                                                                           IsSecurityRelease = true,
+                                                                                       }));
 
                 var orchestrator = new ImageScanOrchestrator(new ApplicationTelemetry(),
                                                              baseImageResolver,
@@ -1219,19 +1219,19 @@ public class ImageScanOrchestratorTests
                 baseImageResolver.ResolveAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                  .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<BaseImageDescriptor>>([]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:web",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:web",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
                 registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(new RegistryImageConfigurationData
-                                                                                                                  {
-                                                                                                                      EnvironmentVariables = [
-                                                                                                                                                 "NGINX_VERSION=1.29.1",
-                                                                                                                                             ],
-                                                                                                                  }));
+                                       .Returns(ExternalOperationResult.Succeeded(new RegistryImageConfigurationData
+                                                                                  {
+                                                                                      EnvironmentVariables = [
+                                                                                                                 "NGINX_VERSION=1.29.1",
+                                                                                                             ],
+                                                                                  }));
                 derivedBaseRuntimeDetector.Detect(Arg.Any<DockerImageInspectData>(), Arg.Any<IReadOnlyList<DockerImageHistoryEntryData>>())
                                           .Returns(new DerivedBaseRuntimeDescriptor
                                                    {
@@ -1240,11 +1240,11 @@ public class ImageScanOrchestratorTests
                                                        ChannelVersion = "1.29",
                                                    });
                 nginxReleaseMetadataService.GetChannelReleaseAsync("1.29", Arg.Any<CancellationToken>())
-                                           .Returns(ExternalOperationResult.Succeeded<NginxChannelReleaseData>(new NginxChannelReleaseData
-                                                                                                               {
-                                                                                                                   ChannelVersion = "1.29",
-                                                                                                                   LatestVersion = new Version(1, 29, 8),
-                                                                                                               }));
+                                           .Returns(ExternalOperationResult.Succeeded(new NginxChannelReleaseData
+                                                                                      {
+                                                                                          ChannelVersion = "1.29",
+                                                                                          LatestVersion = new Version(1, 29, 8),
+                                                                                      }));
 
                 var orchestrator = new ImageScanOrchestrator(new ApplicationTelemetry(),
                                                              baseImageResolver,
@@ -1317,19 +1317,19 @@ public class ImageScanOrchestratorTests
                 baseImageResolver.ResolveAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                  .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<BaseImageDescriptor>>([]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:app",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:app",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
                 registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(new RegistryImageConfigurationData
-                                                                                                                  {
-                                                                                                                      EnvironmentVariables = [
-                                                                                                                                                 "DOTNET_VERSION=9.0.13",
-                                                                                                                                             ],
-                                                                                                                  }),
+                                       .Returns(ExternalOperationResult.Succeeded(new RegistryImageConfigurationData
+                                                                                  {
+                                                                                      EnvironmentVariables = [
+                                                                                                                 "DOTNET_VERSION=9.0.13",
+                                                                                                             ],
+                                                                                  }),
                                                 ExternalOperationResult.Failed<RegistryImageConfigurationData>("The registry configuration is temporarily unavailable"));
                 derivedBaseRuntimeDetector.Detect(Arg.Any<DockerImageInspectData>(), Arg.Any<IReadOnlyList<DockerImageHistoryEntryData>>())
                                           .Returns(new DerivedBaseRuntimeDescriptor
@@ -1339,12 +1339,12 @@ public class ImageScanOrchestratorTests
                                                        ChannelVersion = "9.0",
                                                    });
                 dotNetReleaseMetadataService.GetChannelReleaseAsync("9.0", Arg.Any<CancellationToken>())
-                                            .Returns(ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(new DotNetChannelReleaseData
-                                                                                                                 {
-                                                                                                                     ChannelVersion = "9.0",
-                                                                                                                     LatestRuntimeVersion = new Version(9, 0, 15),
-                                                                                                                     IsSecurityRelease = true,
-                                                                                                                 }));
+                                            .Returns(ExternalOperationResult.Succeeded(new DotNetChannelReleaseData
+                                                                                       {
+                                                                                           ChannelVersion = "9.0",
+                                                                                           LatestRuntimeVersion = new Version(9, 0, 15),
+                                                                                           IsSecurityRelease = true,
+                                                                                       }));
 
                 var orchestrator = new ImageScanOrchestrator(new ApplicationTelemetry(),
                                                              baseImageResolver,
@@ -1421,19 +1421,19 @@ public class ImageScanOrchestratorTests
                 baseImageResolver.ResolveAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                  .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<BaseImageDescriptor>>([]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:app",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:app",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
                 registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(new RegistryImageConfigurationData
-                                                                                                                  {
-                                                                                                                      EnvironmentVariables = [
-                                                                                                                                                 "DOTNET_VERSION=9.0.13",
-                                                                                                                                             ],
-                                                                                                                  }));
+                                       .Returns(ExternalOperationResult.Succeeded(new RegistryImageConfigurationData
+                                                                                  {
+                                                                                      EnvironmentVariables = [
+                                                                                                                 "DOTNET_VERSION=9.0.13",
+                                                                                                             ],
+                                                                                  }));
                 derivedBaseRuntimeDetector.Detect(Arg.Any<DockerImageInspectData>(), Arg.Any<IReadOnlyList<DockerImageHistoryEntryData>>())
                                           .Returns(new DerivedBaseRuntimeDescriptor
                                                    {
@@ -1442,12 +1442,12 @@ public class ImageScanOrchestratorTests
                                                        ChannelVersion = "9.0",
                                                    });
                 dotNetReleaseMetadataService.GetChannelReleaseAsync("9.0", Arg.Any<CancellationToken>())
-                                            .Returns(ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(new DotNetChannelReleaseData
-                                                                                                                 {
-                                                                                                                     ChannelVersion = "9.0",
-                                                                                                                     LatestRuntimeVersion = new Version(9, 0, 15),
-                                                                                                                     IsSecurityRelease = true,
-                                                                                                                 }),
+                                            .Returns(ExternalOperationResult.Succeeded(new DotNetChannelReleaseData
+                                                                                       {
+                                                                                           ChannelVersion = "9.0",
+                                                                                           LatestRuntimeVersion = new Version(9, 0, 15),
+                                                                                           IsSecurityRelease = true,
+                                                                                       }),
                                                      ExternalOperationResult.Failed<DotNetChannelReleaseData>("The release feed is temporarily unavailable"));
 
                 var orchestrator = new ImageScanOrchestrator(new ApplicationTelemetry(),
@@ -1564,12 +1564,12 @@ public class ImageScanOrchestratorTests
                                                     {
                                                         var imageReference = callInfo.ArgAt<ImageReference>(0);
 
-                                                        return ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                                   {
-                                                                                                                       Tag = imageReference.Tag,
-                                                                                                                       Digest = imageReference.Digest,
-                                                                                                                       PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                                   });
+                                                        return ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                                 {
+                                                                                                     Tag = imageReference.Tag,
+                                                                                                     Digest = imageReference.Digest,
+                                                                                                     PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                                 });
                                                     });
                     registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                            .Returns(ExternalOperationResult.NotFound<RegistryImageConfigurationData>("No registry config"));
@@ -1668,12 +1668,12 @@ public class ImageScanOrchestratorTests
                 baseImageResolver.ResolveAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                  .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<BaseImageDescriptor>>([]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:app",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:app",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
                 registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                        .Returns(ExternalOperationResult.NotFound<RegistryImageConfigurationData>("No registry config"));
 
@@ -2030,12 +2030,12 @@ public class ImageScanOrchestratorTests
         var registryMetadataService = Substitute.For<IRegistryMetadataService>();
 
         registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                            {
-                                                                                                Tag = "1.0.0",
-                                                                                                Digest = "sha256:app",
-                                                                                                PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                            }));
+                               .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                          {
+                                                                              Tag = "1.0.0",
+                                                                              Digest = "sha256:app",
+                                                                              PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                          }));
         registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                .Returns(ExternalOperationResult.NotFound<RegistryImageConfigurationData>("No registry config"));
 
@@ -2070,26 +2070,26 @@ public class ImageScanOrchestratorTests
                                                 return ExternalOperationResult.NotFound<RegistryImageConfigurationData>("No registry config");
                                             }
 
-                                            return ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(new RegistryImageConfigurationData
-                                                                                                                     {
-                                                                                                                         Labels = new Dictionary<string, string>
-                                                                                                                                  {
-                                                                                                                                      ["org.opencontainers.image.base.name"] = baseImageName,
-                                                                                                                                      ["org.opencontainers.image.base.digest"] = "sha256:base",
-                                                                                                                                  },
-                                                                                                                     });
+                                            return ExternalOperationResult.Succeeded(new RegistryImageConfigurationData
+                                                                                     {
+                                                                                         Labels = new Dictionary<string, string>
+                                                                                                  {
+                                                                                                      ["org.opencontainers.image.base.name"] = baseImageName,
+                                                                                                      ["org.opencontainers.image.base.digest"] = "sha256:base",
+                                                                                                  },
+                                                                                     });
                                         });
         registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
                                .Returns(callInfo =>
                                         {
                                             var imageReference = callInfo.ArgAt<ImageReference>(0);
 
-                                            return ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                       {
-                                                                                                           Tag = imageReference.Tag,
-                                                                                                           Digest = imageReference.Digest,
-                                                                                                           PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                       });
+                                            return ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                     {
+                                                                                         Tag = imageReference.Tag,
+                                                                                         Digest = imageReference.Digest,
+                                                                                         PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                     });
                                         });
         registryMetadataService.GetTagsAsync(Arg.Any<string>(), Arg.Any<string>(), queryOptions: Arg.Any<RegistryTagQueryOptions>(), cancellationToken: Arg.Any<CancellationToken>())
                                .Returns(ExternalOperationResult.NotFound<IReadOnlyList<DockerHubTagData>>("No tags"));
@@ -2142,12 +2142,12 @@ public class ImageScanOrchestratorTests
                                                                                                                     },
                                                                                                                 ]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:app",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:app",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
                 registryMetadataService.GetImageConfigurationAsync(Arg.Any<ImageReference>(), Arg.Any<CancellationToken>())
                                        .Returns(ExternalOperationResult.NotFound<RegistryImageConfigurationData>("No registry config"));
 

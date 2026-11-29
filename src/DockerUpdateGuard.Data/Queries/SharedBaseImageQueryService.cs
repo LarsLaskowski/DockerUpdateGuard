@@ -72,24 +72,21 @@ public class SharedBaseImageQueryService : ISharedBaseImageQueryService
         return new SharedBaseImageUsageData
                {
                    BaseImageVersionId = first.BaseImageVersionId,
-                   BaseImageVersionIds = group.Select(entity => entity.BaseImageVersionId)
-                                              .Distinct()
-                                              .ToList(),
+                   BaseImageVersionIds = [.. group.Select(entity => entity.BaseImageVersionId).Distinct()],
                    Registry = first.Registry,
                    Repository = first.Repository,
                    Tag = first.Tag,
                    Digest = first.Digest,
-                   SourceReferences = group.Select(entity => entity.SourceReference ?? string.Empty)
-                                           .Where(entity => string.IsNullOrWhiteSpace(entity) == false)
-                                           .Distinct(StringComparer.OrdinalIgnoreCase)
-                                           .OrderBy(entity => entity, StringComparer.OrdinalIgnoreCase)
-                                           .ToList(),
+                   SourceReferences = [
+                                          .. group.Select(entity => entity.SourceReference ?? string.Empty)
+                                                  .Where(entity => string.IsNullOrWhiteSpace(entity) == false)
+                                                  .Distinct(StringComparer.OrdinalIgnoreCase)
+                                                  .OrderBy(entity => entity, StringComparer.OrdinalIgnoreCase)
+                                      ],
                    ObservedImageCount = group.Select(entity => entity.ObservedImageId)
                                              .Distinct()
                                              .Count(),
-                   ConsumingImageVersionIds = group.Select(entity => entity.CurrentImageVersionId)
-                                                   .Distinct()
-                                                   .ToList(),
+                   ConsumingImageVersionIds = [.. group.Select(entity => entity.CurrentImageVersionId).Distinct()],
                };
     }
 
@@ -154,18 +151,19 @@ public class SharedBaseImageQueryService : ISharedBaseImageQueryService
     {
         var flatResults = await QueryBaseImageUsageRowsAsync(cancellationToken).ConfigureAwait(false);
 
-        return flatResults.GroupBy(entity => BuildGroupingKey(entity.Registry,
-                                                              entity.Repository,
-                                                              entity.Tag,
-                                                              entity.Digest,
-                                                              entity.SourceReference),
-                                   StringComparer.OrdinalIgnoreCase)
-                          .Select(CreateUsageData)
-                          .OrderByDescending(entity => entity.ObservedImageCount)
-                          .ThenBy(entity => entity.Registry)
-                          .ThenBy(entity => entity.Repository)
-                          .ThenBy(entity => entity.Tag)
-                          .ToList();
+        return [
+                   .. flatResults.GroupBy(entity => BuildGroupingKey(entity.Registry,
+                                                                     entity.Repository,
+                                                                     entity.Tag,
+                                                                     entity.Digest,
+                                                                     entity.SourceReference),
+                                          StringComparer.OrdinalIgnoreCase)
+                                 .Select(CreateUsageData)
+                                 .OrderByDescending(entity => entity.ObservedImageCount)
+                                 .ThenBy(entity => entity.Registry)
+                                 .ThenBy(entity => entity.Repository)
+                                 .ThenBy(entity => entity.Tag)
+               ];
     }
 
     /// <inheritdoc/>
@@ -214,10 +212,11 @@ public class SharedBaseImageQueryService : ISharedBaseImageQueryService
                                                          .ToListAsync(cancellationToken)
                                                          .ConfigureAwait(false);
 
-        return flatResults.GroupBy(entity => entity.ObservedImageId)
-                          .Select(group => group.First())
-                          .OrderBy(entity => entity.ObservedImageName)
-                          .ToList();
+        return [
+                   .. flatResults.GroupBy(entity => entity.ObservedImageId)
+                                 .Select(group => group.First())
+                                 .OrderBy(entity => entity.ObservedImageName)
+               ];
     }
 
     #endregion // ISharedBaseImageQueryService

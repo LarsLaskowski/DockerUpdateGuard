@@ -196,7 +196,7 @@ public class ResourceStatisticsCollectorTests
                                                                           .ConfigureAwait(false);
         var instanceSamples = await dbContext.DockerInstanceResourceSamples.ToListAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-        Assert.AreSequenceEqual(["c1", "c3"], containerIds.ToArray(), "Only the containers whose stats could be read must be recorded");
+        Assert.AreSequenceEqual(["c1", "c3"], [.. containerIds], "Only the containers whose stats could be read must be recorded");
 
         var instanceSample = Assert.ContainsSingle(instanceSamples, "One instance sample must be recorded for the round");
 
@@ -259,9 +259,9 @@ public class ResourceStatisticsCollectorTests
                                                                            .ToListAsync(TestContext.CancellationToken)
                                                                            .ConfigureAwait(false);
 
-        Assert.AreSequenceEqual([3, 2, 3], instanceSamples.Select(entity => entity.ContainerCount).ToArray(), "Each round must count the containers it sampled");
-        Assert.AreSequenceEqual([0m, 20m, 25m], instanceSamples.Select(entity => entity.NetworkRxBytesPerSecond).ToArray(), "The receive rate must be the sum of the container rates");
-        Assert.AreSequenceEqual([0m, 20m, 25m], instanceSamples.Select(entity => entity.NetworkTxBytesPerSecond).ToArray(), "The transmit rate must be the sum of the container rates");
+        Assert.AreSequenceEqual([3, 2, 3], [.. instanceSamples.Select(entity => entity.ContainerCount)], "Each round must count the containers it sampled");
+        Assert.AreSequenceEqual([0m, 20m, 25m], [.. instanceSamples.Select(entity => entity.NetworkRxBytesPerSecond)], "The receive rate must be the sum of the container rates");
+        Assert.AreSequenceEqual([0m, 20m, 25m], [.. instanceSamples.Select(entity => entity.NetworkTxBytesPerSecond)], "The transmit rate must be the sum of the container rates");
     }
 
     /// <summary>

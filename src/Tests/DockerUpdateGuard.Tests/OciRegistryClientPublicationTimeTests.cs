@@ -523,8 +523,7 @@ public class OciRegistryClientPublicationTimeTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "The listing must succeed");
         Assert.IsNotNull(result.Data, "The listing must return the tags");
         Assert.AreSequenceEqual(["1.5", "2.0", "3.0"],
-                                result.Data.Select(entity => entity.Tag)
-                                           .ToArray(),
+                                [.. result.Data.Select(entity => entity.Tag)],
                                 "The tag published before the bound must be dropped; the current tag and the tag with the current digest must stay");
     }
 
@@ -608,8 +607,7 @@ public class OciRegistryClientPublicationTimeTests
                                     "https://ghcr.io/v2/acme/api/blobs/sha256%3Aconfig-2.0",
                                     "https://ghcr.io/v2/acme/api/blobs/sha256%3Aconfig-3.0"
                                 ],
-                                RequestedUris(handler).Where(uri => uri.Contains("/blobs/", StringComparison.Ordinal))
-                                                      .ToArray(),
+                                [.. RequestedUris(handler).Where(uri => uri.Contains("/blobs/", StringComparison.Ordinal))],
                                 "Each inspected tag without a created time must request its blob once, and the tag with one none");
     }
 
@@ -710,8 +708,7 @@ public class OciRegistryClientPublicationTimeTests
     /// <returns>Request addresses in order</returns>
     private static string[] RequestedUris(SequenceHttpMessageHandler handler)
     {
-        return handler.Requests.Select(request => request.RequestUri)
-                               .ToArray();
+        return [.. handler.Requests.Select(request => request.RequestUri)];
     }
 
     /// <summary>

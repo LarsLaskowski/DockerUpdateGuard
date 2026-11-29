@@ -39,7 +39,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <summary>
     /// Image reference parser
     /// </summary>
-    private static readonly ImageReferenceParser _imageReferenceParser = new ImageReferenceParser();
+    private static readonly ImageReferenceParser _imageReferenceParser = new();
 
     /// <summary>
     /// Tracks Docker instance names for which the disabled-certificate-validation warning has already been emitted
@@ -49,7 +49,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <summary>
     /// Client certificate loader
     /// </summary>
-    private static readonly ClientCertificateLoader _clientCertificateLoader = new ClientCertificateLoader();
+    private static readonly ClientCertificateLoader _clientCertificateLoader = new();
 
     /// <summary>
     /// Pooled HTTP clients keyed by their connection-relevant configuration to avoid the new-client-per-request anti-pattern
@@ -869,7 +869,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
                 using var jsonDocument = await RemoteJsonDocument.ParseObjectAsync(responseStream, requestTimeoutSource.Token)
                                                                  .ConfigureAwait(false);
 
-                return ExternalOperationResult.Succeeded<DockerImageInspectData>(ParseImageInspect(jsonDocument.RootElement));
+                return ExternalOperationResult.Succeeded(ParseImageInspect(jsonDocument.RootElement));
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -1423,7 +1423,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
                 using var jsonDocument = await RemoteJsonDocument.ParseAsync(responseStream, requestTimeoutSource.Token)
                                                                  .ConfigureAwait(false);
 
-                return ExternalOperationResult.Succeeded<long>(TryGetInt64(jsonDocument.RootElement, "MemTotal"));
+                return ExternalOperationResult.Succeeded(TryGetInt64(jsonDocument.RootElement, "MemTotal"));
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

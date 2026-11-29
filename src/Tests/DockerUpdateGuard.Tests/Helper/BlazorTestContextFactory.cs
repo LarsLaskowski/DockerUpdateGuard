@@ -28,12 +28,12 @@ internal static class BlazorTestContextFactory
     /// Create a bUnit test context with MudBlazor services, loose JS interop, and fake persistent component state
     /// </summary>
     /// <returns>Configured test context</returns>
-    public static Bunit.BunitContext Create()
+    public static BunitContext Create()
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
-        var testContext = new Bunit.BunitContext();
+        var testContext = new BunitContext();
 
         testContext.Services.AddMudServices();
         testContext.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -53,7 +53,7 @@ internal static class BlazorTestContextFactory
     /// </summary>
     /// <param name="testContext">Test context</param>
     /// <returns>Container action service substitute</returns>
-    public static IContainerActionService AddHiddenContainerActions(this Bunit.BunitContext testContext)
+    public static IContainerActionService AddHiddenContainerActions(this BunitContext testContext)
     {
         var containerActionService = Substitute.For<IContainerActionService>();
 
@@ -71,7 +71,7 @@ internal static class BlazorTestContextFactory
     /// </summary>
     /// <param name="testContext">Test context</param>
     /// <returns>Fake persistent component state</returns>
-    public static BunitPersistentComponentState GetPersistentComponentState(this Bunit.BunitContext testContext)
+    public static BunitPersistentComponentState GetPersistentComponentState(this BunitContext testContext)
     {
         return testContext.Services.GetRequiredService<BunitPersistentComponentState>();
     }

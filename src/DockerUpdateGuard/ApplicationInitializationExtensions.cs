@@ -1,4 +1,5 @@
 using DockerUpdateGuard.Configuration;
+using DockerUpdateGuard.Data;
 using DockerUpdateGuard.Images;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Portainer;
@@ -31,7 +32,7 @@ public static class ApplicationInitializationExtensions
 
         await using (scope.ConfigureAwait(false))
         {
-            var dbContext = scope.ServiceProvider.GetRequiredService<DockerUpdateGuard.Data.DockerUpdateGuardDbContext>();
+            var dbContext = scope.ServiceProvider.GetRequiredService<DockerUpdateGuardDbContext>();
             var instanceDiscoveryService = scope.ServiceProvider.GetRequiredService<IInstanceDiscoveryService>();
             var applicationTelemetry = scope.ServiceProvider.GetRequiredService<ApplicationTelemetry>();
             var applicationOptions = scope.ServiceProvider.GetRequiredService<IOptions<DockerUpdateGuardOptions>>().Value;

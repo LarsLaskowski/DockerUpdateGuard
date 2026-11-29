@@ -314,12 +314,13 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     /// <returns>Linked container snapshots</returns>
     private static List<ContainerSnapshot> SelectLinkedSnapshots(IReadOnlyList<ContainerSnapshot> latestSnapshots, ImageVersion imageVersion)
     {
-        return latestSnapshots.Where(entity => string.Equals(CreateRepositoryKey(entity),
-                                                             CreateRepositoryKey(imageVersion),
-                                                             StringComparison.OrdinalIgnoreCase))
-                              .OrderBy(entity => entity.DockerInstance.Name)
-                              .ThenBy(entity => entity.Name)
-                              .ToList();
+        return [
+                   .. latestSnapshots.Where(entity => string.Equals(CreateRepositoryKey(entity),
+                                                                    CreateRepositoryKey(imageVersion),
+                                                                    StringComparison.OrdinalIgnoreCase))
+                                     .OrderBy(entity => entity.DockerInstance.Name)
+                                     .ThenBy(entity => entity.Name)
+               ];
     }
 
     /// <summary>
@@ -410,9 +411,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         var latestSnapshots = await GetLatestContainerSnapshotsAsync(cancellationToken).ConfigureAwait(false);
         var ownImagesByRepository = await LoadOwnImagesByRepositoryAsync(cancellationToken).ConfigureAwait(false);
         var resourceHistories = await GetRuntimeContainerResourceHistoriesAsync(latestSnapshots, cancellationToken).ConfigureAwait(false);
-        var baseImageRelationshipsByChildVersion = await LoadBaseImageRelationshipsByChildVersionAsync(latestSnapshots.Select(entity => entity.ImageVersionId)
-                                                                                                                      .Distinct()
-                                                                                                                      .ToList(),
+        var baseImageRelationshipsByChildVersion = await LoadBaseImageRelationshipsByChildVersionAsync([.. latestSnapshots.Select(entity => entity.ImageVersionId).Distinct()],
                                                                                                        cancellationToken).ConfigureAwait(false);
         var latestSnapshotIds = latestSnapshots.Select(entity => entity.Id)
                                                .ToList();
@@ -425,16 +424,17 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                     .ToList();
         var activeVulnerabilityFindingLookup = await LoadActiveVulnerabilitySeveritySummariesAsync(runtimeImageVersionIds, cancellationToken).ConfigureAwait(false);
 
-        return latestSnapshots.Select(entity => MapRuntimeContainerListItem(entity,
-                                                                            ownImagesByRepository,
-                                                                            resourceHistories,
-                                                                            tagCandidatesBySnapshot,
-                                                                            baseImageRelationshipsByChildVersion,
-                                                                            activeVulnerabilityFindingLookup))
-                              .OrderByDescending(entity => entity.LinkedObservedImageId.HasValue)
-                              .ThenBy(entity => entity.DockerInstanceName)
-                              .ThenBy(entity => entity.ContainerName)
-                              .ToList();
+        return [
+                   .. latestSnapshots.Select(entity => MapRuntimeContainerListItem(entity,
+                                                                                   ownImagesByRepository,
+                                                                                   resourceHistories,
+                                                                                   tagCandidatesBySnapshot,
+                                                                                   baseImageRelationshipsByChildVersion,
+                                                                                   activeVulnerabilityFindingLookup))
+                                     .OrderByDescending(entity => entity.LinkedObservedImageId.HasValue)
+                                     .ThenBy(entity => entity.DockerInstanceName)
+                                     .ThenBy(entity => entity.ContainerName)
+               ];
     }
 
     /// <summary>
@@ -448,18 +448,20 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     {
         var baseImages = await _sharedBaseImageQueryService.GetBaseImagesAsync(cancellationToken).ConfigureAwait(false);
 
-        return baseImages.Select(entity =>
-                                 {
-                                     var consumingImageVersionIdSet = entity.ConsumingImageVersionIds.ToHashSet();
-                                     IReadOnlyList<ContainerSnapshot> containers = latestSnapshots.Where(snapshot => consumingImageVersionIdSet.Contains(snapshot.ImageVersionId))
-                                                                                                  .GroupBy(snapshot => CreateContainerKey(snapshot.DockerInstanceId, snapshot.ContainerId))
-                                                                                                  .Select(group => group.First())
-                                                                                                  .ToList();
+        return [
+                   .. baseImages.Select(entity =>
+                                        {
+                                            var consumingImageVersionIdSet = entity.ConsumingImageVersionIds.ToHashSet();
+                                            IReadOnlyList<ContainerSnapshot> containers = [
+                                                                                              .. latestSnapshots.Where(snapshot => consumingImageVersionIdSet.Contains(snapshot.ImageVersionId))
+                                                                                                                .GroupBy(snapshot => CreateContainerKey(snapshot.DockerInstanceId, snapshot.ContainerId))
+                                                                                                                .Select(group => group.First())
+                                                                                          ];
 
-                                     return (Entry: entity, Containers: containers);
-                                 })
-                         .Where(entity => entity.Entry.ObservedImageCount + entity.Containers.Count >= SharedBaseImageMinimumUsageCount)
-                         .ToList();
+                                            return (Entry: entity, Containers: containers);
+                                        })
+                                .Where(entity => entity.Entry.ObservedImageCount + entity.Containers.Count >= SharedBaseImageMinimumUsageCount)
+               ];
     }
 
     /// <summary>
@@ -491,40 +493,42 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                           .ConfigureAwait(false);
         var activeFindingLookup = await LoadActiveVulnerabilitySeveritySummariesAsync(groupedBaseImageVersionIds, cancellationToken).ConfigureAwait(false);
 
-        return sharedEntries.Select(shared =>
-                                    {
-                                        var entity = shared.Entry;
-                                        var relevantBaseImageVersions = entity.BaseImageVersionIds.Select(id => imageVersions[id])
-                                                                                                  .ToList();
-                                        var representativeBaseImage = relevantBaseImageVersions.OrderByDescending(baseImageVersion => baseImageVersion.VulnerabilityAssessmentCheckedAtUtc ?? DateTimeOffset.MinValue)
-                                                                                               .ThenBy(baseImageVersion => baseImageVersion.Tag, StringComparer.OrdinalIgnoreCase)
-                                                                                               .First();
-                                        var worstSeveritySummary = relevantBaseImageVersions.Select(baseImageVersion => VulnerabilityViewMapper.GetSummaryOrEmpty(activeFindingLookup, baseImageVersion.Id))
-                                                                                            .OrderByDescending(summary => summary.TotalCount)
-                                                                                            .First();
-                                        var runtimeContainers = shared.Containers.OrderBy(snapshot => snapshot.DockerInstance.Name, StringComparer.OrdinalIgnoreCase)
-                                                                                 .ThenBy(snapshot => snapshot.Name, StringComparer.OrdinalIgnoreCase)
-                                                                                 .Select(MapLinkedRuntimeContainer)
-                                                                                 .ToList();
+        return [
+                   .. sharedEntries.Select(shared =>
+                                           {
+                                               var entity = shared.Entry;
+                                               var relevantBaseImageVersions = entity.BaseImageVersionIds.Select(id => imageVersions[id])
+                                                                                                         .ToList();
+                                               var representativeBaseImage = relevantBaseImageVersions.OrderByDescending(baseImageVersion => baseImageVersion.VulnerabilityAssessmentCheckedAtUtc ?? DateTimeOffset.MinValue)
+                                                                                                      .ThenBy(baseImageVersion => baseImageVersion.Tag, StringComparer.OrdinalIgnoreCase)
+                                                                                                      .First();
+                                               var worstSeveritySummary = relevantBaseImageVersions.Select(baseImageVersion => VulnerabilityViewMapper.GetSummaryOrEmpty(activeFindingLookup, baseImageVersion.Id))
+                                                                                                   .OrderByDescending(summary => summary.TotalCount)
+                                                                                                   .First();
+                                               var runtimeContainers = shared.Containers.OrderBy(snapshot => snapshot.DockerInstance.Name, StringComparer.OrdinalIgnoreCase)
+                                                                                        .ThenBy(snapshot => snapshot.Name, StringComparer.OrdinalIgnoreCase)
+                                                                                        .Select(MapLinkedRuntimeContainer)
+                                                                                        .ToList();
 
-                                        return new SharedBaseImageListItemData
-                                               {
-                                                   BaseImageVersionId = entity.BaseImageVersionId,
-                                                   BaseImageVersionIds = entity.BaseImageVersionIds,
-                                                   ImageReference = FormatImageReference(entity.Registry, entity.Repository, entity.Tag, entity.Digest),
-                                                   ObservedImageCount = entity.ObservedImageCount,
-                                                   ParentImageReferences = entity.ConsumingImageVersionIds.Select(id => _imageReferenceParser.Format(imageVersions[id]))
-                                                                                                          .Distinct(StringComparer.OrdinalIgnoreCase)
-                                                                                                          .OrderBy(reference => reference, StringComparer.OrdinalIgnoreCase)
-                                                                                                          .ToList(),
-                                                   RuntimeContainers = runtimeContainers,
-                                                   VulnerabilityAssessment = VulnerabilityViewMapper.CreateVulnerabilityAssessment(representativeBaseImage, worstSeveritySummary),
-                                               };
-                                    })
-                            .OrderByDescending(entity => entity.RuntimeContainers.Count)
-                            .ThenByDescending(entity => entity.ObservedImageCount)
-                            .ThenBy(entity => entity.ImageReference, StringComparer.OrdinalIgnoreCase)
-                            .ToList();
+                                               return new SharedBaseImageListItemData
+                                                      {
+                                                          BaseImageVersionId = entity.BaseImageVersionId,
+                                                          BaseImageVersionIds = entity.BaseImageVersionIds,
+                                                          ImageReference = FormatImageReference(entity.Registry, entity.Repository, entity.Tag, entity.Digest),
+                                                          ObservedImageCount = entity.ObservedImageCount,
+                                                          ParentImageReferences = [
+                                                                                      .. entity.ConsumingImageVersionIds.Select(id => _imageReferenceParser.Format(imageVersions[id]))
+                                                                                                                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                                                                                                                        .OrderBy(reference => reference, StringComparer.OrdinalIgnoreCase)
+                                                                                  ],
+                                                          RuntimeContainers = runtimeContainers,
+                                                          VulnerabilityAssessment = VulnerabilityViewMapper.CreateVulnerabilityAssessment(representativeBaseImage, worstSeveritySummary),
+                                                      };
+                                           })
+                                   .OrderByDescending(entity => entity.RuntimeContainers.Count)
+                                   .ThenByDescending(entity => entity.ObservedImageCount)
+                                   .ThenBy(entity => entity.ImageReference, StringComparer.OrdinalIgnoreCase)
+               ];
     }
 
     /// <summary>
@@ -543,8 +547,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                 .ToListAsync(cancellationToken)
                                                 .ConfigureAwait(false);
 
-        return scanRuns.Select(MapScanRun)
-                       .ToList();
+        return [.. scanRuns.Select(MapScanRun)];
     }
 
     /// <summary>
@@ -722,15 +725,16 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
 
         return relationships.GroupBy(entity => entity.ChildImageVersionId)
                             .ToDictionary(group => group.Key,
-                                          group => (IReadOnlyList<BaseImageRelationshipData>)group.Select(entity => new BaseImageRelationshipData
-                                                                                                                    {
-                                                                                                                        ImageReference = _imageReferenceParser.Format(entity.BaseImageVersion),
-                                                                                                                        Depth = entity.Depth,
-                                                                                                                        SourceReference = entity.SourceReference,
-                                                                                                                        VulnerabilityAssessment = VulnerabilityViewMapper.CreateVulnerabilityAssessment(entity.BaseImageVersion,
-                                                                                                                                                                                                        VulnerabilityViewMapper.GetSummaryOrEmpty(activeFindingLookup, entity.BaseImageVersionId)),
-                                                                                                                    })
-                                                                                                  .ToList());
+                                          group => (IReadOnlyList<BaseImageRelationshipData>)[
+                                                                                                 .. group.Select(entity => new BaseImageRelationshipData
+                                                                                                                           {
+                                                                                                                               ImageReference = _imageReferenceParser.Format(entity.BaseImageVersion),
+                                                                                                                               Depth = entity.Depth,
+                                                                                                                               SourceReference = entity.SourceReference,
+                                                                                                                               VulnerabilityAssessment = VulnerabilityViewMapper.CreateVulnerabilityAssessment(entity.BaseImageVersion,
+                                                                                                                                                                                                               VulnerabilityViewMapper.GetSummaryOrEmpty(activeFindingLookup, entity.BaseImageVersionId)),
+                                                                                                                           })
+                                                                                             ]);
     }
 
     /// <summary>
@@ -832,9 +836,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         return samples.Where(entity => expectedKeys.Contains(CreateContainerKey(entity.DockerInstanceId, entity.ContainerId)))
                       .GroupBy(entity => CreateContainerKey(entity.DockerInstanceId, entity.ContainerId))
                       .ToDictionary(group => group.Key,
-                                    group => (IReadOnlyList<ResourceUsagePointViewData>)group.Take(RuntimeListResourceHistoryCount)
-                                                                                             .Select(MapResourceUsage)
-                                                                                             .ToList(),
+                                    group => (IReadOnlyList<ResourceUsagePointViewData>)[.. group.Take(RuntimeListResourceHistoryCount).Select(MapResourceUsage)],
                                     StringComparer.OrdinalIgnoreCase);
     }
 
@@ -869,8 +871,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                 .ToListAsync(cancellationToken)
                                                 .ConfigureAwait(false);
 
-        return scanRuns.Select(MapScanRun)
-                       .ToList();
+        return [.. scanRuns.Select(MapScanRun)];
     }
 
     /// <summary>
@@ -893,18 +894,19 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                            .ToListAsync(cancellationToken)
                                                            .ConfigureAwait(false);
 
-        return snapshots.Select(entity => new ScanHistoryItemData
-                                          {
-                                              Id = entity.ScanRunId ?? entity.Id,
-                                              Type = entity.ScanRun?.Type.ToString() ?? ScanRunType.RuntimeContainer.ToString(),
-                                              Status = entity.ScanRun?.Status.ToString() ?? ScanRunStatus.NotSet.ToString(),
-                                              TriggerSource = entity.ScanRun?.TriggerSource.ToString() ?? ScanTriggerSource.NotSet.ToString(),
-                                              SubjectName = entity.Name,
-                                              StartedAtUtc = entity.ScanRun?.StartedAtUtc ?? entity.RecordedAtUtc,
-                                              CompletedAtUtc = entity.ScanRun?.CompletedAtUtc ?? entity.RecordedAtUtc,
-                                              ErrorMessage = entity.ScanRun?.ErrorMessage ?? entity.UpdateAssessmentMessage,
-                                          })
-                        .ToList();
+        return [
+                   .. snapshots.Select(entity => new ScanHistoryItemData
+                                                 {
+                                                     Id = entity.ScanRunId ?? entity.Id,
+                                                     Type = entity.ScanRun?.Type.ToString() ?? ScanRunType.RuntimeContainer.ToString(),
+                                                     Status = entity.ScanRun?.Status.ToString() ?? ScanRunStatus.NotSet.ToString(),
+                                                     TriggerSource = entity.ScanRun?.TriggerSource.ToString() ?? ScanTriggerSource.NotSet.ToString(),
+                                                     SubjectName = entity.Name,
+                                                     StartedAtUtc = entity.ScanRun?.StartedAtUtc ?? entity.RecordedAtUtc,
+                                                     CompletedAtUtc = entity.ScanRun?.CompletedAtUtc ?? entity.RecordedAtUtc,
+                                                     ErrorMessage = entity.ScanRun?.ErrorMessage ?? entity.UpdateAssessmentMessage,
+                                                 })
+               ];
     }
 
     /// <summary>
@@ -928,8 +930,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                                       .ToListAsync(cancellationToken)
                                                                       .ConfigureAwait(false);
 
-        return samples.Select(MapResourceUsage)
-                      .ToList();
+        return [.. samples.Select(MapResourceUsage)];
     }
 
     /// <summary>
@@ -949,8 +950,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                                     .ToListAsync(cancellationToken)
                                                                     .ConfigureAwait(false);
 
-        return samples.Select(MapResourceUsage)
-                      .ToList();
+        return [.. samples.Select(MapResourceUsage)];
     }
 
     /// <summary>
@@ -1064,16 +1064,17 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                        .ToListAsync(cancellationToken)
                                                        .ConfigureAwait(false);
 
-        return runs.Select(entity => new ContainerActionRunViewData
-                                     {
-                                         Action = ContainerActionDisplayNames.GetDisplayName(entity.ActionType),
-                                         Status = entity.Status.ToString(),
-                                         RequestedAtUtc = entity.RequestedAtUtc,
-                                         CompletedAtUtc = entity.CompletedAtUtc,
-                                         RequestedBy = entity.RequestedBy,
-                                         Message = entity.ErrorMessage,
-                                     })
-                   .ToList();
+        return [
+                   .. runs.Select(entity => new ContainerActionRunViewData
+                                            {
+                                                Action = ContainerActionDisplayNames.GetDisplayName(entity.ActionType),
+                                                Status = entity.Status.ToString(),
+                                                RequestedAtUtc = entity.RequestedAtUtc,
+                                                CompletedAtUtc = entity.CompletedAtUtc,
+                                                RequestedBy = entity.RequestedBy,
+                                                Message = entity.ErrorMessage,
+                                            })
+               ];
     }
 
     /// <summary>
@@ -1123,12 +1124,13 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         var containerCountsByImageVersion = latestSnapshots.GroupBy(entity => entity.ImageVersionId)
                                                            .ToDictionary(group => group.Key, group => group.Count());
 
-        return activeFindings.GroupBy(entity => entity.AdvisoryId, StringComparer.OrdinalIgnoreCase)
-                             .OrderByDescending(group => group.Max(entity => entity.Severity))
-                             .ThenByDescending(group => group.Max(entity => entity.CvssScore) ?? decimal.MinValue)
-                             .ThenByDescending(group => group.Select(entity => entity.ImageVersionId).Distinct().Count())
-                             .Select(group => CreateVulnerabilityOverviewItem(group, containerCountsByImageVersion))
-                             .ToList();
+        return [
+                   .. activeFindings.GroupBy(entity => entity.AdvisoryId, StringComparer.OrdinalIgnoreCase)
+                                    .OrderByDescending(group => group.Max(entity => entity.Severity))
+                                    .ThenByDescending(group => group.Max(entity => entity.CvssScore) ?? decimal.MinValue)
+                                    .ThenByDescending(group => group.Select(entity => entity.ImageVersionId).Distinct().Count())
+                                    .Select(group => CreateVulnerabilityOverviewItem(group, containerCountsByImageVersion))
+               ];
     }
 
     /// <summary>
@@ -1159,18 +1161,20 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    Severity = advisoryGroup.Max(entity => entity.Severity).ToString(),
                    CvssScore = advisoryGroup.Max(entity => entity.CvssScore),
                    ReferenceUrl = VulnerabilityViewMapper.SanitizeHttpUrl(representativeFinding.ReferenceUrl),
-                   AffectedPackages = advisoryGroup.Select(entity => entity.AffectedPackage)
-                                                   .Where(package => string.IsNullOrWhiteSpace(package) == false)
-                                                   .Select(package => package!)
-                                                   .Distinct(StringComparer.OrdinalIgnoreCase)
-                                                   .OrderBy(package => package, StringComparer.OrdinalIgnoreCase)
-                                                   .ToList(),
-                   FixedVersions = advisoryGroup.Select(entity => entity.FixedVersion)
-                                                .Where(fixedVersion => string.IsNullOrWhiteSpace(fixedVersion) == false)
-                                                .Select(fixedVersion => fixedVersion!)
-                                                .Distinct(StringComparer.OrdinalIgnoreCase)
-                                                .OrderBy(fixedVersion => fixedVersion, StringComparer.OrdinalIgnoreCase)
-                                                .ToList(),
+                   AffectedPackages = [
+                                          .. advisoryGroup.Select(entity => entity.AffectedPackage)
+                                                          .Where(package => string.IsNullOrWhiteSpace(package) == false)
+                                                          .Select(package => package!)
+                                                          .Distinct(StringComparer.OrdinalIgnoreCase)
+                                                          .OrderBy(package => package, StringComparer.OrdinalIgnoreCase)
+                                      ],
+                   FixedVersions = [
+                                       .. advisoryGroup.Select(entity => entity.FixedVersion)
+                                                       .Where(fixedVersion => string.IsNullOrWhiteSpace(fixedVersion) == false)
+                                                       .Select(fixedVersion => fixedVersion!)
+                                                       .Distinct(StringComparer.OrdinalIgnoreCase)
+                                                       .OrderBy(fixedVersion => fixedVersion, StringComparer.OrdinalIgnoreCase)
+                                   ],
                    AffectedImages = affectedImages,
                    AffectedContainerCount = affectedContainerCount,
                };
@@ -1414,9 +1418,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                              StringComparer.OrdinalIgnoreCase);
         var runtimeAlertLookup = CreateRuntimeAlertLookup(derivedBaseRuntimeFindings, repositoryKeyBySnapshotId);
         var observedAlertLookup = CreateObservedAlertLookup(derivedBaseRuntimeFindings);
-        var baseImageRelationshipsByChildVersion = await LoadBaseImageRelationshipsByChildVersionAsync(observedImages.Select(entity => entity.CurrentImageVersionId)
-                                                                                                                     .Distinct()
-                                                                                                                     .ToList(),
+        var baseImageRelationshipsByChildVersion = await LoadBaseImageRelationshipsByChildVersionAsync([.. observedImages.Select(entity => entity.CurrentImageVersionId).Distinct()],
                                                                                                        cancellationToken).ConfigureAwait(false);
         var observedImageVersionIds = observedImages.Select(entity => entity.CurrentImageVersionId)
                                                     .Distinct()
@@ -1424,17 +1426,18 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         var activeVulnerabilityFindingLookup = await LoadActiveVulnerabilitySeveritySummariesAsync(observedImageVersionIds, cancellationToken).ConfigureAwait(false);
         var activeUpdateFindingLookup = await LoadActiveUpdateFindingCountsByObservedImageAsync(observedImageIds, cancellationToken).ConfigureAwait(false);
 
-        return observedImages.Select(entity => MapObservedImageListItem(entity,
-                                                                        observedAlertLookup,
-                                                                        runtimeAlertLookup,
-                                                                        baseImageRelationshipsByChildVersion,
-                                                                        activeVulnerabilityFindingLookup,
-                                                                        activeUpdateFindingLookup,
-                                                                        runtimeLinkLookup))
-                             .OrderByDescending(entity => entity.IsOwnImage)
-                             .ThenByDescending(entity => entity.LinkedRuntimeContainerCount)
-                             .ThenBy(entity => entity.Name)
-                             .ToList();
+        return [
+                   .. observedImages.Select(entity => MapObservedImageListItem(entity,
+                                                                               observedAlertLookup,
+                                                                               runtimeAlertLookup,
+                                                                               baseImageRelationshipsByChildVersion,
+                                                                               activeVulnerabilityFindingLookup,
+                                                                               activeUpdateFindingLookup,
+                                                                               runtimeLinkLookup))
+                                    .OrderByDescending(entity => entity.IsOwnImage)
+                                    .ThenByDescending(entity => entity.LinkedRuntimeContainerCount)
+                                    .ThenBy(entity => entity.Name)
+               ];
     }
 
     /// <summary>
@@ -1554,8 +1557,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    BaseImages = baseImages ?? [],
                    ActiveBaseImageVulnerabilityFindingCount = baseImageVulnerabilitySummary.ActiveFindingCount,
                    BaseImageVulnerabilitySummary = baseImageVulnerabilitySummary.Summary,
-                   UpdateFindings = combinedUpdateFindings.Select(entity => MapUpdateFinding(entity, recommendedImageVersions, manualSelection: null))
-                                                          .ToList(),
+                   UpdateFindings = [.. combinedUpdateFindings.Select(entity => MapUpdateFinding(entity, recommendedImageVersions, manualSelection: null))],
                    BaseRuntimeAlertSummary = baseRuntimeAlert?.Summary,
                    BaseRuntimeAlertDetails = baseRuntimeAlert?.Details,
                    VulnerabilityAssessment = vulnerabilityAssessmentDetail.Assessment,
@@ -1995,8 +1997,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                            RuntimeContainerCount = runtimeContainers.Count(entity => entity.DockerInstanceId == dockerInstanceId),
                                                            CurrentResourceUsage = GetCurrentResourceUsage(resourceHistory),
                                                            ResourceUsageHistory = resourceHistory,
-                                                           RuntimeContainers = runtimeContainers.Where(entity => entity.DockerInstanceId == dockerInstanceId)
-                                                                                                .ToList(),
+                                                           RuntimeContainers = [.. runtimeContainers.Where(entity => entity.DockerInstanceId == dockerInstanceId)],
                                                        };
                                             },
                                             cancellationToken).ConfigureAwait(false);

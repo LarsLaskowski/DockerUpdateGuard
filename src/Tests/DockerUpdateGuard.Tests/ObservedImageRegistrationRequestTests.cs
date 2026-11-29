@@ -19,7 +19,7 @@ public class ObservedImageRegistrationRequestTests
     /// <returns>Validation results</returns>
     private static List<ValidationResult> Validate(ObservedImageRegistrationRequest request)
     {
-        return request.Validate(new ValidationContext(request)).ToList();
+        return [.. request.Validate(new ValidationContext(request))];
     }
 
     #endregion // Static methods

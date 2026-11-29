@@ -549,7 +549,7 @@ public class RuntimeContainerDetailTests
 
             Assert.Contains("ghcr.io/acme/api:1.0.0", page.Markup, "The detail must render");
             Assert.IsFalse(HasActionSection(page), "An availability that is not shown must render no action section");
-            Assert.AreSequenceEqual(Array.Empty<string>(), GetActionButtonTexts(page), "An availability that is not shown must offer no action button");
+            Assert.AreSequenceEqual([], GetActionButtonTexts(page), "An availability that is not shown must offer no action button");
         }
     }
 
@@ -974,7 +974,7 @@ public class RuntimeContainerDetailTests
             DetailPageAssert.AssertLoading(page);
             Assert.DoesNotContain(RouteNameA, page.Markup, "The name of the earlier container must not be shown while the new load is pending");
             Assert.IsFalse(HasActionSection(page), "The action section of the earlier container must not be shown while the new load is pending");
-            Assert.AreSequenceEqual(Array.Empty<string>(), GetActionButtonTexts(page), "No action button of the earlier container may be offered while the new load is pending");
+            Assert.AreSequenceEqual([], GetActionButtonTexts(page), "No action button of the earlier container may be offered while the new load is pending");
         }
     }
 
@@ -1601,7 +1601,7 @@ public class RuntimeContainerDetailTests
     /// <param name="logger">Logger registered for the page</param>
     /// <param name="hasManualSelection">Indicates whether the detail carries a stored manual selection</param>
     /// <returns>Test context</returns>
-    private static Bunit.BunitContext CreateFailingSelectionContext(Exception exception, TestLogger<RuntimeContainerDetail> logger, bool hasManualSelection)
+    private static BunitContext CreateFailingSelectionContext(Exception exception, TestLogger<RuntimeContainerDetail> logger, bool hasManualSelection)
     {
         var testContext = BlazorTestContextFactory.Create();
         var viewService = Substitute.For<IApplicationViewService>();
@@ -1824,10 +1824,10 @@ public class RuntimeContainerDetailTests
     /// <param name="logger">Logger registered for the page</param>
     /// <param name="dialogService">Dialog service replacing MudBlazor's; null keeps MudBlazor's</param>
     /// <returns>Test context</returns>
-    private static Bunit.BunitContext CreateActionContext(IContainerActionService containerActionService,
-                                                          IApplicationViewService viewService,
-                                                          TestLogger<RuntimeContainerDetail> logger,
-                                                          IDialogService? dialogService = null)
+    private static BunitContext CreateActionContext(IContainerActionService containerActionService,
+                                                    IApplicationViewService viewService,
+                                                    TestLogger<RuntimeContainerDetail> logger,
+                                                    IDialogService? dialogService = null)
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -1851,7 +1851,7 @@ public class RuntimeContainerDetailTests
     /// </summary>
     /// <param name="testContext">Test context</param>
     /// <returns>Rendered page</returns>
-    private static IRenderedComponent<RuntimeContainerDetail> RenderActionPage(Bunit.BunitContext testContext)
+    private static IRenderedComponent<RuntimeContainerDetail> RenderActionPage(BunitContext testContext)
     {
         return testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(page => page.DockerInstanceId, _actionInstanceId)
                                                                                   .Add(page => page.ContainerId, ActionContainerId));
@@ -1866,10 +1866,11 @@ public class RuntimeContainerDetailTests
     {
         string[] actionTexts = ["Start", "Stop", "Restart"];
 
-        return page.FindAll("button")
-                   .Select(button => button.TextContent.Trim())
-                   .Where(actionTexts.Contains)
-                   .ToList();
+        return [
+                   .. page.FindAll("button")
+                          .Select(button => button.TextContent.Trim())
+                          .Where(actionTexts.Contains)
+               ];
     }
 
     /// <summary>
@@ -1929,7 +1930,7 @@ public class RuntimeContainerDetailTests
     /// <param name="viewService">View service substitute</param>
     /// <param name="logger">Logger registered for the page</param>
     /// <returns>Test context</returns>
-    private static Bunit.BunitContext CreateLoadContext(IApplicationViewService viewService, TestLogger<RuntimeContainerDetail> logger)
+    private static BunitContext CreateLoadContext(IApplicationViewService viewService, TestLogger<RuntimeContainerDetail> logger)
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -1947,7 +1948,7 @@ public class RuntimeContainerDetailTests
     /// <param name="testContext">Test context</param>
     /// <param name="containerId">Container identifier of the route</param>
     /// <returns>Rendered page</returns>
-    private static IRenderedComponent<RuntimeContainerDetail> RenderLoadPage(Bunit.BunitContext testContext, string containerId)
+    private static IRenderedComponent<RuntimeContainerDetail> RenderLoadPage(BunitContext testContext, string containerId)
     {
         return testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(page => page.DockerInstanceId, _loadInstanceId)
                                                                                   .Add(page => page.ContainerId, containerId));
@@ -2052,11 +2053,11 @@ public class RuntimeContainerDetailTests
     /// <param name="logger">Logger registered for the page</param>
     /// <param name="dialogService">Dialog service replacing MudBlazor's; null keeps MudBlazor's</param>
     /// <returns>Test context</returns>
-    private static Bunit.BunitContext CreateRouteContext(IApplicationViewService viewService,
-                                                         IContainerActionService containerActionService,
-                                                         IRuntimeContainerTagSelectionService tagSelectionService,
-                                                         TestLogger<RuntimeContainerDetail> logger,
-                                                         IDialogService? dialogService = null)
+    private static BunitContext CreateRouteContext(IApplicationViewService viewService,
+                                                   IContainerActionService containerActionService,
+                                                   IRuntimeContainerTagSelectionService tagSelectionService,
+                                                   TestLogger<RuntimeContainerDetail> logger,
+                                                   IDialogService? dialogService = null)
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -2081,7 +2082,7 @@ public class RuntimeContainerDetailTests
     /// <param name="testContext">Test context</param>
     /// <param name="containerId">Container identifier of the route</param>
     /// <returns>Rendered page</returns>
-    private static IRenderedComponent<RuntimeContainerDetail> RenderRoutePage(Bunit.BunitContext testContext, string containerId)
+    private static IRenderedComponent<RuntimeContainerDetail> RenderRoutePage(BunitContext testContext, string containerId)
     {
         return testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(page => page.DockerInstanceId, _routeInstanceId)
                                                                                   .Add(page => page.ContainerId, containerId));

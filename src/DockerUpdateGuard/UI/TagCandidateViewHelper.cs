@@ -27,17 +27,18 @@ internal static class TagCandidateViewHelper
     /// <returns>Filtered candidates</returns>
     internal static List<TagCandidateViewData> FilterVisibleTagCandidates(IEnumerable<TagCandidateViewData> candidates, int take = MaxAvailableTagCandidates)
     {
-        return candidates.Where(entity => string.IsNullOrWhiteSpace(entity.Tag) == false
-                                          && UpdateFindingPersistenceHelper.HasPersistableDigest(entity.Digest))
-                         .GroupBy(entity => CreateTagCandidateKey(entity.Tag, entity.Digest!),
-                                  StringComparer.OrdinalIgnoreCase)
-                         .Select(group => group.OrderByDescending(entity => entity.IsSelected)
-                                               .ThenByDescending(entity => entity.IsRecommended)
-                                               .ThenByDescending(entity => entity.PublishedAtUtc)
-                                               .ThenBy(entity => entity.Tag, StringComparer.OrdinalIgnoreCase)
-                                               .First())
-                         .Take(take)
-                         .ToList();
+        return [
+                   .. candidates.Where(entity => string.IsNullOrWhiteSpace(entity.Tag) == false
+                                                 && UpdateFindingPersistenceHelper.HasPersistableDigest(entity.Digest))
+                                .GroupBy(entity => CreateTagCandidateKey(entity.Tag, entity.Digest!),
+                                         StringComparer.OrdinalIgnoreCase)
+                                .Select(group => group.OrderByDescending(entity => entity.IsSelected)
+                                                      .ThenByDescending(entity => entity.IsRecommended)
+                                                      .ThenByDescending(entity => entity.PublishedAtUtc)
+                                                      .ThenBy(entity => entity.Tag, StringComparer.OrdinalIgnoreCase)
+                                                      .First())
+                                .Take(take)
+               ];
     }
 
     /// <summary>
@@ -58,9 +59,10 @@ internal static class TagCandidateViewHelper
 
         var currentComparableTag = ResolveComparableVersionTag(currentTag, resolvedVersionTag);
 
-        return candidates.Where(entity => IsCandidatePublishedOnOrAfterBaseline(entity.PublishedAtUtc, currentPublishedAtUtc)
-                                          && HasSameOrNewerComparableVersion(entity, currentComparableTag))
-                         .ToList();
+        return [
+                   .. candidates.Where(entity => IsCandidatePublishedOnOrAfterBaseline(entity.PublishedAtUtc, currentPublishedAtUtc)
+                                                 && HasSameOrNewerComparableVersion(entity, currentComparableTag))
+               ];
     }
 
     /// <summary>

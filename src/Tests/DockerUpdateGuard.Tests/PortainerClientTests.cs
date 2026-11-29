@@ -2513,13 +2513,13 @@ public class PortainerClientTests
                                      .ConfigureAwait(false);
 
             Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "An action against a Portainer behind a path prefix must succeed");
-            Assert.AreSequenceEqual(new[]
-                                    {$"POST {PrefixedBaseUrl}/api/auth",
+            Assert.AreSequenceEqual([
+                                        $"POST {PrefixedBaseUrl}/api/auth",
                                         $"GET {PrefixedBaseUrl}/api/system/status",
                                         $"GET {PrefixedBaseUrl}/api/endpoints/7",
                                         $"GET {PrefixedBaseUrl}{ContainerListPath}?all=true&filters=%7B%22id%22%3A%5B%22{ContainerId}%22%5D%7D",
                                         $"POST {PrefixedBaseUrl}{ActionPathPrefix}restart"
-                                    },
+                                    ],
                                     handler.Requests.Select(request => $"{request.Method} {request.RequestUri}").ToList(),
                                     "Every request must go below the path of the base URL, in the order login, status, environment, container list, action");
         }
@@ -2560,11 +2560,11 @@ public class PortainerClientTests
                                      .ConfigureAwait(false);
 
             Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, "A capability check against a Portainer behind a path prefix must succeed");
-            Assert.AreSequenceEqual(new[]
-                                    {$"GET {PrefixedBaseUrl}/api/system/status",
+            Assert.AreSequenceEqual([
+                                        $"GET {PrefixedBaseUrl}/api/system/status",
                                         $"GET {PrefixedBaseUrl}/api/endpoints",
                                         $"GET {PrefixedBaseUrl}/api/endpoints/7"
-                                    },
+                                    ],
                                     handler.Requests.Select(request => $"{request.Method} {request.RequestUri}").ToList(),
                                     "The status request, the environment list and the environment check must go below the path of the base URL");
         }

@@ -489,7 +489,7 @@ public class DockerInstanceClientListItemsTests
         Assert.AreEqual(ExternalOperationStatus.Succeeded, result.Status, $"A stats body {bodyJson} that is no object must not fail the sampling");
         Assert.IsNotNull(result.Data, "Sampling must return the samples of the other containers");
         Assert.AreSequenceEqual(["c1", "c3"],
-                                result.Data.Select(sample => sample.ContainerId).ToArray(),
+                                [.. result.Data.Select(sample => sample.ContainerId)],
                                 "Only the container with the body that is no object must be left out");
         Assert.AreEqual(LogLevel.Warning, skippedEntry.LogLevel, "A container left out must be logged as a warning");
         Assert.AreEqual("Docker container web-2 (c2) of Production was left out of resource sampling: invalid response",

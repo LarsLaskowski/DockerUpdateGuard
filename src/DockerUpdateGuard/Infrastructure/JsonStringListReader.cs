@@ -23,12 +23,13 @@ internal static class JsonStringListReader
             return [];
         }
 
-        return property.EnumerateArray()
-                       .Where(item => item.ValueKind == JsonValueKind.String)
-                       .Select(item => ResponseBodyExcerpt.ReplaceControlCharacters(item.GetString()))
-                       .Where(value => string.IsNullOrWhiteSpace(value) == false)
-                       .Cast<string>()
-                       .ToArray();
+        return [
+                   .. property.EnumerateArray()
+                              .Where(item => item.ValueKind == JsonValueKind.String)
+                              .Select(item => ResponseBodyExcerpt.ReplaceControlCharacters(item.GetString()))
+                              .Where(value => string.IsNullOrWhiteSpace(value) == false)
+                              .Cast<string>()
+               ];
     }
 
     #endregion // Methods

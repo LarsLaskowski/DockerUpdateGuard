@@ -69,18 +69,19 @@ public class UpdateDetectionService : IUpdateDetectionService
     {
         var currentIsPreRelease = VersionTagResolutionHelper.IsPreReleaseVersionTag(currentTag);
 
-        return orderedTags.Where(tag => VersionTagResolutionHelper.TryCompareVersionTags(tag.Tag,
-                                                                                         currentTag,
-                                                                                         out var comparison)
-                                        && comparison > 0
-                                        && (currentIsPreRelease
-                                            || VersionTagResolutionHelper.IsPreReleaseVersionTag(tag.Tag) == false)
-                                        && CurrentDigestMatches(currentDigest, tag.Digest) == false
-                                        && IsCandidatePublishedAfterBaseline(tag.PublishedAtUtc, currentPublishedAtUtc))
-                          .Select(tag => (Tag: tag, Version: ParseVersion(tag.Tag)))
-                          .OrderByDescending(entity => entity.Tag.Tag, Comparer<string>.Create((left, right) => VersionTagResolutionHelper.TryCompareVersionTags(left, right, out var comparison) ? comparison : 0))
-                          .ThenByDescending(entity => entity.Tag.PublishedAtUtc)
-                          .ToList();
+        return [
+                   .. orderedTags.Where(tag => VersionTagResolutionHelper.TryCompareVersionTags(tag.Tag,
+                                                                                                currentTag,
+                                                                                                out var comparison)
+                                               && comparison > 0
+                                               && (currentIsPreRelease
+                                                   || VersionTagResolutionHelper.IsPreReleaseVersionTag(tag.Tag) == false)
+                                               && CurrentDigestMatches(currentDigest, tag.Digest) == false
+                                               && IsCandidatePublishedAfterBaseline(tag.PublishedAtUtc, currentPublishedAtUtc))
+                                 .Select(tag => (Tag: tag, Version: ParseVersion(tag.Tag)))
+                                 .OrderByDescending(entity => entity.Tag.Tag, Comparer<string>.Create((left, right) => VersionTagResolutionHelper.TryCompareVersionTags(left, right, out var comparison) ? comparison : 0))
+                                 .ThenByDescending(entity => entity.Tag.PublishedAtUtc)
+               ];
     }
 
     /// <summary>
@@ -96,22 +97,23 @@ public class UpdateDetectionService : IUpdateDetectionService
                                                                                                          string? currentDigest,
                                                                                                          DateTimeOffset? currentPublishedAtUtc)
     {
-        return orderedTags.Select(tag =>
-                                  {
-                                      var isYearPrefixedVersion = TryParseYearPrefixedVersion(tag.Tag, out var tagYear, out var suffix);
+        return [
+                   .. orderedTags.Select(tag =>
+                                         {
+                                             var isYearPrefixedVersion = TryParseYearPrefixedVersion(tag.Tag, out var tagYear, out var suffix);
 
-                                      return (Tag: tag, IsYearPrefixedVersion: isYearPrefixedVersion, Year: tagYear, Suffix: suffix);
-                                  })
-                          .Where(candidate => candidate.IsYearPrefixedVersion
-                                              && VersionTagResolutionHelper.IsMatchingYearPrefixedLine(currentTag, candidate.Tag.Tag)
-                                              && VersionTagResolutionHelper.IsMatchingYearPrefixedVariantFamily(currentTag, candidate.Tag.Tag)
-                                              && VersionTagResolutionHelper.CompareYearPrefixedTags(candidate.Tag.Tag, currentTag) > 0
-                                              && CurrentDigestMatches(currentDigest, candidate.Tag.Digest) == false
-                                              && IsCandidatePublishedAfterBaseline(candidate.Tag.PublishedAtUtc, currentPublishedAtUtc))
-                          .Select(candidate => (candidate.Tag, candidate.Year, candidate.Suffix))
-                          .OrderByDescending(entity => entity.Tag.Tag, Comparer<string>.Create(VersionTagResolutionHelper.CompareYearPrefixedTags))
-                          .ThenByDescending(entity => entity.Tag.PublishedAtUtc)
-                          .ToList();
+                                             return (Tag: tag, IsYearPrefixedVersion: isYearPrefixedVersion, Year: tagYear, Suffix: suffix);
+                                         })
+                                 .Where(candidate => candidate.IsYearPrefixedVersion
+                                                     && VersionTagResolutionHelper.IsMatchingYearPrefixedLine(currentTag, candidate.Tag.Tag)
+                                                     && VersionTagResolutionHelper.IsMatchingYearPrefixedVariantFamily(currentTag, candidate.Tag.Tag)
+                                                     && VersionTagResolutionHelper.CompareYearPrefixedTags(candidate.Tag.Tag, currentTag) > 0
+                                                     && CurrentDigestMatches(currentDigest, candidate.Tag.Digest) == false
+                                                     && IsCandidatePublishedAfterBaseline(candidate.Tag.PublishedAtUtc, currentPublishedAtUtc))
+                                 .Select(candidate => (candidate.Tag, candidate.Year, candidate.Suffix))
+                                 .OrderByDescending(entity => entity.Tag.Tag, Comparer<string>.Create(VersionTagResolutionHelper.CompareYearPrefixedTags))
+                                 .ThenByDescending(entity => entity.Tag.PublishedAtUtc)
+               ];
     }
 
     /// <summary>
@@ -206,14 +208,15 @@ public class UpdateDetectionService : IUpdateDetectionService
                    Summary = $"Newer tag '{recommended.Tag}' is available",
                    RecommendedTag = recommended.Tag,
                    RecommendedDigest = recommended.Digest,
-                   Candidates = versionCandidates.Take(MaxCandidateCount)
-                                                 .Select(entity => new UpdateCandidateData
-                                                                   {
-                                                                       Tag = entity.Tag.Tag,
-                                                                       Digest = entity.Tag.Digest,
-                                                                       PublishedAtUtc = entity.Tag.PublishedAtUtc,
-                                                                   })
-                                                 .ToList(),
+                   Candidates = [
+                                    .. versionCandidates.Take(MaxCandidateCount)
+                                                        .Select(entity => new UpdateCandidateData
+                                                                          {
+                                                                              Tag = entity.Tag.Tag,
+                                                                              Digest = entity.Tag.Digest,
+                                                                              PublishedAtUtc = entity.Tag.PublishedAtUtc,
+                                                                          })
+                                ],
                };
     }
 
@@ -386,20 +389,21 @@ public class UpdateDetectionService : IUpdateDetectionService
                                                                     string digest,
                                                                     IReadOnlyList<DockerHubTagData> orderedTags)
     {
-        return orderedTags.Where(tag => string.Equals(tag.Digest, digest, StringComparison.OrdinalIgnoreCase))
-                          .OrderBy(tag => string.Equals(tag.Tag, currentTag, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-                          .ThenBy(tag => VersionTagResolutionHelper.IsMatchingVersionLineTag(currentTag, tag.Tag) ? 0 : 1)
-                          .ThenBy(tag => TryParseVersion(tag.Tag, out _) ? 0 : 1)
-                          .ThenByDescending(tag => tag.PublishedAtUtc)
-                          .ThenByDescending(tag => TryParseVersion(tag.Tag, out var tagVersion) ? tagVersion : new Version())
-                          .Take(MaxCandidateCount)
-                          .Select(tag => new UpdateCandidateData
-                                         {
-                                             Tag = tag.Tag,
-                                             Digest = tag.Digest,
-                                             PublishedAtUtc = tag.PublishedAtUtc,
-                                         })
-                          .ToList();
+        return [
+                   .. orderedTags.Where(tag => string.Equals(tag.Digest, digest, StringComparison.OrdinalIgnoreCase))
+                                 .OrderBy(tag => string.Equals(tag.Tag, currentTag, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                                 .ThenBy(tag => VersionTagResolutionHelper.IsMatchingVersionLineTag(currentTag, tag.Tag) ? 0 : 1)
+                                 .ThenBy(tag => TryParseVersion(tag.Tag, out _) ? 0 : 1)
+                                 .ThenByDescending(tag => tag.PublishedAtUtc)
+                                 .ThenByDescending(tag => TryParseVersion(tag.Tag, out var tagVersion) ? tagVersion : new Version())
+                                 .Take(MaxCandidateCount)
+                                 .Select(tag => new UpdateCandidateData
+                                                {
+                                                    Tag = tag.Tag,
+                                                    Digest = tag.Digest,
+                                                    PublishedAtUtc = tag.PublishedAtUtc,
+                                                })
+               ];
     }
 
     /// <summary>
@@ -428,13 +432,14 @@ public class UpdateDetectionService : IUpdateDetectionService
     {
         var currentIsPreRelease = VersionTagResolutionHelper.IsPreReleaseVersionTag(currentTag);
 
-        return orderedTags.Where(tag => tag.PublishedAtUtc is not null
-                                        && (currentIsPreRelease
-                                            || VersionTagResolutionHelper.IsPreReleaseVersionTag(tag.Tag) == false)
-                                        && VersionTagResolutionHelper.TryCompareVersionTags(tag.Tag, currentTag, out _)
-                                        && ParseVersion(tag.Tag).Major == major)
-                          .Select(tag => (Tag: tag, Version: ParseVersion(tag.Tag)))
-                          .ToList();
+        return [
+                   .. orderedTags.Where(tag => tag.PublishedAtUtc is not null
+                                               && (currentIsPreRelease
+                                                   || VersionTagResolutionHelper.IsPreReleaseVersionTag(tag.Tag) == false)
+                                               && VersionTagResolutionHelper.TryCompareVersionTags(tag.Tag, currentTag, out _)
+                                               && ParseVersion(tag.Tag).Major == major)
+                                 .Select(tag => (Tag: tag, Version: ParseVersion(tag.Tag)))
+               ];
     }
 
     /// <summary>
@@ -539,12 +544,13 @@ public class UpdateDetectionService : IUpdateDetectionService
     /// <returns>Tags ordered by publication, newest first</returns>
     private static List<DockerHubTagData> OrderTagsByPublication(IReadOnlyList<DockerHubTagData> availableTags)
     {
-        return availableTags.Where(tag => string.IsNullOrWhiteSpace(tag.Tag) == false)
-                            .GroupBy(tag => tag.Tag, StringComparer.OrdinalIgnoreCase)
-                            .Select(group => group.OrderByDescending(item => item.PublishedAtUtc)
-                                                  .First())
-                            .OrderByDescending(tag => tag.PublishedAtUtc)
-                            .ToList();
+        return [
+                   .. availableTags.Where(tag => string.IsNullOrWhiteSpace(tag.Tag) == false)
+                                   .GroupBy(tag => tag.Tag, StringComparer.OrdinalIgnoreCase)
+                                   .Select(group => group.OrderByDescending(item => item.PublishedAtUtc)
+                                                         .First())
+                                   .OrderByDescending(tag => tag.PublishedAtUtc)
+               ];
     }
 
     /// <summary>
@@ -621,8 +627,7 @@ public class UpdateDetectionService : IUpdateDetectionService
 
         if (currentMajorCandidates.Count > 0)
         {
-            return currentMajorCandidates.Concat(versionCandidates.Where(entity => entity.Version.Major != currentVersion.Major))
-                                         .ToList();
+            return [.. currentMajorCandidates, .. versionCandidates.Where(entity => entity.Version.Major != currentVersion.Major)];
         }
 
         var nextMajor = versionCandidates.Min(entity => entity.Version.Major);
@@ -634,8 +639,7 @@ public class UpdateDetectionService : IUpdateDetectionService
                                         currentVersion,
                                         orderedTags))
         {
-            return nextMajorCandidates.Concat(versionCandidates.Where(entity => entity.Version.Major != nextMajor))
-                                      .ToList();
+            return [.. nextMajorCandidates, .. versionCandidates.Where(entity => entity.Version.Major != nextMajor)];
         }
 
         deferredMajorUpgradeTag = nextMajorCandidates[0].Tag.Tag;

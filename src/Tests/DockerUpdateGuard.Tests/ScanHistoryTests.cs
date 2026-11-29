@@ -408,7 +408,7 @@ public class ScanHistoryTests
     /// <param name="exception">Exception thrown by the refresh</param>
     /// <param name="logger">Logger registered for the page</param>
     /// <returns>Test context</returns>
-    private static Bunit.BunitContext CreateFailingRefreshContext(Exception exception, TestLogger<ScanHistory> logger)
+    private static BunitContext CreateFailingRefreshContext(Exception exception, TestLogger<ScanHistory> logger)
     {
         var testContext = BlazorTestContextFactory.Create();
         var viewService = Substitute.For<IApplicationViewService>();

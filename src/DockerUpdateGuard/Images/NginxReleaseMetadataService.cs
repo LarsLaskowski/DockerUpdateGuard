@@ -111,7 +111,7 @@ public partial class NginxReleaseMetadataService : INginxReleaseMetadataService
     {
         if (_indexLoaded)
         {
-            return ExternalOperationResult.Succeeded<bool>(true);
+            return ExternalOperationResult.Succeeded(true);
         }
 
         try
@@ -156,7 +156,7 @@ public partial class NginxReleaseMetadataService : INginxReleaseMetadataService
 
             _indexLoaded = true;
 
-            return ExternalOperationResult.Succeeded<bool>(true);
+            return ExternalOperationResult.Succeeded(true);
         }
         catch (Exception exception)
         {
@@ -177,7 +177,7 @@ public partial class NginxReleaseMetadataService : INginxReleaseMetadataService
 
         if (_channelCache.TryGetValue(channelVersion, out var cachedChannelData))
         {
-            return ExternalOperationResult.Succeeded<NginxChannelReleaseData>(cachedChannelData);
+            return ExternalOperationResult.Succeeded(cachedChannelData);
         }
 
         var indexResult = await LoadIndexAsync(cancellationToken).ConfigureAwait(false);
@@ -188,7 +188,7 @@ public partial class NginxReleaseMetadataService : INginxReleaseMetadataService
         }
 
         return _channelCache.TryGetValue(channelVersion, out var channelData)
-                   ? ExternalOperationResult.Succeeded<NginxChannelReleaseData>(channelData)
+                   ? ExternalOperationResult.Succeeded(channelData)
                    : ExternalOperationResult.NotFound<NginxChannelReleaseData>($"No NGINX release metadata is available for channel '{channelVersion}'");
     }
 

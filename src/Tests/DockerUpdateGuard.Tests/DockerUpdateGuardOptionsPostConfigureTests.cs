@@ -35,7 +35,7 @@ public class DockerUpdateGuardOptionsPostConfigureTests
         postConfigure.PostConfigure(null, options);
 
         Assert.AreSequenceEqual(["Production", "Staging Host"],
-                                options.DockerInstances.Select(instance => instance.Name).ToArray(),
+                                [.. options.DockerInstances.Select(instance => instance.Name)],
                                 "Leading and trailing whitespace must be removed while inner spaces stay");
     }
 

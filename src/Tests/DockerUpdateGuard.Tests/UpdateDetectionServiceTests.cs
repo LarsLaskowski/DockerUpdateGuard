@@ -107,8 +107,7 @@ public class UpdateDetectionServiceTests
                         evaluation.RecommendedTag,
                         "The current alias tag must remain the recommendation for digest-only updates");
         Assert.AreSequenceEqual(["latest", "2.4.1"],
-                                evaluation.Candidates.Select(candidate => candidate.Tag)
-                                                     .ToArray(),
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
                                 "Digest-only updates must keep the current alias tag and expose the matching semantic version tag");
     }
 
@@ -240,8 +239,7 @@ public class UpdateDetectionServiceTests
                         evaluation.RecommendedTag,
                         "Year-based CU tags must ignore higher tags from a different year line");
         Assert.AreSequenceEqual(["2019-CU33-GDR1-ubuntu-20.04"],
-                                evaluation.Candidates.Select(candidate => candidate.Tag)
-                                                     .ToArray(),
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
                                 "Only candidates from the same year line must be considered for year-based CU tags");
     }
 
@@ -331,8 +329,7 @@ public class UpdateDetectionServiceTests
                         evaluation.RecommendedTag,
                         "MCR channel tags must recommend the newer exact tag from the same variant family");
         Assert.AreSequenceEqual(["10.0.8-alpine3.24", "10.0.7-alpine3.23"],
-                                evaluation.Candidates.Select(candidate => candidate.Tag)
-                                                     .ToArray(),
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
                                 "MCR channel tag candidates must stay in the same variant family and include the resolved current exact tag");
     }
 
@@ -376,8 +373,7 @@ public class UpdateDetectionServiceTests
                         "Non-semantic tags must produce a review result when alternative tags exist");
         Assert.IsNull(evaluation.RecommendedTag, "Non-semantic tags must not auto-select a recommendation");
         Assert.AreSequenceEqual(["preview", "canary"],
-                                evaluation.Candidates.Select(candidate => candidate.Tag)
-                                                     .ToArray(),
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
                                 "Manual review candidates must exclude the current tag and keep the newest alternatives");
     }
 
@@ -679,8 +675,7 @@ public class UpdateDetectionServiceTests
                         evaluation.RecommendedTag,
                         "The concrete servicing tag must be recommended instead of the year alias tag");
         Assert.AreSequenceEqual(["2019-CU33-ubuntu-20.04"],
-                                evaluation.Candidates.Select(candidate => candidate.Tag)
-                                                     .ToArray(),
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
                                 "Alias tags of a different variant family must not become update candidates");
     }
 
@@ -727,8 +722,7 @@ public class UpdateDetectionServiceTests
                         evaluation.RecommendedTag,
                         "Updates must stay inside the current major line while newer versions exist there");
         Assert.AreSequenceEqual(["2.16.1", "3.1.4"],
-                                evaluation.Candidates.Select(candidate => candidate.Tag)
-                                                     .ToArray(),
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
                                 "Higher major versions must remain selectable behind the recommended in-line successor");
     }
 
@@ -1075,8 +1069,7 @@ public class UpdateDetectionServiceTests
                         evaluation.RecommendedTag,
                         "A major upgrade must advance to the next major line instead of the highest one");
         Assert.AreSequenceEqual(["3.1.4", "3.0.0", "4.0.0"],
-                                evaluation.Candidates.Select(candidate => candidate.Tag)
-                                                     .ToArray(),
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
                                 "Higher major lines must remain selectable behind the recommended next major line");
     }
 
@@ -1271,8 +1264,7 @@ public class UpdateDetectionServiceTests
                         evaluation.RecommendedTag,
                         "The highest calendar tag across years must be recommended");
         Assert.AreSequenceEqual(["2025-02-10", "2025-01-05", "2024-12-15"],
-                                evaluation.Candidates.Select(candidate => candidate.Tag)
-                                                     .ToArray(),
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
                                 "Calendar candidates must be ordered highest first across years");
     }
 

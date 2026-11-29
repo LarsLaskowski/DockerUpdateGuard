@@ -907,7 +907,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         if (string.IsNullOrWhiteSpace(options.Pat))
         {
-            return ExternalOperationResult.Succeeded<bool>(true);
+            return ExternalOperationResult.Succeeded(true);
         }
 
         if (string.IsNullOrWhiteSpace(options.UserName))
@@ -929,7 +929,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
         request.Headers.Authorization = new AuthenticationHeaderValue(BearerScheme, accessTokenResult.Data);
 
-        return ExternalOperationResult.Succeeded<bool>(true);
+        return ExternalOperationResult.Succeeded(true);
     }
 
     /// <summary>
@@ -1027,7 +1027,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
             return string.IsNullOrWhiteSpace(token)
                        ? ExternalOperationResult.Failed<string>("Docker Hub authentication token response did not contain a token")
-                       : ExternalOperationResult.Succeeded<string>(token);
+                       : ExternalOperationResult.Succeeded(token);
         }
     }
 
@@ -1273,10 +1273,10 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
                                           _logger.DockerHubAuthenticatedAccountResolved(userName);
 
-                                          return ExternalOperationResult.Succeeded<DockerHubAuthenticatedUserData>(new DockerHubAuthenticatedUserData
-                                                                                                                   {
-                                                                                                                       UserName = userName,
-                                                                                                                   });
+                                          return ExternalOperationResult.Succeeded(new DockerHubAuthenticatedUserData
+                                                                                   {
+                                                                                       UserName = userName,
+                                                                                   });
                                       }
                                   },
                                   cancellationToken).ConfigureAwait(false);
@@ -1364,7 +1364,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
                                                                    LastUpdatedAtUtc = TryGetDateTimeOffset(root, "last_updated"),
                                                                };
 
-                                          return ExternalOperationResult.Succeeded<DockerHubRepositoryData>(repositoryData);
+                                          return ExternalOperationResult.Succeeded(repositoryData);
                                       }
                                   },
                                   cancellationToken).ConfigureAwait(false);
@@ -1436,7 +1436,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
                                           tagData.PlatformDigests = ReadPlatformDigests(jsonDocument.RootElement);
 
-                                          return ExternalOperationResult.Succeeded<DockerHubTagData>(tagData);
+                                          return ExternalOperationResult.Succeeded(tagData);
                                       }
                                   },
                                   cancellationToken).ConfigureAwait(false);
@@ -1526,7 +1526,7 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
 
                                       return imageConfiguration is null
                                                  ? ExternalOperationResult.Failed<RegistryImageConfigurationData>($"Image configuration blob could not be read for '{imageReference.FullReference}'")
-                                                 : ExternalOperationResult.Succeeded<RegistryImageConfigurationData>(imageConfiguration);
+                                                 : ExternalOperationResult.Succeeded(imageConfiguration);
                                   },
                                   cancellationToken).ConfigureAwait(false);
     }

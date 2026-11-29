@@ -47,7 +47,7 @@ internal sealed class SqliteTestDatabase : IDisposable
     public DockerUpdateGuardDbContext CreateDbContext(IEnumerable<IInterceptor> interceptors)
     {
         var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseSqlite(_connection)
-                                                                               .AddInterceptors(interceptors.ToArray())
+                                                                               .AddInterceptors(interceptors)
                                                                                .EnableSensitiveDataLogging()
                                                                                .Options;
         var dbContext = new DockerUpdateGuardDbContext(options);

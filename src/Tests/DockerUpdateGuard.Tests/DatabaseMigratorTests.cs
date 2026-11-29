@@ -302,12 +302,8 @@ public class DatabaseMigratorTests
                         "Every failed attempt must be followed by one wait");
         Assert.IsTrue(clock.Waits.All(wait => wait == TimeSpan.FromSeconds(5)),
                       "Every wait must last the configured retry delay");
-        Assert.AreSequenceEqual(Enumerable.Range(1, 10)
-                                          .Select(attempt => $"DockerUpdateGuard migration advisory lock is held by another instance; attempt {attempt} after {(attempt - 1) * 5} seconds, retrying in 5 seconds")
-                                          .ToArray(),
-                                logger.Entries.Where(entry => entry.EventId.Id == 1007)
-                                              .Select(entry => entry.Message)
-                                              .ToArray(),
+        Assert.AreSequenceEqual([.. Enumerable.Range(1, 10).Select(attempt => $"DockerUpdateGuard migration advisory lock is held by another instance; attempt {attempt} after {(attempt - 1) * 5} seconds, retrying in 5 seconds")],
+                                [.. logger.Entries.Where(entry => entry.EventId.Id == 1007).Select(entry => entry.Message)],
                                 "Each failed attempt must log the attempt number and the seconds waited so far");
         Assert.DoesNotContain(entry => entry.EventId.Id == 1008 || entry.EventId.Id == 1005,
                               logger.Entries,

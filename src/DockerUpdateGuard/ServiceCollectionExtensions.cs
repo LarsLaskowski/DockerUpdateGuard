@@ -63,7 +63,7 @@ public static class ServiceCollectionExtensions
                                               options.UseNpgsql(connectionString,
                                                                 npgsqlOptions =>
                                                                 {
-                                                                    npgsqlOptions.MigrationsAssembly(typeof(DockerUpdateGuard.Data.DockerUpdateGuardDbContext).Assembly.GetName().Name);
+                                                                    npgsqlOptions.MigrationsAssembly(typeof(DockerUpdateGuardDbContext).Assembly.GetName().Name);
                                                                     npgsqlOptions.EnableRetryOnFailure(applicationOptions.Database.MaxConnectionRetryCount,
                                                                                                        TimeSpan.FromSeconds(applicationOptions.Database.MaxConnectionRetryDelaySeconds),
                                                                                                        errorCodesToAdd: null);

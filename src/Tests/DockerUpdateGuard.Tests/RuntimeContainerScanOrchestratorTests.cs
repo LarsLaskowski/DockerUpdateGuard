@@ -81,12 +81,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                },
                                                                                                            ]));
         registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                            {
-                                                                                                Tag = "1.0.0",
-                                                                                                Digest = "sha256:runtime-old",
-                                                                                                PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                            }));
+                               .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                          {
+                                                                              Tag = "1.0.0",
+                                                                              Digest = "sha256:runtime-old",
+                                                                              PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                          }));
     }
 
     /// <summary>
@@ -133,12 +133,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                            ]),
                                         ExternalOperationResult.Failed<IReadOnlyList<DockerHubTagData>>("The registry is temporarily unavailable"));
         registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                            {
-                                                                                                Tag = "1.0.0",
-                                                                                                Digest = "sha256:runtime-old",
-                                                                                                PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                            }));
+                               .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                          {
+                                                                              Tag = "1.0.0",
+                                                                              Digest = "sha256:runtime-old",
+                                                                              PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                          }));
     }
 
     /// <summary>
@@ -201,18 +201,18 @@ public class RuntimeContainerScanOrchestratorTests
                                                                              && entity.Repository == "library/phpmyadmin"
                                                                              && entity.Tag == "latest"),
                                             cancellationToken: Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                            {
-                                                                                                Tag = "latest",
-                                                                                                Digest = "sha256:old",
-                                                                                                PublishedAtUtc = new DateTimeOffset(2026, 07, 03, 10, 00, 00, TimeSpan.Zero),
-                                                                                            }),
-                                        ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                            {
-                                                                                                Tag = "latest",
-                                                                                                Digest = "sha256:new",
-                                                                                                PublishedAtUtc = new DateTimeOffset(2026, 07, 04, 12, 00, 00, TimeSpan.Zero),
-                                                                                            }));
+                               .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                          {
+                                                                              Tag = "latest",
+                                                                              Digest = "sha256:old",
+                                                                              PublishedAtUtc = new DateTimeOffset(2026, 07, 03, 10, 00, 00, TimeSpan.Zero),
+                                                                          }),
+                                        ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                          {
+                                                                              Tag = "latest",
+                                                                              Digest = "sha256:new",
+                                                                              PublishedAtUtc = new DateTimeOffset(2026, 07, 04, 12, 00, 00, TimeSpan.Zero),
+                                                                          }));
     }
 
     /// <summary>
@@ -236,12 +236,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                       },
                                                                                                                   ]));
         dockerInstanceClient.InspectImageAsync(Arg.Any<DockerInstanceOptions>(), "sha256:local-arm-image", Arg.Any<CancellationToken>())
-                            .Returns(ExternalOperationResult.Succeeded<DockerImageInspectData>(new DockerImageInspectData
-                                                                                               {
-                                                                                                   Id = "sha256:local-arm-image",
-                                                                                                   OperatingSystem = "linux",
-                                                                                                   Architecture = "arm64",
-                                                                                               }));
+                            .Returns(ExternalOperationResult.Succeeded(new DockerImageInspectData
+                                                                       {
+                                                                           Id = "sha256:local-arm-image",
+                                                                           OperatingSystem = "linux",
+                                                                           Architecture = "arm64",
+                                                                       }));
         dockerInstanceClient.GetImageHistoryAsync(Arg.Any<DockerInstanceOptions>(), "sha256:local-arm-image", Arg.Any<CancellationToken>())
                             .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<DockerImageHistoryEntryData>>([]));
         registryMetadataService.GetTagsAsync("docker.io",
@@ -276,12 +276,12 @@ public class RuntimeContainerScanOrchestratorTests
                                             "linux",
                                             "arm64",
                                             Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                            {
-                                                                                                Tag = "latest",
-                                                                                                Digest = "sha256:arm-new",
-                                                                                                PublishedAtUtc = new DateTimeOffset(2025, 06, 03, 12, 00, 00, TimeSpan.Zero),
-                                                                                            }));
+                               .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                          {
+                                                                              Tag = "latest",
+                                                                              Digest = "sha256:arm-new",
+                                                                              PublishedAtUtc = new DateTimeOffset(2025, 06, 03, 12, 00, 00, TimeSpan.Zero),
+                                                                          }));
     }
 
     /// <summary>
@@ -305,20 +305,20 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                       },
                                                                                                                   ]));
         dockerInstanceClient.InspectImageAsync(Arg.Any<DockerInstanceOptions>(), "sha256:local-image", Arg.Any<CancellationToken>())
-                            .Returns(ExternalOperationResult.Succeeded<DockerImageInspectData>(new DockerImageInspectData
-                                                                                               {
-                                                                                                   Id = "sha256:local-image",
-                                                                                                   EnvironmentVariables = ["DOTNET_VERSION=9.0.13"],
-                                                                                               }));
+                            .Returns(ExternalOperationResult.Succeeded(new DockerImageInspectData
+                                                                       {
+                                                                           Id = "sha256:local-image",
+                                                                           EnvironmentVariables = ["DOTNET_VERSION=9.0.13"],
+                                                                       }));
         dockerInstanceClient.GetImageHistoryAsync(Arg.Any<DockerInstanceOptions>(), "sha256:local-image", Arg.Any<CancellationToken>())
                             .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<DockerImageHistoryEntryData>>([]));
         dotNetReleaseMetadataService.GetChannelReleaseAsync("9.0", Arg.Any<CancellationToken>())
-                                    .Returns(ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(new DotNetChannelReleaseData
-                                                                                                         {
-                                                                                                             ChannelVersion = "9.0",
-                                                                                                             LatestRuntimeVersion = new Version(9, 0, 15),
-                                                                                                             IsSecurityRelease = true,
-                                                                                                         }));
+                                    .Returns(ExternalOperationResult.Succeeded(new DotNetChannelReleaseData
+                                                                               {
+                                                                                   ChannelVersion = "9.0",
+                                                                                   LatestRuntimeVersion = new Version(9, 0, 15),
+                                                                                   IsSecurityRelease = true,
+                                                                               }));
         registryMetadataService.GetTagsAsync("docker.io",
                                              "company/api",
                                              Arg.Any<string?>(),
@@ -334,12 +334,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                },
                                                                                                            ]));
         registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                               .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                            {
-                                                                                                Tag = "1.0.0",
-                                                                                                Digest = "sha256:current",
-                                                                                                PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                            }));
+                               .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                          {
+                                                                              Tag = "1.0.0",
+                                                                              Digest = "sha256:current",
+                                                                              PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                          }));
     }
 
     /// <summary>
@@ -620,12 +620,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                    ]));
 
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:runtime-old",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:runtime-old",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -740,12 +740,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                        },
                                                                                                                    ]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:runtime-old",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:runtime-old",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -856,12 +856,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                        },
                                                                                                                    ]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:runtime-old",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:runtime-old",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -1181,12 +1181,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                        },
                                                                                                                    ]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:old",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:old",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -1216,7 +1216,7 @@ public class RuntimeContainerScanOrchestratorTests
                 Assert.HasCount(3,
                                 snapshots,
                                 "The runtime scan must preserve the failed container snapshot and continue with the remaining containers");
-                Assert.AreSequenceEqual(["broken", "web-1", "web-3"], snapshots.Select(entity => entity.Name).ToArray(), "The runtime scan must keep processing containers after an invalid image reference");
+                Assert.AreSequenceEqual(["broken", "web-1", "web-3"], [.. snapshots.Select(entity => entity.Name)], "The runtime scan must keep processing containers after an invalid image reference");
                 Assert.AreEqual(UpdateAssessmentStatus.Failed,
                                 snapshots.Single(entity => entity.Name == "broken").UpdateAssessmentStatus,
                                 "The invalid container must be marked as failed instead of aborting the complete scan");
@@ -1296,12 +1296,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                      && entity.Repository == "networlddev/f1-telemetry"
                                                                                      && entity.Tag == "latest"),
                                                     cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "latest",
-                                                                                                        Digest = "sha256:new",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 02, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "latest",
+                                                                                      Digest = "sha256:new",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 02, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -1332,9 +1332,7 @@ public class RuntimeContainerScanOrchestratorTests
                                 recommendedImage.Tag,
                                 "Digest-only updates must keep the current alias tag as the persisted recommendation");
                 Assert.AreSequenceEqual(["latest", "2.4.1"],
-                                        finding.TagCandidates.OrderBy(entity => entity.Rank)
-                                                             .Select(entity => entity.Tag)
-                                                             .ToArray(),
+                                        [.. finding.TagCandidates.OrderBy(entity => entity.Rank).Select(entity => entity.Tag)],
                                         "The current alias tag must be merged into the persisted tag candidates");
                 Assert.AreEqual("2.4.1",
                                 snapshot.AvailableUpdateVersionTag,
@@ -1423,12 +1421,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                      && entity.Repository == "linuxserver/heimdall"
                                                                                      && entity.Tag == "latest"),
                                                     cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "latest",
-                                                                                                        Digest = "sha256:new",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2026, 07, 03, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "latest",
+                                                                                      Digest = "sha256:new",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2026, 07, 03, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -1618,12 +1616,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                      && entity.Repository == "networlddev/f1-telemetry"
                                                                                      && entity.Tag == "latest"),
                                                     cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "latest",
-                                                                                                        Digest = "sha256:241",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 02, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "latest",
+                                                                                      Digest = "sha256:241",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 02, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -1836,12 +1834,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                      && entity.Repository == "dotnet/runtime"
                                                                                      && entity.Tag == "10.0-alpine"),
                                                     cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "10.0-alpine",
-                                                                                                        Digest = "sha256:current",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "10.0-alpine",
+                                                                                      Digest = "sha256:current",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -1936,20 +1934,20 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                               },
                                                                                                                           ]));
                 dockerInstanceClient.InspectImageAsync(Arg.Any<DockerInstanceOptions>(), "sha256:local-image", Arg.Any<CancellationToken>())
-                                    .Returns(ExternalOperationResult.Succeeded<DockerImageInspectData>(new DockerImageInspectData
-                                                                                                       {
-                                                                                                           Id = "sha256:local-image",
-                                                                                                           EnvironmentVariables = ["DOTNET_VERSION=9.0.13"],
-                                                                                                       }));
+                                    .Returns(ExternalOperationResult.Succeeded(new DockerImageInspectData
+                                                                               {
+                                                                                   Id = "sha256:local-image",
+                                                                                   EnvironmentVariables = ["DOTNET_VERSION=9.0.13"],
+                                                                               }));
                 dockerInstanceClient.GetImageHistoryAsync(Arg.Any<DockerInstanceOptions>(), "sha256:local-image", Arg.Any<CancellationToken>())
                                     .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<DockerImageHistoryEntryData>>([]));
                 dotNetReleaseMetadataService.GetChannelReleaseAsync("9.0", Arg.Any<CancellationToken>())
-                                            .Returns(ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(new DotNetChannelReleaseData
-                                                                                                                 {
-                                                                                                                     ChannelVersion = "9.0",
-                                                                                                                     LatestRuntimeVersion = new Version(9, 0, 15),
-                                                                                                                     IsSecurityRelease = true,
-                                                                                                                 }));
+                                            .Returns(ExternalOperationResult.Succeeded(new DotNetChannelReleaseData
+                                                                                       {
+                                                                                           ChannelVersion = "9.0",
+                                                                                           LatestRuntimeVersion = new Version(9, 0, 15),
+                                                                                           IsSecurityRelease = true,
+                                                                                       }));
                 registryMetadataService.GetTagsAsync("docker.io",
                                                      "company/api",
                                                      Arg.Any<string?>(),
@@ -1965,12 +1963,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                        },
                                                                                                                    ]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:current",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:current",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,
@@ -2161,19 +2159,19 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                               },
                                                                                                                           ]));
                 dockerInstanceClient.InspectImageAsync(Arg.Any<DockerInstanceOptions>(), "sha256:local-nginx-image", Arg.Any<CancellationToken>())
-                                    .Returns(ExternalOperationResult.Succeeded<DockerImageInspectData>(new DockerImageInspectData
-                                                                                                       {
-                                                                                                           Id = "sha256:local-nginx-image",
-                                                                                                           EnvironmentVariables = ["NGINX_VERSION=1.29.1"],
-                                                                                                       }));
+                                    .Returns(ExternalOperationResult.Succeeded(new DockerImageInspectData
+                                                                               {
+                                                                                   Id = "sha256:local-nginx-image",
+                                                                                   EnvironmentVariables = ["NGINX_VERSION=1.29.1"],
+                                                                               }));
                 dockerInstanceClient.GetImageHistoryAsync(Arg.Any<DockerInstanceOptions>(), "sha256:local-nginx-image", Arg.Any<CancellationToken>())
                                     .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<DockerImageHistoryEntryData>>([]));
                 nginxReleaseMetadataService.GetChannelReleaseAsync("1.29", Arg.Any<CancellationToken>())
-                                           .Returns(ExternalOperationResult.Succeeded<NginxChannelReleaseData>(new NginxChannelReleaseData
-                                                                                                               {
-                                                                                                                   ChannelVersion = "1.29",
-                                                                                                                   LatestVersion = new Version(1, 29, 8),
-                                                                                                               }));
+                                           .Returns(ExternalOperationResult.Succeeded(new NginxChannelReleaseData
+                                                                                      {
+                                                                                          ChannelVersion = "1.29",
+                                                                                          LatestVersion = new Version(1, 29, 8),
+                                                                                      }));
                 registryMetadataService.GetTagsAsync("docker.io",
                                                      "company/web",
                                                      Arg.Any<string?>(),
@@ -2189,12 +2187,12 @@ public class RuntimeContainerScanOrchestratorTests
                                                                                                                        },
                                                                                                                    ]));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(new DockerHubTagData
-                                                                                                    {
-                                                                                                        Tag = "1.0.0",
-                                                                                                        Digest = "sha256:web",
-                                                                                                        PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
-                                                                                                    }));
+                                       .Returns(ExternalOperationResult.Succeeded(new DockerHubTagData
+                                                                                  {
+                                                                                      Tag = "1.0.0",
+                                                                                      Digest = "sha256:web",
+                                                                                      PublishedAtUtc = new DateTimeOffset(2025, 06, 01, 12, 00, 00, TimeSpan.Zero),
+                                                                                  }));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,

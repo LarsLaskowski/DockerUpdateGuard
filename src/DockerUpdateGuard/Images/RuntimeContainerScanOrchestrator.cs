@@ -243,8 +243,7 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
     /// <param name="snapshot">Current container snapshot</param>
     private static void KeepActiveFindings(IReadOnlyList<UpdateFinding> findings, ContainerSnapshot snapshot)
     {
-        KeepFindings(findings.Where(finding => finding.IsActive)
-                             .ToList(),
+        KeepFindings([.. findings.Where(finding => finding.IsActive)],
                      snapshot);
     }
 
@@ -418,8 +417,7 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
                                PublishedSinceUtc = currentTagData?.PublishedAtUtc,
                            };
 
-        return availableTags.Where(entity => RegistryTagQueryHelper.ShouldKeepTag(entity, queryOptions))
-                            .ToList();
+        return [.. availableTags.Where(entity => RegistryTagQueryHelper.ShouldKeepTag(entity, queryOptions))];
     }
 
     /// <summary>
@@ -441,9 +439,10 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
             return availableTags;
         }
 
-        return availableTags.Where(tag => string.Equals(tag.Tag, currentImage.Tag, StringComparison.OrdinalIgnoreCase) == false)
-                            .Append(currentTagData)
-                            .ToList();
+        return [
+                   .. availableTags.Where(tag => string.Equals(tag.Tag, currentImage.Tag, StringComparison.OrdinalIgnoreCase) == false),
+                   currentTagData,
+               ];
     }
 
     /// <summary>

@@ -246,8 +246,7 @@ public sealed partial class RuntimeContainers : IDisposable
     {
         ArgumentNullException.ThrowIfNull(history);
 
-        return history.OrderBy(point => point.RecordedAtUtc)
-                      .ToList();
+        return [.. history.OrderBy(point => point.RecordedAtUtc)];
     }
 
     /// <summary>

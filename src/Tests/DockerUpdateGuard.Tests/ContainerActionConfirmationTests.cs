@@ -91,7 +91,7 @@ public class ContainerActionConfirmationTests
     /// <param name="actionType">Confirmed action type</param>
     /// <param name="isOwnContainer">Whether the target is the application's own container</param>
     /// <returns>Rendered dialog provider</returns>
-    private static async Task<IRenderedComponent<MudDialogProvider>> ShowDialogAsync(Bunit.BunitContext testContext, ContainerActionType actionType, bool isOwnContainer)
+    private static async Task<IRenderedComponent<MudDialogProvider>> ShowDialogAsync(BunitContext testContext, ContainerActionType actionType, bool isOwnContainer)
     {
         var provider = testContext.Render<MudDialogProvider>();
         var dialogService = testContext.Services.GetRequiredService<IDialogService>();

@@ -133,11 +133,11 @@ public class RuntimeContainerScanOrchestratorFailureTests
         var outcome = await RunTwoDerivedScansAsync("DOTNET_VERSION=9.0.13",
                                                     CreateInspectResult("DOTNET_VERSION=9.0.13"),
                                                     CreateHistoryResult(),
-                                                    ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(new DotNetChannelReleaseData
-                                                                                                                {
-                                                                                                                    ChannelVersion = "9.0",
-                                                                                                                    LatestRuntimeVersion = new Version(9, 0, 13),
-                                                                                                                }),
+                                                    ExternalOperationResult.Succeeded(new DotNetChannelReleaseData
+                                                                                      {
+                                                                                          ChannelVersion = "9.0",
+                                                                                          LatestRuntimeVersion = new Version(9, 0, 13),
+                                                                                      }),
                                                     CreateNginxFeedResult()).ConfigureAwait(false);
 
         AssertDerivedFindingResolved(outcome, "a runtime that is no longer behind the feed");
@@ -555,11 +555,11 @@ public class RuntimeContainerScanOrchestratorFailureTests
     /// <returns>Inspect answer</returns>
     private static ExternalOperationResult<DockerImageInspectData> CreateInspectResult(string environmentVariable)
     {
-        return ExternalOperationResult.Succeeded<DockerImageInspectData>(new DockerImageInspectData
-                                                                         {
-                                                                             Id = "sha256:local-image",
-                                                                             EnvironmentVariables = [environmentVariable],
-                                                                         });
+        return ExternalOperationResult.Succeeded(new DockerImageInspectData
+                                                 {
+                                                     Id = "sha256:local-image",
+                                                     EnvironmentVariables = [environmentVariable],
+                                                 });
     }
 
     /// <summary>
@@ -577,12 +577,12 @@ public class RuntimeContainerScanOrchestratorFailureTests
     /// <returns>Feed answer</returns>
     private static ExternalOperationResult<DotNetChannelReleaseData> CreateDotNetFeedResult()
     {
-        return ExternalOperationResult.Succeeded<DotNetChannelReleaseData>(new DotNetChannelReleaseData
-                                                                           {
-                                                                               ChannelVersion = "9.0",
-                                                                               LatestRuntimeVersion = new Version(9, 0, 15),
-                                                                               IsSecurityRelease = true,
-                                                                           });
+        return ExternalOperationResult.Succeeded(new DotNetChannelReleaseData
+                                                 {
+                                                     ChannelVersion = "9.0",
+                                                     LatestRuntimeVersion = new Version(9, 0, 15),
+                                                     IsSecurityRelease = true,
+                                                 });
     }
 
     /// <summary>
@@ -591,11 +591,11 @@ public class RuntimeContainerScanOrchestratorFailureTests
     /// <returns>Feed answer</returns>
     private static ExternalOperationResult<NginxChannelReleaseData> CreateNginxFeedResult()
     {
-        return ExternalOperationResult.Succeeded<NginxChannelReleaseData>(new NginxChannelReleaseData
-                                                                          {
-                                                                              ChannelVersion = "1.29",
-                                                                              LatestVersion = new Version(1, 29, 8),
-                                                                          });
+        return ExternalOperationResult.Succeeded(new NginxChannelReleaseData
+                                                 {
+                                                     ChannelVersion = "1.29",
+                                                     LatestVersion = new Version(1, 29, 8),
+                                                 });
     }
 
     /// <summary>
@@ -985,10 +985,10 @@ public class RuntimeContainerScanOrchestratorFailureTests
                                                      Arg.Any<string?>(),
                                                      Arg.Any<RegistryTagQueryOptions?>(),
                                                      Arg.Any<CancellationToken>())
-                                       .Returns(_ => Task.FromResult(ExternalOperationResult.Succeeded<IReadOnlyList<DockerHubTagData>>(registryTags ?? [currentTag])),
-                                                secondTags ?? (_ => Task.FromResult(ExternalOperationResult.Succeeded<IReadOnlyList<DockerHubTagData>>(registryTags ?? [currentTag]))));
+                                       .Returns(_ => Task.FromResult(ExternalOperationResult.Succeeded(registryTags ?? [currentTag])),
+                                                secondTags ?? (_ => Task.FromResult(ExternalOperationResult.Succeeded(registryTags ?? [currentTag]))));
                 registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
-                                       .Returns(ExternalOperationResult.Succeeded<DockerHubTagData>(currentTag));
+                                       .Returns(ExternalOperationResult.Succeeded(currentTag));
 
                 var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
                                                                         dbContext,

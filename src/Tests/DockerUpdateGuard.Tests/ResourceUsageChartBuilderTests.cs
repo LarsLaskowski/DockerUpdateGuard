@@ -44,7 +44,7 @@ public class ResourceUsageChartBuilderTests
 
         var labels = ResourceUsageChartBuilder.GetChartLabels(history, 3);
 
-        Assert.AreSequenceEqual(new[] { "11-23 22:30 UTC", string.Empty, "23:00", string.Empty, "11-23 23:30 UTC" },
+        Assert.AreSequenceEqual(["11-23 22:30 UTC", string.Empty, "23:00", string.Empty, "11-23 23:30 UTC"],
                                 labels,
                                 "The first and last label must carry date and UTC suffix, the visible one between them only the UTC time, hidden ones stay empty");
     }

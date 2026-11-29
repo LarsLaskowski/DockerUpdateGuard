@@ -127,7 +127,7 @@ public class SharedBaseImageQueryServiceTests
                                 "The shared base image must be used by two observed images");
 
                 Assert.AreSequenceEqual(["App A", "App B"],
-                                        observedImages.Select(entity => entity.ObservedImageName).ToArray(),
+                                        [.. observedImages.Select(entity => entity.ObservedImageName)],
                                         SequenceOrder.InAnyOrder,
                                         "The query must return both observed images that share the base image");
             }
@@ -222,7 +222,7 @@ public class SharedBaseImageQueryServiceTests
                                             "docker.io/company/api-a:1.0.0@sha256:parent-a",
                                             "docker.io/company/api-b:2.0.0@sha256:parent-b"
                                         ],
-                                        baseImages.SelectMany(entity => entity.SourceReferences).ToArray(),
+                                        [.. baseImages.SelectMany(entity => entity.SourceReferences)],
                                         SequenceOrder.InAnyOrder,
                                         "Each unresolved base image entry must keep the source reference that disambiguates it");
             }
@@ -279,7 +279,7 @@ public class SharedBaseImageQueryServiceTests
 
                 Assert.HasCount(1, baseImages, "The base used by two enabled images must be returned");
                 Assert.AreSequenceEqual([appVersionA.Id, appVersionB.Id],
-                                        baseImages[0].ConsumingImageVersionIds.ToArray(),
+                                        [.. baseImages[0].ConsumingImageVersionIds],
                                         SequenceOrder.InAnyOrder,
                                         "The entry must name the current image versions of both consuming images");
             }
@@ -338,7 +338,7 @@ public class SharedBaseImageQueryServiceTests
                 Assert.HasCount(1, baseImages, "The base still used by the enabled image must be returned");
                 Assert.AreEqual(1, baseImages[0].ObservedImageCount, "The disabled image must not be counted");
                 Assert.AreSequenceEqual([appVersionA.Id],
-                                        baseImages[0].ConsumingImageVersionIds.ToArray(),
+                                        [.. baseImages[0].ConsumingImageVersionIds],
                                         "Only the enabled image's version must be a consumer");
             }
         }

@@ -45,7 +45,7 @@ public static class CurrentContainerSnapshotQuery
         var currentSnapshots = new List<CurrentContainerSnapshotData>();
 
         await AddRuntimeScanSnapshotsAsync(dbContext, targetScanRunByInstance, currentSnapshots, cancellationToken).ConfigureAwait(false);
-        await AddFallbackSnapshotsAsync(dbContext, targetScanRunByInstance.Keys.ToList(), currentSnapshots, cancellationToken).ConfigureAwait(false);
+        await AddFallbackSnapshotsAsync(dbContext, [.. targetScanRunByInstance.Keys], currentSnapshots, cancellationToken).ConfigureAwait(false);
 
         return currentSnapshots;
     }

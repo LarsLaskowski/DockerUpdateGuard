@@ -109,7 +109,7 @@ public class ScanHistoryPersistentStateTests
     /// </summary>
     /// <param name="testContext">Test context</param>
     /// <param name="viewService">Application view service substitute</param>
-    private static void RegisterServices(Bunit.BunitContext testContext, IApplicationViewService viewService)
+    private static void RegisterServices(BunitContext testContext, IApplicationViewService viewService)
     {
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(new DashboardRefreshState());

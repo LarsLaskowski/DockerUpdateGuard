@@ -53,7 +53,7 @@ internal sealed class RecordingCommandInterceptor : DbCommandInterceptor
         {
             lock (_lock)
             {
-                return _asynchronousTokens.ToList();
+                return [.. _asynchronousTokens];
             }
         }
     }
