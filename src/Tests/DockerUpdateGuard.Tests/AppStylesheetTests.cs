@@ -796,7 +796,7 @@ public class AppStylesheetTests
     }
 
     /// <summary>
-    /// Verify the closed drawer is hidden from keyboard focus and assistive technology, and the brand mark takes the primary color
+    /// Verify the closed drawer is hidden from keyboard focus and assistive technology
     /// </summary>
     [TestMethod]
     [TestCategory("AC9")]
