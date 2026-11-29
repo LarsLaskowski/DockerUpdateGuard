@@ -60,23 +60,30 @@ Two terms used below (N1): the **wide layout** applies from 1360 px viewport wid
 - E7: Below 400 px the product name next to the shield is hidden; the shield stays a link to `/`.
 - E8: With all eight entries the row stays one line of the header's 60 px height at the narrowest wide-layout width
   (N1), also with a classic 15 px scrollbar; it never wraps into a second header row.
+- E10: The drawer is closed whenever a page loads in the narrow layout, and when the window is narrowed again after it
+  was widened (E5).
+- E11: Between the server-rendered first paint and the interactive page the base-image check runs once per page load,
+  not again (`docs/areas/web-ui.md`: data of the first render is reused).
 - E9: A dashboard refresh signal or a navigation no longer makes the layout load anything; the dashboard still reloads
   on the signal as today.
 
 ## Non-functional requirements
 
-- N1: The wide layout starts at the narrowest width at which the eight entries fit one row with the issue's values
-  (10 px link padding, the mockup's 28 px gaps). Measured on the mockup in Chrome with the shipped Inter: at 1280 px
-  the row wraps into two lines (header 121 px instead of 61 px), at 1360 px it fits with about 30 px to spare. Hence
-  1360 px (Q3).
+- N1: The header's inner row and the content container are centered, each with at most 1280 px of content width plus
+  its side padding (1344 px in all at 32 px), as in the mockup (`mockups/dashboard.html`). The wide layout starts at the
+  narrowest width at which the eight entries fit one row of that content width with the issue's values (10 px link
+  padding, the mockup's 28 px gaps). Measured on the mockup in Chrome with the shipped Inter: at 1280 px the row wraps
+  into two lines (header 121 px instead of 61 px), at 1360 px it fits with about 30 px to spare. Hence 1360 px (Q3);
+  from there on the row has the full 1280 px.
 - N2: No horizontal overflow at 390, 768, 1280, 1359 and 1360 px viewport width, in both themes.
 - N3: Every control in the header and the drawer is a real `a` or `button`, at least 44 px high (entries in the row:
   60 px), and shows the 2 px focus outline of #451 when focused by keyboard. Text contrast stays at least 4.5:1 in both
   themes; `prefers-reduced-motion` switches off the drawer's transition.
 - N4: No new configuration, route, logged action or user-visible error text. The layout makes no database query of
   its own beyond the navigation's base-image check (the dashboard summary query of today's top bar goes away).
-- N5: The content container is centered, at most 1280 px wide, with the padding of the issue's section 4 (side padding
-  32 px, 16 px at 960 px and below, 12 px below 600 px, as today).
+- N5: The content container is centered with the content width of N1 and the padding of the issue's section 4: 36 px
+  top, 48 px bottom, 32 px at the sides (today 24 px), shrinking as today to 16 px at 960 px and below and 12 px below
+  600 px.
 
 ## Acceptance criteria
 
@@ -84,22 +91,24 @@ Two terms used below (N1): the **wide layout** applies from 1360 px viewport wid
   button is rendered visibly (S1, E5, E8, N1).
 - AC2: The entries, their labels (*Base Images*), their order and the conditions of *My Images* and *Base Images* are
   those of S2, the same in row and drawer; the conditions are evaluated once per layout, the base-image check called
-  once, and its failure hides *Base Images*; the entries are links that navigate before the page is interactive (S2,
-  E1, E6).
+  once per page load, the interactive render included, and its failure hides *Base Images*; the entries are links that
+  navigate before the page is interactive (S2, E1, E6, E11).
 - AC3: On `/` only *Dashboard* carries `aria-current="page"`; on a list route, a route below it and with a query string
   exactly its entry does; on `/error`, `/not-found` and a detail route of a hidden entry none does (S3, E2, E3, E4).
-- AC4: In the narrow layout the menu button opens the drawer with the entries and the version line; following an entry,
-  Escape and a click outside close it (S4).
+- AC4: In the narrow layout the drawer starts closed; the menu button opens it with the entries and the version line;
+  following an entry, Escape and a click outside close it (S4, E10).
 - AC5: The layout shows neither *Protected assets* nor *Last activity*, requests no dashboard summary, and does not
   react to navigation or the dashboard refresh signal; `GetDashboardSummaryAsync` and `DashboardSummaryViewData` are
-  removed (S1, E9, N4).
+  removed, and the `dockerupdateguard.runtime_containers` gauge still equals the dashboard's container count (S1, E9,
+  N4).
 - AC6: Every page, the error and not-found pages included, ends with the line `DockerUpdateGuard {version}`, with a
   configured and with a resolved version (S5, E2).
 - AC7: The dark-mode toggle switches the theme, shows a moon in the light and a sun in the dark theme, and keeps
   `aria-label="Toggle dark mode"`, the class `app-topbar__theme-toggle`, the storage under `dug-dark-mode`, the system
   fallback and `dug-dark` on the layout (S6).
 - AC8: The header mark, `logo-dg-shield.svg` and `favicon.svg` are the flat one-color shield without gradient and
-  letters; the header mark is in `--dug-primary` of the active theme (S1, S6, S7).
+  letters; the header mark is in `--dug-primary` of the active theme and has the accessible name
+  `DockerUpdateGuard logo` (S1, S6, S7).
 - AC9: No horizontal overflow at the widths of N2; controls meet N3; the content container meets N5 (N2, N3, N5, E7).
 - AC10: `docs/areas/web-ui.md` describes the header, the navigation in both layouts, the active entry, the version line
   and the refresh without the top bar, and `docs/ARCHITECTURE.md` section 9 the layout (all).
@@ -117,7 +126,8 @@ Two terms used below (N1): the **wide layout** applies from 1360 px viewport wid
 - Q1: Should the favicon and the logo asset become the flat one-color shield as well, or only the header mark?
   Answered: both (Lead decision), as the issue proposes, so the brand looks the same in the tab and in the header.
   The favicon and `logo-dg-shield.svg` use the light accent `#2563EB` (a file cannot follow the theme); the header
-  mark follows `--dug-primary`. A shape-only change, no new asset format (Out of scope).
+  mark follows `--dug-primary`. `logo-dg-shield.svg` stays as the brand asset even when the header no longer loads
+  it. A shape-only change, no new asset format (Out of scope).
 - Q2: Version line on every page, or only in the narrow-screen drawer and on one page? Answered: on every page and in
   the narrow-screen drawer (Lead decision), as the issue's section 5 and its proposal say; it is the only place the
   version is visible in the wide layout once the drawer is gone.
@@ -136,3 +146,31 @@ Two terms used below (N1): the **wide layout** applies from 1360 px viewport wid
   Images* entry).
 - `docs/ARCHITECTURE.md` section 9: the layout (`MainLayout`, the navigation shared by row and drawer) without the
   summary load.
+- Outside `docs/areas/`: `README.md`, the `DockerUpdateGuard:DisplayVersion` row (shown at the end of every page and in
+  the narrow-screen drawer); `docs/ui-concept/flat-refresh/README.md`, *What the mockups do not show*: the navigation
+  collapses below 1360 px.
+
+## Challenge
+
+- M1 (header and content width under `border-box`): accepted. Checked: the mockup's header box and `main` are
+  `max-width: 1280px` with 32 px padding and content-box sizing, and `MudBlazor.min.css` is loaded (`App.razor`). N1
+  now gives both the 1280 px content width plus padding (1344 px), and from 1360 px the row's full 1280 px; E8 rests
+  on it.
+- m1 (side padding today): accepted. Today's `.page-container` has 24 px; N5 now marks 32 px as new and keeps 16 px and
+  12 px as today.
+- m2 (header mark and theme): accepted. AC8 adds the accessible name; Q1 keeps `logo-dg-shield.svg` as the brand
+  asset (the issue's *Affected files* names it). How the mark takes the token (an inline shape, not an `img`) is for
+  the plan.
+- m3 (drawer start state): accepted as E10 and in AC4. That 1360 px is no MudBlazor breakpoint is noted for the plan.
+- m4 (viewport criteria): accepted for the plan, no spec change. AC1, AC9 and E8 stay behavioral; the plan checks them
+  against the stylesheet (the media-query pair, `nowrap`, the content width) and records the N1 measurement by hand in
+  the work folder.
+- m5 (base-image check on prerendering): accepted. Checked: `NavMenu.razor.cs` calls `HasBaseImagesAsync` in
+  `OnInitializedAsync` without persisted state, and `docs/areas/web-ui.md` promises reuse. E11 and AC2 now require one
+  check per page load; how it is persisted is for the plan.
+- m6 (telemetry test on the removed method): accepted. AC5 keeps the gauge equal to the dashboard's count; moving the
+  test from `GetDashboardSummaryAsync` to the dashboard's count is the plan's.
+- m7 (documents outside the areas): accepted. Checked `README.md:108` and the concept README's "Below 1280 px";
+  both are under *Area documents* now. `README.md:24` keeps *Shared Base Images* as the feature name.
+- Q2 (unverified by the Devil's Advocate): checked against the issue. Its section 5 puts the version line at the end of
+  every page and at the bottom of the narrow-screen drawer, and its open question proposes "on every page". Q2 stands.
