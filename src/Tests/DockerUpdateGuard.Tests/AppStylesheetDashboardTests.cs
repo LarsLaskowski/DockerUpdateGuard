@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 using DockerUpdateGuard.Tests.Helper;
 
 namespace DockerUpdateGuard.Tests;
@@ -6,7 +8,7 @@ namespace DockerUpdateGuard.Tests;
 /// Tests for the dashboard rules of the shipped stylesheet <c>wwwroot/app.css</c>
 /// </summary>
 [TestClass]
-public class AppStylesheetDashboardTests
+public partial class AppStylesheetDashboardTests
 {
     #region Constants
 
@@ -15,7 +17,23 @@ public class AppStylesheetDashboardTests
     /// </summary>
     private const string StylesheetPath = "wwwroot/app.css";
 
+    /// <summary>
+    /// Time limit of the literal color pattern in milliseconds
+    /// </summary>
+    private const int RegexTimeoutMilliseconds = 5000;
+
     #endregion // Constants
+
+    #region Static methods
+
+    /// <summary>
+    /// Match a literal color in a rule body: hex, <c>rgb()</c>, <c>rgba()</c>, <c>hsl()</c> or <c>hsla()</c>
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreateLiteralColorPattern();
+
+    #endregion // Static methods
 
     #region Methods
 
@@ -58,7 +76,7 @@ public class AppStylesheetDashboardTests
                                                    || rule.Selector.Contains(".dug-scan-strip", StringComparison.Ordinal)
                                                    || rule.Selector.Contains(".dug-inventory", StringComparison.Ordinal))
                                     .ToList();
-        var literalColors = rules.Where(rule => System.Text.RegularExpressions.Regex.IsMatch(rule.Body, @"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\("))
+        var literalColors = rules.Where(rule => CreateLiteralColorPattern().IsMatch(rule.Body))
                                  .Select(rule => rule.Selector)
                                  .ToList();
 
