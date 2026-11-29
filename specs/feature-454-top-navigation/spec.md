@@ -1,7 +1,7 @@
 # Spec: App shell with a top navigation instead of the drawer
 
 Source: Issue #454 (part of #450; builds on #451 and #453)
-Status: Draft
+Status: Approved by Lead
 
 ## Problem
 
@@ -97,8 +97,8 @@ Two terms used below (N1): the **wide layout** applies from 1360 px viewport wid
   exactly its entry does; on `/error`, `/not-found` and a detail route of a hidden entry none does (S3, E2, E3, E4).
 - AC4: In the narrow layout the drawer starts closed; the menu button opens it with the entries and the version line;
   following an entry, Escape and a click outside close it (S4, E10).
-- AC5: The layout shows neither *Protected assets* nor *Last activity*, requests no dashboard summary, and does not
-  react to navigation or the dashboard refresh signal; `GetDashboardSummaryAsync` and `DashboardSummaryViewData` are
+- AC5: The layout shows neither *Protected assets* nor *Last activity*, requests no dashboard summary, and loads nothing
+  on navigation or on the dashboard refresh signal; `GetDashboardSummaryAsync` and `DashboardSummaryViewData` are
   removed, and the `dockerupdateguard.runtime_containers` gauge still equals the dashboard's container count (S1, E9,
   N4).
 - AC6: Every page, the error and not-found pages included, ends with the line `DockerUpdateGuard {version}`, with a
