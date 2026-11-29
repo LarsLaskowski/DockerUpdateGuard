@@ -595,8 +595,8 @@ a {
 .table-secondary {
     display: block;
     margin-top: 0.15rem;
-    color: var(--dug-text-faint);
-    font-size: 0.82rem;
+    color: var(--dug-text-muted);
+    font-size: 13px;
 }
 
 .vulnerability-rescan-control {
@@ -611,36 +611,391 @@ a {
     margin-top: 0;
 }
 
+.section-table {
+    font-variant-numeric: tabular-nums;
+}
+
 .section-table .mud-table-container {
-    border-radius: var(--dug-radius-md);
+    border-radius: var(--dug-radius-lg);
     border: 1px solid var(--dug-border);
     background: var(--dug-surface);
 }
 
+.dug-panel--flush .section-table .mud-table-container {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
 .section-table .mud-table-head .mud-table-cell {
     color: var(--dug-text-muted);
+    border-top: 1px solid var(--dug-border);
     border-bottom: 1px solid var(--dug-border);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
 }
 
 .section-table .mud-table-body .mud-table-cell {
     color: var(--dug-text);
-    padding-top: 0.95rem;
-    padding-bottom: 0.95rem;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--dug-border-inner);
     vertical-align: top;
 }
 
 .section-table .mud-table-head .mud-table-cell,
 .section-table .mud-table-footer .mud-table-cell {
-    padding-top: 0.95rem;
-    padding-bottom: 0.95rem;
+    padding: 12px 16px;
+}
+
+.section-table .mud-table-body .mud-table-row:hover,
+.section-table .mud-table-body .mud-table-row:hover .mud-table-cell {
+    background: var(--dug-surface-subtle);
 }
 
 .section-table .mud-chip {
     font-weight: 600;
+}
+
+.dug-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: var(--dug-radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.dug-chip--neutral {
+    background: var(--dug-chip-low-bg);
+    color: var(--dug-chip-low-fg);
+}
+
+.dug-chip--info {
+    background: var(--dug-chip-info-bg);
+    color: var(--dug-chip-info-fg);
+}
+
+.dug-chip--success {
+    background: var(--dug-chip-success-bg);
+    color: var(--dug-chip-success-fg);
+}
+
+.dug-chip--warning {
+    background: var(--dug-chip-high-bg);
+    color: var(--dug-chip-high-fg);
+}
+
+.dug-chip--danger,
+.dug-chip--critical {
+    background: var(--dug-chip-critical-bg);
+    color: var(--dug-chip-critical-fg);
+}
+
+.dug-chip--high {
+    background: var(--dug-chip-high-bg);
+    color: var(--dug-chip-high-fg);
+}
+
+.dug-chip--medium {
+    background: var(--dug-chip-medium-bg);
+    color: var(--dug-chip-medium-fg);
+}
+
+.dug-chip--low {
+    background: var(--dug-chip-low-bg);
+    color: var(--dug-chip-low-fg);
+}
+
+.dug-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dug-status__dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.dug-status--success .dug-status__dot {
+    background: var(--dug-success);
+}
+
+.dug-status--success .dug-status__text {
+    color: var(--dug-text);
+    font-weight: 400;
+}
+
+.dug-status--warning .dug-status__dot {
+    background: var(--dug-attention);
+}
+
+.dug-status--warning .dug-status__text {
+    color: var(--dug-chip-high-fg);
+    font-weight: 600;
+}
+
+.dug-status--danger .dug-status__dot {
+    background: var(--dug-danger);
+}
+
+.dug-status--danger .dug-status__text {
+    color: var(--dug-danger);
+    font-weight: 600;
+}
+
+.dug-status--info .dug-status__dot {
+    background: var(--dug-primary);
+}
+
+.dug-status--info .dug-status__text {
+    color: var(--dug-link);
+    font-weight: 600;
+}
+
+.dug-status--neutral .dug-status__dot {
+    background: var(--dug-text-muted);
+}
+
+.dug-status--neutral .dug-status__text {
+    color: var(--dug-text-muted);
+    font-weight: 400;
+}
+
+.dug-severity {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dug-severity__bar {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.dug-severity__segment {
+    flex-basis: 0;
+    min-width: 4px;
+}
+
+.dug-severity__segment--critical {
+    background: var(--dug-sev-critical);
+}
+
+.dug-severity__segment--high {
+    background: var(--dug-sev-high);
+}
+
+.dug-severity__segment--medium {
+    background: var(--dug-sev-medium);
+}
+
+.dug-severity__segment--low {
+    background: var(--dug-sev-low);
+}
+
+.dug-severity__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    color: var(--dug-text-muted);
+    font-size: 12.5px;
+}
+
+.dug-page-header {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dug-page-header__breadcrumb {
+    color: var(--dug-text-muted);
+    font-size: 13px;
+}
+
+.dug-page-header__main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 24px;
+}
+
+.dug-page-header__text {
+    flex: 1 1 24rem;
+    min-width: 0;
+}
+
+.dug-page-header__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.dug-page-header__title {
+    margin: 0;
+    font-family: var(--dug-font-display);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+}
+
+.dug-page-header__description {
+    margin-top: 4px;
+    margin-bottom: 0;
+    max-width: 70ch;
+    color: var(--dug-text-muted);
+    font-size: 14px;
+}
+
+.dug-page-header__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.dug-panel {
+    background: var(--dug-surface);
+    border: 1px solid var(--dug-border);
+    border-radius: var(--dug-radius-lg);
+    box-shadow: none;
+}
+
+.dug-panel__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 16px 20px;
+}
+
+.dug-panel__title {
+    margin: 0;
+    font-family: var(--dug-font-text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.dug-panel__meta {
+    color: var(--dug-text-muted);
+    font-size: 13px;
+}
+
+.dug-panel__header-content {
+    min-width: 0;
+}
+
+.dug-panel__body {
+    padding: 0 20px 20px;
+}
+
+.dug-panel > .dug-panel__body:first-child {
+    padding-top: 20px;
+}
+
+.dug-panel--flush .dug-panel__body {
+    padding: 0;
+}
+
+.mud-button-root {
+    text-transform: none;
+}
+
+.mud-button-filled.mud-button-filled-primary {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: var(--dug-radius-md);
+    font-weight: 600;
+}
+
+.mud-button-filled.mud-button-filled-primary:not(:disabled) {
+    background: var(--dug-primary);
+    color: var(--dug-on-primary);
+}
+
+.mud-button-filled.mud-button-filled-primary:not(:disabled):hover,
+.mud-button-filled.mud-button-filled-primary:not(:disabled):focus-visible {
+    background: color-mix(in srgb, var(--dug-primary) 86%, var(--dug-text));
+}
+
+.mud-button-filled.mud-button-filled-primary:not(:disabled):active {
+    background: color-mix(in srgb, var(--dug-primary) 72%, var(--dug-text));
+}
+
+.mud-button-outlined.mud-button-outlined-default,
+.mud-button-outlined.mud-button-outlined-primary {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: var(--dug-radius-md);
+    font-weight: 600;
+}
+
+.mud-button-outlined.mud-button-outlined-default:not(:disabled),
+.mud-button-outlined.mud-button-outlined-primary:not(:disabled) {
+    background: var(--dug-surface);
+    color: var(--dug-text);
+    border: 1px solid var(--dug-border-control);
+}
+
+.mud-button-outlined.mud-button-outlined-default:not(:disabled):hover,
+.mud-button-outlined.mud-button-outlined-default:not(:disabled):focus-visible,
+.mud-button-outlined.mud-button-outlined-primary:not(:disabled):hover,
+.mud-button-outlined.mud-button-outlined-primary:not(:disabled):focus-visible {
+    background: var(--dug-surface-subtle);
+}
+
+.mud-button-outlined.mud-button-outlined-default:not(:disabled):active,
+.mud-button-outlined.mud-button-outlined-primary:not(:disabled):active {
+    background: var(--dug-border-inner);
+}
+
+.section-table .mud-table-body .mud-icon-button,
+.dug-icon-button {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--dug-radius-md);
+}
+
+.section-table .mud-table-body .mud-icon-button:not(:disabled),
+.dug-icon-button:not(:disabled) {
+    color: var(--dug-icon);
+    border: 1px solid var(--dug-border);
+}
+
+.mud-input-control .mud-input {
+    min-height: 44px;
+}
+
+.mud-input.mud-input-outlined .mud-input-outlined-border {
+    border-color: var(--dug-border-control);
+    border-radius: var(--dug-radius-md);
+}
+
+.mud-input-control > .mud-input-control-input-container > .mud-input-label {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.mud-shrink ~ label.mud-input-label.mud-input-label-inputcontrol,
+.mud-input:focus-within ~ label.mud-input-label.mud-input-label-inputcontrol {
+    font-size: 16px;
+}
+
+.mud-input:has(:-webkit-autofill) ~ label.mud-input-label.mud-input-label-inputcontrol {
+    font-size: 16px;
 }
 
 .dug-rail-critical {
@@ -761,6 +1116,24 @@ a {
     }
 }
 
+@media (min-width: 960px) {
+    .section-table .mud-table-body .mud-table-cell:first-child {
+        padding-left: 20px;
+    }
+
+    .section-table .mud-table-body .mud-table-cell:last-child {
+        padding-right: 20px;
+    }
+
+    .section-table .mud-table-head .mud-table-cell:first-child {
+        padding-left: 20px;
+    }
+
+    .section-table .mud-table-head .mud-table-cell:last-child {
+        padding-right: 20px;
+    }
+}
+
 @media (min-width: 1280px) {
     .runtime-containers-table .runtime-containers-table__update-state {
         min-width: 18rem;
@@ -778,7 +1151,7 @@ a {
         padding: 0.9rem 1rem;
         background: var(--dug-surface);
         border: 1px solid var(--dug-border);
-        border-radius: var(--dug-radius-md);
+        border-radius: var(--dug-radius-lg);
     }
 
     .section-table .mud-table-body .mud-table-cell {
@@ -792,10 +1165,10 @@ a {
 
     .section-table .mud-table-body .mud-table-cell::before {
         color: var(--dug-text-faint);
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: normal;
+        text-transform: none;
     }
 
     .section-table .mud-table-body .mud-table-cell:empty {

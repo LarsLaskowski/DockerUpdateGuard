@@ -1,0 +1,17 @@
+@if (Segments.Count > 0)
+{
+    <div class="dug-severity">
+        <div class="dug-severity__bar" role="img" aria-label="@Label">
+            @foreach (var segment in Segments)
+            {
+                <span class="dug-severity__segment dug-severity__segment--@segment.Name" style="flex-grow: @segment.Count"></span>
+            }
+        </div>
+        <div class="dug-severity__legend">
+            @foreach (var segment in Segments)
+            {
+                <span>@segment.Count @segment.Name</span>
+            }
+        </div>
+    </div>
+}

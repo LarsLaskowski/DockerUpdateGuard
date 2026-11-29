@@ -1,0 +1,1090 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+using Bunit;
+
+using DockerUpdateGuard.Tests.Helper;
+
+using MudBlazor;
+
+namespace DockerUpdateGuard.Tests;
+
+/// <summary>
+/// Tests for the rules of <c>wwwroot/app.css</c> that style the shared components (chip, status indicator, severity bar, page header, section panel), the global table style and the global button and field style of the flat refresh
+/// </summary>
+[TestClass]
+public class AppStylesheetSharedComponentsTests
+{
+    #region Constants
+
+    /// <summary>
+    /// Shipped stylesheet below the host project directory
+    /// </summary>
+    private const string StylesheetPath = "wwwroot/app.css";
+
+    /// <summary>
+    /// Value of a panel's hairline border
+    /// </summary>
+    private const string HairlineBorder = "1px solid var(--dug-border)";
+
+    /// <summary>
+    /// Media context of the card layout of table rows
+    /// </summary>
+    private const string RowCardContext = "@media (max-width: 959.98px)";
+
+    /// <summary>
+    /// Media context of the table layout of wide screens
+    /// </summary>
+    private const string WideContext = "@media (min-width: 960px)";
+
+    /// <summary>
+    /// Pseudo class a rule needs so that a disabled button keeps MudBlazor's disabled look
+    /// </summary>
+    private const string EnabledOnly = ":not(:disabled)";
+
+    /// <summary>
+    /// Selector prefix of the icon buttons in table body rows
+    /// </summary>
+    private const string RowIconButton = ".section-table .mud-table-body .mud-icon-button";
+
+    /// <summary>
+    /// Selector prefix of the icon buttons that carry the shared class
+    /// </summary>
+    private const string SharedIconButton = ".dug-icon-button";
+
+    #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Severity names of the segment classes
+    /// </summary>
+    private static readonly string[] _severities = ["critical", "high", "medium", "low"];
+
+    /// <summary>
+    /// Selectors of the floating label of a field that is shrunk, focused or autofilled
+    /// </summary>
+    private static readonly string[] _shrunkLabelSelectors = [
+                                                                 ".mud-shrink ~ label.mud-input-label.mud-input-label-inputcontrol",
+                                                                 ".mud-input:focus-within ~ label.mud-input-label.mud-input-label-inputcontrol",
+                                                                 ".mud-input:has(:-webkit-autofill) ~ label.mud-input-label.mud-input-label-inputcontrol",
+                                                             ];
+
+    /// <summary>
+    /// Pseudo classes of an interaction state a button reacts to
+    /// </summary>
+    private static readonly string[] _interactionStates = [":hover", ":active", ":focus-visible"];
+
+    /// <summary>
+    /// Properties that take a color of a button
+    /// </summary>
+    private static readonly string[] _buttonColorProperties = ["color", "background", "background-color", "border", "border-color"];
+
+    /// <summary>
+    /// A negation pseudo class, with its argument as group 1
+    /// </summary>
+    private static readonly Regex _notGroupPattern = new(@":not\(([^)]*)\)",
+                                                         RegexOptions.CultureInvariant,
+                                                         TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// A filled or outlined MudBlazor button class, with or without a color
+    /// </summary>
+    private static readonly Regex _buttonVariantPattern = new(@"\.mud-button-(filled|outlined)(?![\w-])|\.mud-button-(filled|outlined)-(?!size|root)[a-z]+(?![\w-])",
+                                                              RegexOptions.CultureInvariant,
+                                                              TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// The color class of a filled or outlined MudBlazor button, with the color as group 2
+    /// </summary>
+    private static readonly Regex _buttonColorPattern = new(@"\.mud-button-(filled|outlined)-(?!size|root)([a-z]+)(?![\w-])",
+                                                            RegexOptions.CultureInvariant,
+                                                            TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// A first or last child pseudo class
+    /// </summary>
+    private static readonly Regex _edgePattern = new(@":(first|last)-(child|of-type)",
+                                                     RegexOptions.CultureInvariant,
+                                                     TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// A length in pixels or rem, or a plain number
+    /// </summary>
+    private static readonly Regex _lengthPattern = new(@"^(-?\d*\.?\d+)(px|rem)?$",
+                                                       RegexOptions.CultureInvariant,
+                                                       TimeSpan.FromSeconds(5));
+
+    #endregion // Fields
+
+    #region Methods
+
+    /// <summary>
+    /// Verify each chip class takes the background and text of the chip token pair issue #452 section 2 assigns its tone, and the base chip is small, semibold and slightly rounded
+    /// </summary>
+    /// <param name="tone">Tone class suffix</param>
+    /// <param name="pair">Chip token pair name</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("neutral", "low")]
+    [DataRow("info", "info")]
+    [DataRow("success", "success")]
+    [DataRow("warning", "high")]
+    [DataRow("danger", "critical")]
+    [DataRow("critical", "critical")]
+    [DataRow("high", "high")]
+    [DataRow("medium", "medium")]
+    [DataRow("low", "low")]
+    public void AppStylesheetChipClassesUseTheirTokenPair(string tone, string pair)
+    {
+        var selector = $".dug-chip--{tone}";
+        var declarations = GetDeclarations(selector);
+
+        var mismatches = FindExactMismatches(selector, ReadBackground(declarations), [("background", $"var(--dug-chip-{pair}-bg)")]).Concat(FindExactMismatches(selector, declarations, [("color", $"var(--dug-chip-{pair}-fg)")]))
+                                                                                                                                    .Concat(FindLengthMismatches(".dug-chip", GetDeclarations(".dug-chip"), [("font-size", "12px"), ("padding", "1px 8px")]))
+                                                                                                                                    .Concat(FindExactMismatches(".dug-chip", GetDeclarations(".dug-chip"), [("font-weight", "600"), ("border-radius", "var(--dug-radius-sm)")]))
+                                                                                                                                    .ToList();
+
+        AssertNoMismatches(mismatches, $"The {tone} chip must use the {pair} chip tokens");
+    }
+
+    /// <summary>
+    /// Verify each status indicator tone draws its dot, weight and text color as issue #452 section 3 says, and the dot is 8 px with an 8 px gap
+    /// </summary>
+    /// <param name="tone">Tone class suffix</param>
+    /// <param name="dotToken">Token of the dot</param>
+    /// <param name="weights">Accepted font weights of the text, separated by a bar</param>
+    /// <param name="textToken">Token of the text</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("success", "--dug-success", "400|normal", "--dug-text")]
+    [DataRow("warning", "--dug-attention", "600", "--dug-chip-high-fg")]
+    [DataRow("danger", "--dug-danger", "600", "--dug-danger")]
+    [DataRow("info", "--dug-primary", "600", "--dug-link")]
+    [DataRow("neutral", "--dug-text-muted", "400|normal", "--dug-text-muted")]
+    public void AppStylesheetStatusIndicatorTonesUseIssueColors(string tone, string dotToken, string weights, string textToken)
+    {
+        var dotSelector = $".dug-status--{tone} .dug-status__dot";
+        var textSelector = $".dug-status--{tone} .dug-status__text";
+        var text = GetDeclarations(textSelector);
+
+        var mismatches = FindExactMismatches(dotSelector, ReadBackground(GetDeclarations(dotSelector)), [("background", $"var({dotToken})")]).Concat(FindExactMismatches(textSelector, text, [("color", $"var({textToken})")]))
+                                                                                                                                             .Concat(FindAnyOfMismatches(textSelector, text, "font-weight", weights.Split('|')))
+                                                                                                                                             .Concat(FindLengthMismatches(".dug-status__dot", GetDeclarations(".dug-status__dot"), [("width", "8px"), ("height", "8px")]))
+                                                                                                                                             .Concat(FindLengthMismatches(".dug-status", GetDeclarations(".dug-status"), [("gap", "8px")]))
+                                                                                                                                             .ToList();
+
+        AssertNoMismatches(mismatches, $"The {tone} status indicator must use the colors and weight of the issue");
+    }
+
+    /// <summary>
+    /// Verify the severity bar is an 8 px flex bar whose segments weigh by their count with a minimum width and take the severity colors, and the legend is 12.5 px muted text
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppStylesheetSeverityBarSegmentsHaveMinimumWidth()
+    {
+        var segment = GetDeclarations(".dug-severity__segment");
+
+        var mismatches = FindLengthMismatches(".dug-severity__segment", segment, [("min-width", "4px")]).Concat(FindAnyOfMismatches(".dug-severity__segment", segment, "flex-basis", "0", "0px", "0%"))
+                                                                                                        .Concat(FindExactMismatches(".dug-severity__bar", GetDeclarations(".dug-severity__bar"), [("display", "flex")]))
+                                                                                                        .Concat(FindLengthMismatches(".dug-severity__bar", GetDeclarations(".dug-severity__bar"), [("height", "8px"), ("border-radius", "4px"), ("gap", "2px")]))
+                                                                                                        .Concat(FindLengthMismatches(".dug-severity__legend", GetDeclarations(".dug-severity__legend"), [("font-size", "12.5px")]))
+                                                                                                        .Concat(FindExactMismatches(".dug-severity__legend", GetDeclarations(".dug-severity__legend"), [("color", "var(--dug-text-muted)")]))
+                                                                                                        .Concat(_severities.SelectMany(FindSeverityColorMismatches))
+                                                                                                        .ToList();
+
+        AssertNoMismatches(mismatches, "Every severity segment must stay visible and use its severity color");
+    }
+
+    /// <summary>
+    /// Verify the page header title is 28 px semibold in the display font, the description is 14 px muted and at most 70 characters wide, the main row wraps and the header has no background or border
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void AppStylesheetPageHeaderUsesDisplayFontAndMeasure()
+    {
+        var description = GetDeclarations(".dug-page-header__description");
+        var header = GetDeclarations(".dug-page-header");
+
+        var mismatches = FindExactMismatches(".dug-page-header__title", GetDeclarations(".dug-page-header__title"), [("font-family", "var(--dug-font-display)"), ("font-weight", "600")]).Concat(FindLengthMismatches(".dug-page-header__title", GetDeclarations(".dug-page-header__title"), [("font-size", "28px")]))
+                                                                                                                                                                                         .Concat(FindExactMismatches(".dug-page-header__description", description, [("color", "var(--dug-text-muted)"), ("max-width", "70ch")]))
+                                                                                                                                                                                         .Concat(FindLengthMismatches(".dug-page-header__description", description, [("font-size", "14px"), ("margin-top", "4px")]))
+                                                                                                                                                                                         .Concat(FindExactMismatches(".dug-page-header__main", GetDeclarations(".dug-page-header__main"), [("display", "flex"), ("flex-wrap", "wrap")]))
+                                                                                                                                                                                         .Concat(header.Where(declaration => declaration.Key.StartsWith("background", StringComparison.Ordinal) || declaration.Key.StartsWith("border", StringComparison.Ordinal))
+                                                                                                                                                                                                       .Where(declaration => declaration.Value is not ("none" or "0" or "transparent"))
+                                                                                                                                                                                                       .Select(declaration => $".dug-page-header sets {declaration.Key}: {declaration.Value}"))
+                                                                                                                                                                                         .ToList();
+
+        AssertNoMismatches(mismatches, "The page header must be plain text with the display font title and a limited description measure");
+    }
+
+    /// <summary>
+    /// Verify the section panel is a flat bordered surface with a wrapping baseline header, a 15 px title, 13 px muted meta, and a body without padding at the top that is edge to edge when flush
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetSectionPanelIsFlatBorderedSurface()
+    {
+        var panel = GetDeclarations(".dug-panel");
+        var title = GetDeclarations(".dug-panel__title");
+
+        var mismatches = FindExactMismatches(".dug-panel", panel, [("border", HairlineBorder), ("border-radius", "var(--dug-radius-lg)")]).Concat(FindExactMismatches(".dug-panel", ReadBackground(panel), [("background", "var(--dug-surface)")]))
+                                                                                                                                          .Concat(FindExactMismatches(".dug-panel__header", GetDeclarations(".dug-panel__header"), [("display", "flex"), ("flex-wrap", "wrap"), ("align-items", "baseline"), ("justify-content", "space-between")]))
+                                                                                                                                          .Concat(FindLengthMismatches(".dug-panel__header", GetDeclarations(".dug-panel__header"), [("padding", "16px 20px")]))
+                                                                                                                                          .Concat(FindExactMismatches(".dug-panel__title", title, [("font-weight", "600"), ("font-family", "var(--dug-font-text)")]))
+                                                                                                                                          .Concat(FindLengthMismatches(".dug-panel__title", title, [("font-size", "15px")]))
+                                                                                                                                          .Concat(FindExactMismatches(".dug-panel__meta", GetDeclarations(".dug-panel__meta"), [("color", "var(--dug-text-muted)")]))
+                                                                                                                                          .Concat(FindLengthMismatches(".dug-panel__meta", GetDeclarations(".dug-panel__meta"), [("font-size", "13px")]))
+                                                                                                                                          .Concat(FindLengthMismatches(".dug-panel__body", GetDeclarations(".dug-panel__body"), [("padding", "0 20px 20px")]))
+                                                                                                                                          .Concat(FindLengthMismatches(".dug-panel--flush .dug-panel__body", GetDeclarations(".dug-panel--flush .dug-panel__body"), [("padding", "0")]))
+                                                                                                                                          .ToList();
+
+        Assert.IsFalse(panel.TryGetValue("box-shadow", out var shadow) && shadow != "none", "The panel must have no shadow");
+        AssertNoMismatches(mismatches, "The section panel must be a flat bordered surface");
+    }
+
+    /// <summary>
+    /// Verify the table head is sentence case, 13 px, weight 500, muted, without letter spacing, with a hairline above and below
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetTableHeadIsSentenceCaseWithHairlines()
+    {
+        const string selector = ".section-table .mud-table-head .mud-table-cell";
+
+        var head = GetDeclarations(selector);
+
+        var mismatches = FindExactMismatches(selector, head, [("color", "var(--dug-text-muted)"), ("font-weight", "500"), ("text-transform", "none"), ("border-top", HairlineBorder), ("border-bottom", HairlineBorder)]).Concat(FindLengthMismatches(selector, head, [("font-size", "13px")]))
+                                                                                                                                                                                                                         .Concat(FindAnyOfMismatches(selector, head, "letter-spacing", "normal", "0", "0px"))
+                                                                                                                                                                                                                         .ToList();
+
+        AssertNoMismatches(mismatches, "The table head must read in sentence case with hairlines above and below");
+    }
+
+    /// <summary>
+    /// Verify body rows are separated by the inner border with 12 px by 16 px cells, top aligned, a subtle hover row, tabular figures and a 13 px muted secondary line
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetTableRowsUseInnerBorderPaddingAndTabularFigures()
+    {
+        const string selector = ".section-table .mud-table-body .mud-table-cell";
+
+        var cell = GetDeclarations(selector);
+        var secondary = GetDeclarations(".table-secondary");
+
+        var mismatches = FindExactMismatches(selector, cell, [("border-bottom", "1px solid var(--dug-border-inner)"), ("vertical-align", "top")]).Concat(FindLengthMismatches(selector, cell, [("padding", "12px 16px")]))
+                                                                                                                                                 .Concat(FindExactMismatches(".section-table", GetDeclarations(".section-table"), [("font-variant-numeric", "tabular-nums")]))
+                                                                                                                                                 .Concat(FindExactMismatches(".table-secondary", secondary, [("color", "var(--dug-text-muted)")]))
+                                                                                                                                                 .Concat(FindLengthMismatches(".table-secondary", secondary, [("font-size", "13px")]))
+                                                                                                                                                 .Concat(FindHoverRowMismatches())
+                                                                                                                                                 .ToList();
+
+        AssertNoMismatches(mismatches, "Body rows must use hairlines, the cell padding of the issue and tabular figures");
+    }
+
+    /// <summary>
+    /// Verify the first and last body cell get their 20 px padding only where the table layout is shown, so that the row cards below 960 px keep their own padding
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetFirstAndLastCellPaddingDoesNotReachRowCards()
+    {
+        var edgeRules = GetEntries().Where(rule => IsBodyEdgeCellEntry(rule.Entry) && rule.Body.Contains("padding", StringComparison.Ordinal))
+                                    .ToList();
+
+        var leaking = edgeRules.Where(rule => rule.Context != WideContext && rule.Context != RowCardContext)
+                               .Select(rule => rule.Entry)
+                               .ToList();
+
+        var mismatches = FindMissingEdgePadding(edgeRules).ToList();
+
+        if (leaking.Count > 0 && edgeRules.Any(rule => rule.Context == RowCardContext) == false)
+        {
+            mismatches.AddRange(leaking.Select(entry => $"{entry} sets padding outside @media (min-width: 960px) and the card rule does not reset it"));
+        }
+
+        AssertNoMismatches(mismatches, "The 20 px edge padding of the first and last cell must stay out of the row cards");
+    }
+
+    /// <summary>
+    /// Verify a table inside a flush panel has no frame, radius or background of its own
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetFlushPanelTableHasNoOwnFrame()
+    {
+        const string selector = ".dug-panel--flush .section-table .mud-table-container";
+
+        var container = GetDeclarations(selector);
+
+        var mismatches = FindAnyOfMismatches(selector, container, "border", "none", "0").Concat(FindAnyOfMismatches(selector, container, "border-radius", "0", "0px"))
+                                                                                        .Concat(FindAnyOfMismatches(selector, container, "background", "none", "transparent"))
+                                                                                        .ToList();
+
+        AssertNoMismatches(mismatches, "A table inside a flush panel must not draw its own border, radius or background");
+    }
+
+    /// <summary>
+    /// Verify the label in front of a value of a row card is 12 px, weight 500, sentence case, without letter spacing and faint
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetRowCardLabelIsSentenceCaseFaint()
+    {
+        const string selector = ".section-table .mud-table-body .mud-table-cell::before";
+
+        var label = GetEntries().Where(rule => rule.Context == RowCardContext && rule.Entry == selector)
+                                .Select(rule => ToDeclarationMap(rule.Body))
+                                .FirstOrDefault();
+
+        Assert.IsNotNull(label, "The row card label rule must stay below 960 px");
+
+        var mismatches = FindExactMismatches(selector, label, [("color", "var(--dug-text-faint)"), ("font-weight", "500"), ("text-transform", "none")]).Concat(FindLengthMismatches(selector, label, [("font-size", "12px")]))
+                                                                                                                                                       .Concat(FindAnyOfMismatches(selector, label, "letter-spacing", "normal", "0", "0px"))
+                                                                                                                                                       .ToList();
+
+        AssertNoMismatches(mismatches, "The row card label must be small, sentence case and faint");
+    }
+
+    /// <summary>
+    /// Verify no button label is uppercase
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetButtonsAreNotUppercase()
+    {
+        var mismatches = FindExactMismatches(".mud-button-root", GetDeclarations(".mud-button-root"), [("text-transform", "none")]);
+
+        AssertNoMismatches(mismatches, "Every MudBlazor button must draw its label as written");
+    }
+
+    /// <summary>
+    /// Verify every color rule of a filled or outlined button names only the colors it styles (filled primary, outlined default and primary), excludes disabled buttons, and names no other color such as error
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetPrimaryAndSecondaryRulesMatchOnlyTheirColors()
+    {
+        var buttonRules = GetEntries().Where(rule => _buttonVariantPattern.IsMatch(rule.Entry) && HasColorProperty(rule.Body))
+                                      .ToList();
+
+        var mismatches = buttonRules.SelectMany(rule => FindButtonSelectorMismatches(rule.Entry)).ToList();
+
+        mismatches.AddRange(FindMissingButtonRule(buttonRules, "filled", "primary"));
+        mismatches.AddRange(FindMissingButtonRule(buttonRules, "outlined", "default"));
+        mismatches.AddRange(FindMissingButtonRule(buttonRules, "outlined", "primary"));
+
+        AssertNoMismatches(mismatches, "The button color rules must match only filled primary and outlined default and primary buttons that are not disabled");
+    }
+
+    /// <summary>
+    /// Verify the primary and secondary button rules keep MudBlazor's hover, active and focus feedback: in each state either no rule of the stylesheet sets a background, or it differs from the resting one
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetButtonColorRulesKeepHoverActiveAndFocusFeedback()
+    {
+        var mismatches = new[] { ("filled", "primary"), ("outlined", "default"), ("outlined", "primary") }.SelectMany(kind => FindFeedbackMismatches(kind.Item1, kind.Item2))
+                                                                                                          .ToList();
+
+        AssertNoMismatches(mismatches, "A button must still look different when hovered, pressed or focused");
+    }
+
+    /// <summary>
+    /// Verify the primary button uses the primary tokens and the secondary button the surface and control border tokens
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetPrimaryAndSecondaryButtonsUseTokenColors()
+    {
+        var primary = GetRestingButtonDeclarations("filled", "primary");
+        var mismatches = FindPrimaryButtonMismatches(primary).ToList();
+
+        mismatches.AddRange(FindSecondaryButtonMismatches("default"));
+        mismatches.AddRange(FindSecondaryButtonMismatches("primary"));
+
+        AssertNoMismatches(mismatches, "The buttons must use the flat token colors of the issue");
+    }
+
+    /// <summary>
+    /// Verify the shape of filled primary, outlined default and outlined primary buttons (44 px height, 18 px padding, radius, weight) comes from rules that also reach disabled buttons, and the rules that exclude disabled buttons set no shape
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetButtonShapeRulesReachDisabledButtonsAndColorRulesDoNot()
+    {
+        var mismatches = new[] { ("filled", "primary"), ("outlined", "default"), ("outlined", "primary") }.SelectMany(kind => FindShapeMismatches(kind.Item1, kind.Item2))
+                                                                                                          .ToList();
+
+        AssertNoMismatches(mismatches, "The button shape must not depend on the button being enabled");
+    }
+
+    /// <summary>
+    /// Verify the row icon button rules style only icon buttons in table body rows and the shared icon button class, never a disabled one where they set a color or border, and give them 44 px, the hairline border, radius and icon color
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetRowIconButtonsAreBodyRowsOnly()
+    {
+        var entries = GetEntries().Where(rule => rule.Entry.Contains(".mud-icon-button", StringComparison.Ordinal) || rule.Entry.Contains(SharedIconButton, StringComparison.Ordinal))
+                                  .ToList();
+
+        var mismatches = entries.Where(rule => IsOutsideBodyRows(rule.Entry))
+                                .Select(rule => $"{rule.Entry} styles an icon button outside table body rows")
+                                .ToList();
+
+        mismatches.AddRange(entries.Where(rule => HasColorProperty(rule.Body) && rule.Entry.Contains(EnabledOnly, StringComparison.Ordinal) == false)
+                                   .Select(rule => $"{rule.Entry} sets a color or border without {EnabledOnly}"));
+        mismatches.AddRange(FindIconButtonMismatches(entries, RowIconButton));
+        mismatches.AddRange(FindIconButtonMismatches(entries, SharedIconButton));
+
+        AssertNoMismatches(mismatches, "Row icon buttons must be styled in table body rows and by their own class only");
+    }
+
+    /// <summary>
+    /// Verify text fields and selects are at least 44 px high, outlined fields have the control border and radius, and labels are 13 px with weight 500, in rules at least as specific as MudBlazor's own, and the shrunk floating label (shrunk, focused, autofilled) is 16 px
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetFieldsAreAtLeastControlHeight()
+    {
+        const string borderSelector = ".mud-input.mud-input-outlined .mud-input-outlined-border";
+        const string labelSelector = ".mud-input-control > .mud-input-control-input-container > .mud-input-label";
+
+        var border = GetDeclarations(borderSelector);
+        var label = GetDeclarations(labelSelector);
+
+        var mismatches = FindLengthMismatches(".mud-input-control .mud-input", GetDeclarations(".mud-input-control .mud-input"), [("min-height", "44px")]).Concat(FindBorderMismatches(borderSelector, border, "--dug-border-control"))
+                                                                                                                                                          .Concat(FindExactMismatches(borderSelector, border, [("border-radius", "var(--dug-radius-md)")]))
+                                                                                                                                                          .Concat(FindLengthMismatches(labelSelector, label, [("font-size", "13px")]))
+                                                                                                                                                          .Concat(FindExactMismatches(labelSelector, label, [("font-weight", "500")]))
+                                                                                                                                                          .Concat(_shrunkLabelSelectors.SelectMany(selector => FindLengthMismatches(selector, GetDeclarations(selector), [("font-size", "16px")])))
+                                                                                                                                                          .ToList();
+
+        AssertNoMismatches(mismatches, "Fields must be control height with the control border and a medium weight label");
+    }
+
+    /// <summary>
+    /// Verify a rendered MudBlazor button carries the classes the stylesheet selectors rely on, and a disabled one a disabled attribute
+    /// </summary>
+    /// <param name="variant">Button variant</param>
+    /// <param name="color">Button color</param>
+    /// <param name="variantName">Variant in the class name</param>
+    /// <param name="colorName">Color in the class name</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow(Variant.Filled, Color.Primary, "filled", "primary")]
+    [DataRow(Variant.Filled, Color.Default, "filled", "default")]
+    [DataRow(Variant.Filled, Color.Error, "filled", "error")]
+    [DataRow(Variant.Outlined, Color.Primary, "outlined", "primary")]
+    [DataRow(Variant.Outlined, Color.Default, "outlined", "default")]
+    [DataRow(Variant.Outlined, Color.Error, "outlined", "error")]
+    public async Task AppStylesheetButtonClassesMatchRenderedButtons(Variant variant, Color color, string variantName, string colorName)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var enabled = testContext.Render<MudButton>(parameters => parameters.Add(button => button.Variant, variant)
+                                                                                .Add(button => button.Color, color));
+            var disabled = testContext.Render<MudButton>(parameters => parameters.Add(button => button.Variant, variant)
+                                                                                 .Add(button => button.Color, color)
+                                                                                 .Add(button => button.Disabled, true));
+
+            var enabledButton = enabled.Find("button");
+            var classes = enabledButton.ClassList.ToList();
+
+            Assert.Contains("mud-button-root", classes, "The button must carry the root class the uppercase rule targets");
+            Assert.Contains($"mud-button-{variantName}", classes, "The button must carry its variant class");
+            Assert.Contains($"mud-button-{variantName}-{colorName}", classes, "The button must carry its variant and color class");
+            Assert.IsFalse(enabledButton.HasAttribute("disabled"), "An enabled button must not carry the disabled attribute");
+            Assert.IsTrue(disabled.Find("button").HasAttribute("disabled"), "A disabled button must carry the disabled attribute that :not(:disabled) tests");
+        }
+    }
+
+    #endregion // Methods
+
+    #region Helper methods
+
+    /// <summary>
+    /// Read the declarations of the top-level rules that name a selector
+    /// </summary>
+    /// <param name="selector">One selector of a rule's selector list</param>
+    /// <returns>Property name to collapsed value</returns>
+    private static Dictionary<string, string> GetDeclarations(string selector)
+    {
+        return StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), selector);
+    }
+
+    /// <summary>
+    /// Read every selector of every rule of the stylesheet, in every media context
+    /// </summary>
+    /// <returns>Selector, rule body and media context</returns>
+    private static List<(string Entry, string Body, string Context)> GetEntries()
+    {
+        return StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath))
+                               .SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Select(entry => (entry, rule.Body, rule.Context)))
+                               .ToList();
+    }
+
+    /// <summary>
+    /// Read the declarations of a rule body into a map, a later declaration overriding an earlier one
+    /// </summary>
+    /// <param name="body">Rule body</param>
+    /// <returns>Property name to collapsed value</returns>
+    private static Dictionary<string, string> ToDeclarationMap(string body)
+    {
+        var declarations = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var (name, value) in StylesheetReader.GetDeclarationList(body))
+        {
+            declarations[name] = value;
+        }
+
+        return declarations;
+    }
+
+    /// <summary>
+    /// Pick the background declaration of a rule, as <c>background</c>, whichever of <c>background</c> and <c>background-color</c> it uses
+    /// </summary>
+    /// <param name="declarations">Declarations of the rule</param>
+    /// <returns>Map with the <c>background</c> entry, empty when the rule sets none</returns>
+    private static Dictionary<string, string> ReadBackground(Dictionary<string, string> declarations)
+    {
+        var background = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (declarations.TryGetValue("background-color", out var color))
+        {
+            background["background"] = color;
+        }
+        else if (declarations.TryGetValue("background", out var shorthand))
+        {
+            background["background"] = shorthand;
+        }
+
+        return background;
+    }
+
+    /// <summary>
+    /// Tell whether a rule body sets a color of a button
+    /// </summary>
+    /// <param name="body">Rule body</param>
+    /// <returns><c>true</c> when a declaration sets a text, background or border color</returns>
+    private static bool HasColorProperty(string body)
+    {
+        return StylesheetReader.GetDeclarationList(body)
+                               .Any(declaration => _buttonColorProperties.Contains(declaration.Name));
+    }
+
+    /// <summary>
+    /// Normalize a length of a declaration: pixels and rem to pixels, a box shorthand to four values
+    /// </summary>
+    /// <param name="name">Property name</param>
+    /// <param name="value">Declaration value</param>
+    /// <returns>Normalized value</returns>
+    private static string NormalizeLength(string name, string value)
+    {
+        var parts = value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                         .Select(NormalizeLengthToken)
+                         .ToList();
+
+        if (name is "padding" or "margin")
+        {
+            parts = ExpandBox(parts);
+        }
+
+        return string.Join(' ', parts);
+    }
+
+    /// <summary>
+    /// Normalize one token of a length declaration
+    /// </summary>
+    /// <param name="token">Token</param>
+    /// <returns>Number of pixels, or the token when it is not a length</returns>
+    private static string NormalizeLengthToken(string token)
+    {
+        var match = _lengthPattern.Match(token);
+
+        if (match.Success == false)
+        {
+            return token;
+        }
+
+        var number = decimal.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+
+        if (match.Groups[2].Value == "rem")
+        {
+            number *= 16;
+        }
+
+        return number.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Expand the one to four values of a box shorthand to top, right, bottom and left
+    /// </summary>
+    /// <param name="parts">Values</param>
+    /// <returns>Four values, or the values when there are not one to four</returns>
+    private static List<string> ExpandBox(List<string> parts)
+    {
+        return parts.Count switch
+               {
+                   1 => [parts[0], parts[0], parts[0], parts[0]],
+                   2 => [parts[0], parts[1], parts[0], parts[1]],
+                   3 => [parts[0], parts[1], parts[2], parts[1]],
+                   _ => parts,
+               };
+    }
+
+    /// <summary>
+    /// Compare declarations with expected values exactly, ignoring the letter case
+    /// </summary>
+    /// <param name="subject">Name of what is checked</param>
+    /// <param name="actual">Declared properties</param>
+    /// <param name="expected">Expected property and value pairs</param>
+    /// <returns>One text per missing or different declaration</returns>
+    private static List<string> FindExactMismatches(string subject, Dictionary<string, string> actual, (string Name, string Value)[] expected)
+    {
+        return FindMismatches(subject, actual, expected, (name, value) => value);
+    }
+
+    /// <summary>
+    /// Compare declarations with expected lengths, pixels and rem counting alike
+    /// </summary>
+    /// <param name="subject">Name of what is checked</param>
+    /// <param name="actual">Declared properties</param>
+    /// <param name="expected">Expected property and length pairs</param>
+    /// <returns>One text per missing or different declaration</returns>
+    private static List<string> FindLengthMismatches(string subject, Dictionary<string, string> actual, (string Name, string Value)[] expected)
+    {
+        return FindMismatches(subject, actual, expected, NormalizeLength);
+    }
+
+    /// <summary>
+    /// Compare declarations with expected values after a normalization
+    /// </summary>
+    /// <param name="subject">Name of what is checked</param>
+    /// <param name="actual">Declared properties</param>
+    /// <param name="expected">Expected property and value pairs</param>
+    /// <param name="normalize">Normalization of a property name and value</param>
+    /// <returns>One text per missing or different declaration</returns>
+    private static List<string> FindMismatches(string subject,
+                                               Dictionary<string, string> actual,
+                                               (string Name, string Value)[] expected,
+                                               Func<string, string, string> normalize)
+    {
+        var mismatches = new List<string>();
+
+        foreach (var (name, value) in expected)
+        {
+            if (actual.TryGetValue(name, out var declared) == false)
+            {
+                mismatches.Add($"{subject}: {name} is missing");
+            }
+            else if (string.Equals(normalize(name, declared), normalize(name, value), StringComparison.OrdinalIgnoreCase) == false)
+            {
+                mismatches.Add($"{subject}: {name} is '{declared}', expected '{value}'");
+            }
+        }
+
+        return mismatches;
+    }
+
+    /// <summary>
+    /// Compare one declaration with a set of accepted values
+    /// </summary>
+    /// <param name="subject">Name of what is checked</param>
+    /// <param name="actual">Declared properties</param>
+    /// <param name="name">Property name</param>
+    /// <param name="allowed">Accepted values</param>
+    /// <returns>One text when the declaration is missing or not accepted</returns>
+    private static IEnumerable<string> FindAnyOfMismatches(string subject, Dictionary<string, string> actual, string name, params string[] allowed)
+    {
+        if (actual.TryGetValue(name, out var declared) == false)
+        {
+            return [$"{subject}: {name} is missing"];
+        }
+
+        return allowed.Contains(declared, StringComparer.OrdinalIgnoreCase) ? [] : [$"{subject}: {name} is '{declared}', expected one of {string.Join(", ", allowed)}"];
+    }
+
+    /// <summary>
+    /// Compare the border of a rule: either a 1 px solid border of the token, or a border color of the token
+    /// </summary>
+    /// <param name="subject">Name of what is checked</param>
+    /// <param name="actual">Declared properties</param>
+    /// <param name="token">Border color token</param>
+    /// <returns>One text when neither declaration uses the token</returns>
+    private static IEnumerable<string> FindBorderMismatches(string subject, Dictionary<string, string> actual, string token)
+    {
+        var shorthand = actual.GetValueOrDefault("border");
+        var color = actual.GetValueOrDefault("border-color");
+
+        if (shorthand == $"1px solid var({token})" || color == $"var({token})")
+        {
+            return [];
+        }
+
+        return [$"{subject}: border is '{shorthand}' and border-color '{color}', expected a 1px solid border of var({token})"];
+    }
+
+    /// <summary>
+    /// Compare the background of a severity segment with its token
+    /// </summary>
+    /// <param name="severity">Severity name</param>
+    /// <returns>One text per missing or different declaration</returns>
+    private static IEnumerable<string> FindSeverityColorMismatches(string severity)
+    {
+        var selector = $".dug-severity__segment--{severity}";
+
+        return FindExactMismatches(selector, ReadBackground(GetDeclarations(selector)), [("background", $"var(--dug-sev-{severity})")]);
+    }
+
+    /// <summary>
+    /// Find the missing background of a hovered body row
+    /// </summary>
+    /// <returns>One text when no hover rule of a table row sets the subtle surface</returns>
+    private static IEnumerable<string> FindHoverRowMismatches()
+    {
+        var hovered = GetEntries().Where(rule => rule.Context.Length == 0
+                                                 && rule.Entry.Contains(".section-table", StringComparison.Ordinal)
+                                                 && rule.Entry.Contains("mud-table-row", StringComparison.Ordinal)
+                                                 && rule.Entry.Contains(":hover", StringComparison.Ordinal))
+                                  .Select(rule => ReadBackground(ToDeclarationMap(rule.Body)).GetValueOrDefault("background"))
+                                  .ToList();
+
+        return hovered.Contains("var(--dug-surface-subtle)") ? [] : [".section-table: a hovered body row must take var(--dug-surface-subtle)"];
+    }
+
+    /// <summary>
+    /// Tell whether a selector is a first or last body cell of a table
+    /// </summary>
+    /// <param name="entry">Selector</param>
+    /// <returns><c>true</c> for a first or last child body cell selector</returns>
+    private static bool IsBodyEdgeCellEntry(string entry)
+    {
+        return entry.Contains(".mud-table-body", StringComparison.Ordinal)
+               && entry.Contains(".mud-table-cell", StringComparison.Ordinal)
+               && _edgePattern.IsMatch(entry);
+    }
+
+    /// <summary>
+    /// Find the missing 20 px padding of the first and the last body cell
+    /// </summary>
+    /// <param name="edgeRules">Rules of first and last body cells that set a padding</param>
+    /// <returns>One text per missing side</returns>
+    private static IEnumerable<string> FindMissingEdgePadding(List<(string Entry, string Body, string Context)> edgeRules)
+    {
+        foreach (var edge in new[] { "first", "last" })
+        {
+            var found = edgeRules.Where(rule => rule.Context != RowCardContext && rule.Entry.Contains($":{edge}-", StringComparison.Ordinal))
+                                 .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                 .Any(declaration => declaration.Name.StartsWith("padding", StringComparison.Ordinal) && NormalizeLength(declaration.Name, declaration.Value).Contains("20", StringComparison.Ordinal));
+
+            if (found == false)
+            {
+                yield return $"No rule gives the {edge} body cell 20px padding";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Check a selector of a button color rule: it names a color the rule styles, no other, and excludes disabled buttons
+    /// </summary>
+    /// <param name="entry">Selector</param>
+    /// <returns>One text per problem</returns>
+    private static List<string> FindButtonSelectorMismatches(string entry)
+    {
+        var mismatches = new List<string>();
+        var colors = _buttonColorPattern.Matches(entry)
+                                        .Select(match => (Variant: match.Groups[1].Value, Color: match.Groups[2].Value))
+                                        .ToList();
+
+        if (colors.Count == 0)
+        {
+            mismatches.Add($"{entry} sets a button color without naming a color");
+        }
+
+        mismatches.AddRange(colors.Where(color => IsStyledColor(color.Variant, color.Color) == false)
+                                  .Select(color => $"{entry} matches {color.Variant} buttons of the color {color.Color}"));
+
+        if (entry.Contains(EnabledOnly, StringComparison.Ordinal) == false)
+        {
+            mismatches.Add($"{entry} does not exclude disabled buttons");
+        }
+
+        return mismatches;
+    }
+
+    /// <summary>
+    /// Tell whether the stylesheet styles buttons of a variant and color
+    /// </summary>
+    /// <param name="variant">Variant class suffix</param>
+    /// <param name="color">Color class suffix</param>
+    /// <returns><c>true</c> for filled primary, outlined default and outlined primary</returns>
+    private static bool IsStyledColor(string variant, string color)
+    {
+        return (variant == "filled" && color == "primary")
+               || (variant == "outlined" && color is "default" or "primary");
+    }
+
+    /// <summary>
+    /// Find the missing color rule of a variant and color
+    /// </summary>
+    /// <param name="buttonRules">Color rules of buttons</param>
+    /// <param name="variant">Variant class suffix</param>
+    /// <param name="color">Color class suffix</param>
+    /// <returns>One text when no rule names the variant and color</returns>
+    private static IEnumerable<string> FindMissingButtonRule(List<(string Entry, string Body, string Context)> buttonRules, string variant, string color)
+    {
+        var found = buttonRules.Any(rule => IsButtonKind(rule.Entry, variant, color));
+
+        return found ? [] : [$"No color rule matches {variant} buttons of the color {color}"];
+    }
+
+    /// <summary>
+    /// Tell whether a selector names the button class of a variant and color
+    /// </summary>
+    /// <param name="entry">Selector</param>
+    /// <param name="variant">Variant class suffix</param>
+    /// <param name="color">Color class suffix</param>
+    /// <returns><c>true</c> when the selector names <c>.mud-button-{variant}-{color}</c></returns>
+    private static bool IsButtonKind(string entry, string variant, string color)
+    {
+        return Regex.IsMatch(entry, $@"\.mud-button-{variant}-{color}(?![\w-])", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>
+    /// Tell whether a selector applies to a button in a state: its positive state pseudo classes are at most the state, and it does not negate the state
+    /// </summary>
+    /// <param name="entry">Selector</param>
+    /// <param name="state">State pseudo class, empty for the resting state</param>
+    /// <returns><c>true</c> when the rule reaches a button in that state</returns>
+    private static bool AppliesToState(string entry, string state)
+    {
+        var negated = _notGroupPattern.Matches(entry)
+                                      .Select(match => match.Groups[1].Value)
+                                      .ToList();
+
+        if (state.Length > 0 && negated.Contains(state))
+        {
+            return false;
+        }
+
+        var positive = _notGroupPattern.Replace(entry, string.Empty);
+
+        return _interactionStates.Where(pseudo => positive.Contains(pseudo, StringComparison.Ordinal))
+                                 .All(pseudo => pseudo == state);
+    }
+
+    /// <summary>
+    /// Find the background a button of a variant and color gets from the stylesheet in a state
+    /// </summary>
+    /// <param name="variant">Variant class suffix</param>
+    /// <param name="color">Color class suffix</param>
+    /// <param name="state">State pseudo class, empty for the resting state</param>
+    /// <returns>Background value, <c>null</c> when no rule of the stylesheet sets one in that state</returns>
+    private static string? FindStateBackground(string variant, string color, string state)
+    {
+        var candidates = GetEntries().Where(rule => rule.Context.Length == 0
+                                                    && IsButtonKind(rule.Entry, variant, color)
+                                                    && AppliesToState(rule.Entry, state)
+                                                    && ReadBackground(ToDeclarationMap(rule.Body)).Count > 0)
+                                     .ToList();
+
+        var specific = candidates.Where(rule => state.Length > 0 && _notGroupPattern.Replace(rule.Entry, string.Empty).Contains(state, StringComparison.Ordinal))
+                                 .ToList();
+
+        var chosen = specific.Count > 0 ? specific : candidates;
+
+        return chosen.Count == 0 ? null : ReadBackground(ToDeclarationMap(chosen[^1].Body))["background"];
+    }
+
+    /// <summary>
+    /// Find the states of a button kind whose background the stylesheet sets to the resting one
+    /// </summary>
+    /// <param name="variant">Variant class suffix</param>
+    /// <param name="color">Color class suffix</param>
+    /// <returns>One text per state that shows no feedback, and one when the resting background is missing</returns>
+    private static IEnumerable<string> FindFeedbackMismatches(string variant, string color)
+    {
+        var resting = FindStateBackground(variant, color, string.Empty);
+
+        if (resting is null)
+        {
+            return [$"{variant} {color} buttons have no resting background rule"];
+        }
+
+        return _interactionStates.Where(state => FindStateBackground(variant, color, state) == resting)
+                                 .Select(state => $"{variant} {color} buttons keep the resting background {resting} in the state {state}");
+    }
+
+    /// <summary>
+    /// Merge the declarations of the rules that style a button of a variant and color at rest
+    /// </summary>
+    /// <param name="variant">Variant class suffix</param>
+    /// <param name="color">Color class suffix</param>
+    /// <returns>Property name to value</returns>
+    private static Dictionary<string, string> GetRestingButtonDeclarations(string variant, string color)
+    {
+        var declarations = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var rule in GetEntries().Where(rule => rule.Context.Length == 0 && IsButtonKind(rule.Entry, variant, color) && AppliesToState(rule.Entry, string.Empty)))
+        {
+            foreach (var (name, value) in ToDeclarationMap(rule.Body))
+            {
+                declarations[name] = value;
+            }
+        }
+
+        return declarations;
+    }
+
+    /// <summary>
+    /// Find the differences of the shape rules of a button kind: the rules without the enabled-only exclusion carry the shape, those with it carry none
+    /// </summary>
+    /// <param name="variant">Variant class suffix</param>
+    /// <param name="color">Color class suffix</param>
+    /// <returns>One text per missing or different declaration or misplaced shape declaration</returns>
+    private static IEnumerable<string> FindShapeMismatches(string variant, string color)
+    {
+        var subject = $"{variant} {color} button";
+        var kindRules = GetEntries().Where(rule => rule.Context.Length == 0 && IsButtonKind(rule.Entry, variant, color) && AppliesToState(rule.Entry, string.Empty))
+                                    .ToList();
+
+        var shape = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var (name, value) in kindRules.Where(rule => rule.Entry.Contains(EnabledOnly, StringComparison.Ordinal) == false).SelectMany(rule => ToDeclarationMap(rule.Body)))
+        {
+            shape[name] = value;
+        }
+
+        var padding = GetHorizontalPadding(shape);
+        var misplaced = kindRules.Where(rule => rule.Entry.Contains(EnabledOnly, StringComparison.Ordinal))
+                                 .SelectMany(rule => ToDeclarationMap(rule.Body).Keys.Where(IsShapeProperty).Select(name => $"{rule.Entry} sets {name}, which belongs in a rule that reaches disabled buttons"));
+
+        return FindLengthMismatches(subject, shape, [("min-height", "44px")]).Concat(FindExactMismatches(subject, shape, [("border-radius", "var(--dug-radius-md)"), ("font-weight", "600")]))
+                                                                             .Concat(padding == ("18", "18") ? [] : [$"{subject}: horizontal padding is {padding}, expected 18px on both sides"])
+                                                                             .Concat(misplaced);
+    }
+
+    /// <summary>
+    /// Tell whether a property belongs to the shape of a button
+    /// </summary>
+    /// <param name="name">Property name</param>
+    /// <returns><c>true</c> for height, padding, radius and weight</returns>
+    private static bool IsShapeProperty(string name)
+    {
+        return name.StartsWith("padding", StringComparison.Ordinal) || name is "min-height" or "height" or "border-radius" or "font-weight";
+    }
+
+    /// <summary>
+    /// Find the differences of the primary button from the issue
+    /// </summary>
+    /// <param name="primary">Declarations of the primary button at rest</param>
+    /// <returns>One text per missing or different declaration</returns>
+    private static IEnumerable<string> FindPrimaryButtonMismatches(Dictionary<string, string> primary)
+    {
+        return FindExactMismatches("filled primary button", ReadBackground(primary), [("background", "var(--dug-primary)")]).Concat(FindExactMismatches("filled primary button", primary, [("color", "var(--dug-on-primary)")]));
+    }
+
+    /// <summary>
+    /// Find the differences of a secondary button from the issue
+    /// </summary>
+    /// <param name="color">Color class suffix of the outlined button</param>
+    /// <returns>One text per missing or different declaration</returns>
+    private static IEnumerable<string> FindSecondaryButtonMismatches(string color)
+    {
+        var subject = $"outlined {color} button";
+        var secondary = GetRestingButtonDeclarations("outlined", color);
+
+        return FindExactMismatches(subject, ReadBackground(secondary), [("background", "var(--dug-surface)")]).Concat(FindExactMismatches(subject, secondary, [("color", "var(--dug-text)")]))
+                                                                                                              .Concat(FindBorderMismatches(subject, secondary, "--dug-border-control"));
+    }
+
+    /// <summary>
+    /// Resolve the left and right padding of a rule
+    /// </summary>
+    /// <param name="declarations">Declarations</param>
+    /// <returns>Left and right padding in pixels, empty where none is declared</returns>
+    private static (string Left, string Right) GetHorizontalPadding(Dictionary<string, string> declarations)
+    {
+        var left = string.Empty;
+        var right = string.Empty;
+
+        if (declarations.TryGetValue("padding", out var padding))
+        {
+            var box = NormalizeLength("padding", padding).Split(' ');
+
+            left = box[^1];
+            right = box[Math.Min(1, box.Length - 1)];
+        }
+
+        if (declarations.TryGetValue("padding-inline", out var inline))
+        {
+            var pair = NormalizeLength(string.Empty, inline).Split(' ');
+
+            left = pair[0];
+            right = pair[^1];
+        }
+
+        left = declarations.TryGetValue("padding-left", out var paddingLeft) ? NormalizeLength(string.Empty, paddingLeft) : left;
+        right = declarations.TryGetValue("padding-right", out var paddingRight) ? NormalizeLength(string.Empty, paddingRight) : right;
+
+        return (left, right);
+    }
+
+    /// <summary>
+    /// Tell whether a selector styles an icon button outside the body rows of a table and apart from the shared class
+    /// </summary>
+    /// <param name="entry">Selector</param>
+    /// <returns><c>true</c> when the selector names MudBlazor's icon button class without a body row or the shared class</returns>
+    private static bool IsOutsideBodyRows(string entry)
+    {
+        return entry.Contains(".mud-icon-button", StringComparison.Ordinal)
+               && entry.Contains(".section-table .mud-table-body ", StringComparison.Ordinal) == false
+               && entry.Contains(SharedIconButton, StringComparison.Ordinal) == false;
+    }
+
+    /// <summary>
+    /// Find the differences of an icon button family from the issue: 44 px, hairline border, radius and icon color, and that a rule of the family exists
+    /// </summary>
+    /// <param name="entries">Icon button selectors with their rule bodies</param>
+    /// <param name="prefix">Selector prefix of the family</param>
+    /// <returns>One text per missing or different declaration</returns>
+    private static IEnumerable<string> FindIconButtonMismatches(List<(string Entry, string Body, string Context)> entries, string prefix)
+    {
+        var family = entries.Where(rule => rule.Entry.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+
+        if (family.Count == 0)
+        {
+            return [$"No rule styles {prefix}"];
+        }
+
+        var declarations = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var (name, value) in family.SelectMany(rule => ToDeclarationMap(rule.Body)))
+        {
+            declarations[name] = value;
+        }
+
+        var sized = (declarations.ContainsKey("width") && declarations.ContainsKey("height")) ? ("width", "height") : ("min-width", "min-height");
+
+        return FindLengthMismatches(prefix, declarations, [(sized.Item1, "44px"), (sized.Item2, "44px")]).Concat(FindExactMismatches(prefix, declarations, [("border", HairlineBorder), ("border-radius", "var(--dug-radius-md)"), ("color", "var(--dug-icon)")]));
+    }
+
+    /// <summary>
+    /// Assert there is nothing to report
+    /// </summary>
+    /// <param name="mismatches">Findings</param>
+    /// <param name="message">What must hold</param>
+    private static void AssertNoMismatches(IEnumerable<string> mismatches, string message)
+    {
+        Assert.AreEqual(string.Empty, string.Join("; ", mismatches), message);
+    }
+
+    #endregion // Helper methods
+}

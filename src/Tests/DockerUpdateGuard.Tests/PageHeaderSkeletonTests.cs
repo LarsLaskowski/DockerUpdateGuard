@@ -14,11 +14,12 @@ public class PageHeaderSkeletonTests
     #region Methods
 
     /// <summary>
-    /// Verify the header skeleton renders a hero panel with three placeholder bars
+    /// Verify the header skeleton has the shape of the page header with two placeholder bars
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    public async Task PageHeaderSkeletonRendersHeroPanelWithThreeBars()
+    [TestCategory("AC6")]
+    public async Task PageHeaderSkeletonRendersPageHeaderShape()
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -27,8 +28,9 @@ public class PageHeaderSkeletonTests
             var component = testContext.Render<PageHeaderSkeleton>();
             var markup = component.Markup;
 
-            Assert.Contains("hero-panel", markup, "The header skeleton must render inside the hero panel");
-            Assert.AreEqual(3, MarkupTestHelper.CountSkeletons(markup), "The header skeleton must render three placeholder bars");
+            Assert.HasCount(1, component.FindAll("header.dug-page-header"), "The header skeleton must render the page header element");
+            Assert.DoesNotContain("hero-panel", markup, "The header skeleton must no longer render the hero panel");
+            Assert.AreEqual(2, MarkupTestHelper.CountSkeletons(markup), "The header skeleton must render a title and a description bar");
         }
     }
 
