@@ -8,11 +8,20 @@ public static class DashboardScanStripFormatter
     #region Constants
 
     /// <summary>
-    /// Message of the skeleton bodies
+    /// Name of the pending status, also the CSS name of every unknown status
     /// </summary>
-    private const string SkeletonMessage = "Skeleton: not implemented";
+    private const string PendingStatus = "Pending";
 
     #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Scan statuses in display order
+    /// </summary>
+    private static readonly string[] _statusOrder = ["Succeeded", "Running", PendingStatus, "Partial", "Failed"];
+
+    #endregion // Fields
 
     #region Methods
 
@@ -23,7 +32,14 @@ public static class DashboardScanStripFormatter
     /// <returns>Status counts</returns>
     public static IReadOnlyList<DashboardScanCountData> GetStatusCounts(IReadOnlyList<ScanHistoryItemData> scans)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return [
+                   .. _statusOrder.Select(status => new DashboardScanCountData
+                                                    {
+                                                        Status = status,
+                                                        Count = scans.Count(scan => scan.Status == status),
+                                                    })
+                                  .Where(count => count.Count > 0)
+               ];
     }
 
     /// <summary>
@@ -33,7 +49,7 @@ public static class DashboardScanStripFormatter
     /// <returns>Count text</returns>
     public static string FormatCountText(DashboardScanCountData count)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return $"{count.Count} {count.Status.ToLowerInvariant()}";
     }
 
     /// <summary>
@@ -43,7 +59,7 @@ public static class DashboardScanStripFormatter
     /// <returns>Label text</returns>
     public static string FormatStripLabel(IReadOnlyList<DashboardScanCountData> counts)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return string.Join(", ", counts.Select(FormatCountText));
     }
 
     /// <summary>
@@ -53,7 +69,9 @@ public static class DashboardScanStripFormatter
     /// <returns>Title text</returns>
     public static string FormatSegmentTitle(ScanHistoryItemData scan)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        var subject = string.IsNullOrEmpty(scan.SubjectName) ? string.Empty : $"{scan.SubjectName} · ";
+
+        return $"{scan.Type} · {subject}{scan.Status} · {TimestampFormatter.Format(scan.StartedAtUtc)}";
     }
 
     /// <summary>
@@ -63,7 +81,9 @@ public static class DashboardScanStripFormatter
     /// <returns>CSS name</returns>
     public static string GetSegmentCssName(string status)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return _statusOrder.Contains(status) && status != PendingStatus
+                   ? status.ToLowerInvariant()
+                   : PendingStatus.ToLowerInvariant();
     }
 
     /// <summary>
@@ -73,7 +93,8 @@ public static class DashboardScanStripFormatter
     /// <returns>Scan or null</returns>
     public static ScanHistoryItemData? FindLatestProblemScan(IReadOnlyList<ScanHistoryItemData> scans)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return scans.FirstOrDefault(scan => (scan.Status == "Failed" || scan.Status == "Partial")
+                                            && string.IsNullOrEmpty(scan.ErrorMessage) == false);
     }
 
     /// <summary>
@@ -83,7 +104,9 @@ public static class DashboardScanStripFormatter
     /// <returns>Line text</returns>
     public static string FormatProblemScanLine(ScanHistoryItemData scan)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        var subject = string.IsNullOrEmpty(scan.SubjectName) ? string.Empty : $"{scan.SubjectName} · ";
+
+        return $"{subject}{scan.ErrorMessage}";
     }
 
     #endregion // Methods

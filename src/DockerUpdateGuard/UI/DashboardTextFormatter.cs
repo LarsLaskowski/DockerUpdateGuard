@@ -5,15 +5,6 @@ namespace DockerUpdateGuard.UI;
 /// </summary>
 public static class DashboardTextFormatter
 {
-    #region Constants
-
-    /// <summary>
-    /// Message of the skeleton bodies
-    /// </summary>
-    private const string SkeletonMessage = "Skeleton: not implemented";
-
-    #endregion // Constants
-
     #region Methods
 
     /// <summary>
@@ -25,7 +16,45 @@ public static class DashboardTextFormatter
     /// <returns>Headline segments</returns>
     public static IReadOnlyList<DashboardHeadlineSegmentData> GetHeadlineSegments(int updateCount, int runtimeWarningCount, int vulnerabilityCount)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        var parts = new List<DashboardHeadlineSegmentData>();
+
+        if (updateCount > 0)
+        {
+            parts.Add(CreateSegment(FormatCount(updateCount, "update", "updates"), StatusTone.Warning));
+        }
+
+        if (runtimeWarningCount > 0)
+        {
+            parts.Add(CreateSegment(FormatCount(runtimeWarningCount, "runtime warning", "runtime warnings"), StatusTone.Warning));
+        }
+
+        if (vulnerabilityCount > 0)
+        {
+            parts.Add(CreateSegment(FormatCount(vulnerabilityCount, "vulnerability", "vulnerabilities"), StatusTone.Danger));
+        }
+
+        if (parts.Count == 0)
+        {
+            return [CreateSegment("Everything is up to date.", StatusTone.Success)];
+        }
+
+        var segments = new List<DashboardHeadlineSegmentData>();
+
+        for (var index = 0; index < parts.Count; index++)
+        {
+            if (index > 0)
+            {
+                segments.Add(CreateSegment(index == parts.Count - 1 ? " and " : ", ", StatusTone.Neutral));
+            }
+
+            segments.Add(parts[index]);
+        }
+
+        var isSingleItem = parts.Count == 1 && (updateCount + runtimeWarningCount + vulnerabilityCount) == 1;
+
+        segments.Add(CreateSegment(isSingleItem ? " needs attention." : " need attention.", StatusTone.Neutral));
+
+        return segments;
     }
 
     /// <summary>
@@ -37,7 +66,7 @@ public static class DashboardTextFormatter
     /// <returns>Count text</returns>
     public static string FormatCount(int count, string singular, string plural)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return $"{count} {(count == 1 ? singular : plural)}";
     }
 
     /// <summary>
@@ -47,7 +76,12 @@ public static class DashboardTextFormatter
     /// <returns>Sub line text</returns>
     public static string FormatSubLine(DashboardViewData dashboard)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        var assetCount = dashboard.ObservedImageCount + dashboard.MyImageCount + dashboard.RuntimeContainerCount;
+        var lastActivity = dashboard.RecentScans.Count > 0
+                               ? TimestampFormatter.Format(dashboard.RecentScans[0].StartedAtUtc)
+                               : "no scans yet";
+
+        return $"{FormatCount(assetCount, "protected asset", "protected assets")} on {FormatCount(dashboard.DockerInstanceCount, "Docker instance", "Docker instances")} · last activity {lastActivity}";
     }
 
     /// <summary>
@@ -59,7 +93,9 @@ public static class DashboardTextFormatter
     /// <returns>Footer link text</returns>
     public static string FormatFooterLink(int totalCount, int shownCount, string pageName)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return totalCount > shownCount
+                   ? $"{totalCount - shownCount} more in {pageName}"
+                   : $"Open {pageName}";
     }
 
     /// <summary>
@@ -69,7 +105,9 @@ public static class DashboardTextFormatter
     /// <returns>Current tag text</returns>
     public static string FormatCurrentTag(DashboardUpdateItemData item)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return string.IsNullOrWhiteSpace(item.ResolvedVersionTag)
+                   ? item.CurrentTag
+                   : $"{item.CurrentTag} ({item.ResolvedVersionTag})";
     }
 
     /// <summary>
@@ -79,7 +117,9 @@ public static class DashboardTextFormatter
     /// <returns>Title text</returns>
     public static string FormatVulnerabilityTitle(DashboardVulnerabilityItemData item)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        return item.AffectedPackages.Count > 0
+                   ? string.Join(", ", item.AffectedPackages)
+                   : item.AdvisoryId;
     }
 
     /// <summary>
@@ -89,8 +129,31 @@ public static class DashboardTextFormatter
     /// <returns>Detail text</returns>
     public static string FormatVulnerabilityDetail(DashboardVulnerabilityItemData item)
     {
-        throw new InvalidOperationException(SkeletonMessage);
+        var fix = item.FixedVersions.Count > 0
+                      ? $"Fixed in {string.Join(", ", item.FixedVersions)}"
+                      : "No fix available";
+
+        return $"{fix} · {FormatCount(item.AffectedContainerCount, "running container", "running containers")}";
     }
 
     #endregion // Methods
+
+    #region Static methods
+
+    /// <summary>
+    /// Creates a headline segment
+    /// </summary>
+    /// <param name="text">Segment text</param>
+    /// <param name="tone">Segment tone</param>
+    /// <returns>Headline segment</returns>
+    private static DashboardHeadlineSegmentData CreateSegment(string text, StatusTone tone)
+    {
+        return new DashboardHeadlineSegmentData
+               {
+                   Text = text,
+                   Tone = tone,
+               };
+    }
+
+    #endregion // Static methods
 }
