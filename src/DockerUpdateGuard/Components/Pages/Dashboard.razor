@@ -99,7 +99,7 @@ else
                         <MudIcon Icon="@Icons.Material.Filled.Update" />
                     </div>
                     <span class="metric-label">Update Findings</span>
-                    <span class="metric-value">@_dashboard.ActiveUpdateFindingCount</span>
+                    <span class="metric-value">@_dashboard.UpdateCount</span>
                 </MudPaper>
             </MudItem>
             <MudItem xs="6" sm="6" lg="4">
@@ -108,7 +108,7 @@ else
                         <MudIcon Icon="@Icons.Material.Filled.WarningAmber" />
                     </div>
                     <span class="metric-label">Own Base Runtime Warnings</span>
-                    <span class="metric-value">@_dashboard.OwnImageBaseRuntimeWarningCount</span>
+                    <span class="metric-value">@_dashboard.RuntimeWarningCount</span>
                 </MudPaper>
             </MudItem>
             <MudItem xs="12" sm="6" lg="4">
@@ -118,8 +118,8 @@ else
                             <MudIcon Icon="@Icons.Material.Filled.Security" />
                         </div>
                         <span class="metric-label">Vulnerabilities</span>
-                        <span class="metric-value">@_dashboard.ActiveVulnerabilityFindingCount</span>
-                        <VulnerabilitySeverityChips Summary="_dashboard.VulnerabilitySeveritySummary" />
+                        <span class="metric-value">@_dashboard.VulnerabilityCount</span>
+                        <VulnerabilitySeverityChips Summary="_dashboard.VulnerabilityAdvisorySeveritySummary" />
                     </MudPaper>
                 </MudLink>
             </MudItem>
@@ -148,16 +148,16 @@ else
                     <MudStack Spacing="2">
                         <MudPaper Class="summary-card" Elevation="0">
                             <span class="summary-label">Active update findings</span>
-                            <span class="summary-value">@_dashboard.ActiveUpdateFindingCount</span>
+                            <span class="summary-value">@_dashboard.UpdateCount</span>
                         </MudPaper>
                         <MudPaper Class="summary-card" Elevation="0">
                             <span class="summary-label">Active vulnerability findings (running containers)</span>
-                            <span class="summary-value">@_dashboard.ActiveVulnerabilityFindingCount</span>
-                            <VulnerabilitySeverityChips Summary="_dashboard.VulnerabilitySeveritySummary" />
+                            <span class="summary-value">@_dashboard.VulnerabilityCount</span>
+                            <VulnerabilitySeverityChips Summary="_dashboard.VulnerabilityAdvisorySeveritySummary" />
                         </MudPaper>
                         <MudPaper Class="summary-card" Elevation="0">
                             <span class="summary-label">Own base runtime warnings</span>
-                            <span class="summary-value">@_dashboard.OwnImageBaseRuntimeWarningCount</span>
+                            <span class="summary-value">@_dashboard.RuntimeWarningCount</span>
                         </MudPaper>
                     </MudStack>
                 </MudPaper>
