@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Bunit;
 using Bunit.TestDoubles;
 
@@ -8,12 +10,14 @@ using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using MudBlazor;
+using MudBlazor.Services;
 using MudBlazor.Utilities;
 
 using NSubstitute;
@@ -26,7 +30,61 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class MainLayoutRenderTests
 {
+    #region Constants
+
+    /// <summary>
+    /// Selector of the main navigation, in the header row and in the drawer
+    /// </summary>
+    private const string MainNavigation = "nav[aria-label=\"Main\"]";
+
+    /// <summary>
+    /// Selector of the navigation row in the header
+    /// </summary>
+    private const string HeaderNavigation = "header.app-header " + MainNavigation;
+
+    /// <summary>
+    /// Selector of the navigation in the drawer
+    /// </summary>
+    private const string DrawerNavigation = ".app-drawer " + MainNavigation;
+
+    /// <summary>
+    /// Selector of the menu button
+    /// </summary>
+    private const string MenuButton = ".app-header__menu-button";
+
+    /// <summary>
+    /// Selector of the drawer
+    /// </summary>
+    private const string Drawer = ".app-drawer";
+
+    /// <summary>
+    /// Name of the attribute bUnit writes for a key-down handler
+    /// </summary>
+    private const string KeyDownAttribute = "blazor:onkeydown";
+
+    /// <summary>
+    /// Entries of the navigation with every optional entry shown, as label and link target
+    /// </summary>
+    private const string AllEntries = "Dashboard|;My Images|my-images;Observed Images|observed-images;Runtime Containers|runtime-containers;Docker Instances|docker-instances;Base Images|base-images;Vulnerabilities|vulnerabilities;Scan History|scan-history";
+
+    /// <summary>
+    /// Entries of the navigation without the optional entries, as label and link target
+    /// </summary>
+    private const string MandatoryEntries = "Dashboard|;Observed Images|observed-images;Runtime Containers|runtime-containers;Docker Instances|docker-instances;Vulnerabilities|vulnerabilities;Scan History|scan-history";
+
+    /// <summary>
+    /// Outer shield of the brand assets
+    /// </summary>
+    private const string ShieldPath = "M64 8c20 14 37 18 52 20v34c0 28-18 47-52 58C30 109 12 90 12 62V28c15-2 32-6 52-20Z";
+
+    #endregion // Constants
+
     #region Fields
+
+    /// <summary>
+    /// Link targets that lead to the dashboard
+    /// </summary>
+    private static readonly string[] _brandTargets = [string.Empty, "/"];
 
     /// <summary>
     /// Inter stack of the theme
@@ -43,74 +101,433 @@ public class MainLayoutRenderTests
     #region Methods
 
     /// <summary>
-    /// Verify the compact status pill and the full meta cards are rendered once the dashboard summary is available
+    /// Verify the header holds, in this order, the menu button, the brand link with the shield mark and the product name, the navigation row and the dark-mode toggle
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    public async Task MainLayoutWithDashboardSummaryRendersCompactPillAndFullMeta()
+    [TestCategory("AC1")]
+    public async Task MainLayoutRendersHeaderWithBrandNavigationAndThemeToggle()
     {
-        var testContext = CreateContext(new DashboardSummaryViewData
-                                        {
-                                            ObservedImageCount = 2,
-                                            MyImageCount = 1,
-                                            RuntimeContainerCount = 4,
-                                        });
+        var testContext = CreateContext();
 
         await using (testContext)
         {
-            var component = testContext.Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, string.Empty));
-            var markup = component.Markup;
+            var component = RenderLayout(testContext, "body marker");
+            var header = component.Find("header.app-header");
+            var inner = header.QuerySelector(".app-header__inner");
 
-            Assert.Contains("app-topbar__meta--full", markup, "The full meta cards must render when the dashboard summary is available");
-            Assert.Contains("app-topbar__meta--compact", markup, "The compact status pill must render when the dashboard summary is available");
-            Assert.Contains("app-topbar__pill", markup, "The compact status pill chip must render when the dashboard summary is available");
+            Assert.IsNotNull(inner, "The header must hold the inner row that centers its content");
 
-            var menu = component.FindComponent<MudMenu>();
+            var children = inner.Children.ToList();
+            var menuIndex = children.FindIndex(child => child.ClassList.Contains("app-header__menu-button"));
+            var brandIndex = children.FindIndex(child => child.ClassList.Contains("app-brand"));
+            var navigationIndex = children.FindIndex(child => child.ClassList.Contains("app-nav"));
+            var toggleIndex = children.FindIndex(child => child.ClassList.Contains("app-topbar__theme-toggle"));
 
-            await component.InvokeAsync(() => menu.Instance.OpenMenuAsync(EventArgs.Empty)).ConfigureAwait(false);
-
-            Assert.Contains("app-topbar__meta-popover", component.Markup, "Opening the compact pill must reveal the popover exposing both metrics");
+            Assert.IsGreaterThanOrEqualTo(0, menuIndex, "The header row must hold the menu button");
+            Assert.IsGreaterThan(menuIndex, brandIndex, "The brand must follow the menu button");
+            Assert.IsGreaterThan(brandIndex, navigationIndex, "The navigation row must follow the brand");
+            Assert.IsGreaterThan(navigationIndex, toggleIndex, "The dark-mode toggle must follow the navigation row");
+            Assert.AreEqual("Toggle navigation", children[menuIndex].GetAttribute("aria-label"), "The menu button must be named for assistive technology");
+            Assert.AreEqual("Toggle dark mode", children[toggleIndex].GetAttribute("aria-label"), "The dark-mode toggle must keep its name");
+            Assert.AreEqual("A", children[brandIndex].TagName, "The brand must be a link");
+            Assert.Contains(children[brandIndex].GetAttribute("href") ?? "?", _brandTargets, "The brand must link to the dashboard");
+            Assert.AreEqual("DockerUpdateGuard", children[brandIndex].QuerySelector(".app-brand__title")?.TextContent.Trim(), "The brand must show the product name");
+            Assert.IsNotNull(header.QuerySelector(MainNavigation), "The navigation row must be inside the header");
+            Assert.IsNull(component.Find("main.page-container").QuerySelector("header"), "The header must not be part of the content");
         }
     }
 
     /// <summary>
-    /// Verify the last activity of the top bar is rendered as a UTC timestamp
+    /// Verify the row and the drawer list the same entries, in order, with the optional entries when their conditions hold
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MainLayoutRendersSameEntriesInRowAndDrawer()
+    {
+        var viewService = CreateViewService(hasBaseImages: true);
+        var testContext = CreateContext(viewService,
+                                        dockerHub: new DockerHubOptions
+                                                   {
+                                                       UserName = "alice",
+                                                       Pat = "token"
+                                                   });
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.AreEqual(AllEntries, ReadEntries(component, HeaderNavigation), "The row must list every entry"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            Assert.HasCount(2, component.FindAll(MainNavigation), "The layout must render the navigation twice, in the row and in the drawer");
+            Assert.AreEqual(AllEntries, ReadEntries(component, DrawerNavigation), "The drawer must list the same entries as the row");
+        }
+    }
+
+    /// <summary>
+    /// Verify the entries without the optional ones are the same in the row and the drawer when neither condition holds
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MainLayoutWithoutOptionalConditionsRendersMandatoryEntriesInRowAndDrawer()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.AreEqual(MandatoryEntries, ReadEntries(component, HeaderNavigation), "The row must list the mandatory entries"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            Assert.AreEqual(MandatoryEntries, ReadEntries(component, DrawerNavigation), "The drawer must list the same entries as the row");
+        }
+    }
+
+    /// <summary>
+    /// Verify the base-image check runs once although the navigation is rendered twice
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MainLayoutCallsBaseImageCheckOnce()
+    {
+        var viewService = CreateViewService(hasBaseImages: true);
+        var testContext = CreateContext(viewService);
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.HasCount(2, component.FindAll("a[href=\"base-images\"]"), "The Base Images entry must be shown in the row and the drawer"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await viewService.Received(1).HasBaseImagesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify a failing base-image check hides the Base Images entry in the row and the drawer, keeps the other entries, shows no error text and logs the failure once
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MainLayoutBaseImageCheckFailureHidesEntryAndLogs()
+    {
+        var exception = new InvalidOperationException("secret text");
+        var logger = new TestLogger<MainLayout>();
+        var viewService = Substitute.For<IApplicationViewService>();
+
+        viewService.HasBaseImagesAsync(Arg.Any<CancellationToken>())
+                   .Returns(Task.FromException<bool>(exception));
+
+        var testContext = CreateContext(viewService);
+
+        await using (testContext)
+        {
+            testContext.Services.AddSingleton<ILogger<MainLayout>>(logger);
+
+            var component = RenderLayout(testContext, "layout body marker");
+
+            await component.WaitForAssertionAsync(() => DetailPageAssert.AssertLoadLoggedOnce(logger, "LoadNavigation", exception), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            Assert.AreEqual(MandatoryEntries, ReadEntries(component, HeaderNavigation), "The row must keep the other entries and hide Base Images");
+            Assert.AreEqual(MandatoryEntries, ReadEntries(component, DrawerNavigation), "The drawer must keep the other entries and hide Base Images");
+            Assert.Contains("layout body marker", component.Markup, "The layout must render its body");
+            Assert.DoesNotContain("secret text", component.Markup, "The layout must not show the exception's text");
+        }
+    }
+
+    /// <summary>
+    /// Verify a navigation moves the active entry in the row and the drawer, once the layout renders the new page
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC3")]
-    public async Task MainLayoutWithLatestScanRendersLastActivityInUtc()
+    public async Task MainLayoutNavigationMovesActiveEntryToTheNewRoute()
     {
-        var testContext = CreateContext(new DashboardSummaryViewData
-                                        {
-                                            LatestScan = new ScanHistoryItemData
-                                                         {
-                                                             StartedAtUtc = new DateTimeOffset(2026, 11, 24, 0, 27, 0, TimeSpan.FromHours(2)),
-                                                         },
-                                        });
+        var testContext = CreateContext();
 
         await using (testContext)
         {
-            var component = testContext.Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, string.Empty));
+            var component = RenderLayout(testContext, "first page");
 
-            Assert.Contains("2026-11-23 22:27 UTC", component.Markup, "The last activity must be rendered in UTC with the zone suffix");
+            Assert.AreEqual("Dashboard", ReadActiveEntries(component, HeaderNavigation), "The dashboard must be the active entry of the row at the base address");
+            Assert.AreEqual("Dashboard", ReadActiveEntries(component, DrawerNavigation), "The dashboard must be the active entry of the drawer at the base address");
+
+            await component.InvokeAsync(() => testContext.Services.GetRequiredService<NavigationManager>().NavigateTo("vulnerabilities?page=2")).ConfigureAwait(false);
+
+            component.Render(parameters => parameters.Add(layout => layout.Body, "second page"));
+
+            await component.WaitForAssertionAsync(() => Assert.AreEqual("Vulnerabilities", ReadActiveEntries(component, HeaderNavigation), "The row must mark the entry of the new route"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            Assert.AreEqual("Vulnerabilities", ReadActiveEntries(component, DrawerNavigation), "The drawer must mark the entry of the new route");
         }
     }
 
     /// <summary>
-    /// Verify a fixed-size skeleton is rendered while the dashboard summary is still loading
+    /// Verify the drawer starts closed on every page load
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    public async Task MainLayoutWithoutDashboardSummaryRendersLoadingSkeleton()
+    [TestCategory("AC4")]
+    public async Task MainLayoutDrawerStartsClosed()
     {
-        var testContext = CreateContext(dashboardSummary: null);
+        var testContext = CreateContext();
 
         await using (testContext)
         {
-            var component = testContext.Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, string.Empty));
+            var component = RenderLayout(testContext);
 
-            Assert.Contains("app-topbar__status-skeleton", component.Markup, "A skeleton must render while the dashboard summary is loading to avoid a top-bar height jump");
+            Assert.IsFalse(IsDrawerOpen(component), "The drawer must be closed when a page loads");
+            Assert.IsTrue(IsDrawerClosed(component), "The drawer must carry the closed state of the temporary drawer");
+        }
+    }
+
+    /// <summary>
+    /// Verify the menu button opens the drawer with the entries and the version line, and a click outside, left at the default of the drawer, closes it
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task MainLayoutMenuButtonOpensDrawerWithEntriesAndVersion()
+    {
+        var testContext = CreateContext(settings: new Dictionary<string, string?>
+                                                  {
+                                                      ["DockerUpdateGuard:DisplayVersion"] = "1.2.3"
+                                                  });
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            var drawer = component.FindComponent<MudDrawer>().Instance;
+            var version = component.Find($"{Drawer} .app-version");
+
+            Assert.IsTrue(IsDrawerOpen(component), "The menu button must open the drawer");
+            Assert.AreEqual(DrawerVariant.Temporary, drawer.Variant, "The drawer must be temporary, over the content");
+            Assert.AreEqual(Anchor.Start, drawer.Anchor, "The drawer must open from the left");
+            Assert.IsTrue(drawer.OverlayAutoClose, "A click on the overlay must close the drawer, the default of the drawer");
+            Assert.AreEqual(MandatoryEntries, ReadEntries(component, DrawerNavigation), "The drawer must list the entries");
+            Assert.AreEqual("DockerUpdateGuard 1.2.3", version.TextContent.Trim(), "The drawer must end with the version line");
+        }
+    }
+
+    /// <summary>
+    /// Verify following an entry of the drawer closes it
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task MainLayoutFollowingEntryClosesDrawer()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            Assert.IsTrue(IsDrawerOpen(component), "The drawer must be open before an entry is followed");
+
+            await component.Find($"{DrawerNavigation} a[href=\"vulnerabilities\"]").ClickAsync().ConfigureAwait(false);
+
+            Assert.IsFalse(IsDrawerOpen(component), "Following an entry must close the drawer");
+        }
+    }
+
+    /// <summary>
+    /// Verify Escape closes the open drawer and another key does not
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task MainLayoutEscapeClosesDrawer()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+            await FindKeyDownHandlers(component).Single().KeyDownAsync(new KeyboardEventArgs
+                                                                       {
+                                                                           Key = "a"
+                                                                       }).ConfigureAwait(false);
+
+            Assert.IsTrue(IsDrawerOpen(component), "A key other than Escape must not close the drawer");
+
+            await FindKeyDownHandlers(component).Single().KeyDownAsync(new KeyboardEventArgs
+                                                                       {
+                                                                           Key = "Escape"
+                                                                       }).ConfigureAwait(false);
+
+            Assert.IsFalse(IsDrawerOpen(component), "Escape must close the open drawer");
+        }
+    }
+
+    /// <summary>
+    /// Verify no key-down handler is attached while the drawer is closed, so no keystroke of a page goes to the server, and one is attached while it is open
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task MainLayoutAttachesKeyDownHandlerOnlyWhileDrawerIsOpen()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            Assert.IsEmpty(FindKeyDownHandlers(component), "No key-down handler may be attached while the drawer is closed");
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            Assert.HasCount(1, FindKeyDownHandlers(component), "Exactly one key-down handler must be attached while the drawer is open");
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            Assert.IsEmpty(FindKeyDownHandlers(component), "The key-down handler must be detached again once the drawer is closed");
+        }
+    }
+
+    /// <summary>
+    /// Verify the layout subscribes to the window width without the breakpoint-only restriction and without an immediate event, and unsubscribes when it is disposed
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task MainLayoutSubscribesToWindowWidthAndUnsubscribesOnDispose()
+    {
+        var callback = new StrongBox<Action<BrowserViewportEventArgs>?>();
+        var viewport = CreateViewportService(callback);
+        var testContext = CreateContext(viewport: viewport);
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.IsNotNull(callback.Value, "The layout must subscribe to the viewport service"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            await viewport.Received(1).SubscribeAsync(Arg.Any<Guid>(), Arg.Any<Action<BrowserViewportEventArgs>>(), Arg.Is<ResizeOptions>(options => options.NotifyOnBreakpointOnly == false), false).ConfigureAwait(false);
+
+            await component.Instance.DisposeAsync().ConfigureAwait(false);
+            await viewport.Received(1).UnsubscribeAsync(Arg.Any<Guid>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify a window that reaches the wide layout closes the open drawer and a narrower one does not
+    /// </summary>
+    /// <param name="width">Window width in pixels</param>
+    /// <param name="expectedOpen">Whether the drawer is still open afterwards</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow(1360, false)]
+    [DataRow(1920, false)]
+    [DataRow(1359, true)]
+    [DataRow(390, true)]
+    public async Task MainLayoutWideViewportClosesOpenDrawer(int width, bool expectedOpen)
+    {
+        var callback = new StrongBox<Action<BrowserViewportEventArgs>?>();
+        var testContext = CreateContext(viewport: CreateViewportService(callback));
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.IsNotNull(callback.Value, "The layout must subscribe to the viewport service"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+            await RaiseViewportChangeAsync(component, callback, width).ConfigureAwait(false);
+
+            Assert.AreEqual(expectedOpen, IsDrawerOpen(component), $"A window of {width} px must {(expectedOpen ? "keep" : "close")} the open drawer");
+        }
+    }
+
+    /// <summary>
+    /// Verify a window narrowed again after it was widened shows the drawer closed
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task MainLayoutNarrowingAfterWideningKeepsDrawerClosed()
+    {
+        var callback = new StrongBox<Action<BrowserViewportEventArgs>?>();
+        var testContext = CreateContext(viewport: CreateViewportService(callback));
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.IsNotNull(callback.Value, "The layout must subscribe to the viewport service"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+            await RaiseViewportChangeAsync(component, callback, 1400).ConfigureAwait(false);
+            await RaiseViewportChangeAsync(component, callback, 1000).ConfigureAwait(false);
+
+            Assert.IsFalse(IsDrawerOpen(component), "The drawer must stay closed when the window is narrowed again");
+        }
+    }
+
+    /// <summary>
+    /// Verify the drawer's width is set through the drawer itself or its custom property, because the closed drawer is moved off screen by that width
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public async Task MainLayoutDrawerDefinesItsWidthWhereTheClosedDrawerLeavesTheScreen()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+            var style = component.Find(Drawer).GetAttribute("style") ?? string.Empty;
+            var rule = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile("wwwroot/app.css"), Drawer);
+
+            Assert.IsTrue(style.Contains("--mud-drawer-width", StringComparison.Ordinal) || rule.ContainsKey("--mud-drawer-width"),
+                          "The drawer width must be set as --mud-drawer-width (the Width of the drawer or its rule), not by width alone, so the closed drawer leaves the screen completely");
+        }
+    }
+
+    /// <summary>
+    /// Verify the page ends with the version line after its body, with a configured and with a resolved version
+    /// </summary>
+    /// <param name="configuredVersion">Configured display version, or null when unset</param>
+    /// <param name="expectedStart">Expected start of the version line</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DataRow("1.2.3", "DockerUpdateGuard 1.2.3")]
+    [DataRow(null, "DockerUpdateGuard ")]
+    public async Task MainLayoutRendersVersionLineAfterBody(string? configuredVersion, string expectedStart)
+    {
+        var settings = configuredVersion is null
+                           ? null
+                           : new Dictionary<string, string?>
+                             {
+                                 ["DockerUpdateGuard:DisplayVersion"] = configuredVersion
+                             };
+        var testContext = CreateContext(settings: settings);
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext, "layout body marker");
+            var content = component.Find("main.page-container");
+            var version = content.LastElementChild;
+            var text = version?.TextContent.Trim() ?? string.Empty;
+
+            Assert.IsNotNull(version, "The content must end with an element");
+            Assert.IsTrue(version.ClassList.Contains("app-version"), "The last element of the content must be the version line");
+            Assert.StartsWith(expectedStart, text, "The version line must name the product and the configured version, when there is one");
+            Assert.IsLessThan(content.TextContent.IndexOf(text, StringComparison.Ordinal), content.TextContent.IndexOf("layout body marker", StringComparison.Ordinal), "The version line must come after the body");
+
+            Assert.AreNotEqual("DockerUpdateGuard unknown", text, "The version must be resolved, not unknown, in a test host with an assembly version");
+            Assert.HasCount(2, component.FindAll(".app-version"), "The version line must be at the end of the page and at the bottom of the drawer");
         }
     }
 
@@ -119,13 +536,14 @@ public class MainLayoutRenderTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC7")]
     public async Task MainLayoutTogglingDarkModeButtonAppliesDarkLayoutClass()
     {
-        var testContext = CreateContext(dashboardSummary: null);
+        var testContext = CreateContext();
 
         await using (testContext)
         {
-            var component = testContext.Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, string.Empty));
+            var component = RenderLayout(testContext);
 
             Assert.DoesNotContain("dug-dark", component.Markup, "The layout must start in light mode when no preference is stored and the system reports light mode");
 
@@ -136,81 +554,57 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
-    /// Verify a failed first summary load renders the layout with its body, hides the summary and the skeleton, and logs the failure once
-    /// </summary>
-    /// <returns>Task</returns>
-    [TestMethod]
-    [TestCategory("AC5")]
-    public async Task MainLayoutSummaryLoadFailureRendersBodyWithoutSummaryAndLogs()
-    {
-        var exception = new InvalidOperationException("secret text");
-        var logger = new TestLogger<MainLayout>();
-        var viewService = Substitute.For<IApplicationViewService>();
-
-        viewService.GetDashboardSummaryAsync(Arg.Any<CancellationToken>())
-                   .Returns(Task.FromException<DashboardSummaryViewData>(exception));
-        viewService.HasBaseImagesAsync(Arg.Any<CancellationToken>())
-                   .Returns(Task.FromResult(false));
-
-        var testContext = CreateContext(viewService);
-
-        await using (testContext)
-        {
-            testContext.Services.AddSingleton<ILogger<MainLayout>>(logger);
-
-            var component = testContext.Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, "layout body marker"));
-
-            await component.WaitForAssertionAsync(() => DetailPageAssert.AssertLoadLoggedOnce(logger, "LoadDashboardSummary", exception), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
-
-            Assert.Contains("layout body marker", component.Markup, "The layout must render its body");
-            Assert.DoesNotContain("app-topbar__status-skeleton", component.Markup, "A failed load must not show the status skeleton");
-            Assert.DoesNotContain("Protected assets", component.Markup, "A failed load must not show the summary values");
-            Assert.DoesNotContain("Last activity", component.Markup, "A failed load must not show the summary values");
-            Assert.DoesNotContain("secret text", component.Markup, "The layout must not show the exception's text");
-        }
-    }
-
-    /// <summary>
-    /// Verify a reload on navigation that fails keeps the top bar values and logs the failure once
+    /// Verify the toggle in the header shows a moon in the light theme and a sun in the dark theme
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC7")]
-    public async Task MainLayoutFailedReloadOnNavigationKeepsSummaryAndLogs()
+    public async Task MainLayoutThemeToggleShowsMoonInLightAndSunInDark()
     {
-        var exception = new InvalidOperationException("secret text");
-        var logger = new TestLogger<MainLayout>();
-        var viewService = Substitute.For<IApplicationViewService>();
-        var summary = new DashboardSummaryViewData
-                      {
-                          LatestScan = new ScanHistoryItemData
-                                       {
-                                           StartedAtUtc = new DateTimeOffset(2026, 11, 24, 0, 27, 0, TimeSpan.FromHours(2)),
-                                       },
-                      };
-
-        viewService.GetDashboardSummaryAsync(Arg.Any<CancellationToken>())
-                   .Returns(Task.FromResult(summary), Task.FromException<DashboardSummaryViewData>(exception));
-        viewService.HasBaseImagesAsync(Arg.Any<CancellationToken>())
-                   .Returns(Task.FromResult(false));
-
-        var testContext = CreateContext(viewService);
+        var testContext = CreateContext();
 
         await using (testContext)
         {
-            testContext.Services.AddSingleton<ILogger<MainLayout>>(logger);
+            var component = RenderLayout(testContext);
 
-            var component = testContext.Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, string.Empty));
-            var navigation = testContext.Services.GetRequiredService<NavigationManager>();
+            Assert.IsNotNull(component.Find("header.app-header").QuerySelector(".app-topbar__theme-toggle"), "The toggle must be in the header");
+            Assert.AreEqual(Icons.Material.Filled.DarkMode, FindToggle(component).Instance.Icon, "The light theme must offer the moon");
 
-            Assert.Contains("2026-11-23 22:27 UTC", component.Markup, "The first load must show the summary");
+            await component.Find(".app-topbar__theme-toggle").ClickAsync().ConfigureAwait(false);
 
-            await component.InvokeAsync(() => navigation.NavigateTo("/elsewhere")).ConfigureAwait(false);
-            await component.WaitForAssertionAsync(() => DetailPageAssert.AssertLoadLoggedOnce(logger, "LoadDashboardSummary", exception), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            Assert.AreEqual(Icons.Material.Filled.LightMode, FindToggle(component).Instance.Icon, "The dark theme must offer the sun");
+            Assert.AreEqual("Toggle dark mode", component.Find(".app-topbar__theme-toggle").GetAttribute("aria-label"), "The toggle must keep its name");
+        }
+    }
 
-            Assert.Contains("2026-11-23 22:27 UTC", component.Markup, "A failed reload must keep the top bar values");
-            Assert.DoesNotContain("app-topbar__status-skeleton", component.Markup, "A failed reload must not show the status skeleton");
-            Assert.DoesNotContain("secret text", component.Markup, "The layout must not show the exception's text");
+    /// <summary>
+    /// Verify the brand mark is an inline flat shield with the accessible name, filled by the current color that the stylesheet sets to the primary token
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task MainLayoutBrandMarkIsInlineShieldInPrimaryColor()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+            var brand = component.Find("header.app-header a.app-brand");
+            var mark = brand.QuerySelector("svg.app-brand__mark");
+
+            Assert.IsNotNull(mark, "The brand must hold an inline svg mark");
+            Assert.IsNull(brand.QuerySelector("img"), "The brand mark must not be an image file");
+            Assert.AreEqual("img", mark.GetAttribute("role"), "The mark must be exposed as an image");
+            Assert.AreEqual("DockerUpdateGuard logo", mark.GetAttribute("aria-label"), "The mark must have the accessible name of the logo");
+            Assert.AreEqual("0 0 128 128", mark.GetAttribute("viewBox"), "The mark must use the viewbox of the brand shield");
+
+            var paths = mark.QuerySelectorAll("path");
+
+            Assert.HasCount(1, paths, "The mark must be the single outer shield");
+            Assert.AreEqual(ShieldPath, paths[0].GetAttribute("d"), "The mark must be the outer shield of the brand assets");
+            Assert.AreEqual("currentColor", paths[0].GetAttribute("fill"), "The shield must take the text color the stylesheet sets to the primary token");
+            Assert.IsEmpty(mark.QuerySelectorAll("linearGradient, text, defs"), "The mark must have no gradient and no letters");
         }
     }
 
@@ -370,7 +764,7 @@ public class MainLayoutRenderTests
     /// <returns>Theme of the provider</returns>
     private static async Task<MudTheme> RenderThemeAsync(bool toggleDarkMode)
     {
-        var testContext = CreateContext(dashboardSummary: null);
+        var testContext = CreateContext();
 
         await using (testContext)
         {
@@ -461,35 +855,149 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
-    /// Create a bUnit test context wired up with the services required to render the layout
+    /// Find the dark-mode toggle component
     /// </summary>
-    /// <param name="dashboardSummary">Dashboard summary returned by the view service, or null to keep the loading state</param>
-    /// <returns>Configured test context</returns>
-    private static BunitContext CreateContext(DashboardSummaryViewData? dashboardSummary)
+    /// <param name="component">Rendered layout</param>
+    /// <returns>Toggle button</returns>
+    private static IRenderedComponent<MudIconButton> FindToggle(IRenderedComponent<MainLayout> component)
     {
-        var viewService = Substitute.For<IApplicationViewService>();
-
-        viewService.GetDashboardSummaryAsync(Arg.Any<CancellationToken>())
-                   .Returns(Task.FromResult(dashboardSummary!));
-        viewService.HasBaseImagesAsync(Arg.Any<CancellationToken>())
-                   .Returns(Task.FromResult(false));
-
-        return CreateContext(viewService);
+        return component.FindComponents<MudIconButton>().Single(button => button.Instance.Class?.Contains("app-topbar__theme-toggle", StringComparison.Ordinal) == true);
     }
 
     /// <summary>
-    /// Create a bUnit test context wired up with the services required to render the layout around a view service
+    /// Read the entries of a navigation as label and link target
     /// </summary>
-    /// <param name="viewService">View service the layout reads</param>
+    /// <param name="component">Rendered layout</param>
+    /// <param name="navigationSelector">Selector of the navigation</param>
+    /// <returns>Entries separated by a semicolon, each as label, a vertical bar and the link target</returns>
+    private static string ReadEntries(IRenderedComponent<MainLayout> component, string navigationSelector)
+    {
+        return string.Join(";", component.Find(navigationSelector).QuerySelectorAll("a").Select(link => $"{link.TextContent.Trim()}|{link.GetAttribute("href")}"));
+    }
+
+    /// <summary>
+    /// Read the labels of the entries a navigation marks as the current page
+    /// </summary>
+    /// <param name="component">Rendered layout</param>
+    /// <param name="navigationSelector">Selector of the navigation</param>
+    /// <returns>Labels separated by a semicolon</returns>
+    private static string ReadActiveEntries(IRenderedComponent<MainLayout> component, string navigationSelector)
+    {
+        return string.Join(";", component.Find(navigationSelector).QuerySelectorAll("a[aria-current]").Select(link => link.TextContent.Trim()));
+    }
+
+    /// <summary>
+    /// Find the elements with a key-down handler
+    /// </summary>
+    /// <param name="component">Rendered layout</param>
+    /// <returns>Elements that handle key-down events</returns>
+    private static List<AngleSharp.Dom.IElement> FindKeyDownHandlers(IRenderedComponent<MainLayout> component)
+    {
+        return [.. component.FindAll("*").Where(element => element.HasAttribute(KeyDownAttribute))];
+    }
+
+    /// <summary>
+    /// Tell whether the drawer is open
+    /// </summary>
+    /// <param name="component">Rendered layout</param>
+    /// <returns>True when the drawer carries the open state</returns>
+    private static bool IsDrawerOpen(IRenderedComponent<MainLayout> component)
+    {
+        return component.Find(Drawer).ClassList.Contains("mud-drawer--open");
+    }
+
+    /// <summary>
+    /// Tell whether the drawer is closed
+    /// </summary>
+    /// <param name="component">Rendered layout</param>
+    /// <returns>True when the drawer carries the closed state</returns>
+    private static bool IsDrawerClosed(IRenderedComponent<MainLayout> component)
+    {
+        return component.Find(Drawer).ClassList.Contains("mud-drawer--closed");
+    }
+
+    /// <summary>
+    /// Report a window width to the layout through the callback it registered
+    /// </summary>
+    /// <param name="component">Rendered layout</param>
+    /// <param name="callback">Callback the layout registered</param>
+    /// <param name="width">Window width in pixels</param>
+    /// <returns>Task</returns>
+    private static async Task RaiseViewportChangeAsync(IRenderedComponent<MainLayout> component, StrongBox<Action<BrowserViewportEventArgs>?> callback, int width)
+    {
+        var arguments = new BrowserViewportEventArgs(Guid.NewGuid(),
+                                                     new BrowserWindowSize
+                                                     {
+                                                         Width = width,
+                                                         Height = 800,
+                                                     },
+                                                     Breakpoint.Xl,
+                                                     false);
+
+        await component.InvokeAsync(() => callback.Value!(arguments)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Render the layout with a body
+    /// </summary>
+    /// <param name="testContext">bUnit test context</param>
+    /// <param name="body">Body text of the page</param>
+    /// <returns>Rendered layout</returns>
+    private static IRenderedComponent<MainLayout> RenderLayout(BunitContext testContext, string body = "")
+    {
+        return testContext.Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, body));
+    }
+
+    /// <summary>
+    /// Create a view service whose base-image check returns a value
+    /// </summary>
+    /// <param name="hasBaseImages">Whether shared base images exist</param>
+    /// <returns>View service substitute</returns>
+    private static IApplicationViewService CreateViewService(bool hasBaseImages)
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+
+        viewService.HasBaseImagesAsync(Arg.Any<CancellationToken>())
+                   .Returns(Task.FromResult(hasBaseImages));
+
+        return viewService;
+    }
+
+    /// <summary>
+    /// Create a viewport service substitute that hands the layout's callback to a holder
+    /// </summary>
+    /// <param name="callback">Holder of the callback the layout registers</param>
+    /// <returns>Viewport service substitute</returns>
+    private static IBrowserViewportService CreateViewportService(StrongBox<Action<BrowserViewportEventArgs>?> callback)
+    {
+        var viewport = Substitute.For<IBrowserViewportService>();
+
+        viewport.SubscribeAsync(Arg.Any<Guid>(), Arg.Do<Action<BrowserViewportEventArgs>>(handler => callback.Value = handler), Arg.Any<ResizeOptions>(), Arg.Any<bool>())
+                .Returns(Task.CompletedTask);
+
+        return viewport;
+    }
+
+    /// <summary>
+    /// Create a bUnit test context wired up with the services required to render the layout
+    /// </summary>
+    /// <param name="viewService">View service the layout reads, or null for one without shared base images</param>
+    /// <param name="settings">Configuration values, or null for none</param>
+    /// <param name="dockerHub">Docker Hub options, or null for none</param>
+    /// <param name="viewport">Viewport service, or null for one that records nothing</param>
     /// <returns>Configured test context</returns>
-    private static BunitContext CreateContext(IApplicationViewService viewService)
+    private static BunitContext CreateContext(IApplicationViewService? viewService = null, Dictionary<string, string?>? settings = null, DockerHubOptions? dockerHub = null, IBrowserViewportService? viewport = null)
     {
         var testContext = BlazorTestContextFactory.Create();
 
-        testContext.Services.AddSingleton(viewService);
+        testContext.Services.AddSingleton(viewService ?? CreateViewService(hasBaseImages: false));
         testContext.Services.AddSingleton(new DashboardRefreshState());
-        testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
+        testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(settings ?? []).Build());
+        testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions
+                                                         {
+                                                             DockerHub = dockerHub ?? new DockerHubOptions()
+                                                         }));
+        testContext.Services.AddSingleton(viewport ?? CreateViewportService(new StrongBox<Action<BrowserViewportEventArgs>?>()));
         testContext.Services.AddSingleton(new ResourceAssetCollection([]));
         testContext.AddBunitPersistentComponentState();
 

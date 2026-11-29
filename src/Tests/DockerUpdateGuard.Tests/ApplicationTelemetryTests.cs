@@ -238,7 +238,7 @@ public class ApplicationTelemetryTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
+    [TestCategory("AC5")]
     public async Task ApplicationTelemetryRefreshInventoryMetricsMatchesDashboardRuntimeContainerCountAsync()
     {
         var dbContext = CreateDbContext();
