@@ -203,8 +203,19 @@ dotnet_diagnostic.CA2241.severity = warning
 dotnet_diagnostic.CA2242.severity = warning
 
 # Diagnostics: IDE
-dotnet_diagnostic.IDE0001.severity = warning
+# the simplified name is the house style in every repository (#481)
+dotnet_diagnostic.IDE0001.severity = error
 dotnet_diagnostic.IDE0028.severity = error
+# target-typed new is the house style in every repository (#481)
+dotnet_diagnostic.IDE0090.severity = error
+# collection expressions are the house style in every repository (#481)
+dotnet_diagnostic.IDE0300.severity = error
+# collection expressions are the house style in every repository (#481)
+dotnet_diagnostic.IDE0301.severity = error
+# collection expressions are the house style in every repository (#481)
+dotnet_diagnostic.IDE0305.severity = error
+# implicitly typed lambdas are the house style in every repository (#481)
+dotnet_diagnostic.IDE0350.severity = error
 dotnet_diagnostic.IDE1006.severity = error
 
 # Diagnostics: MSTEST
@@ -300,6 +311,8 @@ dotnet_diagnostic.RH4118.severity = error
 dotnet_diagnostic.RH4120.severity = error
 dotnet_diagnostic.RH4121.severity = error
 dotnet_diagnostic.RH4124.severity = none
+# Reihitsu.Analyzer 1.6.0 adds the casing of local constants; every other casing rule is an error
+dotnet_diagnostic.RH4128.severity = error
 dotnet_diagnostic.RH5001.severity = error
 dotnet_diagnostic.RH5002.severity = error
 dotnet_diagnostic.RH5003.severity = error
@@ -605,6 +618,7 @@ dotnet_diagnostic.S2139.severity = error
 dotnet_diagnostic.S2166.severity = error
 dotnet_diagnostic.S2183.severity = error
 dotnet_diagnostic.S2184.severity = error
+dotnet_diagnostic.S2198.severity = error
 dotnet_diagnostic.S2219.severity = error
 dotnet_diagnostic.S2223.severity = error
 dotnet_diagnostic.S2234.severity = error
@@ -737,6 +751,7 @@ dotnet_diagnostic.S6669.severity = error
 dotnet_diagnostic.S6672.severity = error
 dotnet_diagnostic.S6673.severity = error
 dotnet_diagnostic.S6675.severity = error
+dotnet_diagnostic.S6678.severity = error
 dotnet_diagnostic.S6931.severity = error
 dotnet_diagnostic.S6934.severity = error
 dotnet_diagnostic.S6960.severity = error
@@ -755,7 +770,6 @@ dotnet_diagnostic.S9129.severity = error
 dotnet_diagnostic.S9414.severity = error
 dotnet_diagnostic.S9415.severity = error
 dotnet_diagnostic.S9422.severity = error
-dotnet_diagnostic.S4347.severity = none
 # squad:sonar-rules end
 
 # squad:dotnet-rules-paths begin — written by .squad/tools/dotnet-rules.py from .squad/dotnet-rules.editorconfig, the template's rule baseline; never edited by hand (.squad/stack.md, Analyzer gate)
