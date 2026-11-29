@@ -1,0 +1,10 @@
+<div class="dug-dashboard-skeleton">
+    <MudSkeleton Class="dug-dashboard-skeleton__headline" Width="60%" Height="40px" />
+    <div class="dug-dashboard__columns">
+        @for (var index = 0; index < 3; index++)
+        {
+            <MudSkeleton Class="dug-dashboard-skeleton__panel" SkeletonType="SkeletonType.Rectangle" Height="220px" Animation="Animation.Wave" />
+        }
+    </div>
+    <MudSkeleton Class="dug-dashboard-skeleton__strip" SkeletonType="SkeletonType.Rectangle" Height="64px" Animation="Animation.Wave" />
+</div>

@@ -33,24 +33,39 @@ public class DashboardViewData
     public int BaseImageCount { get; set; }
 
     /// <summary>
-    /// Active update finding count
+    /// Number of running containers with an available update
     /// </summary>
-    public int ActiveUpdateFindingCount { get; set; }
+    public int UpdateCount { get; set; }
 
     /// <summary>
-    /// Active derived base-runtime warnings for own images
+    /// Running containers with an available update, as shown on the dashboard
     /// </summary>
-    public int OwnImageBaseRuntimeWarningCount { get; set; }
+    public IReadOnlyList<DashboardUpdateItemData> Updates { get; set; } = [];
 
     /// <summary>
-    /// Active vulnerability finding count for image versions currently backing a runtime container
+    /// Number of active advisories on running image versions
     /// </summary>
-    public int ActiveVulnerabilityFindingCount { get; set; }
+    public int VulnerabilityCount { get; set; }
 
     /// <summary>
-    /// Active vulnerability finding counts per severity for image versions currently backing a runtime container
+    /// Active advisories on running image versions, as shown on the dashboard
     /// </summary>
-    public VulnerabilitySeveritySummaryViewData VulnerabilitySeveritySummary { get; set; } = new();
+    public IReadOnlyList<DashboardVulnerabilityItemData> Vulnerabilities { get; set; } = [];
+
+    /// <summary>
+    /// Advisory counts per severity for the active advisories on running image versions
+    /// </summary>
+    public VulnerabilitySeveritySummaryViewData VulnerabilityAdvisorySeveritySummary { get; set; } = new();
+
+    /// <summary>
+    /// Number of own images with a base runtime warning
+    /// </summary>
+    public int RuntimeWarningCount { get; set; }
+
+    /// <summary>
+    /// Own images with a base runtime warning, as shown on the dashboard
+    /// </summary>
+    public IReadOnlyList<DashboardRuntimeWarningItemData> RuntimeWarnings { get; set; } = [];
 
     /// <summary>
     /// Indicates whether vulnerability scanning is enabled

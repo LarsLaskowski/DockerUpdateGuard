@@ -33,7 +33,7 @@ public sealed partial class Dashboard : IDisposable
     private DashboardViewData? _dashboard;
 
     /// <summary>
-    /// Whether the My Images tile should be shown
+    /// Whether the My Images cell and the runtime warnings panel should be shown
     /// </summary>
     private bool _showMyImages;
 
@@ -81,9 +81,9 @@ public sealed partial class Dashboard : IDisposable
     #region Static methods
 
     /// <summary>
-    /// Resolve the overview route for a dashboard metric card
+    /// Resolve the overview route for a dashboard inventory cell
     /// </summary>
-    /// <param name="metricLabel">Metric card label</param>
+    /// <param name="metricLabel">Inventory cell label</param>
     /// <returns>Navigation target</returns>
     private static string GetMetricNavigationTarget(string metricLabel)
     {
@@ -93,9 +93,8 @@ public sealed partial class Dashboard : IDisposable
                    "Observed Images" => "/observed-images",
                    "Docker Instances" => "/docker-instances",
                    "Runtime Containers" => "/runtime-containers",
-                   "Shared Base Images" => "/base-images",
-                   "Vulnerabilities" => "/vulnerabilities",
-                   _ => throw new ArgumentOutOfRangeException(nameof(metricLabel), metricLabel, "Dashboard metric cards must map to known overview routes"),
+                   "Base Images" => "/base-images",
+                   _ => throw new ArgumentOutOfRangeException(nameof(metricLabel), metricLabel, "Dashboard inventory cells must map to known overview routes"),
                };
     }
 

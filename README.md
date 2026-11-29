@@ -17,7 +17,7 @@ It is designed for teams that want more than "a newer tag exists". The app keeps
 
 ## Main UI areas
 
-- **Dashboard**: summary view of the current inventory
+- **Dashboard**: what needs attention: containers with updates, advisories in running containers, own base runtime warnings and the last scans
 - **Observed Images**: repositories and tags discovered from Docker Hub account data
 - **Runtime Containers**: live workload inventory with update and vulnerability state
 - **Docker Instances**: configured engines plus usage history

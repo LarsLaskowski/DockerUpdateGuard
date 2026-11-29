@@ -33,7 +33,7 @@ public class DashboardTests
     [DataRow("Observed Images", "/observed-images")]
     [DataRow("Docker Instances", "/docker-instances")]
     [DataRow("Runtime Containers", "/runtime-containers")]
-    [DataRow("Shared Base Images", "/base-images")]
+    [DataRow("Base Images", "/base-images")]
     public void DashboardGetMetricNavigationTargetKnownMetricReturnsExpectedRoute(string metricLabel, string expectedRoute)
     {
         var route = _getMetricNavigationTargetMethod.Invoke(null, [metricLabel]) as string;
@@ -41,6 +41,19 @@ public class DashboardTests
         Assert.AreEqual(expectedRoute,
                         route,
                         $"The dashboard metric card '{metricLabel}' must navigate to '{expectedRoute}'");
+    }
+
+    /// <summary>
+    /// Verify an unknown dashboard metric label is rejected
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void DashboardGetMetricNavigationTargetUnknownMetricThrowsArgumentOutOfRange()
+    {
+        var exception = Assert.ThrowsExactly<TargetInvocationException>(() => _getMetricNavigationTargetMethod.Invoke(null, ["Unknown"]),
+                                                                        "An unknown metric label must make the route resolver throw");
+
+        Assert.IsInstanceOfType<ArgumentOutOfRangeException>(exception.InnerException, "The resolver must reject an unknown metric label with an ArgumentOutOfRangeException");
     }
 
     #endregion // Methods

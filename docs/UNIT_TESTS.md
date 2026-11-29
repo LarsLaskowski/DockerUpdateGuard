@@ -80,6 +80,7 @@ MSTest with **NSubstitute** (`Substitute.For<T>()`) for collaborators that cross
 - `TestOptionsMonitor<T>` with `ListenerRegistration` (`Data/`) — the options monitor of a reloadable configuration; `Reload` replaces `CurrentValue` and calls the `OnChange` listeners
 - `TestDevelopmentConfiguration` (`Data/`) — the development configuration files
 - `SaveChangesFailingDbContext` (`Data/`) — a database whose save fails
+- `SetRecordingDbContext` (`Data/`) — a database that records which entity sets the code asks for
 - `GatedSaveChangesDbContext` (`Data/`, created by `SqliteTestDatabase.CreateGatedSaveChangesDbContext`) — a database whose first save of an added vulnerability finding signals `SaveEntered` and waits for `ReleaseSave` before touching the database
 - `ScanLockObserver` (`Helper/`) — a scan lock registry observer: `WaitUntilWaitingAsync` yields until a second reference of a key exists or the run's task has completed
 - `SqliteTestDatabase` (`Data/` of both test projects) — the PostgreSQL database, as SQLite
@@ -307,7 +308,7 @@ await using (testContext)
     var component = testContext.Render<DashboardPage>();
     var markup = component.Markup;
 
-    Assert.Contains("Observed Images", markup, "The Observed Images metric tile must render");
+    Assert.Contains("Observed Images", markup, "The Observed Images inventory cell must render");
 }
 ```
 

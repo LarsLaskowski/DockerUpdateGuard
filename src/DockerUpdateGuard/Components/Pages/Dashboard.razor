@@ -11,119 +11,76 @@
         }
         else
         {
-            <PageHeaderSkeleton />
-            <MetricGridSkeleton />
+            <DashboardSkeleton />
         }
     </MudStack>
 }
 else
 {
-    <MudStack Spacing="3" Class="page-shell">
-        <MudPaper Class="hero-panel">
-            <MudGrid Spacing="3">
-                <MudItem xs="12">
-                    <MudStack Spacing="1">
-                        <MudText Typo="Typo.overline" Class="section-eyebrow">Operations cockpit</MudText>
-                        <MudText Typo="Typo.h3">Dashboard</MudText>
-                        <MudText Class="hero-description">Track image freshness, runtime drift, and vulnerability posture from one place.</MudText>
-                    </MudStack>
-                </MudItem>
-            </MudGrid>
-        </MudPaper>
+    var headlineSegments = DashboardTextFormatter.GetHeadlineSegments(_dashboard.UpdateCount, _dashboard.RuntimeWarningCount, _dashboard.VulnerabilityCount);
+    var scanCounts = DashboardScanStripFormatter.GetStatusCounts(_dashboard.RecentScans);
+    var problemScan = DashboardScanStripFormatter.FindLatestProblemScan(_dashboard.RecentScans);
+    var isAllClear = _dashboard.UpdateCount == 0 && _dashboard.RuntimeWarningCount == 0 && _dashboard.VulnerabilityCount == 0;
+    var showRuntimeWarnings = _showMyImages || _dashboard.RuntimeWarningCount > 0;
 
-        <MudGrid Spacing="2">
-            @if (_showMyImages)
+    RenderFragment scanPanel = @<SectionPanel Title="Last 10 scans">
+    <ChildContent>
+        @if (_dashboard.RecentScans.Count == 0)
+        {
+            <p class="dug-dashboard__empty">No scans have been recorded yet.</p>
+        }
+        else
+        {
+            <div class="dug-scan-strip" role="img" aria-label="@DashboardScanStripFormatter.FormatStripLabel(scanCounts)">
+                @foreach (var scan in _dashboard.RecentScans)
+                {
+                    <span class="dug-scan-strip__segment dug-scan-strip__segment--@DashboardScanStripFormatter.GetSegmentCssName(scan.Status)" title="@DashboardScanStripFormatter.FormatSegmentTitle(scan)"></span>
+                }
+            </div>
+            <p class="dug-dashboard__scan-counts">
+                @for (var index = 0; index < scanCounts.Count; index++)
+                {
+                    @if (index > 0)
+                    {
+                        <text> · </text>
+                    }
+
+                    @if (scanCounts[index].Status == "Failed")
+                    {
+                        <strong class="dug-dashboard__scan-failed">@DashboardScanStripFormatter.FormatCountText(scanCounts[index])</strong>
+                    }
+                    else
+                    {
+                        @DashboardScanStripFormatter.FormatCountText(scanCounts[index])
+                    }
+                }
+            </p>
+            @if (problemScan is not null)
             {
-                <MudItem xs="6" sm="6" lg="4">
-                    <MudLink Href='@GetMetricNavigationTarget("My Images")' Underline="Underline.None" Class="metric-card-link">
-                        <MudPaper Class="metric-card" Elevation="0">
-                            <div class="metric-card__icon">
-                                <MudIcon Icon="@Icons.Material.Filled.Layers" />
-                            </div>
-                            <span class="metric-label">My Images</span>
-                            <span class="metric-value">@_dashboard.MyImageCount</span>
-                        </MudPaper>
-                    </MudLink>
-                </MudItem>
+                <p class="dug-dashboard__scan-problem">@DashboardScanStripFormatter.FormatProblemScanLine(problemScan)</p>
             }
-            <MudItem xs="6" sm="6" lg="4">
-                <MudLink Href='@GetMetricNavigationTarget("Observed Images")' Underline="Underline.None" Class="metric-card-link">
-                    <MudPaper Class="metric-card" Elevation="0">
-                        <div class="metric-card__icon">
-                            <MudIcon Icon="@Icons.Material.Filled.Visibility" />
-                        </div>
-                        <span class="metric-label">Observed Images</span>
-                        <span class="metric-value">@_dashboard.ObservedImageCount</span>
-                    </MudPaper>
-                </MudLink>
-            </MudItem>
-            <MudItem xs="6" sm="6" lg="4">
-                <MudLink Href='@GetMetricNavigationTarget("Docker Instances")' Underline="Underline.None" Class="metric-card-link">
-                    <MudPaper Class="metric-card" Elevation="0">
-                        <div class="metric-card__icon">
-                            <MudIcon Icon="@Icons.Material.Filled.Dns" />
-                        </div>
-                        <span class="metric-label">Docker Instances</span>
-                        <span class="metric-value">@_dashboard.DockerInstanceCount</span>
-                    </MudPaper>
-                </MudLink>
-            </MudItem>
-            <MudItem xs="6" sm="6" lg="4">
-                <MudLink Href='@GetMetricNavigationTarget("Runtime Containers")' Underline="Underline.None" Class="metric-card-link">
-                    <MudPaper Class="metric-card" Elevation="0">
-                        <div class="metric-card__icon">
-                            <MudIcon Icon="@Icons.Material.Filled.ViewInAr" />
-                        </div>
-                        <span class="metric-label">Runtime Containers</span>
-                        <span class="metric-value">@_dashboard.RuntimeContainerCount</span>
-                    </MudPaper>
-                </MudLink>
-            </MudItem>
-            @if (_dashboard.BaseImageCount > 0)
-            {
-                <MudItem xs="6" sm="6" lg="4">
-                    <MudLink Href='@GetMetricNavigationTarget("Shared Base Images")' Underline="Underline.None" Class="metric-card-link">
-                        <MudPaper Class="metric-card" Elevation="0">
-                            <div class="metric-card__icon">
-                                <MudIcon Icon="@Icons.Material.Filled.AccountTree" />
-                            </div>
-                            <span class="metric-label">Shared Base Images</span>
-                            <span class="metric-value">@_dashboard.BaseImageCount</span>
-                        </MudPaper>
-                    </MudLink>
-                </MudItem>
-            }
-            <MudItem xs="6" sm="6" lg="4">
-                <MudPaper Class="metric-card metric-card--warning" Elevation="0">
-                    <div class="metric-card__icon">
-                        <MudIcon Icon="@Icons.Material.Filled.Update" />
-                    </div>
-                    <span class="metric-label">Update Findings</span>
-                    <span class="metric-value">@_dashboard.ActiveUpdateFindingCount</span>
-                </MudPaper>
-            </MudItem>
-            <MudItem xs="6" sm="6" lg="4">
-                <MudPaper Class="metric-card metric-card--warning" Elevation="0">
-                    <div class="metric-card__icon">
-                        <MudIcon Icon="@Icons.Material.Filled.WarningAmber" />
-                    </div>
-                    <span class="metric-label">Own Base Runtime Warnings</span>
-                    <span class="metric-value">@_dashboard.OwnImageBaseRuntimeWarningCount</span>
-                </MudPaper>
-            </MudItem>
-            <MudItem xs="12" sm="6" lg="4">
-                <MudLink Href='@GetMetricNavigationTarget("Vulnerabilities")' Underline="Underline.None" Class="metric-card-link">
-                    <MudPaper Class="metric-card metric-card--danger" Elevation="0">
-                        <div class="metric-card__icon">
-                            <MudIcon Icon="@Icons.Material.Filled.Security" />
-                        </div>
-                        <span class="metric-label">Vulnerabilities</span>
-                        <span class="metric-value">@_dashboard.ActiveVulnerabilityFindingCount</span>
-                        <VulnerabilitySeverityChips Summary="_dashboard.VulnerabilitySeveritySummary" />
-                    </MudPaper>
-                </MudLink>
-            </MudItem>
-        </MudGrid>
+        }
+        <a class="dug-dashboard__footer-link" href="/scan-history">Open scan history</a>
+    </ChildContent>
+</SectionPanel>;
+
+    <MudStack Spacing="3" Class="page-shell">
+        <div>
+            <h1 class="dug-dashboard__headline">
+                @foreach (var segment in headlineSegments)
+                {
+                    @if (segment.Tone is StatusTone.Warning or StatusTone.Danger or StatusTone.Success)
+                    {
+                        <span class="dug-dashboard__headline-part--@StatusToneFormatter.GetCssName(segment.Tone)">@segment.Text</span>
+                    }
+                    else
+                    {
+                        @segment.Text
+                    }
+                }
+            </h1>
+            <p class="dug-dashboard__subline">@DashboardTextFormatter.FormatSubLine(_dashboard)</p>
+        </div>
 
         @if (_dashboard.VulnerabilityConfigurationHint == VulnerabilityConfigurationHintKind.ScanningDisabled)
         {
@@ -138,111 +95,157 @@ else
             </MudAlert>
         }
 
-        <MudGrid Spacing="2">
-            <MudItem xs="12" lg="4">
-                <MudPaper Class="section-paper section-paper--accent" Elevation="0">
-                    <div class="section-header">
-                        <MudText Typo="Typo.h5">Update pressure</MudText>
-                        <MudText Class="section-description">Images and containers that currently need attention.</MudText>
-                    </div>
-                    <MudStack Spacing="2">
-                        <MudPaper Class="summary-card" Elevation="0">
-                            <span class="summary-label">Active update findings</span>
-                            <span class="summary-value">@_dashboard.ActiveUpdateFindingCount</span>
-                        </MudPaper>
-                        <MudPaper Class="summary-card" Elevation="0">
-                            <span class="summary-label">Active vulnerability findings (running containers)</span>
-                            <span class="summary-value">@_dashboard.ActiveVulnerabilityFindingCount</span>
-                            <VulnerabilitySeverityChips Summary="_dashboard.VulnerabilitySeveritySummary" />
-                        </MudPaper>
-                        <MudPaper Class="summary-card" Elevation="0">
-                            <span class="summary-label">Own base runtime warnings</span>
-                            <span class="summary-value">@_dashboard.OwnImageBaseRuntimeWarningCount</span>
-                        </MudPaper>
-                    </MudStack>
-                </MudPaper>
-            </MudItem>
-            <MudItem xs="12" lg="8">
-                <MudPaper Class="section-paper" Elevation="0">
-                    <div class="section-header">
-                        <MudText Typo="Typo.h5">Coverage snapshot</MudText>
-                        <MudText Class="section-description">How much of the estate is currently observed.</MudText>
-                    </div>
-                    <MudGrid Spacing="2">
-                        @if (_showMyImages)
-                        {
-                            <MudItem xs="12" sm="6">
-                                <MudPaper Class="summary-card" Elevation="0">
-                                    <span class="summary-label">My images</span>
-                                    <span class="summary-value">@_dashboard.MyImageCount</span>
-                                </MudPaper>
-                            </MudItem>
-                        }
-                        <MudItem xs="12" sm="6">
-                            <MudPaper Class="summary-card" Elevation="0">
-                                <span class="summary-label">Observed images</span>
-                                <span class="summary-value">@_dashboard.ObservedImageCount</span>
-                            </MudPaper>
-                        </MudItem>
-                        <MudItem xs="12" sm="6">
-                            <MudPaper Class="summary-card" Elevation="0">
-                                <span class="summary-label">Runtime containers</span>
-                                <span class="summary-value">@_dashboard.RuntimeContainerCount</span>
-                            </MudPaper>
-                        </MudItem>
-                        <MudItem xs="12" sm="6">
-                            <MudPaper Class="summary-card" Elevation="0">
-                                <span class="summary-label">Docker instances</span>
-                                <span class="summary-value">@_dashboard.DockerInstanceCount</span>
-                            </MudPaper>
-                        </MudItem>
-                        @if (_dashboard.BaseImageCount > 0)
-                        {
-                            <MudItem xs="12" sm="6">
-                                <MudPaper Class="summary-card" Elevation="0">
-                                    <span class="summary-label">Shared base images</span>
-                                    <span class="summary-value">@_dashboard.BaseImageCount</span>
-                                </MudPaper>
-                            </MudItem>
-                        }
-                    </MudGrid>
-                </MudPaper>
-            </MudItem>
-        </MudGrid>
-
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">Recent scans</MudText>
-                <MudText Class="section-description">Latest observed image scans, runtime container scans and vulnerability refreshes.</MudText>
-            </div>
-
-            @if (_dashboard.RecentScans.Count == 0)
+        <div class="dug-dashboard__columns">
+            @if (isAllClear)
             {
-                <MudPaper Class="empty-state-panel" Elevation="0">
-                    <MudText>No scans have been recorded yet.</MudText>
-                </MudPaper>
+                <div class="dug-dashboard__column dug-dashboard__column--wide">
+                    <SectionPanel Title="Nothing to do">
+                        <p class="dug-dashboard__empty">No updates available, no own base runtime warnings and no vulnerabilities in running containers.</p>
+                    </SectionPanel>
+                    @scanPanel
+                </div>
             }
             else
             {
-                <MudTable Items="_dashboard.RecentScans" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
-                    <HeaderContent>
-                        <MudTh>Type</MudTh>
-                        <MudTh>Status</MudTh>
-                        <MudTh>Target</MudTh>
-                        <MudTh>Started</MudTh>
-                        <MudTh>Error</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="Type">@context.Type</MudTd>
-                        <MudTd DataLabel="Status">
-                            <MudChip T="string" Size="Size.Small" Color="@ScanStatusDisplayFormatter.GetStatusColor(context.Status)">@context.Status</MudChip>
-                        </MudTd>
-                        <MudTd DataLabel="Target">@context.SubjectName</MudTd>
-                        <MudTd DataLabel="Started">@TimestampFormatter.Format(context.StartedAtUtc)</MudTd>
-                        <MudTd DataLabel="Error">@context.ErrorMessage</MudTd>
-                    </RowTemplate>
-                </MudTable>
+                <div class="dug-dashboard__column">
+                    <SectionPanel Title="Updates available">
+                        <HeaderContent>
+                            @if (_dashboard.UpdateCount > 0)
+                            {
+                                <span class="dug-dashboard__count--warning">@_dashboard.UpdateCount</span>
+                            }
+                        </HeaderContent>
+                        <ChildContent>
+                            @if (_dashboard.Updates.Count == 0)
+                            {
+                                <p class="dug-dashboard__empty">No updates available.</p>
+                            }
+                            else
+                            {
+                                <ul class="dug-dashboard__list">
+                                    @foreach (var update in _dashboard.Updates)
+                                    {
+                                        <li>
+                                            <a class="dug-dashboard__row" href="/runtime-containers/@update.DockerInstanceId/@update.ContainerId">
+                                                <span class="dug-dashboard__row-title">@update.ContainerName</span>
+                                                <span class="dug-dashboard__row-aside">@update.DockerInstanceName</span>
+                                                <span class="dug-dashboard__row-detail">
+                                                    @DashboardTextFormatter.FormatCurrentTag(update)
+                                                    @if (string.IsNullOrWhiteSpace(update.AvailableUpdateVersionTag) == false)
+                                                    {
+                                                        <text> → </text><span class="dug-dashboard__row-target">@update.AvailableUpdateVersionTag</span>
+                                                    }
+                                                </span>
+                                            </a>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            <a class="dug-dashboard__footer-link" href="/runtime-containers">@DashboardTextFormatter.FormatFooterLink(_dashboard.UpdateCount, _dashboard.Updates.Count, "Runtime Containers")</a>
+                        </ChildContent>
+                    </SectionPanel>
+                </div>
+                <div class="dug-dashboard__column">
+                    <SectionPanel Title="Vulnerabilities">
+                        <HeaderContent>
+                            @if (_dashboard.VulnerabilityCount > 0)
+                            {
+                                <span class="dug-dashboard__count--danger">@_dashboard.VulnerabilityCount</span>
+                            }
+                        </HeaderContent>
+                        <ChildContent>
+                            <SeverityBar Summary="_dashboard.VulnerabilityAdvisorySeveritySummary" />
+                            @if (_dashboard.Vulnerabilities.Count == 0)
+                            {
+                                <p class="dug-dashboard__empty">No vulnerabilities in running containers.</p>
+                            }
+                            else
+                            {
+                                <ul class="dug-dashboard__list">
+                                    @foreach (var vulnerability in _dashboard.Vulnerabilities)
+                                    {
+                                        <li>
+                                            <a class="dug-dashboard__row" href="/vulnerabilities">
+                                                <span class="dug-dashboard__row-title">@DashboardTextFormatter.FormatVulnerabilityTitle(vulnerability)<span class="dug-visually-hidden">@vulnerability.AdvisoryId</span></span>
+                                                <span class="dug-dashboard__row-aside"><StatusChip Text="@vulnerability.Severity" Tone="StatusToneFormatter.GetSeverityTone(vulnerability.Severity)" /></span>
+                                                <span class="dug-dashboard__row-detail">@DashboardTextFormatter.FormatVulnerabilityDetail(vulnerability)</span>
+                                            </a>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            <a class="dug-dashboard__footer-link" href="/vulnerabilities">@DashboardTextFormatter.FormatFooterLink(_dashboard.VulnerabilityCount, _dashboard.Vulnerabilities.Count, "Vulnerabilities")</a>
+                        </ChildContent>
+                    </SectionPanel>
+                </div>
+                <div class="dug-dashboard__column">
+                    @if (showRuntimeWarnings)
+                    {
+                        <SectionPanel Title="Own base runtime warnings">
+                            <HeaderContent>
+                                @if (_dashboard.RuntimeWarningCount > 0)
+                                {
+                                    <span class="dug-dashboard__count--warning">@_dashboard.RuntimeWarningCount</span>
+                                }
+                            </HeaderContent>
+                            <ChildContent>
+                                @if (_dashboard.RuntimeWarnings.Count == 0)
+                                {
+                                    <p class="dug-dashboard__empty">No runtime warnings.</p>
+                                }
+                                else
+                                {
+                                    <ul class="dug-dashboard__list">
+                                        @foreach (var warning in _dashboard.RuntimeWarnings)
+                                        {
+                                            <li>
+                                                <a class="dug-dashboard__row" href="/my-images/@warning.Id">
+                                                    <span class="dug-dashboard__row-title">@warning.Name</span>
+                                                    <span class="dug-dashboard__row-detail">@warning.BaseRuntimeAlertSummary</span>
+                                                </a>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                                @if (_dashboard.RuntimeWarningCount > _dashboard.RuntimeWarnings.Count)
+                                {
+                                    <a class="dug-dashboard__footer-link" href="/my-images">@DashboardTextFormatter.FormatFooterLink(_dashboard.RuntimeWarningCount, _dashboard.RuntimeWarnings.Count, "My Images")</a>
+                                }
+                            </ChildContent>
+                        </SectionPanel>
+                    }
+                    @scanPanel
+                </div>
             }
-        </MudPaper>
+        </div>
+
+        <section class="dug-inventory">
+            @if (_showMyImages)
+            {
+                <a class="dug-inventory__cell" href="@GetMetricNavigationTarget("My Images")">
+                    <span class="dug-inventory__label">My Images</span>
+                    <span class="dug-inventory__value">@_dashboard.MyImageCount</span>
+                </a>
+            }
+            <a class="dug-inventory__cell" href="@GetMetricNavigationTarget("Observed Images")">
+                <span class="dug-inventory__label">Observed Images</span>
+                <span class="dug-inventory__value">@_dashboard.ObservedImageCount</span>
+            </a>
+            <a class="dug-inventory__cell" href="@GetMetricNavigationTarget("Runtime Containers")">
+                <span class="dug-inventory__label">Runtime Containers</span>
+                <span class="dug-inventory__value">@_dashboard.RuntimeContainerCount</span>
+            </a>
+            <a class="dug-inventory__cell" href="@GetMetricNavigationTarget("Docker Instances")">
+                <span class="dug-inventory__label">Docker Instances</span>
+                <span class="dug-inventory__value">@_dashboard.DockerInstanceCount</span>
+            </a>
+            @if (_dashboard.BaseImageCount > 0)
+            {
+                <a class="dug-inventory__cell" href="@GetMetricNavigationTarget("Base Images")">
+                    <span class="dug-inventory__label">Base Images</span>
+                    <span class="dug-inventory__value">@_dashboard.BaseImageCount</span>
+                </a>
+            }
+        </section>
     </MudStack>
 }
