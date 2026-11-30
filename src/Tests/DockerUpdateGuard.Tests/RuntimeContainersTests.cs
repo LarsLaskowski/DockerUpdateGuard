@@ -83,6 +83,7 @@ public class RuntimeContainersTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC8")]
     public async Task RuntimeContainersFailedUpdateCheckShowsFixedReasonAndLogsAsync()
     {
         var testContext = BlazorTestContextFactory.Create();
@@ -118,8 +119,7 @@ public class RuntimeContainersTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC1")]
-    [TestCategory("AC2")]
+    [TestCategory("AC8")]
     public async Task RuntimeContainersLoadFailureShowsFixedErrorAndLogs()
     {
         var exception = new InvalidOperationException("secret text");
@@ -150,7 +150,7 @@ public class RuntimeContainersTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
+    [TestCategory("AC8")]
     public async Task RuntimeContainersSuccessfulUpdateCheckAfterLoadFailureShowsList()
     {
         var exception = new InvalidOperationException("secret text");
