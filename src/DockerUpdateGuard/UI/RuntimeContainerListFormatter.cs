@@ -8,7 +8,7 @@ internal static class RuntimeContainerListFormatter
     #region Methods
 
     /// <summary>
-    /// Formats the inventory meta text shown in the page header
+    /// Formats the meta text of the container inventory panel
     /// </summary>
     /// <param name="containers">Listed runtime containers</param>
     /// <returns>Meta text</returns>
