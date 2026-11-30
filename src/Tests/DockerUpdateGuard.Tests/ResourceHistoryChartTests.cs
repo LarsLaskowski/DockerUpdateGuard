@@ -216,6 +216,54 @@ public class ResourceHistoryChartTests
         }
     }
 
+    /// <summary>
+    /// Verify a chart without samples, or without a kind, renders nothing
+    /// </summary>
+    /// <param name="kind">Chart kind</param>
+    /// <param name="sampleCount">Number of samples</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DataRow(ResourceHistoryChartKind.Cpu, 0)]
+    [DataRow(ResourceHistoryChartKind.Memory, 0)]
+    [DataRow(ResourceHistoryChartKind.Network, 0)]
+    [DataRow(ResourceHistoryChartKind.NotSet, 0)]
+    [DataRow(ResourceHistoryChartKind.NotSet, 2)]
+    public async Task ResourceHistoryChartWithoutSamplesRendersNothing(ResourceHistoryChartKind kind, int sampleCount)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var samples = Enumerable.Range(0, sampleCount)
+                                    .Select(minute => CreateSample(minute, 5m, 1048576L, 1024m, 512m))
+                                    .ToList();
+
+            var component = Render(testContext, kind, samples);
+
+            Assert.IsEmpty(component.Markup.Trim(), $"A {kind} chart with {sampleCount} samples must render nothing");
+            Assert.IsEmpty(component.FindAll("svg"), "No chart image must be rendered");
+        }
+    }
+
+    /// <summary>
+    /// Verify a chart whose history was never supplied renders nothing
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task ResourceHistoryChartNullHistoryRendersNothing()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = Render(testContext, ResourceHistoryChartKind.Cpu, null!);
+
+            Assert.IsEmpty(component.FindAll("svg"), "A chart without a history must render no chart image");
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods
