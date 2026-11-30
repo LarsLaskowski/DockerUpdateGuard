@@ -974,6 +974,37 @@ public class ApplicationViewServiceTests
     }
 
     /// <summary>
+    /// Verify the runtime container detail carries the image version id of its latest snapshot
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC11")]
+    public async Task ApplicationViewServiceRuntimeContainerDetailCarriesImageVersionIdAsync()
+    {
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString())
+                                                                               .Options;
+
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var dockerInstanceId = await SeedRuntimeContainerDetailDataAsync(dbContext).ConfigureAwait(false);
+            var snapshot = await dbContext.ContainerSnapshots.SingleAsync(entity => entity.ContainerId == "container-a", CancellationToken.None).ConfigureAwait(false);
+            var service = new ApplicationViewService(dbContext,
+                                                     new ImageReferenceParser(),
+                                                     CreateOptionsMonitor(),
+                                                     new SharedBaseImageQueryService(dbContext));
+
+            var detail = await service.GetRuntimeContainerDetailAsync(dockerInstanceId, "container-a", CancellationToken.None)
+                                      .ConfigureAwait(false);
+
+            Assert.IsNotNull(detail, "Runtime container detail must be returned for the latest snapshot");
+            Assert.AreNotEqual(Guid.Empty, snapshot.ImageVersionId, "The seeded snapshot must have an image version");
+            Assert.AreEqual(snapshot.ImageVersionId, detail.ImageVersionId, "The runtime detail must carry the image version id of its latest snapshot");
+        }
+    }
+
+    /// <summary>
     /// Verify vulnerability finding reference URLs are sanitized so only absolute http(s) URLs reach the UI
     /// </summary>
     /// <returns>Task</returns>

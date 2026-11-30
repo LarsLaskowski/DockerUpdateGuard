@@ -17,6 +17,7 @@ public class StatusToneFormatterTests
     /// <param name="expectedTone">Expected tone</param>
     [TestMethod]
     [TestCategory("AC1")]
+    [TestCategory("AC11")]
     [DataRow("Succeeded", StatusTone.Success)]
     [DataRow("Partial", StatusTone.Warning)]
     [DataRow("Failed", StatusTone.Danger)]
@@ -38,6 +39,7 @@ public class StatusToneFormatterTests
     [DataRow("Restarting", StatusTone.Warning)]
     [DataRow("Exited", StatusTone.Neutral)]
     [DataRow("Dead", StatusTone.Neutral)]
+    [DataRow("Requested", StatusTone.Warning)]
     public void StatusToneFormatterGetStatusToneKnownValueReturnsTone(string status, StatusTone expectedTone)
     {
         var exact = StatusToneFormatter.GetStatusTone(status);
