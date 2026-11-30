@@ -1,7 +1,7 @@
 # Spec: Runtime Container detail with a details column
 
-Source: Issue #456 (part of #450; builds on #451 tokens and #452 shared components)
-Status: Draft
+Source: Issue #456 (part of #450)
+Status: Approved by Lead
 
 ## Problem
 
@@ -11,12 +11,10 @@ cards of equal weight and pushes candidates and findings below three 280 px char
 computed stays as today ([Web UI](../../docs/areas/web-ui.md)). Facts checked against the code that differ from the
 issue:
 
-- The page has **no vulnerability rescan** today; the per-image rescan exists on Observed Images, My Images and Runtime
-  Containers only. The *Rescan* in the *Details* column is new on this page (S5).
+- The page has **no vulnerability rescan** today (only the lists have one); *Rescan* is new here (S5).
 - The *Container actions* section of #280 has landed; it keeps its texts and behavior and takes the panel style (S7).
-- A route with an unknown identifier already shows a not-found note with a link back
-  ([decision 0059](../../docs/decisions/0059-a-detail-page-shows-a-missing-record-or-a-failed-load-inline.md)); #40 is
-  closed. That behavior stays.
+- An unknown identifier already shows a not-found note
+  ([decision 0059](../../docs/decisions/0059-a-detail-page-shows-a-missing-record-or-a-failed-load-inline.md)); it stays.
 - Today's preference reference with save time, the `Saved` button label and the fixable-findings chip stay (S6).
 
 ## Scenarios
@@ -65,7 +63,7 @@ issue:
   exist, the info chip `Updating may resolve up to {n} of {m} active findings`. The table has `Tag` (semibold, its
   resolved version below for an alias; a chip `Recommended` in the success tone on each candidate the update assessment
   recommends; a chip `Selected` in the info tone on the stored preference), `Digest` (short, monospace, muted, full
-  digest as tooltip; `No digest` without one), `Reason`, `Published` (date, muted; `—` when unknown) and `Action` (a
+  digest as tooltip; `No digest` without one), `Reason`, `Published` (muted, in today's timestamp format; `—` when unknown) and `Action` (a
   secondary button `Select`, `Saved` on the stored preference). *Select* and *Clear selection* store or remove the
   preference as today: all these buttons are disabled while one saves, the page reloads afterwards, and a failure shows
   `Saving the tag selection failed: {reason}` or `Clearing the tag selection failed: {reason}` on the page. The
@@ -112,7 +110,9 @@ issue:
   error prefixes and logged actions stay; the rescan adds no new prefix or logged action.
 - N3: The chart is a shared component that another page can reuse (Docker Instances in 8/9); its stroke stays 1.5 px
   wide whatever the chart's width, and it takes its colors from the chart tokens `--dug-chart-cpu`/`-fill`,
-  `--dug-chart-memory`/`-fill`, `--dug-chart-net-rx`, `--dug-chart-net-tx` in both themes.
+  `--dug-chart-memory`/`-fill`, `--dug-chart-net-rx`, `--dug-chart-net-tx` in both themes. The Runtime Containers
+  list draws its sparklines with the same path logic: its per-series scales stay, and equal values are drawn at
+  mid-height there too.
 - N4: The page has no color helpers of its own for statuses any more, the action-run status included: every status
   chip and indicator on it takes its tone from the shared mapping (Web UI, *Shared display*), which gains `Requested`
   in the warning tone.
@@ -198,7 +198,7 @@ issue:
   persistent-state key and behavior and states that the persisted detail gains the image version id; AC11 asks that a
   restored detail carries it.
 - Minor 3 (one sample and equal values are drawn at different heights by the list's builder). Accepted: E3 and AC6
-  name mid-height for both. Network keeps one scale (S4); the list page's sparklines and their separate scales stay as
-  they are. Whether the shared chart takes over the list's path logic is the plan's choice under the duplication rule.
+  name mid-height for both. Network keeps one scale (S4). The plan shares the list's path logic with the chart, so the list
+  keeps its separate scales and draws equal values at mid-height too (N3; Lead, step 2b).
 - Minor 4 (`PageHeader` takes the description as plain text only). Accepted: N5 adds a linked description to the
   shared header as an additive change; pages passing plain text render as before (AC1).
