@@ -25,3 +25,4 @@ are quoted in full.
 | 2026-11-30 21:33 | 6 Documentation | Orchestrator | written in 6 Implement (G2) |
 | 2026-11-30 21:34 | 6 Fix (stroke) | Dev | Chart stroke-width 1.5, decision 0083 link repointed to detail-pages.md; format clean, build 0 warnings, Tests 2930/2930, Data.Tests 39/39 (sonnet/medium · 80,987 tokens · 6 tool uses · 82 s · 12 in · 1,472 out · 445,588 cache read · 25,496 cache write · 83,801 weighted) |
 | 2026-11-30 21:36 | 7 Gate stamp | Orchestrator | PASS on aad39e60456f69c8c91a60c3aa38c323dbf4878a (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 13 hit(s) |
+| 2026-11-30 22:33 | 7 Manual test | Product Manager | Deferred: the manual check of AC10 (390, 768, 1280 px and slow load) is postponed and goes into the PR matrix as an open point; review continues now |
