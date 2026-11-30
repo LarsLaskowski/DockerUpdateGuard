@@ -1007,56 +1007,59 @@ a {
     box-shadow: inset 3px 0 0 var(--dug-sev-low);
 }
 
-.runtime-containers-table .runtime-containers-table__resource {
-    width: 1%;
-    white-space: nowrap;
-}
-
-.runtime-containers-table .runtime-containers-table__update-state {
+.runtime-containers-table .runtime-containers-table__container,
+.runtime-containers-table .runtime-containers-table__update,
+.runtime-containers-table .runtime-containers-table__vulnerabilities {
     min-width: 0;
     white-space: normal;
-}
-
-.runtime-containers-table .runtime-containers-table__update-state .table-secondary {
     overflow-wrap: anywhere;
 }
 
-.runtime-containers-table .runtime-containers-table__name {
+.runtime-containers-table .runtime-containers-table__container .table-secondary {
+    display: block;
+}
+
+.runtime-containers-table .runtime-containers-table__network {
+    white-space: nowrap;
+}
+
+.runtime-containers-table .runtime-containers-table__version {
+    display: block;
+    margin-top: 0.2rem;
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.runtime-containers-table .runtime-containers-table__chips {
     display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
+    flex-wrap: wrap;
+    gap: 0.35rem;
 }
 
-.runtime-containers-table .runtime-containers-table__name-icon-link {
-    display: inline-flex;
-    align-items: center;
-    color: var(--dug-primary);
-}
-
-.runtime-containers-table .runtime-containers-table__name-icon-link:hover {
-    color: var(--dug-link);
-}
-
-.runtime-containers-table .runtime-containers-table__name-icon {
-    opacity: 0.9;
+.runtime-containers-table .runtime-containers-table__findings {
+    color: var(--dug-text);
+    font-size: 13px;
 }
 
 .runtime-containers-table .runtime-containers-table__sparkline {
     width: 100%;
-    max-width: 9rem;
-    height: 1.9rem;
+    max-width: 96px;
+    height: 22px;
     margin-top: 0.35rem;
 }
 
 .runtime-containers-table .runtime-containers-table__sparkline svg {
     width: 100%;
-    height: 100%;
+    height: 22px;
+    max-width: 96px;
     overflow: visible;
 }
 
 .runtime-containers-table .runtime-containers-table__sparkline-line {
     fill: none;
-    stroke-width: 2;
+    stroke-width: 1.6;
+    vector-effect: non-scaling-stroke;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
@@ -1132,9 +1135,37 @@ a {
     }
 }
 
-@media (min-width: 1280px) {
-    .runtime-containers-table .runtime-containers-table__update-state {
-        min-width: 18rem;
+@media (min-width: 960.02px) {
+    .runtime-containers-table .mud-table-root {
+        min-width: 1100px;
+    }
+
+    .runtime-containers-table .runtime-containers-table__container {
+        width: 17.2%;
+    }
+
+    .runtime-containers-table .runtime-containers-table__instance {
+        width: 10.6%;
+    }
+
+    .runtime-containers-table .runtime-containers-table__cpu {
+        width: 9.3%;
+    }
+
+    .runtime-containers-table .runtime-containers-table__memory {
+        width: 10.6%;
+    }
+
+    .runtime-containers-table .runtime-containers-table__network {
+        width: 18.5%;
+    }
+
+    .runtime-containers-table .runtime-containers-table__update {
+        width: 13.9%;
+    }
+
+    .runtime-containers-table .runtime-containers-table__vulnerabilities {
+        width: 19.9%;
     }
 }
 
@@ -1173,19 +1204,20 @@ a {
         display: none;
     }
 
-    .runtime-containers-table .runtime-containers-table__update-state {
+    .runtime-containers-table .runtime-containers-table__container,
+    .runtime-containers-table .runtime-containers-table__update,
+    .runtime-containers-table .runtime-containers-table__vulnerabilities {
         flex-direction: column;
         align-items: flex-start;
         gap: 0.35rem;
     }
 
-    .runtime-containers-table .runtime-containers-table__update-state .table-secondary {
-        max-width: 100%;
+    .runtime-containers-table .runtime-containers-table__vulnerabilities .vulnerability-rescan-control {
+        width: 100%;
     }
 
     .runtime-containers-table .runtime-containers-table__sparkline {
         max-width: 100%;
-        height: 2.25rem;
     }
 
     .dug-chart {

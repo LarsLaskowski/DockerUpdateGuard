@@ -8,8 +8,6 @@ using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
 
-using MudBlazor;
-
 namespace DockerUpdateGuard.Components.Pages;
 
 /// <summary>
@@ -105,45 +103,6 @@ public sealed partial class RuntimeContainers : IDisposable
     #endregion // Properties
 
     #region Static methods
-
-    /// <summary>
-    /// Resolve the chip color for an update state
-    /// </summary>
-    /// <param name="state">Update state</param>
-    /// <returns>Chip color</returns>
-    private static Color GetUpdateStateColor(string? state)
-    {
-        if (string.IsNullOrWhiteSpace(state))
-        {
-            return Color.Default;
-        }
-
-        return state.ToUpperInvariant() switch
-               {
-                   "UPDATE AVAILABLE" => Color.Warning,
-                   "UP TO DATE" => Color.Success,
-                   "MANUAL REVIEW REQUIRED" => Color.Info,
-                   "FAILED" => Color.Error,
-                   "UNSUPPORTED" => Color.Default,
-                   _ => Color.Info,
-               };
-    }
-
-    /// <summary>
-    /// Resolve the chip color for a vulnerability status
-    /// </summary>
-    /// <param name="status">Vulnerability status</param>
-    /// <param name="severitySummary">Severity summary of the active findings</param>
-    /// <returns>Chip color</returns>
-    private static Color GetVulnerabilityStatusColor(string? status, VulnerabilitySeveritySummaryViewData? severitySummary)
-    {
-        if (string.IsNullOrWhiteSpace(status))
-        {
-            return Color.Default;
-        }
-
-        return VulnerabilityDisplayFormatter.GetStatusColor(status, severitySummary);
-    }
 
     /// <summary>
     /// Format CPU usage
