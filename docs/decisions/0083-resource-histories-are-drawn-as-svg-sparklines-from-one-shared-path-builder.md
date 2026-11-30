@@ -30,7 +30,7 @@ sample at mid-height and a series of equal values at the bottom edge.
 Resource histories are drawn as SVG paths by a shared chart component in `Components/Common`, whose paths come from
 one path builder that the Runtime Containers list uses too. One sample and a series of equal values are drawn as a
 flat line at mid-height; the scale is set by the caller, so a chart can draw two series on one scale. The resulting
-behavior is stated where the pages that show it are described ([Web UI](../areas/web-ui.md#pages-and-routes)).
+behavior is stated where the pages that show it are described ([Detail pages](../areas/detail-pages.md)).
 
 ## Consequences
 
