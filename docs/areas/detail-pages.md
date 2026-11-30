@@ -18,7 +18,7 @@ at a glance.
 - Under the title, the line `{instance name} · observed {date and time}` links the instance name to its page.
   The browser tab reads `Runtime Container Detail`.
 - A page whose container is unknown or whose load failed shows the title `Runtime Container Detail` and the
-  breadcrumb link `Runtime Containers` only, with the note or alert of [Web UI](web-ui.md#shared-behavior), no chips,
+  breadcrumb link `Runtime Containers` only, with the not-found note of [Web UI](web-ui.md#general) or the load alert of [Web UI](web-ui.md#limits-and-errors), no chips,
   no description line and no columns. While loading, the page shows a skeleton of the header and of both columns.
 
 ### Layout
@@ -71,7 +71,7 @@ The panels follow in this order, without description lines except where stated:
    `{n} active · {source}`).
 7. *Scan history*, the scans of the 20 most recent snapshots, the status as the scan status indicator.
 
-Empty candidates, update findings and base image chain show the empty-state texts of [Web UI](web-ui.md).
+Without candidates, update findings or base image chain the panel says `No tag candidates are currently stored for this container.`, `No update findings are currently stored for this container.` or `No base image chain is currently stored for this runtime image.`
 
 ### Resource history charts
 
