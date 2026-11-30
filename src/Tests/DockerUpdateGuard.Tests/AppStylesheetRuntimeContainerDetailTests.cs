@@ -97,6 +97,27 @@ public class AppStylesheetRuntimeContainerDetailTests
         Assert.AreEqual("var(--dug-text-muted)", lead.GetValueOrDefault("color"), "The lead line must use the muted text color");
     }
 
+    /// <summary>
+    /// Verify the history chart is 72 px high and draws a 1.5 px line in the chart tokens over an area fill
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void AppStylesheetHistoryChartIs72PixelsHighInChartTokens()
+    {
+        var svg = GetDeclarations(".dug-history-chart svg", _ => true);
+        var line = GetDeclarations(".dug-history-chart__line", _ => true);
+
+        Assert.AreEqual("72px", svg.GetValueOrDefault("height"), "The history chart must be 72 px high");
+        Assert.AreEqual("1.5", line.GetValueOrDefault("stroke-width"), "The history chart line must be 1.5 px wide");
+        Assert.AreEqual("none", line.GetValueOrDefault("fill"), "The history chart line must not be filled");
+        Assert.AreEqual("var(--dug-chart-cpu)", GetDeclarations(".dug-history-chart__line--cpu", _ => true).GetValueOrDefault("stroke"), "The CPU line must use the CPU chart token");
+        Assert.AreEqual("var(--dug-chart-memory)", GetDeclarations(".dug-history-chart__line--memory", _ => true).GetValueOrDefault("stroke"), "The memory line must use the memory chart token");
+        Assert.AreEqual("var(--dug-chart-net-rx)", GetDeclarations(".dug-history-chart__line--network-rx", _ => true).GetValueOrDefault("stroke"), "The received line must use the receive chart token");
+        Assert.AreEqual("var(--dug-chart-net-tx)", GetDeclarations(".dug-history-chart__line--network-tx", _ => true).GetValueOrDefault("stroke"), "The sent line must use the send chart token");
+        Assert.AreEqual("var(--dug-chart-cpu-fill)", GetDeclarations(".dug-history-chart__area--cpu", _ => true).GetValueOrDefault("fill"), "The CPU area must use the CPU fill token");
+        Assert.AreEqual("var(--dug-chart-memory-fill)", GetDeclarations(".dug-history-chart__area--memory", _ => true).GetValueOrDefault("fill"), "The memory area must use the memory fill token");
+    }
+
     #endregion // Methods
 
     #region Helper methods

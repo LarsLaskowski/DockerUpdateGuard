@@ -15,8 +15,17 @@ namespace DockerUpdateGuard.Tests;
 /// Tests for <see cref="ResourceHistoryChart"/>
 /// </summary>
 [TestClass]
-public class ResourceHistoryChartTests
+public partial class ResourceHistoryChartTests
 {
+    #region Constants
+
+    /// <summary>
+    /// Time limit of the coordinate pattern in milliseconds
+    /// </summary>
+    private const int RegexTimeoutMilliseconds = 5000;
+
+    #endregion // Constants
+
     #region Methods
 
     /// <summary>
@@ -269,6 +278,13 @@ public class ResourceHistoryChartTests
     #region Static methods
 
     /// <summary>
+    /// Match a coordinate pair of path data
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@"(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreateCoordinatePattern();
+
+    /// <summary>
     /// Create a usage sample
     /// </summary>
     /// <param name="minutes">Minutes after the base time</param>
@@ -321,9 +337,9 @@ public class ResourceHistoryChartTests
     private static List<(double X, double Y)> ReadCoordinates(string path)
     {
         return [
-                   .. Regex.Matches(path, @"(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)")
-                           .Select(match => (X: double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
-                                             Y: double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)))
+                   .. CreateCoordinatePattern().Matches(path)
+                                               .Select(match => (X: double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
+                                                                 Y: double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)))
                ];
     }
 
