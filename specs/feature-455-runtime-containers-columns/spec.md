@@ -36,20 +36,30 @@ header (eyebrow label, section description) instead of the flat components of #4
   breakdown listing the counts above 0 in the order critical, high, medium, low, unknown (`3 active · 1 critical, 2
   high`), then `Checked {time}`. The *Runtime vulnerabilities* chip and the compact severity chips are no longer shown.
 - S7: For a container whose image has no active findings, the Vulnerabilities cell shows its vulnerability status as a
-  chip (`No findings` green, `Failed` red, `Not scanned`, `Not configured`, `Unsupported`, `Unavailable` neutral) and
-  below it `Checked {time}`, or `Never scanned` when the image was never checked; no count line.
+  chip (`No findings` green, `Failed` red, `Not scanned`, `Not configured`, `Unsupported`, `Unavailable` neutral;
+  `Findings detected` in the low tone, E10) and below it `Checked {time}`, or `Never scanned` when the image was never
+  checked; no count line.
 - S8: When base images of the container's image have active findings, the Vulnerabilities cell adds a warning chip
   `Base images affected` and below it the base image summary (`4 active finding(s) across 1 base image`, as today);
   otherwise neither appears.
-- S9: Every row's Vulnerabilities cell has the rescan icon button on its right, top-aligned, announced as `Rescan
-  vulnerabilities`; it behaves as today (disabled while it runs, its error message next to it, then the list reloads
-  and the refresh signal is sent).
+- S9: Every row's Vulnerabilities cell has two parts. The left part holds, one below the other and in this order: the
+  chip line (S6/S7, with E5's status chip beside the severity chip), the count line (S6 only), `Checked {time}` or
+  `Never scanned`, the rescan error message when the last rescan from this row failed, then `Base images affected` and
+  its summary (S8 only). The right part holds only the rescan icon button, top-aligned, announced as `Rescan
+  vulnerabilities`, with today's tooltip `Rescan for vulnerabilities now`. The rescan behaves as today: disabled while
+  it runs, then the list reloads and the refresh signal is sent; its error text is today's
+  (`Vulnerability rescan failed: <reason>`).
+- S9a: My Images and Observed Images, which use the same rescan control, keep today's rendering (time and button side
+  by side, the error after them) until their own sub-issue of #450 (#458).
 - S10: The CPU, Memory and Network cells show the current value (`n/a` without one) and, below it, a sparkline of up
   to the 12 latest samples: CPU and memory one line each, network one line for received and one for sent. The network
   value reads `12.4 kB/s ↓ / 8.1 kB/s ↑` on one line.
 - S11: Clicking `Check image updates` disables the button, which shows a progress indicator and `Checking image
   updates...`; when the scan ends the list reloads and the refresh signal is sent, as today.
-- S12: Below 960 px each row is a card with a label in front of each value, the sparklines as wide as the card.
+- S12: Below 960 px each row is a card with a label in front of each value, the sparklines as wide as the card; from
+  960 px on the page shows the table with its column heads. Today the page switches to cards already below 1280 px
+  (`Breakpoint.Md` of MudBlazor 9.14.0, `max-width: 1280px`), while the app styles cards only below 960 px; the card
+  breakpoint of this page moves to 960 px.
 
 ## Errors and edge cases
 
@@ -59,16 +69,20 @@ header (eyebrow label, section description) instead of the flat components of #4
 - E3: While the first load runs, the page shows the table skeleton titled `Container inventory`.
 - E4: Without containers, a panel shows `No runtime containers have been observed yet.`; no table, no meta text.
 - E5: Active findings while the vulnerability status is not `Findings detected` (the last check failed or was
-  unavailable, and findings of an earlier check stay active): the severity chip and count line as in S6, followed by
-  the status chip in its tone (`Failed` red), so the failed check stays visible. Today the count line carries the
-  failure message instead.
+  unavailable, and findings of an earlier check stay active): the severity chip with the status chip in its tone
+  (`Failed` red) beside it on the chip line, then the count line as in S6, so the failed check stays visible. Today
+  the count line carries the failure message instead.
 - E6: Active findings that all have an unknown severity: the chip reads `Unknown` in the low tone, the line
   `{count} active · {count} unknown`.
 - E7: A container with fewer than two resource samples shows no sparkline; without a current value the cell shows
   `n/a`.
-- E8: Between 960 px and a panel width of 1100 px the table scrolls horizontally inside the panel; the page itself
-  never scrolls horizontally (390, 768 and 1280 px window width).
+- E8: From 960 px on, while the panel is narrower than 1100 px (a 1024 px window, say), the table keeps its column
+  heads and scrolls horizontally inside the panel; the page itself never scrolls horizontally (390, 768, 1024 and
+  1280 px window width).
 - E9: Container names, tags, own image names and summaries from Docker, registries and scanners are shown as text.
+- E10: Status `Findings detected` with no active finding (the status is the image version's stored assessment status,
+  the count only its active findings): the chip reads `Findings detected` in the low tone (the shared mapping with an
+  empty severity summary), no count line.
 
 ## Non-functional requirements
 
@@ -99,17 +113,20 @@ header (eyebrow label, section description) instead of the flat components of #4
   version when one is known (S5).
 - AC5: The Vulnerabilities cell shows, with active findings, the chip of the highest severity (`Unknown` in the low tone
   when only unknown severities are counted), the line `{count} active · {breakdown}` and the status chip when the
-  status is not `Findings detected`; without active findings the status chip and no count line (S6, S7, E5, E6).
-- AC6: The Vulnerabilities cell shows `Checked {time}` or `Never scanned` and the rescan button announced as `Rescan
-  vulnerabilities`, and the `Base images affected` chip with the base image summary only when base images have active
-  findings (S8, S9).
+  status is not `Findings detected`; without active findings the status chip (`Findings detected` in the low tone)
+  and no count line (S6, S7, E5, E6, E10).
+- AC6: The Vulnerabilities cell's left part shows, in this order, the chip line, the count line, `Checked {time}` or
+  `Never scanned`, a failed rescan's error message, and the `Base images affected` chip with the base image summary
+  only when base images have active findings; its right part only the rescan button announced as `Rescan
+  vulnerabilities` with the tooltip `Rescan for vulnerabilities now`. My Images and Observed Images render the rescan
+  control as before (S8, S9, S9a).
 - AC7: CPU, Memory and Network show the current value or `n/a`, the network value on one line, and a sparkline in the
   chart tokens only with at least two samples (S10, E7, N4).
 - AC8: *Check image updates* and *Rescan* behave as before: disabled with progress while running, the same error
   messages, the reload and the refresh signal; load error, skeleton, empty state and persistent state as before (S9,
   S11, E1–E4, N1, N2).
-- AC9: Below 960 px the rows are labelled cards, and the page has no horizontal overflow at 390, 768 and 1280 px (S12,
-  E8).
+- AC9: At 959 px the rows are labelled cards; at 1024 px the table shows its column heads and scrolls horizontally
+  inside the panel; the page has no horizontal overflow at 390, 768, 1024 and 1280 px (S12, E8).
 - AC10: `docs/areas/web-ui.md` describes the page's columns as built, and the page has no private chip-color helpers
   (N3, N5).
 
@@ -118,7 +135,10 @@ header (eyebrow label, section description) instead of the flat components of #4
 - Sorting, filtering or paging of the list.
 - Container actions through Portainer on the list (#280: they live on the detail page).
 - The header navigation (#454) and the other pages of #450, including the Docker instance detail page's container
-  table; the old formatters stay for the pages not yet converted (decision 0079).
+  table and the rescan layout of My Images and Observed Images (#458, S9a); the old formatters stay for the pages not
+  yet converted (decision 0079). The other list pages keep `Breakpoint.Md`, so they still switch to cards below
+  1280 px, which `docs/areas/web-ui.md` (*Shared display*, "Below 960 px each row is a bordered card") does not say;
+  that defect is reported for their sub-issues, not fixed here.
 
 ## Open questions
 
@@ -139,3 +159,18 @@ header (eyebrow label, section description) instead of the flat components of #4
   last check, rescan and base image warning), and the header's meta text. *Shared display* gains that a list's
   vulnerability chip shows the highest active severity (`Unknown` in the low tone) and the count line's breakdown
   order.
+
+## Challenge
+
+1. Major — the split rescan layout needs a change to the shared `VulnerabilityRescanControl`, also used by My Images
+   and Observed Images. Accepted: those two pages keep today's rendering (S9a, AC6, *Out of scope*); whether the
+   control gets a layout parameter or the page a scoped CSS rule is the plan's choice. The error message goes in the
+   left part directly under `Checked {time}` / `Never scanned`, the tooltip stays on the button (S9).
+2. Minor — the page switches to cards below 1280 px today (`Breakpoint.Md`, MudBlazor 9.14.0 `max-width: 1280px`),
+   not 960 px. Accepted and confirmed in MudBlazor's stylesheet: S12 and E8 state the move to 960 px, AC9 checks 959
+   and 1024 px. The area document's 960 px sentence is wrong for the other list pages; that is named under *Out of
+   scope* for their sub-issues.
+3. Minor — `Findings detected` with no active finding was missing. Accepted: E10, S7 and AC5.
+4. Minor — the cell's line order. Accepted with one difference: E5's status chip stands beside the severity chip on
+   the chip line (both are chips, and the issue's item 1 is the chip line), not after the count line; the order is in
+   S9 and checked by AC6.
