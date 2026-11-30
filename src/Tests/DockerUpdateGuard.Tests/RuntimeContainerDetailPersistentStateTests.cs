@@ -1,6 +1,7 @@
 using Bunit;
 
 using DockerUpdateGuard.Components.Pages;
+using DockerUpdateGuard.Data.Entities;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
@@ -117,6 +118,42 @@ public class RuntimeContainerDetailPersistentStateTests
 
             Assert.IsTrue(persistentState.TryTake<RuntimeContainerDetailViewData>(StateKey, out var persisted), "The page must persist its loaded detail");
             Assert.AreEqual("loaded-container", persisted!.ContainerName, "The persisted detail must match the loaded data");
+        }
+    }
+
+    /// <summary>
+    /// Verify a detail restored from persistent state carries the image version id the rescan needs
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC11")]
+    public async Task RuntimeContainerDetailRestoredStateCarriesImageVersionId()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = Substitute.For<IApplicationViewService>();
+            var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+            var dockerInstanceId = Guid.NewGuid();
+            var imageVersionId = Guid.NewGuid();
+            var detail = CreateDetail(dockerInstanceId, "restored-container");
+
+            detail.ImageVersionId = imageVersionId;
+            testContext.Services.AddSingleton(enrichmentService);
+            RegisterServices(testContext, viewService);
+
+            testContext.GetPersistentComponentState().Persist(StateKey, detail);
+
+            var component = testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(page => page.DockerInstanceId, dockerInstanceId)
+                                                                                               .Add(page => page.ContainerId, ContainerId));
+            var rescan = component.FindAll("button").SingleOrDefault(button => button.TextContent.Trim() == "Rescan");
+
+            Assert.IsNotNull(rescan, "The restored page must offer the rescan");
+
+            await rescan.ClickAsync().ConfigureAwait(false);
+
+            await enrichmentService.Received(1).RefreshImageVersionAsync(imageVersionId, ScanTriggerSource.Manual, Arg.Any<CancellationToken>()).ConfigureAwait(false);
         }
     }
 

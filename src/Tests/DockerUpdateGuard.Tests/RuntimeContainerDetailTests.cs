@@ -1,8 +1,13 @@
+using System.Reflection;
+
+using AngleSharp.Dom;
+
 using Bunit;
 
 using DockerUpdateGuard.Components.Common;
 using DockerUpdateGuard.Components.Pages;
 using DockerUpdateGuard.Data.Entities;
+using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Portainer.Data;
 using DockerUpdateGuard.Portainer.Interfaces;
 using DockerUpdateGuard.Tests.Data;
@@ -165,6 +170,10 @@ public class RuntimeContainerDetailTests
             Assert.Contains("Updating may resolve up to 1 of 2 active findings",
                             component.Markup,
                             "The available tag candidates section must show the fixable update hint chip");
+
+            var hint = component.FindAll(".dug-chip").Single(chip => chip.TextContent.Contains("Updating may resolve", StringComparison.Ordinal));
+
+            Assert.Contains("dug-chip--info", hint.ClassName ?? string.Empty, "The fixable update hint must be a status chip in the info tone");
         }
     }
 
@@ -728,19 +737,19 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
-    /// Verify the history shows each run status in a chip of its color
+    /// Verify the history shows each run status in a status chip of its tone
     /// </summary>
     /// <param name="status">Run status</param>
-    /// <param name="expectedColorClass">Expected chip color class</param>
+    /// <param name="expectedToneClass">Expected chip tone class</param>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC10")]
-    [DataRow("Succeeded", "mud-chip-color-success")]
-    [DataRow("Failed", "mud-chip-color-error")]
-    [DataRow("Running", "mud-chip-color-info")]
-    [DataRow("Requested", "mud-chip-color-warning")]
-    [DataRow("Cancelled", "mud-chip-color-default")]
-    public async Task RuntimeContainerDetailActionHistoryShowsStatusChipInItsColorAsync(string status, string expectedColorClass)
+    [TestCategory("AC11")]
+    [DataRow("Succeeded", "dug-chip--success")]
+    [DataRow("Failed", "dug-chip--danger")]
+    [DataRow("Running", "dug-chip--info")]
+    [DataRow("Requested", "dug-chip--warning")]
+    [DataRow("Cancelled", "dug-chip--neutral")]
+    public async Task RuntimeContainerDetailActionHistoryShowsStatusChipInItsToneAsync(string status, string expectedToneClass)
     {
         var viewService = Substitute.For<IApplicationViewService>();
         var containerActionService = CreateContainerActionService(CreateAvailability("Running"));
@@ -761,12 +770,12 @@ public class RuntimeContainerDetailTests
         {
             var page = RenderActionPage(testContext);
 
-            await page.WaitForAssertionAsync(() => Assert.HasCount(1, FindActionSection(page).QuerySelectorAll("tbody tr .mud-chip"), "The history must list the run"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.HasCount(1, FindActionSection(page).QuerySelectorAll("tbody tr .dug-chip"), "The history must list the run"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
 
-            var chip = FindActionSection(page).QuerySelector("tbody tr .mud-chip");
+            var chip = FindActionSection(page).QuerySelector("tbody tr .dug-chip");
 
             Assert.AreEqual(status, chip?.TextContent.Trim(), "The chip must show the run status");
-            Assert.Contains(expectedColorClass, chip?.ClassName ?? string.Empty, $"Status {status} must be shown in the chip color '{expectedColorClass}'");
+            Assert.Contains(expectedToneClass, chip?.ClassName ?? string.Empty, $"Status {status} must be shown in the chip tone '{expectedToneClass}'");
         }
     }
 
@@ -1556,16 +1565,17 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
-    /// Verify the scan history table shows the scan status in a chip of its color
+    /// Verify the scan history table shows the scan status as the status indicator of its tone
     /// </summary>
     /// <param name="status">Scan status</param>
-    /// <param name="expectedColorClass">Expected chip color class</param>
+    /// <param name="expectedToneClass">Expected indicator tone class</param>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
-    [DataRow("Succeeded", "mud-chip-color-success")]
-    [DataRow("Partial", "mud-chip-color-warning")]
-    public async Task RuntimeContainerDetailScanHistoryChipShowsStatusColorAsync(string status, string expectedColorClass)
+    [TestCategory("AC8")]
+    [DataRow("Succeeded", "dug-status--success")]
+    [DataRow("Partial", "dug-status--warning")]
+    [DataRow("Failed", "dug-status--danger")]
+    public async Task RuntimeContainerDetailScanHistoryShowsStatusIndicatorAsync(string status, string expectedToneClass)
     {
         var viewService = Substitute.For<IApplicationViewService>();
         var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>());
@@ -1587,10 +1597,294 @@ public class RuntimeContainerDetailTests
 
             var page = RenderLoadPage(testContext, LoadContainerId);
 
-            await ScanStatusChipAssert.AssertChipAsync(page,
-                                                       root => ScanStatusChipAssert.FindSectionCellChips(root, "Scan history", "Status"),
-                                                       status,
-                                                       expectedColorClass).ConfigureAwait(false);
+            await ScanStatusChipAssert.AssertChipAsync(page, FindScanHistoryIndicators, status, expectedToneClass).ConfigureAwait(false);
+
+            Assert.IsEmpty(FindPanel(page, "Scan history").QuerySelectorAll("td[data-label='Status'] .mud-chip"), "The scan status must not be a chip");
+        }
+    }
+
+    /// <summary>
+    /// Verify an unknown container and a failed load keep the page header with the breadcrumb link and the generic title only
+    /// </summary>
+    /// <param name="scenario">Scenario, NotFound or LoadFailure</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("NotFound")]
+    [DataRow("LoadFailure")]
+    public async Task RuntimeContainerDetailWithoutDetailShowsGenericHeader(string scenario)
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>());
+
+        await using (testContext)
+        {
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(scenario == "NotFound"
+                                    ? Task.FromResult<RuntimeContainerDetailViewData?>(null)
+                                    : Task.FromException<RuntimeContainerDetailViewData?>(new InvalidOperationException("secret text")));
+
+            var page = RenderLoadPage(testContext, LoadContainerId);
+
+            if (scenario == "NotFound")
+            {
+                await DetailPageAssert.AssertNotFoundAsync(page, "This container is not known on this Docker instance.", "Back to Runtime Containers", "/runtime-containers").ConfigureAwait(false);
+            }
+            else
+            {
+                await DetailPageAssert.AssertLoadErrorAsync(page, "Loading the container failed: unexpected error", "secret text").ConfigureAwait(false);
+            }
+
+            var link = page.Find(".dug-page-header__breadcrumb a");
+
+            Assert.AreEqual("Runtime Container Detail", page.Find("h1").TextContent.Trim(), "The header must show the generic title");
+            Assert.AreEqual("Runtime Containers", link.TextContent.Trim(), "The breadcrumb must show the list link");
+            Assert.AreEqual("/runtime-containers", link.GetAttribute("href"), "The breadcrumb link must point to the list");
+            Assert.IsEmpty(page.FindAll(".dug-page-header .dug-chip"), "The header must show no chips");
+            Assert.IsEmpty(page.FindAll(".dug-page-header__description"), "The header must show no description line");
+            Assert.IsEmpty(page.FindAll(".dug-detail"), "The page must show no columns");
+        }
+    }
+
+    /// <summary>
+    /// Verify the rescan runs the refresh of the container's image version, is disabled while it runs and reloads the container afterwards
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task RuntimeContainerDetailRescanRefreshesImageVersionAndReloadsAsync()
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var gate = new TaskCompletionSource();
+        var imageVersionId = Guid.NewGuid();
+        var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>(), enrichmentService);
+
+        await using (testContext)
+        {
+            enrichmentService.RefreshImageVersionAsync(Arg.Any<Guid>(), Arg.Any<ScanTriggerSource>(), Arg.Any<CancellationToken>())
+                             .Returns(gate.Task);
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(CreateRescanDetail(imageVersionId, "Findings detected"));
+
+            var page = RenderLoadPage(testContext, LoadContainerId);
+
+            await DetailPageAssert.AssertLoadedAsync(page, "load-api", "This container is not known on this Docker instance.").ConfigureAwait(false);
+
+            Assert.Contains("Findings detected", FindVulnerabilitiesEntry(page).TextContent, "The entry must show the assessment before the rescan");
+            Assert.AreEqual("Rescan vulnerabilities", FindButton(page, "Rescan").GetAttribute("aria-label"), "The button must be announced as 'Rescan vulnerabilities'");
+
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(CreateRescanDetail(imageVersionId, "No findings"));
+
+            var click = FindButton(page, "Rescan").ClickAsync();
+
+            await page.WaitForAssertionAsync(() => Assert.IsTrue(FindButton(page, "Rescan").HasAttribute("disabled"), "The button must be disabled while the rescan runs"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            gate.SetResult();
+
+            await click.ConfigureAwait(false);
+            await enrichmentService.Received(1).RefreshImageVersionAsync(imageVersionId, ScanTriggerSource.Manual, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.Contains("No findings", FindVulnerabilitiesEntry(page).TextContent, "The entry must show the reloaded assessment"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+            await viewService.Received(2).GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            Assert.IsFalse(FindButton(page, "Rescan").HasAttribute("disabled"), "The button must be enabled again afterwards");
+        }
+    }
+
+    /// <summary>
+    /// Verify a failed rescan shows a fixed reason below the vulnerabilities entry, logs the action, keeps the page usable and can be started again
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task RuntimeContainerDetailFailedRescanShowsFixedReasonAndLogsAsync()
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var controlLogger = new TestLogger<VulnerabilityRescanControl>();
+        var exception = new InvalidOperationException("connection to db.internal.test:5432 refused");
+        var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>(), enrichmentService, controlLogger);
+
+        await using (testContext)
+        {
+            enrichmentService.RefreshImageVersionAsync(Arg.Any<Guid>(), Arg.Any<ScanTriggerSource>(), Arg.Any<CancellationToken>())
+                             .Returns(Task.FromException(exception));
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(CreateRescanDetail(Guid.NewGuid(), "Findings detected"));
+
+            var page = RenderLoadPage(testContext, LoadContainerId);
+
+            await DetailPageAssert.AssertLoadedAsync(page, "load-api", "This container is not known on this Docker instance.").ConfigureAwait(false);
+            await FindButton(page, "Rescan").ClickAsync().ConfigureAwait(false);
+
+            UserActionFailureAssert.AssertShown(page.Markup, "Vulnerability rescan failed: unexpected error", "db.internal.test", "refused");
+            UserActionFailureAssert.AssertLogged(controlLogger, "VulnerabilityRescan", exception);
+            Assert.Contains("Vulnerability rescan failed: unexpected error", FindVulnerabilitiesEntry(page).QuerySelector(".vulnerability-rescan-control__details")?.TextContent ?? string.Empty, "The error must show below the assessment inside the vulnerabilities entry");
+            Assert.Contains("load-api", page.Markup, "The page must stay usable");
+            Assert.IsFalse(FindButton(page, "Rescan").HasAttribute("disabled"), "The rescan must be startable again");
+
+            await FindButton(page, "Rescan").ClickAsync().ConfigureAwait(false);
+            await enrichmentService.Received(2).RefreshImageVersionAsync(Arg.Any<Guid>(), ScanTriggerSource.Manual, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            await viewService.Received(1).GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify a failing reload after the rescan shows the rescan's prefix and keeps the shown detail
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task RuntimeContainerDetailRescanReloadFailureShowsRescanPrefixAsync()
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var controlLogger = new TestLogger<VulnerabilityRescanControl>();
+        var exception = new InvalidOperationException("secret text");
+        var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>(), enrichmentService, controlLogger);
+
+        await using (testContext)
+        {
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(CreateRescanDetail(Guid.NewGuid(), "Findings detected"));
+
+            var page = RenderLoadPage(testContext, LoadContainerId);
+
+            await DetailPageAssert.AssertLoadedAsync(page, "load-api", "This container is not known on this Docker instance.").ConfigureAwait(false);
+
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(Task.FromException<RuntimeContainerDetailViewData?>(exception));
+
+            await FindButton(page, "Rescan").ClickAsync().ConfigureAwait(false);
+
+            UserActionFailureAssert.AssertShown(page.Markup, "Vulnerability rescan failed: unexpected error", "secret text");
+            Assert.DoesNotContain("Loading the container failed", page.Markup, "The reload failure must carry the rescan's prefix");
+            Assert.Contains("load-api", page.Markup, "The shown detail must stay");
+            DetailPageAssert.AssertLoadLoggedOnce(controlLogger, "VulnerabilityRescan", exception);
+        }
+    }
+
+    /// <summary>
+    /// Verify the error of a rescan of an earlier route is not shown on a new route
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task RuntimeContainerDetailRescanErrorIsNotShownAfterRouteChangeAsync()
+    {
+        var viewService = CreateRouteViewService();
+        var containerActionService = CreateRouteActionService(CreateAvailability("Running"), CreateAvailability("Running"));
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var testContext = CreateRouteContext(viewService, containerActionService, Substitute.For<IRuntimeContainerTagSelectionService>(), new TestLogger<RuntimeContainerDetail>(), null, enrichmentService, new TestLogger<VulnerabilityRescanControl>());
+
+        await using (testContext)
+        {
+            enrichmentService.RefreshImageVersionAsync(Arg.Any<Guid>(), Arg.Any<ScanTriggerSource>(), Arg.Any<CancellationToken>())
+                             .Returns(Task.FromException(new InvalidOperationException("secret text")));
+
+            var page = RenderRoutePage(testContext, RouteContainerA);
+
+            await page.WaitForAssertionAsync(() => Assert.Contains(RouteNameA, page.Markup, "The first route must load"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+            await FindButton(page, "Rescan").ClickAsync().ConfigureAwait(false);
+
+            Assert.Contains("Vulnerability rescan failed: unexpected error", page.Markup, "The error must show on its own route");
+
+            MoveRoute(page, RouteContainerB);
+
+            await page.WaitForAssertionAsync(() => Assert.Contains(RouteNameB, page.Markup, "The second route must load"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            Assert.DoesNotContain("Vulnerability rescan failed", page.Markup, "The error of the earlier route must not show on the new one");
+        }
+    }
+
+    /// <summary>
+    /// Verify the page defines no status color helper of its own
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC11")]
+    public void RuntimeContainerDetailDefinesNoStatusColorHelper()
+    {
+        var helpers = typeof(RuntimeContainerDetail).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                                                    .Where(method => method.ReturnType == typeof(Color))
+                                                    .Select(method => method.Name)
+                                                    .ToList();
+
+        Assert.IsEmpty(helpers, $"The page must take every status tone from the shared mapping, but defines: {string.Join(", ", helpers)}");
+    }
+
+    /// <summary>
+    /// Create the detail of the rescan tests: a container with an image version and an assessment status
+    /// </summary>
+    /// <param name="imageVersionId">Image version identifier</param>
+    /// <param name="assessmentStatus">Vulnerability assessment status</param>
+    /// <returns>Detail</returns>
+    private static RuntimeContainerDetailViewData CreateRescanDetail(Guid imageVersionId, string assessmentStatus)
+    {
+        var detail = CreateLoadDetail(LoadContainerId, "load-api");
+
+        detail.ImageVersionId = imageVersionId;
+        detail.VulnerabilityAssessment = new VulnerabilityAssessmentViewData
+                                         {
+                                             Status = assessmentStatus,
+                                             Source = "Trivy",
+                                             ActiveFindingCount = assessmentStatus == "No findings" ? 0 : 2,
+                                             CheckedAtUtc = new DateTimeOffset(2026, 11, 23, 21, 27, 0, TimeSpan.Zero),
+                                         };
+
+        return detail;
+    }
+
+    /// <summary>
+    /// Find the Vulnerabilities entry of the details panel
+    /// </summary>
+    /// <param name="page">Rendered page</param>
+    /// <returns>Entry element</returns>
+    private static IElement FindVulnerabilitiesEntry(IRenderedComponent<RuntimeContainerDetail> page)
+    {
+        return page.FindAll(".dug-detail-list__entry")
+                   .Single(entry => entry.QuerySelector("dt")?.TextContent.Trim() == "Vulnerabilities");
+    }
+
+    /// <summary>
+    /// Find a panel by its title
+    /// </summary>
+    /// <param name="page">Rendered page</param>
+    /// <param name="title">Panel title</param>
+    /// <returns>Panel element</returns>
+    private static IElement FindPanel(IRenderedComponent<RuntimeContainerDetail> page, string title)
+    {
+        return page.FindAll("section.dug-panel")
+                   .Single(panel => panel.QuerySelector(".dug-panel__title")?.TextContent.Trim() == title);
+    }
+
+    /// <summary>
+    /// Find the scan status indicators of the scan history table
+    /// </summary>
+    /// <param name="page">Rendered page</param>
+    /// <returns>Indicators</returns>
+    private static IEnumerable<IElement> FindScanHistoryIndicators(IRenderedComponent<RuntimeContainerDetail> page)
+    {
+        return page.FindAll("section.dug-panel")
+                   .Where(panel => panel.QuerySelector(".dug-panel__title")?.TextContent.Trim() == "Scan history")
+                   .SelectMany(panel => panel.QuerySelectorAll("td[data-label='Status'] .dug-status"));
+    }
+
+    /// <summary>
+    /// Register the services of the rescan before the test context is first used
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="enrichmentService">Vulnerability enrichment service; null registers none</param>
+    /// <param name="controlLogger">Logger of the rescan control; null registers none</param>
+    private static void RegisterRescanServices(BunitContext testContext, IVulnerabilityEnrichmentService? enrichmentService, TestLogger<VulnerabilityRescanControl>? controlLogger)
+    {
+        if (enrichmentService is not null)
+        {
+            testContext.Services.AddSingleton(enrichmentService);
+        }
+
+        if (controlLogger is not null)
+        {
+            testContext.Services.AddSingleton<ILogger<VulnerabilityRescanControl>>(controlLogger);
         }
     }
 
@@ -1750,7 +2044,7 @@ public class RuntimeContainerDetailTests
     /// <returns>True when the section is rendered</returns>
     private static bool HasActionSection(IRenderedComponent<RuntimeContainerDetail> page)
     {
-        return page.FindAll(".section-paper h5")
+        return page.FindAll(".dug-panel .dug-panel__title")
                    .Any(heading => heading.TextContent.Trim() == "Container actions");
     }
 
@@ -1880,8 +2174,8 @@ public class RuntimeContainerDetailTests
     /// <returns>Section element</returns>
     private static AngleSharp.Dom.IElement FindActionSection(IRenderedComponent<RuntimeContainerDetail> page)
     {
-        return page.FindAll(".section-paper")
-                   .Single(section => section.QuerySelector("h5")?.TextContent.Trim() == "Container actions");
+        return page.FindAll("section.dug-panel")
+                   .Single(section => section.QuerySelector("h2")?.TextContent.Trim() == "Container actions");
     }
 
     /// <summary>
@@ -1929,14 +2223,20 @@ public class RuntimeContainerDetailTests
     /// </summary>
     /// <param name="viewService">View service substitute</param>
     /// <param name="logger">Logger registered for the page</param>
+    /// <param name="enrichmentService">Vulnerability enrichment service of the rescan; null registers none</param>
+    /// <param name="controlLogger">Logger registered for the rescan control; null keeps the default</param>
     /// <returns>Test context</returns>
-    private static BunitContext CreateLoadContext(IApplicationViewService viewService, TestLogger<RuntimeContainerDetail> logger)
+    private static BunitContext CreateLoadContext(IApplicationViewService viewService,
+                                                  TestLogger<RuntimeContainerDetail> logger,
+                                                  IVulnerabilityEnrichmentService? enrichmentService = null,
+                                                  TestLogger<VulnerabilityRescanControl>? controlLogger = null)
     {
         var testContext = BlazorTestContextFactory.Create();
 
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(Substitute.For<IRuntimeContainerTagSelectionService>());
         testContext.Services.AddSingleton<ILogger<RuntimeContainerDetail>>(logger);
+        RegisterRescanServices(testContext, enrichmentService, controlLogger);
         testContext.AddHiddenContainerActions();
 
         return testContext;
@@ -2052,14 +2352,20 @@ public class RuntimeContainerDetailTests
     /// <param name="tagSelectionService">Tag selection service substitute</param>
     /// <param name="logger">Logger registered for the page</param>
     /// <param name="dialogService">Dialog service replacing MudBlazor's; null keeps MudBlazor's</param>
+    /// <param name="enrichmentService">Vulnerability enrichment service of the rescan; null registers none</param>
+    /// <param name="controlLogger">Logger registered for the rescan control; null keeps the default</param>
     /// <returns>Test context</returns>
     private static BunitContext CreateRouteContext(IApplicationViewService viewService,
                                                    IContainerActionService containerActionService,
                                                    IRuntimeContainerTagSelectionService tagSelectionService,
                                                    TestLogger<RuntimeContainerDetail> logger,
-                                                   IDialogService? dialogService = null)
+                                                   IDialogService? dialogService = null,
+                                                   IVulnerabilityEnrichmentService? enrichmentService = null,
+                                                   TestLogger<VulnerabilityRescanControl>? controlLogger = null)
     {
         var testContext = BlazorTestContextFactory.Create();
+
+        RegisterRescanServices(testContext, enrichmentService, controlLogger);
 
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(tagSelectionService);
