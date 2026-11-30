@@ -11,4 +11,4 @@ Plan: [plan.md](plan.md)
 | 5 | G2 | Failing render and stylesheet tests of the page; retag stale ids in `RuntimeContainersTests.cs` | `src/Tests/DockerUpdateGuard.Tests/RuntimeContainersRenderTests.cs`, `src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainersTests.cs`, `src/Tests/DockerUpdateGuard.Tests/RuntimeContainersTests.cs` | AC1–AC9 | 4 | Tester | [x] |
 | 6 | G2 | Rewrite the page markup, remove the color helpers, rework the `.runtime-containers-table*` rules | `src/DockerUpdateGuard/Components/Pages/RuntimeContainers.razor*`, `src/DockerUpdateGuard/wwwroot/app.css` | AC1–AC10 | 5 | Dev | [x] |
 | 7 | G2 | Update `docs/areas/web-ui.md` as *Documentation updates* says, against the green code | `docs/areas/web-ui.md` | AC10 | 6 | Dev | [x] |
-| 8 | PM | Manual check of AC9 at 390, 768, 959, 1024 and 1280 px on a local build of the branch head | — | AC9 | 7 | Product Manager | [ ] |
+| 8 | PM | Manual check of AC9 at 390, 768, 959, 1024 and 1280 px on a local build of the branch head | — | AC9 | 7 | Product Manager | [x] |
