@@ -1,7 +1,7 @@
 # Spec: Runtime Containers list with separate update and vulnerability columns
 
 Source: Issue #455
-Status: Draft
+Status: Approved by Lead
 
 ## Problem
 
@@ -59,7 +59,9 @@ header (eyebrow label, section description) instead of the flat components of #4
 - S12: Below 960 px each row is a card with a label in front of each value, the sparklines as wide as the card; from
   960 px on the page shows the table with its column heads. Today the page switches to cards already below 1280 px
   (`Breakpoint.Md` of MudBlazor 9.14.0, `max-width: 1280px`), while the app styles cards only below 960 px; the card
-  breakpoint of this page moves to 960 px.
+  breakpoint of this page moves to 960 px. At a window exactly 960 px wide MudBlazor already shows its cards (its
+  small-screen query includes 960 px) while the app's card frame starts below it, so that single width shows unframed
+  cards, as every list page does between 960 and 1280 px today (*Out of scope*).
 
 ## Errors and edge cases
 
@@ -138,7 +140,9 @@ header (eyebrow label, section description) instead of the flat components of #4
   table and the rescan layout of My Images and Observed Images (#458, S9a); the old formatters stay for the pages not
   yet converted (decision 0079). The other list pages keep `Breakpoint.Md`, so they still switch to cards below
   1280 px, which `docs/areas/web-ui.md` (*Shared display*, "Below 960 px each row is a bordered card") does not say;
-  that defect is reported for their sub-issues, not fixed here.
+  that defect is reported for their sub-issues, not fixed here, together with aligning the app's card frame
+  (`max-width: 959.98px`) with MudBlazor's small-screen query (`max-width: 960px`), which S12's single 960 px width
+  needs.
 
 ## Open questions
 
@@ -158,7 +162,8 @@ header (eyebrow label, section description) instead of the flat components of #4
   latest samples; update state and available version; vulnerabilities with highest severity or status, count line,
   last check, rescan and base image warning), and the header's meta text. *Shared display* gains that a list's
   vulnerability chip shows the highest active severity (`Unknown` in the low tone) and the count line's breakdown
-  order.
+  order. The *Actions* row *Rescan (per image)* says the time of the last check stands with the button, not "next to
+  it" (on this page it stands in the cell's left part).
 
 ## Challenge
 
