@@ -1,6 +1,6 @@
 # 0083: Resource histories are drawn as SVG sparklines from one shared path builder
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Area:** Web UI
 - **Source:** Issue #456
