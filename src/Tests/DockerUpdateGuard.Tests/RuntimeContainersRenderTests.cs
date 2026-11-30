@@ -544,6 +544,136 @@ public class RuntimeContainersRenderTests
     #region Helper methods
 
     /// <summary>
+    /// Verify a whitespace-only resolved version is not shown in parentheses
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task RuntimeContainersRenderWhitespaceResolvedVersionShowsTagOnly()
+    {
+        var container = CreateContainer(Guid.NewGuid(), "web");
+
+        container.CurrentTag = "16";
+        container.ResolvedVersionTag = "   ";
+
+        var testContext = CreateContext([container]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<RuntimeContainers>();
+
+            Assert.DoesNotContain("(", page.Find("td.runtime-containers-table__container").TextContent, "A blank resolved version must not be shown in parentheses");
+        }
+    }
+
+    /// <summary>
+    /// Verify an own image without a name falls back to the generic link text
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task RuntimeContainersRenderOwnImageWithoutNameShowsFallbackText()
+    {
+        var container = CreateContainer(Guid.NewGuid(), "web");
+
+        container.LinkedObservedImageId = Guid.NewGuid();
+        container.LinkedObservedImageName = null;
+
+        var testContext = CreateContext([container]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<RuntimeContainers>();
+            var imageLink = page.Find("td.runtime-containers-table__container a[href^='/observed-images/']");
+
+            Assert.AreEqual("Own image · linked image", imageLink.TextContent.Trim(), "An own image without a name must read 'Own image · linked image'");
+        }
+    }
+
+    /// <summary>
+    /// Verify an empty list shows the empty state and neither the inventory panel nor the skeleton
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task RuntimeContainersRenderEmptyListShowsEmptyState()
+    {
+        var testContext = CreateContext([]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<RuntimeContainers>();
+
+            Assert.AreEqual("No runtime containers have been observed yet.", page.Find(".empty-state-panel").TextContent.Trim(), "The empty state text must be shown");
+            Assert.IsEmpty(page.FindAll("h2.dug-panel__title"), "The inventory panel must not be shown for an empty list");
+            Assert.IsEmpty(page.FindAll("table"), "The table must not be shown for an empty list");
+            Assert.IsEmpty(page.FindAll(".mud-skeleton"), "The skeleton must not be shown for a loaded list");
+        }
+    }
+
+    /// <summary>
+    /// Verify a pending load shows the table skeleton with its title placeholder and neither table nor empty state
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task RuntimeContainersRenderLoadingShowsTableSkeletonWithTitle()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = Substitute.For<IApplicationViewService>();
+            var pending = new TaskCompletionSource<IReadOnlyList<RuntimeContainerListItemData>>();
+
+            viewService.GetRuntimeContainersAsync(Arg.Any<CancellationToken>())
+                       .Returns(pending.Task);
+
+            testContext.Services.AddSingleton(viewService);
+            testContext.Services.AddSingleton(Substitute.For<IRuntimeContainerScanOrchestrator>());
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+            testContext.Services.AddSingleton<ILogger<RuntimeContainers>>(new TestLogger<RuntimeContainers>());
+
+            var page = testContext.Render<RuntimeContainers>();
+
+            Assert.IsNotEmpty(page.FindAll(".dug-panel__header .mud-skeleton"), "The skeleton must show a title placeholder");
+            Assert.IsNotEmpty(page.FindAll(".dug-panel__body .mud-skeleton"), "The skeleton must show row placeholders");
+            Assert.IsEmpty(page.FindAll("table"), "The table must not be shown while loading");
+            Assert.IsEmpty(page.FindAll(".empty-state-panel"), "The empty state must not be shown while loading");
+
+            pending.SetResult([]);
+            await page.WaitForAssertionAsync(() => Assert.IsEmpty(page.FindAll(".mud-skeleton"), "The skeleton must disappear after the load"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify externally supplied texts are rendered as text, not as markup
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task RuntimeContainersRenderEncodesExternalTexts()
+    {
+        var container = CreateContainer(Guid.NewGuid(), "<b>evil</b>");
+
+        container.DockerInstanceName = "<i>host</i>";
+        container.LinkedObservedImageId = Guid.NewGuid();
+        container.LinkedObservedImageName = "<u>img</u>";
+
+        var testContext = CreateContext([container]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<RuntimeContainers>();
+
+            Assert.IsEmpty(page.FindAll("td b, td i, td u"), "External texts must not create elements");
+            Assert.Contains("<b>evil</b>", page.Find("td.runtime-containers-table__container a.table-link").TextContent, "The container name must be shown as text");
+            Assert.Contains("<i>host</i>", page.Find("td.runtime-containers-table__instance").TextContent, "The instance name must be shown as text");
+            Assert.Contains("<u>img</u>", page.Find("td.runtime-containers-table__container a[href^='/observed-images/']").TextContent, "The own image name must be shown as text");
+        }
+    }
+
+    /// <summary>
     /// Create a test context with the page's services and a list the view service returns
     /// </summary>
     /// <param name="containers">Listed containers</param>
