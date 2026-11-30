@@ -148,3 +148,30 @@ No guarantee of `.squad/project.md` or `docs/ARCHITECTURE.md` changes: the page 
 ## Out of scope / follow-ups
 
 - Moving the Docker Instances charts to `ResourceHistoryChart` and dropping `ResourceUsageChartBuilder` and `.dug-chart` (8/9); the other detail pages into *Detail pages* (9/9).
+
+## Challenge notes
+
+Plan challenge (mode `plan`) for specs/feature-456-runtime-container-detail: /home/user/DockerUpdateGuard/specs/feature-456-runtime-container-detail/plan.md
+
+The plan holds up. I checked its factual claims and they are correct:
+- `RuntimeContainerDetail.razor.cs:153-196` has the helpers it lists, and `GetScanStatusColor` does not exist.
+- `StatusToneFormatter.cs` has no `Requested` entry.
+- The list's `BuildSparklinePath` (`RuntimeContainers.razor.cs:216-260`) uses 100/26/2, draws a single value as `M 0,13 L 100,13`, and uses range 1 when all values are equal.
+- `CreateRuntimeContainerDetail` (`ApplicationViewService.cs:1851`) has `latestSnapshot` in scope.
+- `PageHeader.razor` renders `Description` as plain text only.
+- `TagCandidateViewData.IsRecommended` exists.
+- The drawer is `Temporary`, so the 912 px content at 960 px stands.
+
+Tier `standard` with Security's plan review is right under *Tiers*. There are no major objections, only five minor ones for the Dev and Tester.
+
+**Minor objections (for the plan's Challenge notes):**
+
+1. **Minor — the *Base image vulnerabilities* chip tone.** Give the Details entry's `Findings detected` chip a fixed `StatusTone.Warning`, as S3 and today's markup (`RuntimeContainerDetail.razor:114`, `Color.Warning`) say. Do not take it from `StatusToneFormatter.GetStatusTone`. Evidence: the Approach says "`StatusChip` with `StatusToneFormatter.GetStatusTone` everywhere". But for `Findings detected` without a severity summary, `GetStatusTone` returns `StatusTone.Low` (`StatusToneFormatter.cs` `GetHighestSeverityTone`, the `severitySummary is null` branch), and the view data has no summary for this entry (`RuntimeContainerDetailViewData.cs:118,123`). The AC3 render test should assert the warning tone class on this chip. Why minor: one chip gets the wrong tone, and the plan does not need to change.
+
+2. **Minor — single-sample network chart on a shared frame.** In `SparklinePathBuilder`, draw at mid-height when the frame's `Minimum == Maximum`. A single value on a frame with a non-zero range should use the frame's scale. Otherwise one network sample with rx ≠ tx draws both lines on top of each other at mid-height, which breaks "two lines on one scale" (S4, N3). The per-series callers are unaffected: `ForValues` over one value gives a zero range, so the list and CPU/memory still draw mid-height for one sample (E3), and today's single-value test (`RuntimeContainersTests.cs:42-49`, `M 0,13 L 100,13`) still holds. Add a test that a single value on a frame with a non-zero range is drawn at its scaled height. Why minor: it only affects the one-sample network case.
+
+3. **Minor — where the rescan error appears (E6).** Put the embedded `VulnerabilityAssessmentCard` into the control's existing `LeadingContent`, with `ShowCheckedAt="false"` on the control. Do not place the card beside a separate control. The control's split layout (`VulnerabilityRescanControl.razor`, the `LeadingContent is not null` branch) already renders the leading content, then the error, then the button in its own column on the right. That puts `Vulnerability rescan failed: …` "below the *Vulnerabilities* entry", as E6 asks. In the plain layout the plan uses, the error `<span>` comes after the button's `div`, so it lands in the button's column at the right. `ShowCheckedAt` must hide `CheckedText` in both branches. Why minor: the layout changes, the API does not.
+
+4. **Minor — overflow inside the detail grid (N1/AC10).** Give `.dug-detail__main` and `.dug-detail__aside` `min-width: 0`, and assert it in `AppStylesheetDetailLayoutPlacesDetailsRightFrom960Pixels`. Grid items default to `min-width: auto`, so a wide table row or a long unbroken value can push a cell past its track and overflow the page. Above 960 px the tables are real tables (`Breakpoint.Md`, `RuntimeContainerDetail.razor:175,212,360,424,476`) inside a main column that can be as narrow as 560 px. I have not rendered this, so it states the intent rather than a measured overflow. Why minor: it is one CSS rule, and the manual AC10 check would also catch it.
+
+5. **Minor — `—` for an unknown publish date has no test.** `TimestampFormatter.FormatOptional` returns `string.Empty` for null (`TimestampFormatter.cs:47-52`), not `—`. The page must map null to `—` explicitly, and an AC7 render test should assert `—` in the `Published` cell for a candidate without `PublishedAtUtc`. Why minor: it is one missing assertion and one explicit branch.
