@@ -196,3 +196,30 @@ No guarantee of `.squad/project.md` or `docs/ARCHITECTURE.md` changes: the page 
   starts below 960 px (`max-width: 959.98px`) while `Breakpoint.Sm` cards include 960 px, and the other list pages still
   use `Breakpoint.Md` (cards up to 1280 px, unframed from 960 px), which `web-ui.md` *Shared display* does not say.
   Body: the facts 9 and 11 above, the affected pages, and the decision to take for the shared rule.
+
+## Challenge notes
+
+Devil's Advocate, plan mode: feature 455 (Runtime Containers columns)
+
+I checked the plan's claims against the code at aab6671. They hold:
+- Fact 3: a failed check writes only the status, message and time and leaves the findings active (`Images/VulnerabilityEnrichmentService.cs:337-357`, `:458`). Decision 0082's second chip is needed.
+- Fact 5: `HighestSeverity` returns `Unknown` when only `OtherCount` is set (`UI/VulnerabilitySeveritySummaryViewData.cs:43-68`), and `GetSeverityTone` falls back to low (`UI/StatusToneFormatter.cs`).
+- Facts 6 and 8: all seven update-state texts (`ApplicationViewService.cs:227-239`) and all seven vulnerability-status texts (`VulnerabilityViewMapper.cs:193-205`) have a tone. The rescan control is used only on MyImages:85, ObservedImages:143 and RuntimeContainers:139.
+- Fact 9: MudBlazor 9.14.0 has `mud-sm-table` at `max-width: 960px` and `mud-md-table` at `max-width: 1280px` (`/root/.nuget/packages/mudblazor/9.14.0/staticwebassets/MudBlazor.min.css`).
+- The signatures and test setup work: `InternalsVisibleTo` exists (`AssemblyInfo.cs:3`), so `internal static` is testable; the `SectionPanel` and `PageHeader` parameters exist; `FormatCount(int, string, string)` exists.
+- The existing page tests survive: `Find("button")` in `RuntimeContainersTests.cs:109,186` still finds the header button first.
+- `web-ui.md` has 4,896 words.
+
+On need, alternatives and scope: option 1 (fragments on the rescan control) is sound, and the other pages keep today's markup.
+
+### Objections
+
+1. **minor**: with the existing CSS, the split layout puts its lines side by side instead of stacking them. `app.css:578-581` sets `.vulnerability-rescan-control .table-secondary { display: inline; margin-top: 0 }`. In the split layout that rule also hits every `table-secondary` inside `__details`: `Checked …`, the rescan error and the base image summary. With the inline chips next to them, they run on one line. Instruction for the Dev: in the `--split` rules, make the `table-secondary` lines inside `__details` block-level again (`display: block`), or scope the inline rule to the control without `--split`. Instruction for the Tester: add a stylesheet assertion for that rule. The planned markup test `VulnerabilityRescanControlWithLeadingAndTrailingContentRendersSplitLayout` cannot catch this.
+
+2. **minor**: the plan gives no card-mode rule for the multi-line cells once the `__update-state` rules go. Below 960 px every cell is `display: flex; justify-content: space-between; align-items: center` (`app.css:1117` onward, `.section-table .mud-table-body .mud-table-cell`). Only `__update-state` gets `flex-direction: column` (`app.css:1152-1160`), and the plan deletes those rules. Without a replacement:
+   - the Container cell (name link, tag line, `Own image · …` link) lays out as one row;
+   - so does the Update cell (chip and version).
+
+   S12 asks for "a label in front of each value". Instruction for the Dev: inside the `max-width: 959.98px` block, add a rule for `__container`, `__update` and `__vulnerabilities` that keeps the label first and stacks the cell's lines, the way `__update-state` does today. Instruction for the Tester: assert that rule in `AppStylesheetRuntimeContainersTests`.
+
+3. **minor**: the `min-width: 1100px` rule also applies at exactly 960 px, where MudBlazor already shows cards. The plan puts `.runtime-containers-table .mud-table-root { min-width: 1100px }` and the column widths in `@media (min-width: 960px)`. MudBlazor's card query is `max-width: 960px`, so at 960 px the unframed cards (S12) are also forced 1100 px wide and scroll inside the panel. Instruction for the Dev and Tester: use `@media (min-width: 960.02px)` for the table-only rules, so they never overlap MudBlazor's card query. `AppStylesheetRuntimeContainersTableScrollsInsidePanelFrom960Px` should then assert that query instead of `min-width: 960px`.
