@@ -13,6 +13,11 @@ public class RuntimeContainerDetailViewData
     public Guid DockerInstanceId { get; set; }
 
     /// <summary>
+    /// Image version identifier of the container's current image, or empty when none is recorded
+    /// </summary>
+    public Guid ImageVersionId { get; set; }
+
+    /// <summary>
     /// Container identifier
     /// </summary>
     public string ContainerId { get; set; } = string.Empty;
