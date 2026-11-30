@@ -4,7 +4,7 @@ Plan: [plan.md](plan.md)
 
 | # | Group | Task | Files | Criteria | Depends on | Owner | Done |
 | - | ----- | ---- | ----- | -------- | ---------- | ----- | ---- |
-| 1 | G1 | Skeleton: `RuntimeContainerListFormatter` with `FormatInventoryMeta`, `FormatActiveFindings`, `IsStatusShownBesideSeverity`, and the `RenderFragment` parameters `LeadingContent`, `TrailingContent` of `VulnerabilityRescanControl` (*Signatures*) | `src/DockerUpdateGuard/UI/RuntimeContainerListFormatter.cs`, `src/DockerUpdateGuard/Components/Common/VulnerabilityRescanControl.razor.cs` | AC1, AC5, AC6 | — | Dev | [ ] |
+| 1 | G1 | Skeleton: `RuntimeContainerListFormatter` with `FormatInventoryMeta`, `FormatActiveFindings`, `IsStatusShownBesideSeverity`, and the `RenderFragment` parameters `LeadingContent`, `TrailingContent` of `VulnerabilityRescanControl` (*Signatures*) | `src/DockerUpdateGuard/UI/RuntimeContainerListFormatter.cs`, `src/DockerUpdateGuard/Components/Common/VulnerabilityRescanControl.razor.cs` | AC1, AC5, AC6 | — | Dev | [x] |
 | 2 | G1 | Failing tests for the formatter and the split rescan layout; retag stale ids in `VulnerabilityRescanControlTests.cs` | `src/Tests/DockerUpdateGuard.Tests/RuntimeContainerListFormatterTests.cs`, `src/Tests/DockerUpdateGuard.Tests/VulnerabilityRescanControlTests.cs` | AC1, AC5, AC6, AC8 | 1 | Tester | [ ] |
 | 3 | G1 | Implement the formatter and the split layout with its `--split` CSS | `src/DockerUpdateGuard/UI/RuntimeContainerListFormatter.cs`, `src/DockerUpdateGuard/Components/Common/VulnerabilityRescanControl.razor*`, `src/DockerUpdateGuard/wwwroot/app.css` | AC1, AC5, AC6 | 2 | Dev | [ ] |
 | 4 | G2 | Skeleton: no new API (the page's helpers are removed in task 6) | — | AC10 | 3 | Dev | [ ] |
