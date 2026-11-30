@@ -1,26 +1,36 @@
+using System.Reflection;
 using System.Security.Cryptography;
 
+using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
 
 using MudBlazor;
+using MudBlazor.Services;
 
 namespace DockerUpdateGuard.Components.Layout;
 
 /// <summary>
 /// Main application layout
 /// </summary>
-public sealed partial class MainLayout : LayoutComponentBase, IDisposable
+public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
 {
     #region Constants
 
     /// <summary>
-    /// Persistent-state key for the prerendered dashboard summary
+    /// Persistent-state key for the prerendered navigation state
     /// </summary>
-    private const string DashboardSummaryStateKey = "MainLayout.DashboardSummary";
+    private const string NavigationStateKey = "MainLayout.Navigation";
+
+    /// <summary>
+    /// Window width in pixels from which the navigation row replaces the drawer
+    /// </summary>
+    private const int WideLayoutMinWidth = 1360;
 
     /// <summary>
     /// Browser-storage key for the persisted dark-mode preference
@@ -158,24 +168,34 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
                                        };
 
     /// <summary>
-    /// Persisting-state subscription used to hand the prerendered summary to the interactive render
+    /// Identifier under which the layout observes the browser viewport
+    /// </summary>
+    private readonly Guid _viewportObserverId = Guid.NewGuid();
+
+    /// <summary>
+    /// Navigation state
+    /// </summary>
+    private NavigationViewData _navigation = new();
+
+    /// <summary>
+    /// Whether the navigation state was loaded or restored, so it may be persisted
+    /// </summary>
+    private bool _navigationLoaded;
+
+    /// <summary>
+    /// Subscription that persists the navigation state for the interactive render
     /// </summary>
     private PersistingComponentStateSubscription _persistingSubscription;
 
     /// <summary>
-    /// Dashboard summary
+    /// Whether the layout observes the browser viewport
     /// </summary>
-    private DashboardSummaryViewData? _dashboardSummary;
+    private bool _viewportSubscribed;
 
     /// <summary>
-    /// Whether the last load of the dashboard summary failed
+    /// Navigation-drawer state, closed when a page loads
     /// </summary>
-    private bool _summaryLoadFailed;
-
-    /// <summary>
-    /// Navigation-drawer state
-    /// </summary>
-    private bool _drawerOpen = true;
+    private bool _drawerOpen;
 
     /// <summary>
     /// Dark-mode state
@@ -198,19 +218,7 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
     public IApplicationViewService ViewService { get; set; } = null!;
 
     /// <summary>
-    /// Navigation manager
-    /// </summary>
-    [Inject]
-    public NavigationManager NavigationManager { get; set; } = null!;
-
-    /// <summary>
-    /// Dashboard refresh state
-    /// </summary>
-    [Inject]
-    public DashboardRefreshState DashboardRefreshState { get; set; } = null!;
-
-    /// <summary>
-    /// Persistent component state used to reuse the prerendered summary on the interactive render
+    /// Persistent component state used to reuse the prerendered navigation state on the interactive render
     /// </summary>
     [Inject]
     public PersistentComponentState PersistentState { get; set; } = null!;
@@ -227,70 +235,130 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
     [Inject]
     public ILogger<MainLayout> Logger { get; set; } = null!;
 
+    /// <summary>
+    /// Application configuration
+    /// </summary>
+    [Inject]
+    public IConfiguration Configuration { get; set; } = null!;
+
+    /// <summary>
+    /// Application options
+    /// </summary>
+    [Inject]
+    public IOptions<DockerUpdateGuardOptions> AppOptions { get; set; } = null!;
+
+    /// <summary>
+    /// Browser viewport service used to close the drawer when the window widens
+    /// </summary>
+    [Inject]
+    public IBrowserViewportService BrowserViewportService { get; set; } = null!;
+
     #endregion // Properties
+
+    #region Static methods
+
+    /// <summary>
+    /// Determine whether Docker Hub account discovery is configured for the given options
+    /// </summary>
+    /// <param name="dockerHub">Docker Hub options to evaluate</param>
+    /// <returns>True when both UserName and Pat are non-empty</returns>
+    private static bool IsDockerHubAccountConfigured(DockerHubOptions dockerHub)
+    {
+        return string.IsNullOrWhiteSpace(dockerHub.UserName) == false
+               && string.IsNullOrWhiteSpace(dockerHub.Pat) == false;
+    }
+
+    #endregion // Static methods
 
     #region Methods
 
     /// <summary>
-    /// Load the current dashboard summary
+    /// Determine whether Docker Hub account discovery is configured
     /// </summary>
-    /// <returns>Task</returns>
-    private async Task LoadSummaryAsync()
+    /// <returns>True when both UserName and Pat are non-empty</returns>
+    private bool IsDockerHubAccountConfigured()
     {
-        var dashboardSummary = await ViewService.GetDashboardSummaryAsync()
-                                                .ConfigureAwait(false);
-
-        await InvokeAsync(() =>
-                          {
-                              _dashboardSummary = dashboardSummary;
-
-                              StateHasChanged();
-                          }).ConfigureAwait(false);
+        return IsDockerHubAccountConfigured(AppOptions.Value.DockerHub);
     }
 
     /// <summary>
-    /// Load the current dashboard summary and keep whether the load failed
+    /// Resolve the version to display
     /// </summary>
-    /// <returns>Task</returns>
-    private async Task LoadSummaryOrReportAsync()
+    /// <returns>Display version</returns>
+    private string ResolveDisplayVersion()
     {
-        var loadErrorMessage = await PageLoader.LoadAsync(LoadSummaryAsync, Logger, "LoadDashboardSummary", "Loading the summary failed").ConfigureAwait(false);
+        var configuredVersion = Configuration["DockerUpdateGuard:DisplayVersion"];
 
-        await InvokeAsync(() =>
-                          {
-                              _summaryLoadFailed = loadErrorMessage is not null;
-
-                              StateHasChanged();
-                          }).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// React to application navigation changes
-    /// </summary>
-    /// <param name="sender">Event sender</param>
-    /// <param name="args">Navigation event arguments</param>
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
-    {
-        _ = InvokeAsync(LoadSummaryOrReportAsync);
-    }
-
-    /// <summary>
-    /// React to explicit dashboard refresh notifications
-    /// </summary>
-    private void OnDashboardRefreshRequested()
-    {
-        _ = InvokeAsync(LoadSummaryOrReportAsync);
-    }
-
-    /// <summary>
-    /// Persist the current dashboard summary so the interactive render can reuse the prerendered data
-    /// </summary>
-    /// <returns>Task</returns>
-    private Task PersistSummary()
-    {
-        if (_dashboardSummary is not null)
+        if (string.IsNullOrWhiteSpace(configuredVersion) == false)
         {
-            PersistentState.PersistAsJson(DashboardSummaryStateKey, _dashboardSummary);
+            return configuredVersion;
+        }
+
+        var environmentVersion = Environment.GetEnvironmentVariable("DockerUpdateGuard__DisplayVersion");
+
+        if (string.IsNullOrWhiteSpace(environmentVersion) == false)
+        {
+            return environmentVersion;
+        }
+
+        var entryAssembly = Assembly.GetEntryAssembly() ?? typeof(MainLayout).Assembly;
+        var informationalVersion = entryAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+
+        if (string.IsNullOrWhiteSpace(informationalVersion) == false)
+        {
+            return informationalVersion;
+        }
+
+        var fileVersion = entryAssembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
+
+        if (string.IsNullOrWhiteSpace(fileVersion) == false)
+        {
+            return fileVersion;
+        }
+
+        var assemblyVersion = entryAssembly.GetName().Version;
+
+        if (assemblyVersion is not null)
+        {
+            return assemblyVersion.ToString(3);
+        }
+
+        return "unknown";
+    }
+
+    /// <summary>
+    /// Build the navigation state: the entries that depend on the configuration and the shared base images, and the version
+    /// </summary>
+    /// <returns>Task</returns>
+    private async Task LoadNavigationAsync()
+    {
+        var showBaseImages = false;
+        var showMyImages = IsDockerHubAccountConfigured();
+        var displayVersion = ResolveDisplayVersion();
+
+        _ = await PageLoader.LoadAsync(async () => showBaseImages = await ViewService.HasBaseImagesAsync().ConfigureAwait(false), Logger, "LoadNavigation", "Loading the navigation failed").ConfigureAwait(false);
+
+        await InvokeAsync(() =>
+                          {
+                              _navigation = new NavigationViewData
+                                            {
+                                                ShowMyImages = showMyImages,
+                                                ShowBaseImages = showBaseImages,
+                                                DisplayVersion = displayVersion,
+                                            };
+                              _navigationLoaded = true;
+                          }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Persist the navigation state so the interactive render can reuse the prerendered one
+    /// </summary>
+    /// <returns>Task</returns>
+    private Task PersistNavigation()
+    {
+        if (_navigationLoaded)
+        {
+            PersistentState.PersistAsJson(NavigationStateKey, _navigation);
         }
 
         return Task.CompletedTask;
@@ -302,6 +370,60 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
     private void ToggleDrawer()
     {
         _drawerOpen = _drawerOpen == false;
+    }
+
+    /// <summary>
+    /// Close the navigation drawer
+    /// </summary>
+    private void CloseDrawer()
+    {
+        _drawerOpen = false;
+    }
+
+    /// <summary>
+    /// Get the attributes of the layout wrapper: the key-down handler that closes the drawer on Escape, only while the drawer is open
+    /// </summary>
+    /// <returns>Attributes of the wrapper</returns>
+    private Dictionary<string, object> GetShellAttributes()
+    {
+        var attributes = new Dictionary<string, object>();
+
+        if (_drawerOpen)
+        {
+            attributes["onkeydown"] = EventCallback.Factory.Create<KeyboardEventArgs>(this, OnShellKeyDown);
+        }
+
+        return attributes;
+    }
+
+    /// <summary>
+    /// Close the open drawer on Escape
+    /// </summary>
+    /// <param name="args">Key-down event arguments</param>
+    private void OnShellKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CloseDrawer();
+        }
+    }
+
+    /// <summary>
+    /// Close the open drawer when the window reaches the width of the navigation row
+    /// </summary>
+    /// <param name="args">Viewport event arguments</param>
+    private void OnViewportChanged(BrowserViewportEventArgs args)
+    {
+        if (args.BrowserWindowSize.Width < WideLayoutMinWidth)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+                        {
+                            CloseDrawer();
+                            StateHasChanged();
+                        });
     }
 
     /// <summary>
@@ -361,34 +483,6 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
         }
     }
 
-    /// <summary>
-    /// Get the protected asset count
-    /// </summary>
-    /// <returns>Protected asset count</returns>
-    private int GetProtectedAssetCount()
-    {
-        if (_dashboardSummary is null)
-        {
-            return 0;
-        }
-
-        return _dashboardSummary.ObservedImageCount + _dashboardSummary.MyImageCount + _dashboardSummary.RuntimeContainerCount;
-    }
-
-    /// <summary>
-    /// Get the label for the most recent scan
-    /// </summary>
-    /// <returns>Formatted scan label</returns>
-    private string GetLatestScanLabel()
-    {
-        if (_dashboardSummary is null || _dashboardSummary.LatestScan is null)
-        {
-            return "No scans yet";
-        }
-
-        return TimestampFormatter.Format(_dashboardSummary.LatestScan.StartedAtUtc);
-    }
-
     #endregion // Methods
 
     #region ComponentBase
@@ -396,19 +490,18 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
-        NavigationManager.LocationChanged += OnLocationChanged;
-        DashboardRefreshState.Changed += OnDashboardRefreshRequested;
-        _persistingSubscription = PersistentState.RegisterOnPersisting(PersistSummary);
+        _persistingSubscription = PersistentState.RegisterOnPersisting(PersistNavigation);
 
-        if (PersistentState.TryTakeFromJson<DashboardSummaryViewData>(DashboardSummaryStateKey, out var restoredSummary)
-            && restoredSummary is not null)
+        if (PersistentState.TryTakeFromJson<NavigationViewData>(NavigationStateKey, out var restoredNavigation)
+            && restoredNavigation is not null)
         {
-            _dashboardSummary = restoredSummary;
+            _navigation = restoredNavigation;
+            _navigationLoaded = true;
 
             return;
         }
 
-        await LoadSummaryOrReportAsync().ConfigureAwait(false);
+        await LoadNavigationAsync().ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -428,19 +521,43 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 
                               StateHasChanged();
                           }).ConfigureAwait(false);
+
+        await BrowserViewportService.SubscribeAsync(_viewportObserverId,
+                                                    OnViewportChanged,
+                                                    new ResizeOptions
+                                                    {
+                                                        NotifyOnBreakpointOnly = false
+                                                    },
+                                                    false).ConfigureAwait(false);
+
+        _viewportSubscribed = true;
     }
 
     #endregion // ComponentBase
 
-    #region IDisposable
+    #region IAsyncDisposable
 
     /// <inheritdoc/>
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        NavigationManager.LocationChanged -= OnLocationChanged;
-        DashboardRefreshState.Changed -= OnDashboardRefreshRequested;
         _persistingSubscription.Dispose();
+
+        if (_viewportSubscribed == false)
+        {
+            return;
+        }
+
+        _viewportSubscribed = false;
+
+        try
+        {
+            await BrowserViewportService.UnsubscribeAsync(_viewportObserverId).ConfigureAwait(false);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, so the browser no longer observes the viewport.
+        }
     }
 
-    #endregion // IDisposable
+    #endregion // IAsyncDisposable
 }

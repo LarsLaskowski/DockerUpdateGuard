@@ -5,86 +5,49 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout Class="@GetLayoutClass()">
-    <MudDrawer @bind-Open="_drawerOpen"
-               Breakpoint="Breakpoint.Lg"
-               ClipMode="DrawerClipMode.Never"
-               Elevation="1"
-               Variant="DrawerVariant.Responsive"
-               Class="app-drawer">
-        <MudStack Spacing="3" Class="app-drawer-content">
-            <NavMenu />
-        </MudStack>
-    </MudDrawer>
+<div class="app-shell" @attributes="GetShellAttributes()">
+    <MudLayout Class="@GetLayoutClass()">
+        <header class="app-header">
+            <div class="app-header__inner">
+                <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                               Color="Color.Inherit"
+                               OnClick="ToggleDrawer"
+                               Class="app-header__menu-button"
+                               aria-label="Toggle navigation" />
 
-    <MudMainContent Class="app-main-content">
-        <MudPaper Class="app-topbar" Elevation="0">
-            <div class="app-topbar__content">
-                <div class="app-topbar__brand">
-                    <MudIconButton Icon="@Icons.Material.Filled.Menu"
-                                   Color="Color.Inherit"
-                                   OnClick="ToggleDrawer"
-                                   Class="app-topbar__menu-button"
-                                   aria-label="Toggle navigation" />
-                    <img src="@Assets["logo-dg-shield.svg"]" alt="DockerUpdateGuard logo" class="app-brand__logo app-topbar__logo" />
-                    <MudText Typo="Typo.h5" Class="app-brand__title app-topbar__title">DockerUpdateGuard</MudText>
-                </div>
+                <a href="" class="app-brand">
+                    <svg class="app-brand__mark" viewBox="0 0 128 128" role="img" aria-label="DockerUpdateGuard logo" width="28" height="28">
+                        <path d="M64 8c20 14 37 18 52 20v34c0 28-18 47-52 58C30 109 12 90 12 62V28c15-2 32-6 52-20Z" fill="currentColor" />
+                    </svg>
+                    <span class="app-brand__title">DockerUpdateGuard</span>
+                </a>
+
+                <NavMenu Navigation="_navigation" />
 
                 <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
                                Color="Color.Inherit"
                                OnClick="ToggleDarkModeAsync"
                                Class="app-topbar__theme-toggle"
                                aria-label="Toggle dark mode" />
-
-                @if (_dashboardSummary is null)
-                {
-                    @if (_summaryLoadFailed == false)
-                    {
-                        <MudSkeleton Width="140px" Height="32px" Class="app-topbar__status-skeleton" />
-                    }
-                }
-                else
-                {
-                    <div class="app-topbar__meta app-topbar__meta--full">
-                        <MudPaper Class="hero-meta-card app-topbar__meta-card" Elevation="0">
-                            <MudText Typo="Typo.caption" Class="muted-text">Protected assets</MudText>
-                            <MudText Typo="Typo.h6">@GetProtectedAssetCount()</MudText>
-                        </MudPaper>
-                        <MudPaper Class="hero-meta-card app-topbar__meta-card" Elevation="0">
-                            <MudText Typo="Typo.caption" Class="muted-text">Last activity</MudText>
-                            <MudText Typo="Typo.h6">@GetLatestScanLabel()</MudText>
-                        </MudPaper>
-                    </div>
-
-                    <div class="app-topbar__meta--compact">
-                        <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                            <ActivatorContent>
-                                <MudChip T="string"
-                                         Icon="@Icons.Material.Filled.Shield"
-                                         Color="Color.Primary"
-                                         Class="app-topbar__pill"
-                                         aria-label="Show protected asset metrics">@GetProtectedAssetCount()</MudChip>
-                            </ActivatorContent>
-                            <ChildContent>
-                                <div class="app-topbar__meta-popover">
-                                    <div class="app-topbar__meta-popover-item">
-                                        <MudText Typo="Typo.caption" Class="muted-text">Protected assets</MudText>
-                                        <MudText Typo="Typo.h6">@GetProtectedAssetCount()</MudText>
-                                    </div>
-                                    <div class="app-topbar__meta-popover-item">
-                                        <MudText Typo="Typo.caption" Class="muted-text">Last activity</MudText>
-                                        <MudText Typo="Typo.h6">@GetLatestScanLabel()</MudText>
-                                    </div>
-                                </div>
-                            </ChildContent>
-                        </MudMenu>
-                    </div>
-                }
             </div>
-        </MudPaper>
+        </header>
 
-        <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="page-container">
+        <MudDrawer @bind-Open="_drawerOpen"
+                   Anchor="Anchor.Start"
+                   ClipMode="DrawerClipMode.Never"
+                   Elevation="0"
+                   Variant="DrawerVariant.Temporary"
+                   Width="min(360px, 92vw)"
+                   Class="app-drawer">
+            <NavMenu Navigation="_navigation" OnEntrySelected="CloseDrawer" />
+
+            <p class="app-version">DockerUpdateGuard @_navigation.DisplayVersion</p>
+        </MudDrawer>
+
+        <main class="page-container">
             @Body
-        </MudContainer>
-    </MudMainContent>
-</MudLayout>
+
+            <p class="app-version">DockerUpdateGuard @_navigation.DisplayVersion</p>
+        </main>
+    </MudLayout>
+</div>

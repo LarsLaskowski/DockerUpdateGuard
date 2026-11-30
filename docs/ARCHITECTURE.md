@@ -417,6 +417,13 @@ Pages, routes and what each page shows or triggers are specified in
   to `none`
   ([decision 0078](decisions/0078-mudblazor-elevation-shadows-are-switched-off-in-the-theme.md)).
 
+- **Layout** (`Components\Layout`): `MainLayout` owns the sticky header, the
+  temporary drawer and the navigation state (the optional entries and the
+  display version, evaluated once per page load and persisted for the
+  interactive render); `NavMenu` renders that state as the header row and as
+  the drawer list. CSS shows the row from 1360 px and a drawer below it, and
+  the layout closes an open drawer when the window reaches 1360 px
+  ([decision 0081](decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md)).
 - **Pages** (`Components\Pages`) have one `@page` route each.
 - **`IApplicationViewService` (`UI\ApplicationViewService`)** is the single
   facade every page depends on. It maps `DockerUpdateGuard.Data` entities

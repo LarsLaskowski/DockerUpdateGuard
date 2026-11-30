@@ -114,6 +114,21 @@ public class AppStylesheetTests
                                                    ];
 
     /// <summary>
+    /// Selectors the wide layout hides
+    /// </summary>
+    private static readonly string[] _wideHiddenSelectors = [".app-header__menu-button", ".app-drawer", ".mud-drawer-overlay"];
+
+    /// <summary>
+    /// Accepted spellings of 14 px
+    /// </summary>
+    private static readonly string[] _linkFontSizes = ["14px", "0.875rem"];
+
+    /// <summary>
+    /// Selectors that share the side padding of the content
+    /// </summary>
+    private static readonly string[] _paddedSelectors = [".page-container", ".app-header__inner"];
+
+    /// <summary>
     /// Ground tokens text is drawn on
     /// </summary>
     private static readonly string[] _groundTokens = [
@@ -376,7 +391,7 @@ public class AppStylesheetTests
                                                                                                                                                                                    [("font-family", "var(--dug-font-display)"), ("font-weight", "600")]))
                                                                                                                                                  .Concat(FindDeclarationMismatches(".app-brand__title",
                                                                                                                                                                                    StylesheetReader.GetDeclarations(css, ".app-brand__title"),
-                                                                                                                                                                                   [("font-family", "var(--dug-font-display)"), ("font-weight", "600")]))
+                                                                                                                                                                                   [("font-family", "var(--dug-font-display)"), ("font-weight", "700")]))
                                                                                                                                                  .ToList();
 
         AssertNoMismatches(mismatches, "Text, figures and the product name must use the fonts of the refresh");
@@ -502,7 +517,6 @@ public class AppStylesheetTests
     [DataRow(".section-paper")]
     [DataRow(".empty-state-panel")]
     [DataRow(".summary-card")]
-    [DataRow(".mud-paper.app-topbar")]
     public void AppStylesheetPanelsAreOpaqueSurfacesWithHairlineBorder(string selector)
     {
         var declarations = StylesheetReader.GetDeclarations(ReadStylesheet(), selector);
@@ -528,30 +542,31 @@ public class AppStylesheetTests
     }
 
     /// <summary>
-    /// Verify the drawer is a surface-colored panel with a hairline on its right and no shadow, with its texts in the token colors
+    /// Verify the drawer is a surface-colored panel with a hairline on its right and no shadow, and the navigation entries and the version line use the token colors
     /// </summary>
     [TestMethod]
-    [TestCategory("AC7")]
+    [TestCategory("AC3")]
     public void AppStylesheetDrawerIsSurfacePanelWithTokenTexts()
     {
         var css = ReadStylesheet();
 
         var drawer = StylesheetReader.GetDeclarations(css, ".app-drawer .mud-drawer-content");
-        var activeLink = StylesheetReader.GetDeclarations(css, ".mud-navmenu.app-nav-menu .mud-nav-link.active:not(.mud-nav-link-disabled)");
-        var hoverLink = StylesheetReader.GetDeclarations(css, ".app-nav-menu .mud-nav-link:hover");
+        var link = StylesheetReader.GetDeclarations(css, ".app-nav__link");
+        var hoverLink = StylesheetReader.GetDeclarations(css, ".app-nav__link:hover");
+        var activeLink = StylesheetReader.GetDeclarations(css, ".app-nav__link--active");
+        var drawerActiveLink = StylesheetReader.GetDeclarations(css, ".app-drawer .app-nav__link--active");
 
         var mismatches = FindDeclarationMismatches("drawer", ReadBackground(drawer), [("background", "var(--dug-surface)")]).Concat(FindDeclarationMismatches("drawer", drawer, [("border-right", HairlineBorder)]))
-                                                                                                                            .Concat(FindDeclarationMismatches("active link", activeLink, [("font-weight", "600 !important"), ("color", "var(--dug-text)")]))
-                                                                                                                            .Concat(FindDeclarationMismatches("active link", ReadBackground(activeLink), [("background", "var(--dug-surface-subtle)")]))
-                                                                                                                            .Concat(FindDeclarationMismatches("hovered link", ReadBackground(hoverLink), [("background", "var(--dug-surface-subtle)")]))
-                                                                                                                            .Concat(FindDeclarationMismatches(".nav-section-label", StylesheetReader.GetDeclarations(css, ".nav-section-label"), [("color", "var(--dug-text-muted)")]))
-                                                                                                                            .Concat(FindDeclarationMismatches(".app-version__label", StylesheetReader.GetDeclarations(css, ".app-version__label"), [("color", "var(--dug-text-muted)")]))
-                                                                                                                            .Concat(FindDeclarationMismatches(".app-version__value", StylesheetReader.GetDeclarations(css, ".app-version__value"), [("color", "var(--dug-text)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches("inactive entry", link, [("color", "var(--dug-text-muted)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches("hovered entry", hoverLink, [("color", "var(--dug-link)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches("active entry", activeLink, [("color", "var(--dug-text)"), ("font-weight", "600"), ("box-shadow", "inset 0 -2px 0 var(--dug-primary)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches("active entry in the drawer", ReadBackground(drawerActiveLink), [("background", "var(--dug-surface-subtle)")]))
+                                                                                                                            .Concat(FindDeclarationMismatches(".app-version", StylesheetReader.GetDeclarations(css, ".app-version"), [("color", "var(--dug-text-muted)"), ("font-size", "13px")]))
                                                                                                                             .Concat(FindDeclarationMismatches(".app-brand__title", StylesheetReader.GetDeclarations(css, ".app-brand__title"), [("color", "var(--dug-text)")]))
                                                                                                                             .ToList();
 
         Assert.IsFalse(drawer.TryGetValue("box-shadow", out var shadow) && shadow != "none", "The drawer must have no shadow");
-        AssertNoMismatches(mismatches, "The drawer must be a flat surface panel with token texts");
+        AssertNoMismatches(mismatches, "The drawer must be a flat surface panel with token texts, the entries and the version line included");
     }
 
     /// <summary>
@@ -658,6 +673,157 @@ public class AppStylesheetTests
         Assert.AreSequenceEqual([("transition-duration", "0.01ms !important"), ("animation-duration", "0.01ms !important")],
                                 declarations,
                                 "The reduced-motion rule must set both durations to 0.01ms !important for every element and pseudo-element");
+    }
+
+    /// <summary>
+    /// Verify from 1360 px the menu button, the drawer and its overlay are hidden, and below it the navigation row of the header
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetWideLayoutHidesMenuButtonAndDrawer()
+    {
+        var css = ReadStylesheet();
+
+        var mismatches = _wideHiddenSelectors.Select(selector => FindHiddenIn(css, "@media (min-width: 1360px)", selector))
+                                             .Append(FindHiddenIn(css, "@media (max-width: 1359.98px)", ".app-header .app-nav"))
+                                             .OfType<string>()
+                                             .ToList();
+
+        AssertNoMismatches(mismatches, "The wide layout must hide the menu button, the drawer and the overlay, the narrow layout the navigation row, at the two sides of the 1360 px breakpoint");
+    }
+
+    /// <summary>
+    /// Verify the header is a sticky surface with a hairline below it, below the drawer, and its row is one non-wrapping line of the content width
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetHeaderRowIsOneNonWrappingLineOfContentWidth()
+    {
+        var css = ReadStylesheet();
+
+        var header = StylesheetReader.GetDeclarations(css, ".app-header");
+        var inner = StylesheetReader.GetDeclarations(css, ".app-header__inner");
+        var row = StylesheetReader.GetDeclarations(css, ".app-nav");
+        var link = StylesheetReader.GetDeclarations(css, ".app-nav__link");
+
+        var mismatches = FindDeclarationMismatches(".app-header", header, [("position", "sticky"), ("top", "0"), ("border-bottom", HairlineBorder)]).Concat(FindDeclarationMismatches(".app-header", ReadBackground(header), [("background", "var(--dug-surface)")]))
+                                                                                                                                                    .Concat(FindDeclarationMismatches(".app-header__inner", inner, [("display", "flex"), ("flex-wrap", "nowrap"), ("align-items", "center"), ("max-width", "1344px"), ("margin-inline", "auto"), ("padding-inline", "32px")]))
+                                                                                                                                                    .Concat(FindDeclarationMismatches(".app-header__inner", ReadGap(inner), [("gap", "28px")]))
+                                                                                                                                                    .Concat(FindDeclarationMismatches(".app-nav", row, [("display", "flex"), ("flex-wrap", "nowrap")]))
+                                                                                                                                                    .Concat(FindDeclarationMismatches(".app-nav__link", link, [("padding", "0 10px")]))
+                                                                                                                                                    .ToList();
+
+        AssertNoMismatches(mismatches, "The header must be a sticky flat bar and its row one line of the content width that never wraps");
+        Assert.AreEqual(60d, ReadPixels(link, "min-height", "height"), "A link of the row must be 60 px high, the height of the header");
+        Assert.IsTrue(int.TryParse(header.GetValueOrDefault("z-index"), out var zIndex) && zIndex is > 0 and <= 1100, "The header must stack above the page and below the overlay and the drawer of MudBlazor, which start at 1101");
+        Assert.Contains(link.GetValueOrDefault("font-size") ?? string.Empty, _linkFontSizes, "A link of the row must be 14 px");
+    }
+
+    /// <summary>
+    /// Verify the content container has the content width, the padding of the issue and the narrower padding below 960 px and 600 px
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetContentContainerHasContentWidthAndPadding()
+    {
+        var css = ReadStylesheet();
+
+        var container = StylesheetReader.GetDeclarations(css, ".page-container");
+
+        var mismatches = FindDeclarationMismatches(".page-container", container, [("max-width", "1344px"), ("margin-inline", "auto"), ("padding-inline", "32px"), ("padding-block", "36px 48px")]).Concat(FindNarrowPaddingMismatches(css, "@media (max-width: 960px)", ["16px", "1rem"]))
+                                                                                                                                                                                                  .Concat(FindNarrowPaddingMismatches(css, "@media (max-width: 599.98px)", ["12px", "0.75rem"]))
+                                                                                                                                                                                                  .ToList();
+
+        Assert.DoesNotContain("padding", container.Keys, "The container must set its padding by direction only, so no shorthand overrides the side padding");
+        AssertNoMismatches(mismatches, "The content must be centered with 1280 px of content and 32 px at the sides, narrower below 960 px and 600 px, with the same side padding in the header");
+    }
+
+    /// <summary>
+    /// Verify inline code in the content wraps anywhere, so a long digest or reference cannot widen the page
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetContentCodeWrapsAnywhere()
+    {
+        var declarations = StylesheetReader.GetDeclarations(ReadStylesheet(), ".page-container code");
+
+        Assert.IsTrue(declarations.TryGetValue("overflow-wrap", out var value), "The rule for code in the content must declare overflow-wrap");
+        Assert.AreEqual("anywhere", value, "Code in the content must wrap anywhere");
+    }
+
+    /// <summary>
+    /// Verify every control of the header and the drawer is at least 44 px high and the links draw the 2 px primary outline on keyboard focus
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetHeaderControlsMeetTargetSizeAndFocusOutline()
+    {
+        var css = ReadStylesheet();
+
+        var sizes = new (string Selector, string[] Width, string[] Height)[]
+                    {
+                        (".app-header__menu-button", ["width", "min-width"], ["height", "min-height"]),
+                        (".app-topbar__theme-toggle", ["width", "min-width"], ["height", "min-height"]),
+                        (".app-brand", ["min-width"], ["height", "min-height"]),
+                        (".app-nav__link", ["min-width"], ["height", "min-height"]),
+                        (".app-drawer .app-nav__link", ["min-width"], ["height", "min-height"])
+                    };
+
+        var tooSmall = sizes.Where(size => ReadPixels(StylesheetReader.GetDeclarations(css, size.Selector), size.Height) < 44d)
+                            .Select(size => $"{size.Selector} is lower than 44 px")
+                            .Concat(sizes.Where(size => size.Selector is ".app-header__menu-button" or ".app-topbar__theme-toggle" && ReadPixels(StylesheetReader.GetDeclarations(css, size.Selector), size.Width) < 44d)
+                                         .Select(size => $"{size.Selector} is narrower than 44 px"))
+                            .ToList();
+
+        var mismatches = FindDeclarationMismatches(".app-nav__link:focus-visible", StylesheetReader.GetDeclarations(css, ".app-nav__link:focus-visible"), [("outline", "2px solid var(--dug-primary)"), ("outline-offset", "2px")]).Concat(FindDeclarationMismatches(".app-brand:focus-visible", StylesheetReader.GetDeclarations(css, ".app-brand:focus-visible"), [("outline", "2px solid var(--dug-primary)"), ("outline-offset", "2px")]))
+                                                                                                                                                                                                                                   .Concat(FindDeclarationMismatches(".mud-button-root:focus-visible", StylesheetReader.GetDeclarations(css, ".mud-button-root:focus-visible"), [("outline", "2px solid var(--dug-primary)"), ("outline-offset", "2px")]))
+                                                                                                                                                                                                                                   .Concat(tooSmall)
+                                                                                                                                                                                                                                   .ToList();
+
+        AssertNoMismatches(mismatches, "The header and drawer controls must be 44 px targets with the focus outline of the refresh");
+    }
+
+    /// <summary>
+    /// Verify below 400 px the product name next to the shield is hidden
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetNarrowestLayoutHidesProductName()
+    {
+        var hidden = FindHiddenIn(ReadStylesheet(), "@media (max-width: 399.98px)", ".app-brand__title");
+
+        Assert.IsNull(hidden, "Below 400 px the product name must be hidden and the shield stay");
+    }
+
+    /// <summary>
+    /// Verify the closed drawer is hidden from keyboard focus and assistive technology
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetClosedDrawerIsHiddenFromFocusAndAssistiveTechnology()
+    {
+        var css = ReadStylesheet();
+
+        var hiding = StylesheetReader.GetRules(css)
+                                     .Where(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Any(selector => selector.Contains(".app-drawer", StringComparison.Ordinal) && selector.Contains(".mud-drawer--closed", StringComparison.Ordinal)))
+                                     .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                     .Where(declaration => declaration.Name == "visibility")
+                                     .Select(declaration => declaration.Value)
+                                     .ToList();
+
+        Assert.Contains("hidden", hiding, "The closed drawer must have visibility hidden, so its links cannot be focused and are not exposed as a second navigation");
+    }
+
+    /// <summary>
+    /// Verify the brand mark takes the primary color token of the active theme
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetBrandMarkUsesPrimaryColorToken()
+    {
+        var mismatches = FindDeclarationMismatches(".app-brand__mark", StylesheetReader.GetDeclarations(ReadStylesheet(), ".app-brand__mark"), [("color", "var(--dug-primary)")]);
+
+        AssertNoMismatches(mismatches, "The inline shield fills with the current color, which must be the primary token so it follows the theme");
     }
 
     /// <summary>
@@ -853,6 +1019,80 @@ public class AppStylesheetTests
     {
         return _externalAddressPattern.Matches(StylesheetReader.ReadHostFile(relativePath))
                                       .Select(match => $"{relativePath} contains {match.Value}");
+    }
+
+    /// <summary>
+    /// Check that a selector is hidden by the rules of a media context
+    /// </summary>
+    /// <param name="css">Stylesheet text</param>
+    /// <param name="context">Collapsed prelude of the media rule</param>
+    /// <param name="selector">Selector that must be hidden: a rule names it alone or as one compound selector that holds it</param>
+    /// <returns>A text when the selector is not hidden there, otherwise null</returns>
+    private static string? FindHiddenIn(string css, string context, string selector)
+    {
+        var display = StylesheetReader.GetRules(css)
+                                      .Where(rule => rule.Context == context && StylesheetReader.SplitTopLevel(rule.Selector, ',').Any(entry => entry == selector || (entry.Contains(' ', StringComparison.Ordinal) == false && entry.Contains(selector, StringComparison.Ordinal))))
+                                      .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                      .Where(declaration => declaration.Name == "display")
+                                      .Select(declaration => declaration.Value.Replace("!important", string.Empty, StringComparison.Ordinal).Trim())
+                                      .ToList();
+
+        return display.Contains("none") ? null : $"{selector} is not hidden in {context}";
+    }
+
+    /// <summary>
+    /// Compare the side padding of the content container and the header row inside a media context
+    /// </summary>
+    /// <param name="css">Stylesheet text</param>
+    /// <param name="context">Collapsed prelude of the media rule</param>
+    /// <param name="accepted">Accepted spellings of the padding</param>
+    /// <returns>One text per selector whose padding differs</returns>
+    private static IEnumerable<string> FindNarrowPaddingMismatches(string css, string context, string[] accepted)
+    {
+        return _paddedSelectors.Where(selector => StylesheetReader.GetRules(css)
+                                                                  .Where(rule => rule.Context == context && StylesheetReader.SplitTopLevel(rule.Selector, ',').Contains(selector))
+                                                                  .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                                                  .Where(declaration => declaration.Name == "padding-inline")
+                                                                  .Select(declaration => declaration.Value)
+                                                                  .Intersect(accepted)
+                                                                  .Any() == false)
+                               .Select(selector => $"{selector} in {context} must have a side padding of {accepted[0]}");
+    }
+
+    /// <summary>
+    /// Pick the gap of a row, as <c>gap</c>, whichever of <c>gap</c> and <c>column-gap</c> it uses
+    /// </summary>
+    /// <param name="declarations">Declarations of the rule</param>
+    /// <returns>Map with the <c>gap</c> entry, empty when the rule sets none</returns>
+    private static Dictionary<string, string> ReadGap(Dictionary<string, string> declarations)
+    {
+        var gap = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (declarations.TryGetValue("column-gap", out var column))
+        {
+            gap["gap"] = column;
+        }
+        else if (declarations.TryGetValue("gap", out var shorthand))
+        {
+            gap["gap"] = shorthand;
+        }
+
+        return gap;
+    }
+
+    /// <summary>
+    /// Read the first of the given properties that is set in pixels
+    /// </summary>
+    /// <param name="declarations">Declarations of the rule</param>
+    /// <param name="names">Property names in the order they are tried</param>
+    /// <returns>Value in pixels, or -1 when none of the properties is set in pixels</returns>
+    private static double ReadPixels(Dictionary<string, string> declarations, params string[] names)
+    {
+        return names.Select(name => declarations.GetValueOrDefault(name) ?? string.Empty)
+                    .Where(value => value.EndsWith("px", StringComparison.Ordinal))
+                    .Select(value => double.TryParse(value[..^2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pixels) ? pixels : -1d)
+                    .DefaultIfEmpty(-1d)
+                    .First();
     }
 
     /// <summary>

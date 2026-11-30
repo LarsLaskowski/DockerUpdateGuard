@@ -1,7 +1,7 @@
 using System.Reflection;
 
 using DockerUpdateGuard.Components.Layout;
-using DockerUpdateGuard.UI;
+using DockerUpdateGuard.Configuration;
 
 namespace DockerUpdateGuard.Tests;
 
@@ -14,56 +14,96 @@ public class MainLayoutTests
     #region Fields
 
     /// <summary>
-    /// Non-public protected-assets resolver
+    /// Non-public Docker Hub configuration visibility resolver
     /// </summary>
-    private static readonly MethodInfo _getProtectedAssetCountMethod = typeof(MainLayout).GetMethod("GetProtectedAssetCount",
-                                                                                                    BindingFlags.NonPublic | BindingFlags.Instance)
-                                                                           ?? throw new InvalidOperationException("MainLayout must expose the non-public GetProtectedAssetCount method");
-
-    private static readonly FieldInfo _dashboardSummaryField = typeof(MainLayout).GetField("_dashboardSummary",
-                                                                                           BindingFlags.NonPublic | BindingFlags.Instance)
-                                                                   ?? throw new InvalidOperationException("MainLayout must expose the _dashboardSummary field for test setup");
+    private static readonly MethodInfo _isDockerHubAccountConfiguredMethod = typeof(MainLayout).GetMethod("IsDockerHubAccountConfigured",
+                                                                                                          BindingFlags.NonPublic | BindingFlags.Static,
+                                                                                                          [typeof(DockerHubOptions)])
+                                                                                 ?? throw new InvalidOperationException("MainLayout must expose the non-public static IsDockerHubAccountConfigured(DockerHubOptions) overload for testability");
 
     #endregion // Fields
 
     #region Methods
 
     /// <summary>
-    /// Verify protected assets include manual images, own images, and runtime containers
+    /// Verify the My Images link is shown when both credentials are present
     /// </summary>
+    /// <param name="userName">Docker Hub user name</param>
+    /// <param name="pat">Personal access token</param>
     [TestMethod]
-    public void MainLayoutGetProtectedAssetCountReturnsCombinedObservedMyImagesAndRuntimeContainers()
+    [TestCategory("AC2")]
+    [DataRow("alice", "my-pat")]
+    [DataRow("bob", "another-token")]
+    [DataRow("  user  ", "  token  ")]
+    public void MainLayoutIsDockerHubAccountConfiguredBothCredentialsSetReturnsTrue(string userName, string pat)
     {
-        var layout = new MainLayout();
+        var options = new DockerHubOptions
+                      {
+                          UserName = userName,
+                          Pat = pat,
+                      };
 
-        _dashboardSummaryField.SetValue(layout,
-                                        new DashboardSummaryViewData
-                                        {
-                                            ObservedImageCount = 3,
-                                            MyImageCount = 2,
-                                            RuntimeContainerCount = 5,
-                                        });
+        var result = (bool)_isDockerHubAccountConfiguredMethod.Invoke(null, [options])!;
 
-        var protectedAssetCount = (int)_getProtectedAssetCountMethod.Invoke(layout, [])!;
-
-        Assert.AreEqual(10,
-                        protectedAssetCount,
-                        "Protected assets must include manual observed images, discovery-owned images, and runtime containers");
+        Assert.IsTrue(result, $"My Images navigation must be visible when both UserName ('{userName}') and Pat are set");
     }
 
     /// <summary>
-    /// Verify protected assets return zero when no dashboard summary is loaded yet
+    /// Verify the My Images link is hidden when UserName is absent
+    /// </summary>
+    /// <param name="userName">Missing or blank user name</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void MainLayoutIsDockerHubAccountConfiguredMissingUserNameReturnsFalse(string? userName)
+    {
+        var options = new DockerHubOptions
+                      {
+                          UserName = userName,
+                          Pat = "valid-token",
+                      };
+
+        var result = (bool)_isDockerHubAccountConfiguredMethod.Invoke(null, [options])!;
+
+        Assert.IsFalse(result, "My Images navigation must be hidden when UserName is absent or blank");
+    }
+
+    /// <summary>
+    /// Verify the My Images link is hidden when Pat is absent
+    /// </summary>
+    /// <param name="pat">Missing or blank personal access token</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void MainLayoutIsDockerHubAccountConfiguredMissingPatReturnsFalse(string? pat)
+    {
+        var options = new DockerHubOptions
+                      {
+                          UserName = "alice",
+                          Pat = pat,
+                      };
+
+        var result = (bool)_isDockerHubAccountConfiguredMethod.Invoke(null, [options])!;
+
+        Assert.IsFalse(result, "My Images navigation must be hidden when Pat is absent or blank");
+    }
+
+    /// <summary>
+    /// Verify the My Images link is hidden when neither credential is configured
     /// </summary>
     [TestMethod]
-    public void MainLayoutGetProtectedAssetCountWithoutDashboardSummaryReturnsZero()
+    [TestCategory("AC2")]
+    public void MainLayoutIsDockerHubAccountConfiguredBothCredentialsMissingReturnsFalse()
     {
-        var layout = new MainLayout();
+        var options = new DockerHubOptions();
 
-        var protectedAssetCount = (int)_getProtectedAssetCountMethod.Invoke(layout, [])!;
+        var result = (bool)_isDockerHubAccountConfiguredMethod.Invoke(null, [options])!;
 
-        Assert.AreEqual(0,
-                        protectedAssetCount,
-                        "Protected assets must return zero before the dashboard summary is available");
+        Assert.IsFalse(result, "My Images navigation must be hidden when neither UserName nor Pat is configured");
     }
 
     #endregion // Methods

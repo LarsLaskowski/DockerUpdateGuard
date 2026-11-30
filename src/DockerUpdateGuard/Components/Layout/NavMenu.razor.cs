@@ -1,76 +1,75 @@
-using System.Reflection;
-
-using DockerUpdateGuard.Configuration;
-using DockerUpdateGuard.UI;
-
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Components.Routing;
 
 namespace DockerUpdateGuard.Components.Layout;
 
 /// <summary>
-/// Application navigation menu
+/// Application navigation, rendered as the header row and as the list of the drawer
 /// </summary>
-public partial class NavMenu
+public sealed partial class NavMenu : IDisposable
 {
     #region Fields
 
     /// <summary>
-    /// Displayed application version
+    /// Current location relative to the base address
     /// </summary>
-    private string _displayVersion = "unknown";
-
-    /// <summary>
-    /// Whether the My Images navigation entry should be shown
-    /// </summary>
-    private bool _showMyImages;
-
-    /// <summary>
-    /// Whether the Shared Base Images navigation entry should be shown
-    /// </summary>
-    private bool _showBaseImages;
+    private string _relativePath = string.Empty;
 
     #endregion // Fields
 
     #region Properties
 
     /// <summary>
-    /// Application configuration
+    /// Navigation state to render
     /// </summary>
-    [Inject]
-    public IConfiguration Configuration { get; set; } = null!;
+    [Parameter]
+    [EditorRequired]
+    public NavigationViewData Navigation { get; set; } = null!;
 
     /// <summary>
-    /// Application options
+    /// Callback invoked when a navigation entry is selected
     /// </summary>
-    [Inject]
-    public IOptions<DockerUpdateGuardOptions> AppOptions { get; set; } = null!;
+    [Parameter]
+    public EventCallback OnEntrySelected { get; set; }
 
     /// <summary>
-    /// Application view service
+    /// Navigation manager
     /// </summary>
     [Inject]
-    public IApplicationViewService ViewService { get; set; } = null!;
-
-    /// <summary>
-    /// Logger
-    /// </summary>
-    [Inject]
-    public ILogger<NavMenu> Logger { get; set; } = null!;
+    public NavigationManager NavigationManager { get; set; } = null!;
 
     #endregion // Properties
 
     #region Static methods
 
     /// <summary>
-    /// Determine whether Docker Hub account discovery is configured for the given options
+    /// Determine whether the navigation entry with the given link target is the active one
     /// </summary>
-    /// <param name="dockerHub">Docker Hub options to evaluate</param>
-    /// <returns>True when both UserName and Pat are non-empty</returns>
-    private static bool IsDockerHubAccountConfigured(DockerHubOptions dockerHub)
+    /// <param name="href">Link target of the entry, relative to the base address</param>
+    /// <param name="relativePath">Current location relative to the base address</param>
+    /// <returns>True when the entry is the active one</returns>
+    internal static bool IsActive(string href, string relativePath)
     {
-        return string.IsNullOrWhiteSpace(dockerHub.UserName) == false
-               && string.IsNullOrWhiteSpace(dockerHub.Pat) == false;
+        var path = relativePath;
+        var cut = path.IndexOfAny(['?', '#']);
+
+        if (cut >= 0)
+        {
+            path = path[..cut];
+        }
+
+        if (path.EndsWith('/'))
+        {
+            path = path[..^1];
+        }
+
+        if (href.Length == 0)
+        {
+            return path.Length == 0;
+        }
+
+        return path.Equals(href, StringComparison.OrdinalIgnoreCase)
+               || path.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
     }
 
     #endregion // Static methods
@@ -78,68 +77,41 @@ public partial class NavMenu
     #region Methods
 
     /// <summary>
-    /// Determine whether Docker Hub account discovery is configured
+    /// Get the entries to show, in order
     /// </summary>
-    /// <returns>True when both UserName and Pat are non-empty</returns>
-    private bool IsDockerHubAccountConfigured()
+    /// <returns>Entries as link target and label</returns>
+    private IEnumerable<(string Href, string Label)> GetEntries()
     {
-        return IsDockerHubAccountConfigured(AppOptions.Value.DockerHub);
+        yield return (string.Empty, "Dashboard");
+
+        if (Navigation.ShowMyImages)
+        {
+            yield return ("my-images", "My Images");
+        }
+
+        yield return ("observed-images", "Observed Images");
+        yield return ("runtime-containers", "Runtime Containers");
+        yield return ("docker-instances", "Docker Instances");
+
+        if (Navigation.ShowBaseImages)
+        {
+            yield return ("base-images", "Base Images");
+        }
+
+        yield return ("vulnerabilities", "Vulnerabilities");
+        yield return ("scan-history", "Scan History");
     }
 
     /// <summary>
-    /// Load whether the Shared Base Images navigation entry should be shown
+    /// Re-render for the new location
     /// </summary>
-    /// <returns>Task</returns>
-    private async Task LoadBaseImagesEntryAsync()
+    /// <param name="sender">Event sender</param>
+    /// <param name="args">Navigation event arguments</param>
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        var hasBaseImages = await ViewService.HasBaseImagesAsync().ConfigureAwait(false);
+        _relativePath = NavigationManager.ToBaseRelativePath(args.Location);
 
-        await InvokeAsync(() => _showBaseImages = hasBaseImages).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Resolve the version to display in the navigation footer
-    /// </summary>
-    /// <returns>Display version</returns>
-    private string ResolveDisplayVersion()
-    {
-        var configuredVersion = Configuration["DockerUpdateGuard:DisplayVersion"];
-
-        if (string.IsNullOrWhiteSpace(configuredVersion) == false)
-        {
-            return configuredVersion;
-        }
-
-        var environmentVersion = Environment.GetEnvironmentVariable("DockerUpdateGuard__DisplayVersion");
-
-        if (string.IsNullOrWhiteSpace(environmentVersion) == false)
-        {
-            return environmentVersion;
-        }
-
-        var entryAssembly = Assembly.GetEntryAssembly() ?? typeof(NavMenu).Assembly;
-        var informationalVersion = entryAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-
-        if (string.IsNullOrWhiteSpace(informationalVersion) == false)
-        {
-            return informationalVersion;
-        }
-
-        var fileVersion = entryAssembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
-
-        if (string.IsNullOrWhiteSpace(fileVersion) == false)
-        {
-            return fileVersion;
-        }
-
-        var assemblyVersion = entryAssembly.GetName().Version;
-
-        if (assemblyVersion is not null)
-        {
-            return assemblyVersion.ToString(3);
-        }
-
-        return "unknown";
+        _ = InvokeAsync(StateHasChanged);
     }
 
     #endregion // Methods
@@ -147,12 +119,27 @@ public partial class NavMenu
     #region ComponentBase
 
     /// <inheritdoc/>
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
-        _displayVersion = ResolveDisplayVersion();
-        _showMyImages = IsDockerHubAccountConfigured();
-        _ = await PageLoader.LoadAsync(LoadBaseImagesEntryAsync, Logger, "LoadNavigation", "Loading the navigation failed").ConfigureAwait(false);
+        _relativePath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        _relativePath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
     }
 
     #endregion // ComponentBase
+
+    #region IDisposable
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+
+    #endregion // IDisposable
 }

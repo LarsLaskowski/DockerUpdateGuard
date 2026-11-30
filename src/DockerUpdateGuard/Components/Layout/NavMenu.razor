@@ -1,25 +1,11 @@
-<MudStack Spacing="2" Class="app-nav-shell">
-    <MudText Typo="Typo.overline" Class="nav-section-label">Workspace</MudText>
+<nav aria-label="Main" class="app-nav">
+    @foreach (var entry in GetEntries())
+    {
+        var isActive = IsActive(entry.Href, _relativePath);
 
-    <MudNavMenu Rounded="true" Dense="false" Class="app-nav-menu">
-        <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.SpaceDashboard">Dashboard</MudNavLink>
-        @if (_showMyImages)
-        {
-            <MudNavLink Href="my-images" Icon="@Icons.Material.Filled.AccountCircle">My Images</MudNavLink>
-        }
-        <MudNavLink Href="observed-images" Icon="@Icons.Material.Filled.Visibility">Observed Images</MudNavLink>
-        <MudNavLink Href="runtime-containers" Icon="@Icons.Material.Filled.ViewInAr">Runtime Containers</MudNavLink>
-        <MudNavLink Href="docker-instances" Icon="@Icons.Material.Filled.Dns">Docker Instances</MudNavLink>
-        @if (_showBaseImages)
-        {
-            <MudNavLink Href="base-images" Icon="@Icons.Material.Filled.AccountTree">Shared Base Images</MudNavLink>
-        }
-        <MudNavLink Href="vulnerabilities" Icon="@Icons.Material.Filled.Security">Vulnerabilities</MudNavLink>
-        <MudNavLink Href="scan-history" Icon="@Icons.Material.Filled.History">Scan History</MudNavLink>
-    </MudNavMenu>
-
-    <div class="app-version">
-        <span class="app-version__label">Version</span>
-        <span class="app-version__value">@_displayVersion</span>
-    </div>
-</MudStack>
+        <a href="@entry.Href"
+           class="@(isActive ? "app-nav__link app-nav__link--active" : "app-nav__link")"
+           aria-current="@(isActive ? "page" : null)"
+           @onclick="OnEntrySelected">@entry.Label</a>
+    }
+</nav>

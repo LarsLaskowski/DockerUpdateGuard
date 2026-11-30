@@ -3,17 +3,10 @@ using System.Reflection;
 using Bunit;
 
 using DockerUpdateGuard.Components.Layout;
-using DockerUpdateGuard.Configuration;
-using DockerUpdateGuard.Tests.Data;
 using DockerUpdateGuard.Tests.Helper;
-using DockerUpdateGuard.UI;
 
-using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-
-using NSubstitute;
 
 namespace DockerUpdateGuard.Tests;
 
@@ -23,230 +16,294 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class NavMenuTests
 {
-    #region Fields
+    #region Constants
 
     /// <summary>
-    /// Non-public Docker Hub configuration visibility resolver
+    /// Suffix of the attribute bUnit writes for an event handler that prevents the default action
     /// </summary>
-    private static readonly MethodInfo _isDockerHubAccountConfiguredMethod = typeof(NavMenu).GetMethod("IsDockerHubAccountConfigured",
-                                                                                                       BindingFlags.NonPublic | BindingFlags.Static,
-                                                                                                       [typeof(DockerHubOptions)])
-                                                                                 ?? throw new InvalidOperationException("NavMenu must expose the non-public static IsDockerHubAccountConfigured(DockerHubOptions) overload for testability");
+    private const string PreventDefaultSuffix = ":preventdefault";
 
-    #endregion // Fields
+    #endregion // Constants
 
     #region Methods
 
     /// <summary>
-    /// Verify the My Images link is shown when both credentials are present
+    /// Verify the entries, their labels and their order for each pair of the My Images and Base Images conditions
     /// </summary>
-    /// <param name="userName">Docker Hub user name</param>
-    /// <param name="pat">Personal access token</param>
-    [TestMethod]
-    [DataRow("alice", "my-pat")]
-    [DataRow("bob", "another-token")]
-    [DataRow("  user  ", "  token  ")]
-    public void NavMenuIsDockerHubAccountConfiguredBothCredentialsSetReturnsTrue(string userName, string pat)
-    {
-        var options = new DockerHubOptions
-                      {
-                          UserName = userName,
-                          Pat = pat,
-                      };
-
-        var result = (bool)_isDockerHubAccountConfiguredMethod.Invoke(null, [options])!;
-
-        Assert.IsTrue(result, $"My Images navigation must be visible when both UserName ('{userName}') and Pat are set");
-    }
-
-    /// <summary>
-    /// Verify the My Images link is hidden when UserName is absent
-    /// </summary>
-    /// <param name="userName">Missing or blank user name</param>
-    [TestMethod]
-    [DataRow(null)]
-    [DataRow("")]
-    [DataRow("   ")]
-    public void NavMenuIsDockerHubAccountConfiguredMissingUserNameReturnsFalse(string? userName)
-    {
-        var options = new DockerHubOptions
-                      {
-                          UserName = userName,
-                          Pat = "valid-token",
-                      };
-
-        var result = (bool)_isDockerHubAccountConfiguredMethod.Invoke(null, [options])!;
-
-        Assert.IsFalse(result, "My Images navigation must be hidden when UserName is absent or blank");
-    }
-
-    /// <summary>
-    /// Verify the My Images link is hidden when Pat is absent
-    /// </summary>
-    /// <param name="pat">Missing or blank personal access token</param>
-    [TestMethod]
-    [DataRow(null)]
-    [DataRow("")]
-    [DataRow("   ")]
-    public void NavMenuIsDockerHubAccountConfiguredMissingPatReturnsFalse(string? pat)
-    {
-        var options = new DockerHubOptions
-                      {
-                          UserName = "alice",
-                          Pat = pat,
-                      };
-
-        var result = (bool)_isDockerHubAccountConfiguredMethod.Invoke(null, [options])!;
-
-        Assert.IsFalse(result, "My Images navigation must be hidden when Pat is absent or blank");
-    }
-
-    /// <summary>
-    /// Verify the My Images link is hidden when neither credential is configured
-    /// </summary>
-    [TestMethod]
-    public void NavMenuIsDockerHubAccountConfiguredBothCredentialsMissingReturnsFalse()
-    {
-        var options = new DockerHubOptions();
-
-        var result = (bool)_isDockerHubAccountConfiguredMethod.Invoke(null, [options])!;
-
-        Assert.IsFalse(result, "My Images navigation must be hidden when neither UserName nor Pat is configured");
-    }
-
-    /// <summary>
-    /// Verify the Vulnerabilities navigation entry is always rendered
-    /// </summary>
+    /// <param name="showMyImages">Whether the My Images entry is shown</param>
+    /// <param name="showBaseImages">Whether the Base Images entry is shown</param>
+    /// <param name="expectedLabels">Expected labels in order, separated by a semicolon</param>
     /// <returns>Task</returns>
     [TestMethod]
-    public async Task NavMenuRendersVulnerabilitiesNavigationEntry()
+    [TestCategory("AC2")]
+    [DataRow(false, false, "Dashboard;Observed Images;Runtime Containers;Docker Instances;Vulnerabilities;Scan History")]
+    [DataRow(true, false, "Dashboard;My Images;Observed Images;Runtime Containers;Docker Instances;Vulnerabilities;Scan History")]
+    [DataRow(false, true, "Dashboard;Observed Images;Runtime Containers;Docker Instances;Base Images;Vulnerabilities;Scan History")]
+    [DataRow(true, true, "Dashboard;My Images;Observed Images;Runtime Containers;Docker Instances;Base Images;Vulnerabilities;Scan History")]
+    public async Task NavMenuRendersEntriesInOrderWithLabels(bool showMyImages, bool showBaseImages, string expectedLabels)
     {
         var testContext = BlazorTestContextFactory.Create();
 
         await using (testContext)
         {
-            var viewService = Substitute.For<IApplicationViewService>();
+            var component = RenderNavMenu(testContext, showMyImages, showBaseImages);
+            var links = component.Find("nav[aria-label=\"Main\"]").QuerySelectorAll("a");
 
-            viewService.HasBaseImagesAsync(Arg.Any<CancellationToken>())
-                       .Returns(false);
-
-            testContext.Services.AddSingleton(viewService);
-            testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
-
-            var component = testContext.Render<NavMenu>();
-            var vulnerabilitiesLink = component.FindAll("a").SingleOrDefault(link => link.TextContent.Trim() == "Vulnerabilities");
-
-            Assert.IsNotNull(vulnerabilitiesLink, "The Vulnerabilities navigation entry must always be rendered");
-            Assert.IsTrue(vulnerabilitiesLink.GetAttribute("href")?.Contains("vulnerabilities", StringComparison.OrdinalIgnoreCase),
-                          "The Vulnerabilities navigation entry must link to the vulnerabilities page");
+            Assert.AreEqual(expectedLabels,
+                            string.Join(";", links.Select(link => link.TextContent.Trim())),
+                            "The entries must appear with the labels and in the order of the navigation, the optional ones only when their condition holds");
         }
     }
 
     /// <summary>
-    /// Verify the Shared Base Images navigation entry is rendered when shared base images exist
+    /// Verify each entry links to the route of its page, the dashboard to the base address
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC7")]
-    public async Task NavMenuWithSharedBaseImagesRendersSharedBaseImagesEntryAsync()
+    [TestCategory("AC2")]
+    public async Task NavMenuEntriesLinkToTheirRoutes()
     {
         var testContext = BlazorTestContextFactory.Create();
 
         await using (testContext)
         {
-            var component = RenderNavMenu(testContext, true);
+            var component = RenderNavMenu(testContext, true, true);
+            var hrefs = component.Find("nav[aria-label=\"Main\"]").QuerySelectorAll("a").Select(link => link.GetAttribute("href"));
 
-            await component.WaitForAssertionAsync(() => Assert.IsNotNull(FindSharedBaseImagesLink(component), "The Shared Base Images entry must be rendered when shared base images exist"));
-
-            Assert.AreEqual("base-images",
-                            FindSharedBaseImagesLink(component)!.GetAttribute("href"),
-                            "The Shared Base Images entry must link to the base images page");
+            Assert.AreEqual(";my-images;observed-images;runtime-containers;docker-instances;base-images;vulnerabilities;scan-history",
+                            string.Join(";", hrefs),
+                            "Every entry must link to the route of its page relative to the base address, Base Images to its unchanged route");
         }
     }
 
     /// <summary>
-    /// Verify the Shared Base Images navigation entry is hidden without shared base images
+    /// Verify the entries are plain links, with no button, icon or handler that prevents the navigation, so they navigate before the page is interactive
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC7")]
-    public async Task NavMenuWithoutSharedBaseImagesHidesSharedBaseImagesEntryAsync()
+    [TestCategory("AC2")]
+    public async Task NavMenuEntriesAreLinksWithoutInteractivity()
     {
         var testContext = BlazorTestContextFactory.Create();
 
         await using (testContext)
         {
-            var component = RenderNavMenu(testContext, false);
+            var component = RenderNavMenu(testContext, true, true);
+            var links = component.FindAll("nav[aria-label=\"Main\"] a");
+            var preventing = links.SelectMany(link => link.Attributes)
+                                  .Where(attribute => attribute.Name.EndsWith(PreventDefaultSuffix, StringComparison.Ordinal))
+                                  .Select(attribute => attribute.Name)
+                                  .ToList();
 
-            await component.WaitForAssertionAsync(() => Assert.IsNotNull(component.Find("a"), "The navigation menu must have finished rendering"));
-
-            Assert.IsNull(FindSharedBaseImagesLink(component), "The Shared Base Images entry must not be rendered without shared base images");
+            Assert.HasCount(8, links, "Every entry must be a link element");
+            Assert.IsTrue(links.All(link => link.HasAttribute("href")), "Every link must have a target to navigate to without the circuit");
+            Assert.IsEmpty(preventing, "No entry may prevent the default navigation of its link");
+            Assert.IsEmpty(component.FindAll("button"), "The navigation must not contain a button");
+            Assert.IsEmpty(component.FindAll("svg"), "The entries must have no icons");
+            Assert.DoesNotContain("mud-nav", component.Markup, "The entries must not be MudBlazor navigation links");
         }
     }
 
     /// <summary>
-    /// Verify a failing base images check hides the Shared Base Images entry, keeps the other entries, shows no error text and logs the failure once
+    /// Verify selecting an entry invokes the callback of the layout without preventing the navigation
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC6")]
-    public async Task NavMenuBaseImagesCheckFailureHidesEntryAndLogs()
+    [TestCategory("AC4")]
+    public async Task NavMenuClickingEntryInvokesEntrySelectedCallback()
     {
-        var exception = new InvalidOperationException("secret text");
-        var logger = new TestLogger<NavMenu>();
         var testContext = BlazorTestContextFactory.Create();
 
         await using (testContext)
         {
-            var viewService = Substitute.For<IApplicationViewService>();
+            var calls = 0;
+            var callback = EventCallback.Factory.Create(this, () => calls++);
 
-            viewService.HasBaseImagesAsync(Arg.Any<CancellationToken>())
-                       .Returns(Task.FromException<bool>(exception));
+            var component = testContext.Render<NavMenu>(parameters => parameters.Add(menu => menu.Navigation, new NavigationViewData())
+                                                                                .Add(menu => menu.OnEntrySelected, callback));
 
-            testContext.Services.AddSingleton(viewService);
-            testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
-            testContext.Services.AddSingleton<ILogger<NavMenu>>(logger);
+            await component.Find("nav[aria-label=\"Main\"] a[href=\"vulnerabilities\"]").ClickAsync().ConfigureAwait(false);
 
-            var component = testContext.Render<NavMenu>();
-
-            await component.WaitForAssertionAsync(() => DetailPageAssert.AssertLoadLoggedOnce(logger, "LoadNavigation", exception), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
-
-            Assert.IsNotNull(component.FindAll("a").SingleOrDefault(link => link.TextContent.Trim() == "Vulnerabilities"), "The other entries must stay rendered");
-            Assert.IsNull(FindSharedBaseImagesLink(component), "The Shared Base Images entry must be hidden");
-            Assert.DoesNotContain("secret text", component.Markup, "The menu must not show the exception's text");
+            Assert.AreEqual(1, calls, "Selecting an entry must invoke the entry callback once");
         }
     }
 
     /// <summary>
-    /// Render the navigation menu for a base images flag
+    /// Verify which entry a location marks as active
+    /// </summary>
+    /// <param name="href">Link target of the entry</param>
+    /// <param name="relativePath">Current location relative to the base address</param>
+    /// <param name="expected">Whether the entry is the active one</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("", "", true)]
+    [DataRow("", "vulnerabilities", false)]
+    [DataRow("", "error", false)]
+    [DataRow("", "not-found", false)]
+    [DataRow("", "?tab=1", true)]
+    [DataRow("vulnerabilities", "vulnerabilities", true)]
+    [DataRow("vulnerabilities", "vulnerabilities?page=2", true)]
+    [DataRow("vulnerabilities", "vulnerabilities#top", true)]
+    [DataRow("vulnerabilities", "vulnerabilities/", true)]
+    [DataRow("vulnerabilities", "vulnerabilities-x", false)]
+    [DataRow("vulnerabilities", "Vulnerabilities", true)]
+    [DataRow("vulnerabilities", "", false)]
+    [DataRow("runtime-containers", "runtime-containers/a/b", true)]
+    [DataRow("observed-images", "observed-images/1", true)]
+    [DataRow("observed-images", "runtime-containers/a/b", false)]
+    [DataRow("my-images", "my-images/5", true)]
+    public void NavMenuIsActiveMatchesEntryRoute(string href, string relativePath, bool expected)
+    {
+        var isActive = NavMenu.IsActive(href, relativePath);
+
+        Assert.AreEqual(expected, isActive, $"The entry '{href}' at the location '{relativePath}' must be {(expected ? "active" : "inactive")}");
+    }
+
+    /// <summary>
+    /// Verify on the dashboard only the Dashboard entry is marked, by its class and by aria-current
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task NavMenuOnDashboardMarksOnlyDashboard()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = RenderNavMenu(testContext, true, true);
+            var current = component.FindAll("nav[aria-label=\"Main\"] a[aria-current]");
+            var active = component.FindAll("nav[aria-label=\"Main\"] a.app-nav__link--active");
+
+            Assert.HasCount(1, current, "Exactly one entry must carry aria-current");
+            Assert.AreEqual("Dashboard", current[0].TextContent.Trim(), "The Dashboard entry must carry aria-current on the dashboard");
+            Assert.AreEqual("page", current[0].GetAttribute("aria-current"), "The marked entry must be the current page");
+            Assert.HasCount(1, active, "Exactly one entry must carry the active class");
+            Assert.AreEqual("Dashboard", active[0].TextContent.Trim(), "The Dashboard entry must carry the active class on the dashboard");
+            Assert.IsTrue(component.FindAll("nav[aria-label=\"Main\"] a").All(link => link.ClassList.Contains("app-nav__link")), "Every entry must carry the link class");
+        }
+    }
+
+    /// <summary>
+    /// Verify a list route, a route below it and a query string mark exactly the entry of the list
+    /// </summary>
+    /// <param name="location">Location relative to the base address</param>
+    /// <param name="expectedLabel">Label of the entry marked as active</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("vulnerabilities", "Vulnerabilities")]
+    [DataRow("vulnerabilities?page=2", "Vulnerabilities")]
+    [DataRow("runtime-containers/a/b", "Runtime Containers")]
+    [DataRow("observed-images/1", "Observed Images")]
+    [DataRow("base-images", "Base Images")]
+    public async Task NavMenuOnRouteOfEntryMarksOnlyThatEntry(string location, string expectedLabel)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            testContext.Services.GetRequiredService<NavigationManager>().NavigateTo(location);
+
+            var component = RenderNavMenu(testContext, true, true);
+            var current = component.FindAll("nav[aria-label=\"Main\"] a[aria-current]");
+
+            Assert.HasCount(1, current, "Exactly one entry must carry aria-current");
+            Assert.AreEqual(expectedLabel, current[0].TextContent.Trim(), $"The location '{location}' must mark the entry '{expectedLabel}'");
+        }
+    }
+
+    /// <summary>
+    /// Verify the error page, the not-found page and an unknown route mark no entry
+    /// </summary>
+    /// <param name="location">Location relative to the base address</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("error")]
+    [DataRow("not-found")]
+    [DataRow("no/such/page")]
+    public async Task NavMenuOnPageWithoutEntryMarksNoEntry(string location)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            testContext.Services.GetRequiredService<NavigationManager>().NavigateTo(location);
+
+            var component = RenderNavMenu(testContext, true, true);
+
+            Assert.IsEmpty(component.FindAll("a[aria-current]"), $"The location '{location}' must not mark an entry with aria-current");
+            Assert.IsEmpty(component.FindAll("a.app-nav__link--active"), $"The location '{location}' must not mark an entry as active");
+        }
+    }
+
+    /// <summary>
+    /// Verify the detail route of a hidden entry marks no entry
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task NavMenuOnHiddenEntryDetailMarksNoEntry()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            testContext.Services.GetRequiredService<NavigationManager>().NavigateTo("my-images/7");
+
+            var component = RenderNavMenu(testContext, false, false);
+
+            Assert.IsEmpty(component.FindAll("a[aria-current]"), "The detail of a hidden entry must not mark another entry with aria-current");
+            Assert.IsEmpty(component.FindAll("a.app-nav__link--active"), "The detail of a hidden entry must not mark another entry as active");
+        }
+    }
+
+    /// <summary>
+    /// Verify the navigation subscribes to location changes while it lives and unsubscribes when it is disposed
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task NavMenuUnsubscribesFromLocationChangesWhenDisposed()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var navigationManager = testContext.Services.GetRequiredService<NavigationManager>();
+            var handlersField = typeof(NavigationManager).GetField("_locationChanged", BindingFlags.NonPublic | BindingFlags.Instance)
+                                    ?? throw new InvalidOperationException("NavigationManager must hold its LocationChanged handlers in _locationChanged");
+            var before = (handlersField.GetValue(navigationManager) as Delegate)?.GetInvocationList().Length ?? 0;
+            var component = RenderNavMenu(testContext, false, false);
+            var during = (handlersField.GetValue(navigationManager) as Delegate)?.GetInvocationList().Length ?? 0;
+
+            Assert.AreEqual(before + 1, during, "The navigation must subscribe to location changes while it is rendered");
+
+            await component.InvokeAsync(component.Instance.Dispose).ConfigureAwait(false);
+
+            var after = (handlersField.GetValue(navigationManager) as Delegate)?.GetInvocationList().Length ?? 0;
+
+            Assert.AreEqual(before, after, "Disposing the navigation must remove its location-change handler");
+        }
+    }
+
+    /// <summary>
+    /// Render the navigation for the two conditions
     /// </summary>
     /// <param name="testContext">bUnit test context</param>
-    /// <param name="hasBaseImages">Whether the view service reports shared base images</param>
+    /// <param name="showMyImages">Whether the My Images entry is shown</param>
+    /// <param name="showBaseImages">Whether the Base Images entry is shown</param>
     /// <returns>Rendered component</returns>
-    private static IRenderedComponent<NavMenu> RenderNavMenu(BunitContext testContext, bool hasBaseImages)
+    private static IRenderedComponent<NavMenu> RenderNavMenu(BunitContext testContext, bool showMyImages, bool showBaseImages)
     {
-        var viewService = Substitute.For<IApplicationViewService>();
+        var navigation = new NavigationViewData
+                         {
+                             ShowMyImages = showMyImages,
+                             ShowBaseImages = showBaseImages,
+                         };
 
-        viewService.HasBaseImagesAsync(Arg.Any<CancellationToken>())
-                   .Returns(hasBaseImages);
-
-        testContext.Services.AddSingleton(viewService);
-        testContext.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
-
-        return testContext.Render<NavMenu>();
-    }
-
-    /// <summary>
-    /// Find the Shared Base Images navigation link
-    /// </summary>
-    /// <param name="component">Rendered navigation menu</param>
-    /// <returns>Link element, or null when it is not rendered</returns>
-    private static AngleSharp.Dom.IElement? FindSharedBaseImagesLink(IRenderedComponent<NavMenu> component)
-    {
-        return component.FindAll("a").SingleOrDefault(link => link.TextContent.Trim() == "Shared Base Images");
+        return testContext.Render<NavMenu>(parameters => parameters.Add(menu => menu.Navigation, navigation));
     }
 
     #endregion // Methods
