@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 using DockerUpdateGuard.Data.Entities;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Infrastructure;
@@ -157,7 +154,7 @@ public sealed partial class RuntimeContainers : IDisposable
     {
         ArgumentNullException.ThrowIfNull(container);
 
-        return BuildSparklinePath(GetChronologicalHistory(container.ResourceUsageHistory).Select(point => (double)point.CpuPercent));
+        return BuildSeriesPath(GetChronologicalHistory(container.ResourceUsageHistory).Select(point => (double)point.CpuPercent));
     }
 
     /// <summary>
@@ -169,7 +166,7 @@ public sealed partial class RuntimeContainers : IDisposable
     {
         ArgumentNullException.ThrowIfNull(container);
 
-        return BuildSparklinePath(GetChronologicalHistory(container.ResourceUsageHistory).Select(point => (double)point.MemoryUsageBytes));
+        return BuildSeriesPath(GetChronologicalHistory(container.ResourceUsageHistory).Select(point => (double)point.MemoryUsageBytes));
     }
 
     /// <summary>
@@ -181,7 +178,7 @@ public sealed partial class RuntimeContainers : IDisposable
     {
         ArgumentNullException.ThrowIfNull(container);
 
-        return BuildSparklinePath(GetChronologicalHistory(container.ResourceUsageHistory).Select(point => (double)point.NetworkRxBytesPerSecond));
+        return BuildSeriesPath(GetChronologicalHistory(container.ResourceUsageHistory).Select(point => (double)point.NetworkRxBytesPerSecond));
     }
 
     /// <summary>
@@ -193,7 +190,19 @@ public sealed partial class RuntimeContainers : IDisposable
     {
         ArgumentNullException.ThrowIfNull(container);
 
-        return BuildSparklinePath(GetChronologicalHistory(container.ResourceUsageHistory).Select(point => (double)point.NetworkTxBytesPerSecond));
+        return BuildSeriesPath(GetChronologicalHistory(container.ResourceUsageHistory).Select(point => (double)point.NetworkTxBytesPerSecond));
+    }
+
+    /// <summary>
+    /// Build the sparkline path of a series scaled to its own values
+    /// </summary>
+    /// <param name="series">Series values</param>
+    /// <returns>SVG path data</returns>
+    private static string BuildSeriesPath(IEnumerable<double> series)
+    {
+        var values = series.ToArray();
+
+        return SparklinePathBuilder.BuildLinePath(values, SparklineFrame.ForValues(SparklineWidth, SparklineHeight, SparklinePadding, values));
     }
 
     /// <summary>
@@ -206,94 +215,6 @@ public sealed partial class RuntimeContainers : IDisposable
         ArgumentNullException.ThrowIfNull(history);
 
         return [.. history.OrderBy(point => point.RecordedAtUtc)];
-    }
-
-    /// <summary>
-    /// Build a smoothed sparkline path for SVG rendering
-    /// </summary>
-    /// <param name="values">Series values</param>
-    /// <returns>SVG path data</returns>
-    private static string BuildSparklinePath(IEnumerable<double> values)
-    {
-        ArgumentNullException.ThrowIfNull(values);
-
-        var valueArray = values.ToArray();
-
-        if (valueArray.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        if (valueArray.Length == 1)
-        {
-            var singleY = FormatSvgCoordinate(SparklineHeight / 2d);
-
-            return $"M 0,{singleY} L {FormatSvgCoordinate(SparklineWidth)},{singleY}";
-        }
-
-        var minimum = valueArray.Min();
-        var maximum = valueArray.Max();
-        var range = maximum - minimum;
-
-        if (range <= 0d)
-        {
-            range = 1d;
-        }
-
-        var usableWidth = SparklineWidth - (SparklinePadding * 2d);
-        var usableHeight = SparklineHeight - (SparklinePadding * 2d);
-        var points = valueArray.Select((value, index) =>
-                                       {
-                                           var xValue = SparklinePadding + (usableWidth * index / (valueArray.Length - 1d));
-                                           var normalizedValue = (value - minimum) / range;
-                                           var yValue = SparklinePadding + (usableHeight * (1d - normalizedValue));
-
-                                           return (X: xValue, Y: yValue);
-                                       })
-                               .ToArray();
-        var pathBuilder = new StringBuilder();
-
-        pathBuilder.Append("M ");
-        pathBuilder.Append(FormatSvgCoordinate(points[0].X));
-        pathBuilder.Append(',');
-        pathBuilder.Append(FormatSvgCoordinate(points[0].Y));
-
-        for (var index = 0; index < points.Length - 1; index++)
-        {
-            var previousPoint = index > 0 ? points[index - 1] : points[index];
-            var currentPoint = points[index];
-            var nextPoint = points[index + 1];
-            var followingPoint = index + 2 < points.Length ? points[index + 2] : nextPoint;
-            var firstControlPoint = (X: currentPoint.X + ((nextPoint.X - previousPoint.X) / 6d),
-                                     Y: currentPoint.Y + ((nextPoint.Y - previousPoint.Y) / 6d));
-            var secondControlPoint = (X: nextPoint.X - ((followingPoint.X - currentPoint.X) / 6d),
-                                      Y: nextPoint.Y - ((followingPoint.Y - currentPoint.Y) / 6d));
-
-            pathBuilder.Append(" C ");
-            pathBuilder.Append(FormatSvgCoordinate(firstControlPoint.X));
-            pathBuilder.Append(',');
-            pathBuilder.Append(FormatSvgCoordinate(firstControlPoint.Y));
-            pathBuilder.Append(' ');
-            pathBuilder.Append(FormatSvgCoordinate(secondControlPoint.X));
-            pathBuilder.Append(',');
-            pathBuilder.Append(FormatSvgCoordinate(secondControlPoint.Y));
-            pathBuilder.Append(' ');
-            pathBuilder.Append(FormatSvgCoordinate(nextPoint.X));
-            pathBuilder.Append(',');
-            pathBuilder.Append(FormatSvgCoordinate(nextPoint.Y));
-        }
-
-        return pathBuilder.ToString();
-    }
-
-    /// <summary>
-    /// Format an SVG coordinate using invariant culture
-    /// </summary>
-    /// <param name="value">Coordinate value</param>
-    /// <returns>Formatted coordinate</returns>
-    private static string FormatSvgCoordinate(double value)
-    {
-        return value.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
     #endregion // Static methods

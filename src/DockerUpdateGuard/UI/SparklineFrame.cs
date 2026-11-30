@@ -46,7 +46,18 @@ internal sealed class SparklineFrame
     /// <returns>Frame</returns>
     internal static SparklineFrame ForValues(double width, double height, double padding, IEnumerable<double> values)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        ArgumentNullException.ThrowIfNull(values);
+
+        var valueArray = values.ToArray();
+
+        return new SparklineFrame
+               {
+                   Width = width,
+                   Height = height,
+                   Padding = padding,
+                   Minimum = valueArray.Length > 0 ? valueArray.Min() : 0d,
+                   Maximum = valueArray.Length > 0 ? valueArray.Max() : 0d,
+               };
     }
 
     #endregion // Static methods

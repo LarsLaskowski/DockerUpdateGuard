@@ -1080,6 +1080,67 @@ a {
     stroke: var(--dug-chart-net-tx);
 }
 
+.dug-history-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.dug-history-chart svg {
+    display: block;
+    width: 100%;
+    height: 72px;
+    overflow: visible;
+}
+
+.dug-history-chart__line {
+    fill: none;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.dug-history-chart__line--cpu {
+    stroke: var(--dug-chart-cpu);
+}
+
+.dug-history-chart__line--memory {
+    stroke: var(--dug-chart-memory);
+}
+
+.dug-history-chart__line--network-rx {
+    stroke: var(--dug-chart-net-rx);
+}
+
+.dug-history-chart__line--network-tx {
+    stroke: var(--dug-chart-net-tx);
+}
+
+.dug-history-chart__area {
+    stroke: none;
+}
+
+.dug-history-chart__area--cpu {
+    fill: var(--dug-chart-cpu-fill);
+}
+
+.dug-history-chart__area--memory {
+    fill: var(--dug-chart-memory-fill);
+}
+
+.dug-history-chart__range {
+    color: var(--dug-text-muted);
+    font-size: 12px;
+}
+
+.dug-assessment-embedded {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
 .details-grid {
     margin-top: 0.5rem;
 }

@@ -1872,6 +1872,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    DockerInstanceId = dockerInstanceId,
                    ContainerId = containerId,
                    ContainerName = latestSnapshot.Name,
+                   ImageVersionId = latestSnapshot.ImageVersionId,
                    DockerInstanceName = latestSnapshot.DockerInstance.Name,
                    ImageReference = _imageReferenceParser.Format(latestSnapshot.ImageVersion),
                    CurrentTag = latestSnapshot.ImageVersion.Tag,

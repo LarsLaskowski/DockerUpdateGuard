@@ -1,0 +1,20 @@
+@if (_hasChart)
+{
+    <div class="dug-history-chart">
+        <svg role="img"
+             aria-label="@_label"
+             viewBox="0 0 100 72"
+             preserveAspectRatio="none">
+            @if (_areaPath.Length > 0)
+            {
+                <path d="@_areaPath" class="@_areaCssClass" vector-effect="non-scaling-stroke"></path>
+            }
+            <path d="@_linePath" class="@_lineCssClass" vector-effect="non-scaling-stroke"></path>
+            @if (_secondLinePath.Length > 0)
+            {
+                <path d="@_secondLinePath" class="dug-history-chart__line dug-history-chart__line--network-tx" vector-effect="non-scaling-stroke"></path>
+            }
+        </svg>
+        <span class="dug-history-chart__range">@_rangeText</span>
+    </div>
+}

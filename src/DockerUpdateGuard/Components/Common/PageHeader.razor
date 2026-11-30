@@ -9,7 +9,11 @@
                 <h1 class="dug-page-header__title">@Title</h1>
                 @TitleContent
             </div>
-            @if (string.IsNullOrWhiteSpace(Description) == false)
+            @if (DescriptionContent is not null)
+            {
+                <p class="dug-page-header__description">@DescriptionContent</p>
+            }
+            else if (string.IsNullOrWhiteSpace(Description) == false)
             {
                 <p class="dug-page-header__description">@Description</p>
             }
