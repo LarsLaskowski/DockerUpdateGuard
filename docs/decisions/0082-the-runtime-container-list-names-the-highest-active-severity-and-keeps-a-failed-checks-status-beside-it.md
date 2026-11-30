@@ -1,6 +1,6 @@
 # 0082: The runtime container list names the highest active severity and keeps a failed check's status beside it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Area:** Web UI
 - **Source:** Issue #455
