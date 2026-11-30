@@ -580,6 +580,30 @@ a {
     margin-top: 0;
 }
 
+.vulnerability-rescan-control--split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.35rem;
+}
+
+.vulnerability-rescan-control--split > .mud-tooltip-root {
+    align-self: start;
+}
+
+.vulnerability-rescan-control__details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.vulnerability-rescan-control--split .vulnerability-rescan-control__details .table-secondary {
+    display: block;
+    margin-top: 0;
+}
+
 .section-table {
     font-variant-numeric: tabular-nums;
 }

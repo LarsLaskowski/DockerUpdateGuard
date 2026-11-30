@@ -14,7 +14,11 @@ internal static class RuntimeContainerListFormatter
     /// <returns>Meta text</returns>
     public static string FormatInventoryMeta(IReadOnlyList<RuntimeContainerListItemData> containers)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var instanceCount = containers.Select(container => container.DockerInstanceId)
+                                      .Distinct()
+                                      .Count();
+
+        return $"{DashboardTextFormatter.FormatCount(containers.Count, "container", "containers")} on {DashboardTextFormatter.FormatCount(instanceCount, "Docker instance", "Docker instances")}";
     }
 
     /// <summary>
@@ -24,7 +28,20 @@ internal static class RuntimeContainerListFormatter
     /// <returns>Count line</returns>
     public static string FormatActiveFindings(VulnerabilitySeveritySummaryViewData summary)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (summary.TotalCount == 0)
+        {
+            return string.Empty;
+        }
+
+        var counts = new List<string>();
+
+        AddCount(counts, summary.CriticalCount, "critical");
+        AddCount(counts, summary.HighCount, "high");
+        AddCount(counts, summary.MediumCount, "medium");
+        AddCount(counts, summary.LowCount, "low");
+        AddCount(counts, summary.OtherCount, "unknown");
+
+        return $"{summary.TotalCount} active · {string.Join(", ", counts)}";
     }
 
     /// <summary>
@@ -34,8 +51,27 @@ internal static class RuntimeContainerListFormatter
     /// <returns><c>true</c> when the status chip is shown</returns>
     public static bool IsStatusShownBesideSeverity(RuntimeContainerListItemData container)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return container.VulnerabilitySeveritySummary.TotalCount > 0
+               && string.Equals(container.VulnerabilityStatus, "Findings detected", StringComparison.OrdinalIgnoreCase) == false;
     }
 
     #endregion // Methods
+
+    #region Helper methods
+
+    /// <summary>
+    /// Adds a count text when the count is above zero
+    /// </summary>
+    /// <param name="counts">Count texts</param>
+    /// <param name="count">Count</param>
+    /// <param name="label">Severity label</param>
+    private static void AddCount(List<string> counts, int count, string label)
+    {
+        if (count > 0)
+        {
+            counts.Add($"{count} {label}");
+        }
+    }
+
+    #endregion // Helper methods
 }
