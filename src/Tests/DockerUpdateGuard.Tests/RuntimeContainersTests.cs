@@ -83,6 +83,7 @@ public class RuntimeContainersTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC8")]
     public async Task RuntimeContainersFailedUpdateCheckShowsFixedReasonAndLogsAsync()
     {
         var testContext = BlazorTestContextFactory.Create();
@@ -118,8 +119,7 @@ public class RuntimeContainersTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC1")]
-    [TestCategory("AC2")]
+    [TestCategory("AC8")]
     public async Task RuntimeContainersLoadFailureShowsFixedErrorAndLogs()
     {
         var exception = new InvalidOperationException("secret text");
@@ -150,7 +150,7 @@ public class RuntimeContainersTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
+    [TestCategory("AC8")]
     public async Task RuntimeContainersSuccessfulUpdateCheckAfterLoadFailureShowsList()
     {
         var exception = new InvalidOperationException("secret text");
@@ -188,6 +188,120 @@ public class RuntimeContainersTests
 
             Assert.IsEmpty(page.FindAll(".mud-alert"), "The list must replace the load alert");
         }
+    }
+
+    /// <summary>
+    /// Verify a running update check disables the header button and shows the progress text, and both revert afterwards
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task RuntimeContainersRunningUpdateCheckDisablesButtonWithProgress()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = Substitute.For<IApplicationViewService>();
+            var orchestrator = Substitute.For<IRuntimeContainerScanOrchestrator>();
+            var gate = new TaskCompletionSource();
+
+            viewService.GetRuntimeContainersAsync(Arg.Any<CancellationToken>())
+                       .Returns([]);
+            orchestrator.ScanAllAsync(Arg.Any<ScanTriggerSource>(), Arg.Any<CancellationToken>())
+                        .Returns(gate.Task);
+
+            testContext.Services.AddSingleton(viewService);
+            testContext.Services.AddSingleton(orchestrator);
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+            testContext.Services.AddSingleton<ILogger<RuntimeContainers>>(new TestLogger<RuntimeContainers>());
+
+            var page = testContext.Render<RuntimeContainers>();
+            var click = page.Find("div.dug-page-header__actions button").ClickAsync();
+
+            await page.WaitForAssertionAsync(() =>
+                                             {
+                                                 var button = page.Find("div.dug-page-header__actions button");
+
+                                                 Assert.IsTrue(button.HasAttribute("disabled"), "The button must be disabled while the update check runs");
+                                                 Assert.Contains("Checking image updates...", button.TextContent, "The button must show the progress text");
+                                                 Assert.IsNotEmpty(button.QuerySelectorAll(".mud-progress-circular"), "The button must show the progress indicator");
+                                             },
+                                             TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            gate.SetResult();
+            await click.ConfigureAwait(false);
+
+            await page.WaitForAssertionAsync(() =>
+                                             {
+                                                 var button = page.Find("div.dug-page-header__actions button");
+
+                                                 Assert.IsFalse(button.HasAttribute("disabled"), "The button must be enabled again after the update check");
+                                                 Assert.AreEqual("Check image updates", button.TextContent.Trim(), "The button text must revert");
+                                             },
+                                             TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify a manual vulnerability rescan in a row reloads the list and notifies the dashboard once
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task RuntimeContainersRescanReloadsListAndNotifiesDashboardAsync()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = Substitute.For<IApplicationViewService>();
+            var refreshState = new DashboardRefreshState();
+            var notifications = 0;
+
+            refreshState.Changed += () => notifications++;
+            viewService.GetRuntimeContainersAsync(Arg.Any<CancellationToken>())
+                       .Returns(CreateSingleContainerList("before-rescan"),
+                                CreateSingleContainerList("after-rescan"));
+
+            testContext.Services.AddSingleton(viewService);
+            testContext.Services.AddSingleton(Substitute.For<IRuntimeContainerScanOrchestrator>());
+            testContext.Services.AddSingleton(Substitute.For<IVulnerabilityEnrichmentService>());
+            testContext.Services.AddSingleton(refreshState);
+            testContext.Services.AddSingleton<ILogger<RuntimeContainers>>(new TestLogger<RuntimeContainers>());
+
+            var page = testContext.Render<RuntimeContainers>();
+
+            Assert.Contains("before-rescan", page.Markup, "The first load must show the initial container");
+
+            await page.Find("button[aria-label='Rescan vulnerabilities']").ClickAsync().ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.Contains("after-rescan", page.Markup, "The rescan must reload the list"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            Assert.AreEqual(1, notifications, "The rescan must notify the dashboard exactly once");
+            Assert.DoesNotContain("before-rescan", page.Markup, "The reloaded list must replace the old one");
+        }
+    }
+
+    /// <summary>
+    /// Create a one-container list as the view service returns it
+    /// </summary>
+    /// <param name="name">Container name</param>
+    /// <returns>Task with the list</returns>
+    private static Task<IReadOnlyList<RuntimeContainerListItemData>> CreateSingleContainerList(string name)
+    {
+        IReadOnlyList<RuntimeContainerListItemData> list = [
+                                                               new RuntimeContainerListItemData
+                                                               {
+                                                                   DockerInstanceId = Guid.NewGuid(),
+                                                                   ContainerId = $"id-{name}",
+                                                                   ContainerName = name,
+                                                                   DockerInstanceName = "Production",
+                                                                   ImageVersionId = Guid.NewGuid(),
+                                                                   UpdateState = "Up to date",
+                                                               },
+                                                           ];
+
+        return Task.FromResult(list);
     }
 
     /// <summary>

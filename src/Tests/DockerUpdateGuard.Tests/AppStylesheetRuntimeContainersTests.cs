@@ -1,0 +1,146 @@
+using DockerUpdateGuard.Tests.Helper;
+
+namespace DockerUpdateGuard.Tests;
+
+/// <summary>
+/// Tests for the rules of <c>wwwroot/app.css</c> that style the runtime containers table
+/// </summary>
+[TestClass]
+public class AppStylesheetRuntimeContainersTests
+{
+    #region Constants
+
+    /// <summary>
+    /// Shipped stylesheet below the host project directory
+    /// </summary>
+    private const string StylesheetPath = "wwwroot/app.css";
+
+    /// <summary>
+    /// Media context of the table layout, which starts above MudBlazor's card query that includes 960 px
+    /// </summary>
+    private const string TableContext = "@media (min-width: 960.02px)";
+
+    /// <summary>
+    /// Media context of the card layout of table rows
+    /// </summary>
+    private const string RowCardContext = "@media (max-width: 959.98px)";
+
+    /// <summary>
+    /// Prefix of the page's class names
+    /// </summary>
+    private const string Prefix = "runtime-containers-table__";
+
+    #endregion // Constants
+
+    #region Methods
+
+    /// <summary>
+    /// Verify the sparklines are thin fixed-size lines
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetRuntimeContainersSparklinesAreThinFixedSizeLines()
+    {
+        var box = GetTopLevelDeclarations(entry => entry.EndsWith($"{Prefix}sparkline", StringComparison.Ordinal) || entry.EndsWith($"{Prefix}sparkline svg", StringComparison.Ordinal));
+        var line = GetTopLevelDeclarations(entry => entry.EndsWith($"{Prefix}sparkline-line", StringComparison.Ordinal));
+
+        Assert.AreEqual("22px", box.GetValueOrDefault("height"), "The sparkline must be 22 px high");
+        Assert.AreEqual("96px", box.GetValueOrDefault("max-width"), "The sparkline must be at most 96 px wide");
+        Assert.AreEqual("1.6", line.GetValueOrDefault("stroke-width"), "The line must be 1.6 wide");
+        Assert.AreEqual("non-scaling-stroke", line.GetValueOrDefault("vector-effect"), "The line width must not scale with the box");
+        Assert.AreEqual("none", line.GetValueOrDefault("fill"), "The line must have no fill");
+    }
+
+    /// <summary>
+    /// Verify a rule keeps the network value on one line
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetRuntimeContainersNetworkValueDoesNotWrap()
+    {
+        var declarations = GetTopLevelDeclarations(entry => entry.Contains($"{Prefix}network", StringComparison.Ordinal));
+
+        Assert.AreEqual("nowrap", declarations.GetValueOrDefault("white-space"), "A rule of the network column or value must set white-space: nowrap");
+    }
+
+    /// <summary>
+    /// Verify the table-only rules sit in the media query above MudBlazor's card query and nowhere else
+    /// </summary>
+    /// <param name="selectorEnd">End of the selector</param>
+    /// <param name="property">Property name</param>
+    /// <param name="value">Property value</param>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow(".runtime-containers-table .mud-table-root", "min-width", "1100px")]
+    [DataRow($"{Prefix}container", "width", "17.2%")]
+    [DataRow($"{Prefix}instance", "width", "10.6%")]
+    [DataRow($"{Prefix}cpu", "width", "9.3%")]
+    [DataRow($"{Prefix}memory", "width", "10.6%")]
+    [DataRow($"{Prefix}network", "width", "18.5%")]
+    [DataRow($"{Prefix}update", "width", "13.9%")]
+    [DataRow($"{Prefix}vulnerabilities", "width", "19.9%")]
+    public void AppStylesheetRuntimeContainersTableScrollsInsidePanelFrom960Px(string selectorEnd, string property, string value)
+    {
+        var contexts = GetEntries().Where(rule => rule.Entry.EndsWith(selectorEnd, StringComparison.Ordinal)
+                                                  && StylesheetReader.GetDeclarationList(rule.Body).Any(declaration => declaration.Name == property && declaration.Value == value))
+                                   .Select(rule => rule.Context)
+                                   .ToList();
+
+        Assert.IsNotEmpty(contexts, $"A rule for '{selectorEnd}' must set {property}: {value}");
+        Assert.IsTrue(contexts.All(context => context == TableContext), $"The {property} of '{selectorEnd}' must be set only inside {TableContext}");
+    }
+
+    /// <summary>
+    /// Verify the cards stack the lines of the multi-line cells, with the label first
+    /// </summary>
+    /// <param name="column">Column class suffix</param>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow("container")]
+    [DataRow("update")]
+    [DataRow("vulnerabilities")]
+    public void AppStylesheetRuntimeContainersCardCellsStackTheirLines(string column)
+    {
+        var declarations = GetEntries().Where(rule => rule.Context == RowCardContext && rule.Entry.EndsWith($"{Prefix}{column}", StringComparison.Ordinal))
+                                       .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                       .ToDictionary(declaration => declaration.Name, declaration => declaration.Value);
+
+        Assert.AreEqual("column", declarations.GetValueOrDefault("flex-direction"), $"The {column} cell must stack its lines in the card");
+        Assert.AreEqual("flex-start", declarations.GetValueOrDefault("align-items"), $"The {column} cell must start its lines at the label's edge");
+    }
+
+    #endregion // Methods
+
+    #region Helper methods
+
+    /// <summary>
+    /// Merge the declarations of the top-level rules whose selector entry matches
+    /// </summary>
+    /// <param name="match">Selector entry predicate</param>
+    /// <returns>Property name to value, later rules winning</returns>
+    private static Dictionary<string, string> GetTopLevelDeclarations(Func<string, bool> match)
+    {
+        var merged = new Dictionary<string, string>();
+
+        foreach (var rule in GetEntries().Where(rule => rule.Context.Length == 0 && match(rule.Entry)))
+        {
+            foreach (var (name, value) in StylesheetReader.GetDeclarationList(rule.Body))
+            {
+                merged[name] = value;
+            }
+        }
+
+        return merged;
+    }
+
+    /// <summary>
+    /// Read every selector of every rule of the stylesheet, in every media context
+    /// </summary>
+    /// <returns>Selector, rule body and media context</returns>
+    private static List<(string Entry, string Body, string Context)> GetEntries()
+    {
+        return [.. StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath)).SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Select(entry => (entry, rule.Body, rule.Context)))];
+    }
+
+    #endregion // Helper methods
+}
