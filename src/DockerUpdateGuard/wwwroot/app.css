@@ -1080,6 +1080,151 @@ a {
     stroke: var(--dug-chart-net-tx);
 }
 
+.dug-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.dug-detail__aside,
+.dug-detail__main {
+    min-width: 0;
+}
+
+.dug-detail__main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+@media (min-width: 960px) {
+    .dug-detail {
+        display: grid;
+        grid-template-columns: minmax(560px, 1fr) 320px;
+        gap: 24px;
+    }
+
+    .dug-detail__aside {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: start;
+    }
+
+    .dug-detail__main {
+        grid-column: 1;
+        grid-row: 1;
+    }
+}
+
+.dug-detail-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+
+.dug-detail-list__entry {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 0;
+    border-top: 1px solid var(--dug-border-inner);
+}
+
+.dug-detail-list__entry:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.dug-detail-list__entry:last-child {
+    padding-bottom: 0;
+}
+
+.dug-detail-list__entry dt {
+    color: var(--dug-text-muted);
+    font-size: 13px;
+}
+
+.dug-detail-list__entry dd {
+    min-width: 0;
+    margin: 0;
+}
+
+.dug-detail-list__value {
+    font-weight: 600;
+}
+
+.dug-detail-list__value--break {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.dug-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+}
+
+.dug-panel__lead {
+    margin: 0 0 12px;
+    color: var(--dug-text-muted);
+    font-size: 14px;
+}
+
+.dug-panel__subtitle {
+    margin: 16px 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.dug-usage {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0;
+}
+
+.dug-usage__cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 0 20px;
+    border-left: 1px solid var(--dug-border-inner);
+}
+
+.dug-usage__cell:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.dug-usage__cell:last-child {
+    padding-right: 0;
+}
+
+.dug-usage__label {
+    color: var(--dug-text-muted);
+    font-size: 13px;
+}
+
+.dug-usage__value {
+    font-family: var(--dug-font-display);
+    font-size: 24px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 959.98px) {
+    .dug-usage {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .dug-usage__cell,
+    .dug-usage__cell:first-child,
+    .dug-usage__cell:last-child {
+        padding: 0;
+        border-left: 0;
+    }
+}
+
 .dug-history-chart {
     display: flex;
     flex-direction: column;

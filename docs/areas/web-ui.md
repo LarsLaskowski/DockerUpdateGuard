@@ -37,7 +37,7 @@ to read the state the other areas compute and to start manual scans; it computes
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process. The resource chart labels are UTC too: the first and the last label read
   `MM-dd HH:mm UTC`, the visible labels between them `HH:mm`.
-- The scan status chips of the scan history, observed image, My Images, runtime container and image detail
+- The scan status chips of the scan history, observed image, My Images and image detail
   pages share one color mapping: `Succeeded` green, `Partial` and `Pending` orange, `Failed` red, `Running` blue; any
   other value, such as `NotSet` or `NotScanned`, stays neutral. The chip text is the status name.
 - While a page loads its data it shows placeholder skeletons; a list without data shows an explanatory empty state. A
@@ -55,7 +55,7 @@ to read the state the other areas compute and to start manual scans; it computes
 ### Shared display
 
 - The shared components show a status as a chip in the tone of its text, compared ignoring letter case: green for
-  `Succeeded`, `Up to date` and `No findings`; orange for `Partial`, `Update available`, `Paused` and `Restarting`;
+  `Succeeded`, `Up to date` and `No findings`; orange for `Partial`, `Requested`, `Update available`, `Paused` and `Restarting`;
   red for `Failed`; blue for `Running` and `Manual review required`; every other text, an unknown, empty or missing
   one included, is neutral. A status chip takes its colors from the theme's chip color pairs; the scan status
   indicator shows a dot in the tone's color beside the status text, which alone carries the meaning.
@@ -81,7 +81,7 @@ to read the state the other areas compute and to start manual scans; it computes
 | `/observed-images` | Observed Images | The registration form and the manually registered images with latest scan, active update findings, derived-runtime hint and vulnerability status |
 | `/observed-images/{id}` | Observed Image detail | One observed image: reference, latest scan, whether it is an own or a manual image, derived-runtime hint, running containers (own images only), base image chain, vulnerability findings and update findings with tag candidates; no scan history |
 | `/runtime-containers` | Runtime Containers | A panel `Container inventory` with the meta text `{n} containers on {m} Docker instances`; seven columns: container (name, tag with the version an alias resolves to, link to the own image), instance, CPU, memory and network usage with a trend of up to the 12 latest samples, update state with the available version, and vulnerabilities (chip, count line, last check, rescan, base image warning); [0082](../decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md) |
-| `/runtime-containers/{instanceId}/{containerId}` | Runtime Container detail | One container: image and digest, Compose project, linked own image, update state and message, derived-runtime hint, base image chain, resource usage history, manual tag preference, available tag candidates, update findings, vulnerability findings and the scans of its 20 most recent snapshots; for a container of a Docker instance with Portainer enabled, the *Container actions* section with the 20 most recent action runs of the container |
+| `/runtime-containers/{instanceId}/{containerId}` | Runtime Container detail | One container, laid out as [Detail pages](detail-pages.md) describes; with Portainer enabled for its Docker instance, a *Container actions* panel with the 20 most recent action runs of the container |
 | `/docker-instances` | Docker Instances | Configured Docker instances with endpoint, connection kind, latest runtime scan status and time, current resource usage and number of containers; with exactly one instance its current usage and usage history are shown on this page directly |
 | `/docker-instances/{id}` | Docker Instance detail | The containers currently observed on one instance with linked own image and resource usage |
 | `/base-images` | Shared Base Images | Base images used by two or more enabled images or containers, with the images built on them, the containers and number of enabled observed images that use them, and their vulnerability status |
@@ -107,7 +107,7 @@ to read the state the other areas compute and to start manual scans; it computes
 | Register and scan | Observed Images | Registers an image from name (trimmed), image reference and optional description ([Image catalog](image-catalog.md)), scans it immediately as a manual observed-image scan and opens its detail page; a reference already tracked as an enabled own image is rejected with an `Open own image` link to that image and starts no scan |
 | Check image updates | Runtime Containers | Runs a manual runtime container scan of all enabled Docker instances |
 | Refresh vulnerabilities | Scan History, shown only when vulnerability scanning is enabled | Runs a manual vulnerability refresh of all live images; the page also shows when the next scheduled refresh is expected |
-| Rescan (per image) | Observed Images, My Images, Runtime Containers | Runs a manual vulnerability refresh of that one image version; with it the time of the last check or "Never scanned"; the button is announced as `Rescan vulnerabilities` |
+| Rescan (per image) | Observed Images, My Images, Runtime Containers, Runtime Container detail (text button `Rescan`, without its own last-check line) | Runs a manual vulnerability refresh of that one image version; with it the time of the last check or "Never scanned"; the button is announced as `Rescan vulnerabilities` |
 | Select / Clear selection | Runtime Container detail | Stores or removes a manual tag preference for that container ([Update detection](update-detection.md)); it does not change or redeploy the container |
 | Start / Stop / Restart | Runtime Container detail, *Container actions* section | Starts, stops or restarts that container through Portainer after a confirmation, and records the action as an action run ([Container actions](container-actions.md)) |
 
@@ -129,15 +129,15 @@ to read the state the other areas compute and to start manual scans; it computes
 
 ### Container actions section
 
-- The runtime container detail page shows a *Container actions* section directly after the container summary when
+- The runtime container detail page shows a *Container actions* panel, the first of the main column ([Detail pages](detail-pages.md)), when
   [Container actions](container-actions.md#container-availability) says it is shown. The page asks only once it is
   interactive, never while the server renders it first (the check contacts Portainer), and again when the route
   changes to another container; until the answer arrives, and for a Docker instance that is disabled or has Portainer
   disabled, no section appears. If the question itself fails, the section stays hidden and the failure is logged as
   user action `LoadContainerActions`.
 - The section holds, in this order:
-  1. the heading `Container actions` with the description `Start, stop or restart this container through Portainer.
-     Every action asks for confirmation and is recorded.`;
+  1. the panel title `Container actions` with the description `Start, stop or restart this container through Portainer.
+     Every action asks for confirmation and is recorded.` as a muted line;
   2. the note `Runtime status as of the last runtime scan (<time>); an action does not update it. Run "Check image
      updates" on Runtime Containers to refresh it.`;
   3. either one alert with the availability message (informational for a container that is not in the latest runtime
@@ -344,6 +344,8 @@ never their values.
   counts the containers, advisories and own images it lists.
 - [0082](../decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md) — The
   runtime container list names the highest active severity and keeps a failed check's status beside it.
+- [0083](../decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md) — Resource
+  histories share one path builder.
 
 ## Not here
 
@@ -356,5 +358,6 @@ never their values.
 - Container discovery and resource values in [Docker instances](docker-instances.md).
 - Scan runs, schedules and retention in [Scan engine](scan-engine.md).
 - Container actions through Portainer in [Container actions](container-actions.md).
+- Detail page layouts: [Detail pages](detail-pages.md).
 - Error and status-code middleware, HTTPS and the missing authentication in
   [Hosting and configuration](hosting.md).

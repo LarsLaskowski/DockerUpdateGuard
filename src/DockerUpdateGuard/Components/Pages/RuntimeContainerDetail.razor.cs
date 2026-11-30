@@ -146,53 +146,56 @@ public sealed partial class RuntimeContainerDetail : IDisposable
     #region Static methods
 
     /// <summary>
-    /// Resolve the chip color for an update status
+    /// Format the update state with the available version when one is known
     /// </summary>
-    /// <param name="status">Update status</param>
-    /// <returns>Chip color</returns>
-    private static Color GetUpdateStateColor(string? status)
+    /// <param name="status">Update state</param>
+    /// <param name="availableVersionTag">Available version, if known</param>
+    /// <returns>Display text</returns>
+    private static string FormatUpdateState(string status, string? availableVersionTag)
     {
-        if (string.IsNullOrWhiteSpace(status))
+        return string.IsNullOrWhiteSpace(availableVersionTag) ? status : $"{status} · {availableVersionTag}";
+    }
+
+    /// <summary>
+    /// Format the short form of a digest with its algorithm
+    /// </summary>
+    /// <param name="digest">Full digest such as <c>sha256:…</c></param>
+    /// <returns>Short digest text starting with the at sign</returns>
+    private static string FormatShortDigest(string digest)
+    {
+        var colonIndex = digest.IndexOf(':', StringComparison.Ordinal);
+        var algorithm = colonIndex >= 0 ? digest[..(colonIndex + 1)] : string.Empty;
+
+        return $"@{algorithm}{ImageReferenceFormatter.GetShortDigest($"image@{digest}")}";
+    }
+
+    /// <summary>
+    /// Format the line that names the stored manual tag preference
+    /// </summary>
+    /// <param name="detail">Runtime container detail</param>
+    /// <returns>Preference sentence</returns>
+    private static string FormatPreferenceLine(RuntimeContainerDetailViewData detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail.ManualSelectionImage))
         {
-            return Color.Default;
+            return "Manual tag preference: none.";
         }
 
-        return status.ToUpperInvariant() switch
-               {
-                   "UPDATE AVAILABLE" => Color.Warning,
-                   "UP TO DATE" => Color.Success,
-                   "MANUAL REVIEW REQUIRED" => Color.Info,
-                   "FAILED" => Color.Error,
-                   "UNSUPPORTED" => Color.Default,
-                   _ => Color.Info,
-               };
+        return detail.ManualSelectionAtUtc is DateTimeOffset selectedAtUtc
+                   ? $"Manual tag preference: {detail.ManualSelectionImage}, saved {TimestampFormatter.Format(selectedAtUtc)}."
+                   : $"Manual tag preference: {detail.ManualSelectionImage}.";
     }
 
     /// <summary>
-    /// Resolve the chip color for a container action run status
+    /// Format the meta text of the vulnerability findings panel
     /// </summary>
-    /// <param name="status">Run status</param>
-    /// <returns>Chip color</returns>
-    private static Color GetActionStatusColor(string status)
+    /// <param name="assessment">Vulnerability assessment</param>
+    /// <returns>Active count, with the check time when the image was checked</returns>
+    private static string FormatFindingsMeta(VulnerabilityAssessmentViewData assessment)
     {
-        return status switch
-               {
-                   nameof(ContainerActionStatus.Succeeded) => Color.Success,
-                   nameof(ContainerActionStatus.Failed) => Color.Error,
-                   nameof(ContainerActionStatus.Running) => Color.Info,
-                   nameof(ContainerActionStatus.Requested) => Color.Warning,
-                   _ => Color.Default,
-               };
-    }
-
-    /// <summary>
-    /// Resolve the chip color for a base-runtime alert
-    /// </summary>
-    /// <param name="hasLinkedOwnImage">Whether the container is linked to an own image</param>
-    /// <returns>Chip color</returns>
-    private static Color GetBaseRuntimeAlertColor(bool hasLinkedOwnImage)
-    {
-        return hasLinkedOwnImage ? Color.Warning : Color.Info;
+        return assessment.CheckedAtUtc is DateTimeOffset checkedAtUtc
+                   ? $"{assessment.ActiveFindingCount} active · checked {TimestampFormatter.Format(checkedAtUtc)}"
+                   : $"{assessment.ActiveFindingCount} active";
     }
 
     /// <summary>
@@ -240,6 +243,15 @@ public sealed partial class RuntimeContainerDetail : IDisposable
     private bool IsCurrentRoute(Guid dockerInstanceId, string containerId)
     {
         return string.Equals($"{dockerInstanceId}/{containerId}", RouteKey, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Reload the container after a manual vulnerability rescan
+    /// </summary>
+    /// <returns>Task</returns>
+    private async Task HandleRescannedAsync()
+    {
+        await LoadAsync().ConfigureAwait(false);
     }
 
     /// <summary>
