@@ -30,3 +30,4 @@ are quoted in full.
 | 2026-12-01 18:57 | 6 Documentation | Orchestrator | written in 6 Implement (G3) |
 | 2026-12-01 18:57 | 6 Coverage skipped (G3) | Orchestrator | skipped — G3 changes markup classes and CSS only, no new lines or branches; the step-7 stamp runs Test with coverage and the Coverage gate |
 | 2026-12-01 18:58 | 7 Gate stamp | Orchestrator | PASS on 48e50aea60efd4fe787728c8ff1c757994e4c5a7 (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 22 hit(s) |
+| 2026-12-01 19:04 | 7 Manual test | Product Manager | PASS AC8 at 390, 768 and 1280 px (rerun on stamped head 48e50aea60ef) |

@@ -16,4 +16,4 @@ Plan: [plan.md](plan.md)
 | 10 | G3 | Tests first: the G3 rows of AC8 in *Tests per criterion*; adapt `VulnerabilitiesRendersCardLayoutBreakpointWithExpandButton` to `mud-sm-table` | src/Tests/DockerUpdateGuard.Tests/AppStylesheetVulnerabilitiesTests.cs, src/Tests/DockerUpdateGuard.Tests/VulnerabilitiesRenderTests.cs | AC8 | 9 | Tester | [ ] |
 | 11 | G3 | Implement *Card layout*: `Breakpoint.Sm`, the two value groups, the detail content class, the four card rules | src/DockerUpdateGuard/Components/Pages/Vulnerabilities.razor, src/DockerUpdateGuard/wwwroot/app.css | AC8 | 10 | Dev | [ ] |
 | 12 | G3 | Documentation: the card bullet of `list-pages.md` (long values wrap inside the card) | docs/areas/list-pages.md | AC9 | 11 | Dev | [ ] |
-| 13 | PM | Manual check of AC8 again at 390, 768 and 1280 px, one row with the long package expanded, after the new gate stamp | — | AC8 | 12 | Product Manager | [ ] |
+| 13 | PM | Manual check of AC8 again at 390, 768 and 1280 px, one row with the long package expanded, after the new gate stamp | — | AC8 | 12 | Product Manager | [x] |
