@@ -12,3 +12,8 @@ Plan: [plan.md](plan.md)
 | 6 | G2 | Rework the page (header, panel, table, detail, paging, pager), remove rails and `GetSeverityColor`, add the page and pager CSS | src/DockerUpdateGuard/Components/Pages/Vulnerabilities.razor, src/DockerUpdateGuard/Components/Pages/Vulnerabilities.razor.cs, src/DockerUpdateGuard/UI/VulnerabilityDisplayFormatter.cs, src/DockerUpdateGuard/wwwroot/app.css | AC1–AC8 | 5 | Dev | [x] |
 | 7 | G2 | Documentation: `list-pages.md` (new), `web-ui.md`, areas index, `ARCHITECTURE.md` §9 as *Documentation updates* | docs/areas/list-pages.md, docs/areas/web-ui.md, docs/areas/README.md, docs/ARCHITECTURE.md | AC9 | 6 | Dev | [x] |
 | 8 | PM | Manual check of AC8 at 390, 768 and 1280 px on a local run of the branch head | — | AC8 | 6 | Product Manager | [x] |
+| 9 | G3 | Skeleton: skipped — no new API (markup classes and CSS only) | — | AC8 | 8 | Dev | [ ] |
+| 10 | G3 | Tests first: the G3 rows of AC8 in *Tests per criterion*; adapt `VulnerabilitiesRendersCardLayoutBreakpointWithExpandButton` to `mud-sm-table` | src/Tests/DockerUpdateGuard.Tests/AppStylesheetVulnerabilitiesTests.cs, src/Tests/DockerUpdateGuard.Tests/VulnerabilitiesRenderTests.cs | AC8 | 9 | Tester | [ ] |
+| 11 | G3 | Implement *Card layout*: `Breakpoint.Sm`, the two value groups, the detail content class, the four card rules | src/DockerUpdateGuard/Components/Pages/Vulnerabilities.razor, src/DockerUpdateGuard/wwwroot/app.css | AC8 | 10 | Dev | [ ] |
+| 12 | G3 | Documentation: the card bullet of `list-pages.md` (long values wrap inside the card) | docs/areas/list-pages.md | AC9 | 11 | Dev | [ ] |
+| 13 | PM | Manual check of AC8 again at 390, 768 and 1280 px, one row with the long package expanded, after the new gate stamp | — | AC8 | 12 | Product Manager | [ ] |

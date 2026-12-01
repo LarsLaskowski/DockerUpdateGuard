@@ -26,6 +26,9 @@ See [spec.md](spec.md), *Problem*.
 | 11 | `.section-table .mud-table-body .mud-icon-button` gives table icon buttons 44 × 44 px with a border; `.dug-icon-button` the same | `app.css:958-968` | confirmed |
 | 12 | `web-ui.md` has 4,994 words (limit 5,000) | `plan-check.py` `base_words` on the merge base | confirmed |
 | 13 | The dashboard's severity summary counts only advisories of running containers | `ApplicationViewService.cs:1965-1990` | confirmed |
+| 14 | MudBlazor 9.14.0 gives `mud-md-table` its card cells and hides its header up to 1280 px (`@media(max-width: 1280px)`), `mud-sm-table` up to 960 px; the app's card styling starts below 960 px | `MudBlazor.min.css` 9.14.0 (package `staticwebassets`); `app.css:1479` | confirmed |
+| 15 | Step 7 failure: a card cell is a flex container whose value keeps `min-width: auto`, so an unbreakable value (package name, image reference) keeps its full width, widens the table and pushes every card's content, the expand button included, past the viewport | `app.css:1493-1500`; Product Manager's 390 px screenshot; that the G3 rules remove it: manual test (G3) | confirmed |
+| 16 | The card rule `.section-table .mud-table-body .mud-table-cell { display: flex }` comes after the page rules, so a page rule overriding `display` needs four classes | `app.css:1072`, `:1493` | confirmed |
 
 ## Tests per criterion
 
@@ -45,8 +48,9 @@ See [spec.md](spec.md), *Problem*.
 | AC6 | existing `VulnerabilitiesFreeTextFilterHidesNonMatchingAdvisories` (adapted), `VulnerabilitiesNoActiveFindingsShowsEmptyState`, `VulnerabilitiesLoadFailureShowsFixedErrorAndLogs`, `VulnerabilitiesRestoresFromPersistentState`, `VulnerabilitiesPersistsLoadedStateForPrerender`; new `VulnerabilitiesSeverityFilterListsOnlyThatSeverity`, `VulnerabilitiesListsAdvisoriesInServiceOrder`, `VulnerabilitiesLinksOnlyAdvisoryWithReference`, `VulnerabilitiesEmptyFilterShowsNoMatchText` | `VulnerabilitiesTests.cs`, `VulnerabilitiesPersistentStateTests.cs`, `VulnerabilitiesRenderTests.cs` |
 | AC7 | `VulnerabilitiesPagerHiddenAtTwentyFiveMatches`, `VulnerabilitiesPagerShownAboveTwentyFiveMatchesWithTwoNamedButtons`, `VulnerabilitiesNextPageShowsRemainingRows`, `VulnerabilitiesFilterChangeOnLaterPageShowsFirstPage`, `VulnerabilitiesPageSizeChangeShowsFirstPageWithMoreRows`, `VulnerabilitiesUnlistedPageSizeIsIgnored` | `VulnerabilitiesRenderTests.cs` |
 | AC7 | `TablePagingFormatterFormatRangeReturnsExpectedText`, `TablePagingFormatterIsLastPageReturnsExpectedResult` | `TablePagingFormatterTests.cs` |
-| AC8 | `AppStylesheetVulnerabilitiesFiltersTakeFullWidthBelow960Pixels`, `AppStylesheetVulnerabilitiesButtonsAreFortyFourPixels`, `VulnerabilitiesRendersCardLayoutBreakpointWithExpandButton` | `AppStylesheetVulnerabilitiesTests.cs`, `VulnerabilitiesRenderTests.cs` |
-| AC8 | manual: the Product Manager opens `/vulnerabilities` with more than 25 advisories at 390, 768 and 1280 px, one row expanded, on a local run of the branch head (*Running the application* in `README.md`), step 7 Manual test | — |
+| AC8 | `AppStylesheetVulnerabilitiesFiltersTakeFullWidthBelow960Pixels`, `AppStylesheetVulnerabilitiesButtonsAreFortyFourPixels`, `VulnerabilitiesRendersCardLayoutBreakpointWithExpandButton` (G3: adapted to `mud-sm-table`, no `mud-md-table`) | `AppStylesheetVulnerabilitiesTests.cs`, `VulnerabilitiesRenderTests.cs` |
+| AC8 | G3: `AppStylesheetVulnerabilitiesCardCellsWrapLongValues` (card context: cell `min-width: 0` and `overflow-wrap: anywhere`, label `flex-shrink: 0`, value group `min-width: 0` and `text-align: end`), `AppStylesheetVulnerabilitiesDetailContentIsBlockBelow960Pixels` (the exact four-class selector of *Card layout*, `display: block`, card context only); `VulnerabilitiesAdvisoryAndSeverityCellsGroupTheirValues` (one `div.vulnerabilities-table__value` per Advisory and Severity cell, holding link and title, chip and CVSS), `VulnerabilitiesExpandedDetailContentCellCarriesBlockClass` | `AppStylesheetVulnerabilitiesTests.cs`, `VulnerabilitiesRenderTests.cs` |
+| AC8 | manual: the Product Manager opens `/vulnerabilities` with more than 25 advisories at 390, 768 and 1280 px, one row expanded, on a local run of the branch head (*Running the application* in `README.md`), step 7 Manual test; after G3 again, with an advisory whose package is `Microsoft.AspNetCore.App.Runtime.linux-x64` expanded | — |
 | AC9 | check: the Reviewer reads `docs/areas/list-pages.md` and the `/vulnerabilities` row of `docs/areas/web-ui.md` against AC9, step 8 | — |
 
 ## Approach
@@ -68,7 +72,7 @@ Layout as the issue's *Scope* and the spec's scenarios state it; the remaining c
   `SubtitleContent`; with neither, the markup is exactly today's. Below 960 px
   `.dug-panel__title-group ~ .dug-panel__header-content { flex-basis: 100%; }` lets the filters take the full width
   without touching panels that have no title group.
-- **Table:** `MudTable Items="pageItems" Breakpoint="Breakpoint.Md" Class="section-table vulnerabilities-table"`, no
+- **Table:** `MudTable Items="pageItems" Breakpoint="Breakpoint.Sm" Class="section-table vulnerabilities-table"`, no
   `RowsPerPage`, no `PagerContent`. `RowClassFunc` stays only for `vulnerabilities-table__row--expanded` (the rail
   function is deleted). Cells `vertical-align: middle`, 8 px vertical padding.
   - Expand cell: `MudIconButton` with `Class="vulnerabilities-table__expand"`, chevron icons as today,
@@ -84,6 +88,18 @@ Layout as the issue's *Scope* and the spec's scenarios state it; the remaining c
     `Affected images`, then the references one per line with today's link rule. Expanded row and detail:
     `background: var(--dug-surface-subtle)`.
   - `NoRecordsContent`: `No advisories match the current filter.` as today.
+- **Card layout (G3, after the failed step 7):** `Breakpoint.Sm`, so MudBlazor's card cells start where the app's do
+  (fact 14; `Md` hid the header up to 1280 px). Markup: the Advisory and Severity cells wrap their contents in one
+  `div.vulnerabilities-table__value` (from 960 px it renders as today); the detail's content cell is
+  `MudTd Class="vulnerabilities-table__detail-content" colspan="6"`. Rules in the page's `@media (max-width: 959.98px)`:
+  - `.vulnerabilities-table .mud-table-body .mud-table-cell`: `min-width: 0; overflow-wrap: anywhere;` (fact 15);
+  - `.vulnerabilities-table .mud-table-body .mud-table-cell::before`: `flex-shrink: 0;` (the label keeps its width);
+  - `.vulnerabilities-table .mud-table-body .vulnerabilities-table__value`: `min-width: 0; text-align: end;` — label
+    left, value group right, chip above the CVSS line;
+  - `.vulnerabilities-table .mud-table-body .mud-table-cell.vulnerabilities-table__detail-content`: `display: block;`
+    (four classes, fact 16; the spacer lacks the class and stays hidden) — the label line is gone and the references
+    take the card's width, one per line, wrapping at any character.
+  Nothing from 960 px changes but the breakpoint; the expand button stays at the right of the card's first line.
 - **Paging** ([0084](../../docs/decisions/0084-the-vulnerabilities-page-pages-its-advisories-itself-and-draws-its-own-pager.md)):
   the page holds `_pageIndex` (0) and `_pageSize` (25); `pageItems = filtered.Skip(_pageIndex * _pageSize).Take(_pageSize)`.
   `ShowFirstPage()` sets `_pageIndex = 0` and runs as `@bind-Value:after` of both filter fields and after a page size
@@ -122,6 +138,11 @@ Early draft PR: no
    a derived value.
 5. **Area document: split `web-ui.md` (chosen) or add to it** — it has 4,994 of 5,000 words; the 8/9 list pages need
    the same home.
+6. **Card overflow (G3): page-scoped wrap rules (chosen), the same rules on the shared `.section-table` card layout,
+   or ellipsis truncation** — the shared rules would change 14 other tables no criterion or manual test of this
+   feature covers (follow-up issue); an ellipsis hides the package and image names the card exists to show.
+7. **Breakpoint (G3): `Sm` (chosen) or `Md` with page rules for 960–1280 px** — `Md` shows header-less flex cells up
+   to 1280 px, against the spec's "below 960 px"; `Sm` matches the app's card context, as the runtime container list.
 
 ## Affected projects and types
 
@@ -166,7 +187,7 @@ parameters, no keyword names. The skeleton holds nothing for real; the Tester de
 
 Existing test code a change affects, adapted by the Tester: `VulnerabilityDisplayFormatterTests.cs:32` (test of the
 deleted `GetSeverityColor`, removed); `VulnerabilitiesTests.cs:131` (old placeholder selector) and `:142-165` (rail
-test, replaced by AC4's). `VulnerabilitiesPersistentStateTests.cs` and the other `SectionPanelTests` keep their inputs
+test, replaced by AC4's); G3: `VulnerabilitiesRenderTests.cs:534` (breakpoint, now `mud-sm-table`). `VulnerabilitiesPersistentStateTests.cs` and the other `SectionPanelTests` keep their inputs
 unchanged.
 
 Files no unit test can cover: none.
@@ -188,7 +209,7 @@ All by the Dev, once the code is green:
   advisories — one per advisory at its highest severity, unknown as low, regardless of the filter), the filters and
   rules moved from `web-ui.md`, the columns with the `Unknown` chip, the expand button's names and the detail's link
   rule, the pager (above 25 matches, first page after a filter or size change, unlisted sizes ignored) and the
-  card layout below 960 px.
+  card layout below 960 px; G3: the card bullet adds that long values (package, image references) wrap inside the card.
 - `docs/areas/web-ui.md`: as *Areas*.
 - `docs/areas/README.md`: index row for *List pages*, beside *Detail pages*.
 - `docs/ARCHITECTURE.md` §9: "Pages, routes and what each page shows or triggers are specified in Web UI" adds the
@@ -214,6 +235,8 @@ the same state, and renders no new external link; the link rule stays in `Vulner
 
 - The other `MudTablePager` users (`VulnerabilityFindingsTable`) keep MudBlazor's pager until their refresh issue.
 - `docs/ui-concept/README.md` keeps the concept's rails: it records the concept, not today's behavior
+- The other `Breakpoint.Md` tables (header hidden at 960–1280 px) and long values in the shared card layout: follow-up
+  issue (G3)
 
 ## Challenge notes
 
