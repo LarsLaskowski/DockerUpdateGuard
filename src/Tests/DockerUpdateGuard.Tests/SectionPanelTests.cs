@@ -98,6 +98,36 @@ public class SectionPanelTests
         }
     }
 
+    /// <summary>
+    /// Verify the title and subtitle content render beside and below the title heading in a title group
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task SectionPanelTitleAndSubtitleContentRenderBesideAndBelowTitle()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = testContext.Render<SectionPanel>(parameters => parameters.Add(panel => panel.Title, "Active advisories")
+                                                                                     .Add(panel => panel.TitleContent, CreateFragment("<span id=\"count\">· 31</span>"))
+                                                                                     .Add(panel => panel.SubtitleContent, CreateFragment("<div id=\"bar\">Bar</div>"))
+                                                                                     .Add(panel => panel.HeaderContent, CreateFragment("<div id=\"filters\">Filters</div>")));
+
+            var titleGroup = component.Find(".dug-panel__header > .dug-panel__title-group");
+            var titleRow = titleGroup.QuerySelector(":scope > .dug-panel__title-row");
+
+            Assert.IsNotNull(titleRow, "The title group must hold the title row");
+            Assert.AreEqual("Active advisories", titleRow.QuerySelector(":scope > h2.dug-panel__title")?.TextContent, "The heading must hold the title text only");
+            Assert.AreEqual("· 31", titleRow.QuerySelector(":scope > #count")?.TextContent, "The title content must render in the title row beside the heading");
+            Assert.AreEqual("Bar", titleGroup.QuerySelector(":scope > #bar")?.TextContent, "The subtitle content must render in the title group");
+            Assert.IsNull(titleRow.QuerySelector("#bar"), "The subtitle content must render below the title row");
+            Assert.IsNull(component.Find("h2").QuerySelector("#count"), "The title content must not render inside the heading");
+            Assert.AreEqual("Filters", component.Find(".dug-panel__header > .dug-panel__header-content #filters").TextContent, "The header content must stay a sibling of the title group");
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods
