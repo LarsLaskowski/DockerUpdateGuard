@@ -1578,10 +1578,6 @@ a {
     .hero-panel {
         padding: 1.2rem;
     }
-
-    .dug-form-submit {
-        width: 100%;
-    }
 }
 
 @media (max-width: 399.98px) {
