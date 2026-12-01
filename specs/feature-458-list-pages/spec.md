@@ -194,3 +194,38 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
 - `docs/areas/web-ui.md` (near `AREA_MAX_WORDS`, must not grow): the five rows of *Pages and routes* shortened to a
   link to List pages; the runtime-container line of *Shared display* a pointer to the shared cell; the scan-status
   chip sentence without these pages; `Shared Base Images` renamed `Base Images`.
+
+## Challenge notes
+
+I found no major objections to the spec of #458 (`/home/user/DockerUpdateGuard/specs/feature-458-list-pages/spec.md`) and five minor ones. I checked its factual claims against the code and they hold:
+- #274 and #278 are closed, and `UI/ScanStatusDisplayFormatter.cs:19-23` colors `Succeeded` and `Partial`.
+- Base Images lists only shared bases (`docs/areas/base-images.md`, *Shared base images*).
+- `SharedBaseImageListItemData.ParentImageReferences` is a list of strings with no image id (`UI/SharedBaseImageListItemData.cs:33`).
+- Today's `1 containers` comes from `MyImages.razor:63`.
+- The answered open question about the cell's count line agrees with the *Consequences* of decision 0082.
+- `docs/areas/list-pages.md` already exists and says the other list pages join it when they are converted.
+- `web-ui.md` is at 4960 of the 5000 words `AREA_MAX_WORDS` allows, so the spec is right that it must not grow.
+
+Minor objections (each written for the Lead):
+
+1. **minor: S5/AC5, the Base Images vulnerability chip hides a failed check and drops the breakdown without saying so.** Why it matters: it repeats on a sibling page the option decision 0082 rejected.
+   - Evidence: the base item's status comes from `imageVersion.VulnerabilityAssessmentStatus` while its findings stay active (`UI/VulnerabilityViewMapper.cs:147-157`). After a failed check, S5's "severity chip, status only when no active findings" makes the row look current. 0082 rejected exactly that as option 2.
+   - Evidence: today the cell also shows the compact severity chips (`SharedBaseImages.razor:82`). S5 replaces them with `{count} active · {source}`, which has no breakdown. AC2 allows losing a value only "where this spec says so", and the spec never says so.
+   - Instruction: in S5, show the status chip beside the severity chip when the status is not `Findings detected`, as S7 does. Also state that the severity breakdown leaves the Base Images list.
+
+2. **minor: S2's panel title "the Docker Hub user name, as today" is not what the page shows today.** Why it matters: the Dev cannot tell which of the two titles is meant.
+   - Evidence: `MyImages.razor.cs:90-96` returns `Images from Docker account ({userName})`, or `Images from Docker account` when no user name is configured. The skeleton always uses the second text (`MyImages.razor:22`).
+   - Instruction: state the exact title in both cases (with and without a user name), and that the skeleton uses the same title.
+
+3. **minor: S8 and E7 leave two Docker Instances states open.** Why it matters: both happen on a real installation and the spec gives no text for either.
+   - Evidence: the single-instance panel depends on the instance's detail actually loading (`DockerInstances.razor.cs:118-121`, markup `_singleInstanceDetail is not null`). If the one instance disappears between the two queries, the detail is null and today the table keeps its usage columns.
+   - Evidence: `TimestampFormatter.FormatOptional` returns an empty string for a scan that never completed (`UI/TimestampFormatter.cs:47-52`). The status is then `NotScanned` (`ApplicationViewService.cs:1216`).
+   - Instruction: say that the panel shows, and the usage columns hide, only when the single instance's detail is loaded. Add to E7 that a never-scanned instance shows `NotScanned` in the neutral tone with no time line.
+
+4. **minor: test follow-up for the chart swap.** Why it matters: the issue lists `DockerInstancesRenderTests` as an existing test that must follow, and its old assertion cannot survive the change.
+   - Evidence: the test asserts the class `dug-chart`. The #456 component renders `dug-history-chart` (`Components/Common/ResourceHistoryChart.razor:3`) and draws a chart from a single sample (`ResourceHistoryChart.razor.cs`, `_hasChart = samples.Count > 0`). E6's empty-history text is only for zero samples.
+   - Instruction: the Tester replaces that assertion with one that the `dug-history-chart` charts render and the old `dug-chart` wrapper is gone, the way `RuntimeContainerDetailRenderTests.cs:96` does it.
+
+5. **minor: AC10 (no horizontal overflow) would pass on a build that only handles short sample data.** Why it matters: these are the values most likely to widen a table, and the criterion does not force a test on them.
+   - Evidence: S2 and S6 say only the My Images reference and the endpoint break anywhere. Base Images references, the Scan History *Target* and *Error* (stored messages of any length) and the Observed Images reference have no wrapping rule.
+   - Instruction: state that long unbroken values (an image reference with a `@sha256:` digest, a long stored error message, a long endpoint) wrap inside the cell or card on every page. List-pages already states this for the Vulnerabilities page under *Layout*. The overflow check should use such values.
