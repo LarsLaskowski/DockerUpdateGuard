@@ -882,6 +882,25 @@ a {
     font-weight: 600;
 }
 
+.dug-panel__title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.dug-panel__title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+@media (max-width: 959.98px) {
+    .dug-panel__title-group ~ .dug-panel__header-content {
+        flex-basis: 100%;
+    }
+}
+
 .dug-panel__meta {
     color: var(--dug-text-muted);
     font-size: 13px;

@@ -16,7 +16,10 @@ internal static class TablePagingFormatter
     /// <returns>Range text</returns>
     public static string FormatRange(int pageIndex, int pageSize, int totalCount)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var first = totalCount == 0 ? 0 : (pageIndex * pageSize) + 1;
+        var last = Math.Min((pageIndex + 1) * pageSize, totalCount);
+
+        return $"{first}\u2013{last} of {totalCount}";
     }
 
     /// <summary>
@@ -28,7 +31,7 @@ internal static class TablePagingFormatter
     /// <returns>True for the last page</returns>
     public static bool IsLastPage(int pageIndex, int pageSize, int totalCount)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return (pageIndex + 1) * pageSize >= totalCount;
     }
 
     #endregion // Methods

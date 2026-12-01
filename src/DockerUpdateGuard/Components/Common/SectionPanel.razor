@@ -1,6 +1,19 @@
 <section class="@CssClass">
     <div class="dug-panel__header">
-        <h2 class="dug-panel__title">@Title</h2>
+        @if (TitleContent is not null || SubtitleContent is not null)
+        {
+            <div class="dug-panel__title-group">
+                <div class="dug-panel__title-row">
+                    <h2 class="dug-panel__title">@Title</h2>
+                    @TitleContent
+                </div>
+                @SubtitleContent
+            </div>
+        }
+        else
+        {
+            <h2 class="dug-panel__title">@Title</h2>
+        }
         @if (HeaderContent is not null)
         {
             <div class="dug-panel__header-content">@HeaderContent</div>
