@@ -120,35 +120,13 @@
                         }
                     </MudTd>
                     <MudTd DataLabel="Vulnerabilities" Class="runtime-containers-table__vulnerabilities">
-                        <VulnerabilityRescanControl ImageVersionId="context.ImageVersionId" CheckedAtUtc="context.VulnerabilityCheckedAtUtc" OnRescanned="HandleRescannedAsync">
-                            <LeadingContent>
-                                <span class="runtime-containers-table__chips">
-                                    @if (context.VulnerabilitySeveritySummary.TotalCount > 0)
-                                    {
-                                        <StatusChip Text="@context.VulnerabilitySeveritySummary.HighestSeverity" Tone="@StatusToneFormatter.GetSeverityTone(context.VulnerabilitySeveritySummary.HighestSeverity)" />
-                                        @if (RuntimeContainerListFormatter.IsStatusShownBesideSeverity(context))
-                                        {
-                                            <StatusChip Text="@context.VulnerabilityStatus" Tone="@StatusToneFormatter.GetStatusTone(context.VulnerabilityStatus)" />
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <StatusChip Text="@context.VulnerabilityStatus" Tone="@StatusToneFormatter.GetStatusTone(context.VulnerabilityStatus, context.VulnerabilitySeveritySummary)" />
-                                    }
-                                </span>
-                                @if (context.VulnerabilitySeveritySummary.TotalCount > 0)
-                                {
-                                    <span class="runtime-containers-table__findings">@RuntimeContainerListFormatter.FormatActiveFindings(context.VulnerabilitySeveritySummary)</span>
-                                }
-                            </LeadingContent>
-                            <TrailingContent>
-                                @if (context.ActiveBaseImageVulnerabilityFindingCount > 0)
-                                {
-                                    <StatusChip Text="Base images affected" Tone="StatusTone.Warning" />
-                                    <span class="table-secondary">@context.BaseImageVulnerabilitySummary</span>
-                                }
-                            </TrailingContent>
-                        </VulnerabilityRescanControl>
+                        <VulnerabilityListCell ImageVersionId="context.ImageVersionId"
+                                               Status="@context.VulnerabilityStatus"
+                                               SeveritySummary="context.VulnerabilitySeveritySummary"
+                                               CheckedAtUtc="context.VulnerabilityCheckedAtUtc"
+                                               ActiveBaseImageFindingCount="context.ActiveBaseImageVulnerabilityFindingCount"
+                                               BaseImageSummary="@context.BaseImageVulnerabilitySummary"
+                                               OnRescanned="HandleRescannedAsync" />
                     </MudTd>
                 </RowTemplate>
             </MudTable>

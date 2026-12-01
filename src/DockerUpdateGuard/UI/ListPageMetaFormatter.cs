@@ -14,7 +14,9 @@ internal static class ListPageMetaFormatter
     /// <returns>Meta text</returns>
     public static string FormatMyImagesMeta(IReadOnlyList<ObservedImageListItemData> images)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var running = images.Count(image => image.LinkedRuntimeContainerCount > 0);
+
+        return $"{DashboardTextFormatter.FormatCount(images.Count, "image", "images")} · {running} running";
     }
 
     /// <summary>
@@ -24,7 +26,9 @@ internal static class ListPageMetaFormatter
     /// <returns>Meta text</returns>
     public static string FormatDockerInstancesMeta(IReadOnlyList<DockerInstanceListItemData> instances)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var containers = instances.Sum(instance => instance.RuntimeContainerCount);
+
+        return $"{DashboardTextFormatter.FormatCount(instances.Count, "instance", "instances")} · {DashboardTextFormatter.FormatCount(containers, "container", "containers")}";
     }
 
     /// <summary>
@@ -34,7 +38,7 @@ internal static class ListPageMetaFormatter
     /// <returns>Meta text</returns>
     public static string FormatScanHistoryMeta(IReadOnlyList<ScanHistoryItemData> scans)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return string.Join(" · ", DashboardScanStripFormatter.GetStatusCounts(scans).Select(DashboardScanStripFormatter.FormatCountText));
     }
 
     #endregion // Methods

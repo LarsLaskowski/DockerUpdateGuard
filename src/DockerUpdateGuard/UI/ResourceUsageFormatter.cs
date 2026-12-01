@@ -38,7 +38,12 @@ public static class ResourceUsageFormatter
     /// <returns>Rounded percentage, or <c>null</c> without a limit</returns>
     public static int? GetMemoryPercent(long usageBytes, long limitBytes)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (limitBytes <= 0)
+        {
+            return null;
+        }
+
+        return (int)Math.Round((decimal)usageBytes / limitBytes * 100, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>
