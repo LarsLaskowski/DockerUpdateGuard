@@ -393,7 +393,8 @@ Blazor Server (**Interactive Server** render mode, applied at the `App`
 root — no WebAssembly, no Auto mode) with **MudBlazor** as the component
 library, plus a hand-rolled CSS token layer (`wwwroot\app.css`) on top of it.
 Pages, routes and what each page shows or triggers are specified in
-[Web UI](areas/web-ui.md).
+[Web UI](areas/web-ui.md); the list and detail page layouts in
+[List pages](areas/list-pages.md) and [Detail pages](areas/detail-pages.md).
 
 - **Design tokens** (`wwwroot\app.css`) are the `--dug-*` custom properties
   for colors, radii, fonts and the transition. The light values sit in
@@ -434,8 +435,7 @@ Pages, routes and what each page shows or triggers are specified in
   fairly wide surface (one method per page/section).
 - **`Components\Common`** holds cross-page building blocks: loading
   skeletons (the detail page skeleton among them) and the vulnerability
-  widgets shared between the
-  Vulnerabilities page and image/container detail pages, the
+  widgets shared between the image and container detail pages, the
   `ContainerActionConfirmation` dialog, the resource history chart (SVG paths
   from one path builder shared with the Runtime Containers list,
   [decision 0083](decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md)),

@@ -41,5 +41,6 @@ operator or another component can rely on — formats, limits, error behavior, g
 | [Scan engine](scan-engine.md) | Background jobs and their intervals, dynamic own-image interval, overlap rules, scan runs, crash recovery, retention and cleanup, single-instance assumption | What a scan evaluates (the feature areas) |
 | [Web UI](web-ui.md) | Pages and routes, what each page shows and triggers, dashboard refresh, error and not-found pages, theme | How the shown values are computed (the feature areas) |
 | [Detail pages](detail-pages.md) | Layout and contents of the detail pages: header, details column, panels in order, resource history charts | Routes, actions table, shared display and errors (Web UI); how values are computed (the feature areas) |
+| [List pages](list-pages.md) | Layout and contents of the list pages, so far Vulnerabilities: header, severity overview, filters, table, expanded rows, pager | Routes, actions table, shared display and errors (Web UI); how values are computed (the feature areas) |
 | [Telemetry](telemetry.md) | Logs, traces and metrics, OTLP export, activity and instrument names, inventory gauges, what never reaches telemetry | Deployment of the observability stack (`INSTALL.md`) |
 <!-- project:end area-index -->
