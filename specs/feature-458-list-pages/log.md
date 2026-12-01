@@ -22,3 +22,4 @@ are quoted in full.
 | 2026-12-01 20:53 | 6 Coverage (G2) | Tester | Deferred tests written and green; extra branch tests; coverage gate PASS (98.1% new, 96.3% overall); analyzer PASS; one pre-existing flake seen once (sonnet/medium · 166,410 tokens · 30 tool uses · 377 s · 58 in · 20,805 out · 3,830,079 cache read · 112,591 cache write · 627,830 weighted) |
 | 2026-12-01 20:53 | 6 Documentation | Orchestrator | written in 6 Implement (G2) |
 | 2026-12-01 20:55 | 7 Gate stamp | Orchestrator | PASS on d0b48895ee313385e8ec40ad13e4bf44b5bc5e3f (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 64 hit(s) |
+| 2026-12-01 20:58 | 7 Manual test | Product Manager | AC10 manual check not yet run: the Product Manager checks the branch head at 390, 768 and 1280 px with long values before merge; review continues |
