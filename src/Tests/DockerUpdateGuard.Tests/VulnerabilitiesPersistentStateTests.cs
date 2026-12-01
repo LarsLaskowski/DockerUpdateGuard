@@ -33,6 +33,7 @@ public class VulnerabilitiesPersistentStateTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC6")]
     public async Task VulnerabilitiesRestoresFromPersistentState()
     {
         var testContext = BlazorTestContextFactory.Create();
@@ -67,6 +68,7 @@ public class VulnerabilitiesPersistentStateTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC6")]
     public async Task VulnerabilitiesPersistsLoadedStateForPrerender()
     {
         var testContext = BlazorTestContextFactory.Create();

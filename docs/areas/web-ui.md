@@ -85,7 +85,7 @@ to read the state the other areas compute and to start manual scans; it computes
 | `/docker-instances` | Docker Instances | Configured Docker instances with endpoint, connection kind, latest runtime scan status and time, current resource usage and number of containers; with exactly one instance its current usage and usage history are shown on this page directly |
 | `/docker-instances/{id}` | Docker Instance detail | The containers currently observed on one instance with linked own image and resource usage |
 | `/base-images` | Shared Base Images | Base images used by two or more enabled images or containers, with the images built on them, the containers and number of enabled observed images that use them, and their vulnerability status |
-| `/vulnerabilities` | Vulnerabilities | Active advisories across all images, one row per advisory, with severity and CVSS score, affected packages, fixed versions, number of affected images and running containers; a row expands to the affected images |
+| `/vulnerabilities` | Vulnerabilities | Active advisories across all images, one row per advisory, with severity and CVSS score, affected packages, fixed versions, number of affected images and running containers; a row expands to the affected images; a severity bar of all advisories ([List pages](list-pages.md)) |
 | `/scan-history` | Scan History | The 20 most recent scan runs (observed image scans, runtime container scans and vulnerability refreshes, [Scan runs](scan-engine.md#scan-runs)) with type, status, trigger, target, start time and error message |
 | `/error` | Error | "Unexpected error" — the request could not be completed |
 | `/not-found` | Not found | "Page not found" with a link back to the dashboard |
@@ -93,10 +93,6 @@ to read the state the other areas compute and to start manual scans; it computes
 - Detail routes accept only identifiers in GUID format (the container identifier of the runtime container route is
   free text); any other path renders the not-found page.
 - Resource usage histories on detail pages show up to the 48 most recent samples of the last 24 hours.
-- The Vulnerabilities page filters by free text (advisory identifier, title or package, case-insensitive) and by
-  severity (All, Critical, High, Medium, Low), shows 25 rows per page with page sizes 25, 50 and 100, and links an
-  advisory to its reference only when the reference is an absolute `http` or `https` address; the link opens in a
-  new tab.
 - Which values the pages show and how they are computed (update state, recommended tag, vulnerability status,
   derived runtime, base image chain, resource values) is owned by the feature areas listed under *Not here*.
 
@@ -319,7 +315,8 @@ never their values.
   the latest-scan columns and the detail pages.
 - If the connection to the server is lost, the page stops being interactive until the browser reconnects or the page
   is reloaded.
-- Lists are not paged except the Vulnerabilities page; all other lists show every item or the fixed number stated
+- Lists are not paged except the Vulnerabilities page ([List pages](list-pages.md)) and the vulnerability findings tables of the detail
+  pages (25 rows per page, page sizes 25, 50 and 100, a pager above 25 findings); all other lists show every item or the fixed number stated
   above.
 
 ## Related decisions
@@ -349,6 +346,7 @@ never their values.
 
 ## Not here
 
+- The layout and contents of the list pages in [List pages](list-pages.md).
 - How update states, recommended tags, tag candidates and manual tag preferences are evaluated in
   [Update detection](update-detection.md).
 - Image registration rules and reference formats in [Image catalog](image-catalog.md).

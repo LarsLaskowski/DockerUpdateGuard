@@ -882,6 +882,25 @@ a {
     font-weight: 600;
 }
 
+.dug-panel__title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.dug-panel__title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+@media (max-width: 959.98px) {
+    .dug-panel__title-group ~ .dug-panel__header-content {
+        flex-basis: 100%;
+    }
+}
+
 .dug-panel__meta {
     color: var(--dug-text-muted);
     font-size: 13px;
@@ -991,20 +1010,120 @@ a {
     font-size: 16px;
 }
 
-.dug-rail-critical {
-    box-shadow: inset 3px 0 0 var(--dug-sev-critical);
+.vulnerabilities-count {
+    color: var(--dug-text-muted);
+    font-size: 13px;
 }
 
-.dug-rail-high {
-    box-shadow: inset 3px 0 0 var(--dug-sev-high);
+.vulnerabilities-severity {
+    max-width: 360px;
 }
 
-.dug-rail-medium {
-    box-shadow: inset 3px 0 0 var(--dug-sev-medium);
+.vulnerabilities-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
 }
 
-.dug-rail-low {
-    box-shadow: inset 3px 0 0 var(--dug-sev-low);
+.vulnerabilities-filters .vulnerabilities-filters__search {
+    flex-basis: 260px;
+}
+
+.vulnerabilities-filters .vulnerabilities-filters__severity {
+    flex-basis: 150px;
+}
+
+.vulnerabilities-filters .mud-input-control > .mud-input-control-input-container > .mud-input-label {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+@media (max-width: 959.98px) {
+    .vulnerabilities-filters .vulnerabilities-filters__search,
+    .vulnerabilities-filters .vulnerabilities-filters__severity {
+        flex-basis: 100%;
+    }
+}
+
+.vulnerabilities-table .mud-table-body .mud-table-cell {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    vertical-align: middle;
+}
+
+.section-table .mud-table-body .vulnerabilities-table__expand.mud-button-root {
+    border: none;
+}
+
+.vulnerabilities-table__id {
+    font-weight: 600;
+}
+
+.vulnerabilities-table .mud-table-body .vulnerabilities-table__row--expanded,
+.vulnerabilities-table .mud-table-body .vulnerabilities-table__row--expanded .mud-table-cell {
+    background: var(--dug-surface-subtle);
+}
+
+.vulnerabilities-table .mud-table-body .vulnerabilities-table__detail,
+.vulnerabilities-table .mud-table-body .vulnerabilities-table__detail .mud-table-cell {
+    background: var(--dug-surface-subtle);
+}
+
+@media (max-width: 959.98px) {
+    .vulnerabilities-table .mud-table-body .vulnerabilities-table__detail-spacer {
+        display: none;
+    }
+
+    .vulnerabilities-table .mud-table-body .mud-table-cell {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .vulnerabilities-table .mud-table-body .mud-table-cell::before {
+        flex-shrink: 0;
+    }
+
+    .vulnerabilities-table .mud-table-body .vulnerabilities-table__value {
+        min-width: 0;
+        text-align: end;
+    }
+
+    .vulnerabilities-table .mud-table-body .mud-table-cell.vulnerabilities-table__detail-content {
+        display: block;
+    }
+}
+
+.dug-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    padding: 8px 20px;
+    border-top: 1px solid var(--dug-border);
+    color: var(--dug-text-muted);
+    font-size: 13px;
+}
+
+.dug-pager__size {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dug-pager__select {
+    height: 44px;
+    padding: 0 8px;
+    border: 1px solid var(--dug-border-control);
+    border-radius: var(--dug-radius-md);
+    background: var(--dug-surface);
+    color: var(--dug-text);
+    font: inherit;
+}
+
+.dug-pager__button:disabled {
+    color: var(--dug-text-muted) !important;
+    border: 1px solid var(--dug-border);
 }
 
 .runtime-containers-table .runtime-containers-table__container,

@@ -23,6 +23,18 @@ public partial class SectionPanel
     public string? Meta { get; set; }
 
     /// <summary>
+    /// Content shown beside the title heading
+    /// </summary>
+    [Parameter]
+    public RenderFragment? TitleContent { get; set; }
+
+    /// <summary>
+    /// Content shown below the title heading
+    /// </summary>
+    [Parameter]
+    public RenderFragment? SubtitleContent { get; set; }
+
+    /// <summary>
     /// Header content shown instead of the meta text
     /// </summary>
     [Parameter]
