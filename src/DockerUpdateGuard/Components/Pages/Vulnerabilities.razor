@@ -64,7 +64,7 @@
                 <MudTable Items="pageItems"
                           Hover="true"
                           Dense="false"
-                          Breakpoint="Breakpoint.Md"
+                          Breakpoint="Breakpoint.Sm"
                           Class="section-table vulnerabilities-table"
                           RowClassFunc="@((item, index) => IsExpanded(item) ? "vulnerabilities-table__row--expanded" : string.Empty)">
                     <HeaderContent>
@@ -86,25 +86,29 @@
                                            OnClick="@(() => ToggleExpanded(context))" />
                         </MudTd>
                         <MudTd DataLabel="Advisory">
-                            @if (string.IsNullOrWhiteSpace(context.ReferenceUrl) == false)
-                            {
-                                <MudLink Href="@context.ReferenceUrl" Target="_blank" rel="noopener noreferrer" Class="table-link">@context.AdvisoryId</MudLink>
-                            }
-                            else
-                            {
-                                <span class="vulnerabilities-table__id">@context.AdvisoryId</span>
-                            }
-                            @if (string.IsNullOrWhiteSpace(context.Title) == false)
-                            {
-                                <span class="table-secondary">@context.Title</span>
-                            }
+                            <div class="vulnerabilities-table__value">
+                                @if (string.IsNullOrWhiteSpace(context.ReferenceUrl) == false)
+                                {
+                                    <MudLink Href="@context.ReferenceUrl" Target="_blank" rel="noopener noreferrer" Class="table-link">@context.AdvisoryId</MudLink>
+                                }
+                                else
+                                {
+                                    <span class="vulnerabilities-table__id">@context.AdvisoryId</span>
+                                }
+                                @if (string.IsNullOrWhiteSpace(context.Title) == false)
+                                {
+                                    <span class="table-secondary">@context.Title</span>
+                                }
+                            </div>
                         </MudTd>
                         <MudTd DataLabel="Severity">
-                            <StatusChip Text="@VulnerabilityOverviewFormatter.FormatSeverity(context.Severity)" Tone="@StatusToneFormatter.GetSeverityTone(context.Severity)" />
-                            @if (context.CvssScore.HasValue)
-                            {
-                                <span class="table-secondary">CVSS @context.CvssScore.Value.ToString("F1")</span>
-                            }
+                            <div class="vulnerabilities-table__value">
+                                <StatusChip Text="@VulnerabilityOverviewFormatter.FormatSeverity(context.Severity)" Tone="@StatusToneFormatter.GetSeverityTone(context.Severity)" />
+                                @if (context.CvssScore.HasValue)
+                                {
+                                    <span class="table-secondary">CVSS @context.CvssScore.Value.ToString("F1")</span>
+                                }
+                            </div>
                         </MudTd>
                         <MudTd DataLabel="Package">@(context.AffectedPackages.Count == 0 ? "—" : string.Join(", ", context.AffectedPackages))</MudTd>
                         <MudTd DataLabel="Fixed version">@(context.FixedVersions.Count == 0 ? "—" : string.Join(", ", context.FixedVersions))</MudTd>
@@ -116,7 +120,7 @@
                         {
                             <MudTr Class="vulnerabilities-table__detail">
                                 <MudTd Class="vulnerabilities-table__detail-spacer" />
-                                <MudTd colspan="6">
+                                <MudTd Class="vulnerabilities-table__detail-content" colspan="6">
                                     <MudStack Spacing="1">
                                         <span class="table-secondary">Affected images</span>
                                         @foreach (var affectedImage in context.AffectedImages)

@@ -1073,6 +1073,24 @@ a {
     .vulnerabilities-table .mud-table-body .vulnerabilities-table__detail-spacer {
         display: none;
     }
+
+    .vulnerabilities-table .mud-table-body .mud-table-cell {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .vulnerabilities-table .mud-table-body .mud-table-cell::before {
+        flex-shrink: 0;
+    }
+
+    .vulnerabilities-table .mud-table-body .vulnerabilities-table__value {
+        min-width: 0;
+        text-align: end;
+    }
+
+    .vulnerabilities-table .mud-table-body .mud-table-cell.vulnerabilities-table__detail-content {
+        display: block;
+    }
 }
 
 .dug-pager {

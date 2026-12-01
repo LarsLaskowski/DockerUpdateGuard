@@ -51,7 +51,8 @@ over the severities and to find the ones that matter.
 ### Layout
 
 - Below 960 px each row is a card that keeps its expand button, and the filter field and the severity select each
-  take the full width of the panel header. From 960 px the field is 260 px and the select 150 px wide.
+  take the full width of the panel header. Long values, such as a package name or an image reference, wrap
+  inside the card instead of widening it. From 960 px the field is 260 px and the select 150 px wide.
 
 ## Limits and errors
 
