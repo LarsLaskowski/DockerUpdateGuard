@@ -1846,6 +1846,8 @@ a {
     min-width: 0;
     white-space: normal;
     overflow-wrap: anywhere;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
 }
 
 .scan-history-table .scan-history-table__error {
@@ -1873,11 +1875,6 @@ a {
     gap: 0.25rem;
     min-width: 0;
     overflow-wrap: anywhere;
-}
-
-.docker-instances-table .docker-instances-table__endpoint {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 13px;
 }
 
 .docker-instances-table .docker-instances-table__network {
