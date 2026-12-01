@@ -1,15 +1,10 @@
 @page "/base-images"
 
-<PageTitle>Shared Base Images</PageTitle>
+<PageTitle>Base Images</PageTitle>
 
 <MudStack Spacing="3" Class="page-shell">
-    <div class="page-header">
-        <div>
-            <MudText Typo="Typo.overline" Class="page-eyebrow">Base image inventory</MudText>
-            <MudText Typo="Typo.h3">Shared Base Images</MudText>
-            <MudText Class="page-description">Shared base images: bases used by two or more enabled images or containers, with the images built on them, their running containers, and vulnerability posture.</MudText>
-        </div>
-    </div>
+    <PageHeader Title="Base Images"
+                Description="Base images shared by two or more enabled images or containers, with the images built on them, the containers that run them and their vulnerability status." />
 
     @if (_items is null)
     {
@@ -30,56 +25,55 @@
     }
     else
     {
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">Base image overview</MudText>
-                <MudText Class="section-description">Track shared base images, the images built on them, their running containers, and their vulnerability status.</MudText>
-            </div>
-            <MudTable Items="_items" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+        <SectionPanel Title="Base image overview" Meta="@DashboardTextFormatter.FormatCount(_items.Count, "base image", "base images")" Flush="true">
+            <MudTable Items="_items" Hover="true" Dense="false" Breakpoint="Breakpoint.Sm" Class="section-table dug-list-table base-images-table">
                 <HeaderContent>
-                    <MudTh>Base Image</MudTh>
-                    <MudTh>Parent Images</MudTh>
-                    <MudTh>Runtime Containers</MudTh>
-                    <MudTh>Observed Images</MudTh>
-                    <MudTh>Vulnerabilities</MudTh>
+                    <MudTh Class="base-images-table__base-image">Base image</MudTh>
+                    <MudTh Class="base-images-table__parents">Parent images</MudTh>
+                    <MudTh Class="base-images-table__containers">Runtime containers</MudTh>
+                    <MudTh Class="base-images-table__observed">Observed images</MudTh>
+                    <MudTh Class="base-images-table__vulnerabilities">Vulnerabilities</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Base Image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
-                    <MudTd DataLabel="Parent Images">
+                    <MudTd DataLabel="Base image" Class="base-images-table__base-image"><span class="base-images-table__reference">@ImageReferenceFormatter.GetReference(context.ImageReference)</span></MudTd>
+                    <MudTd DataLabel="Parent images" Class="base-images-table__parents dug-list-table__stacked">
                         @if (context.ParentImageReferences.Count == 0)
                         {
                             <span class="table-secondary">No parent image recorded</span>
                         }
                         else
                         {
-                            <MudStack Spacing="1">
+                            <div class="base-images-table__lines">
                                 @foreach (var parentImageReference in context.ParentImageReferences)
                                 {
                                     <span>@ImageReferenceFormatter.GetReference(parentImageReference)</span>
                                 }
-                            </MudStack>
+                            </div>
                         }
                     </MudTd>
-                    <MudTd DataLabel="Runtime Containers">
+                    <MudTd DataLabel="Runtime containers" Class="base-images-table__containers dug-list-table__stacked">
                         @if (context.RuntimeContainers.Count == 0)
                         {
                             <span class="table-secondary">No linked container</span>
                         }
                         else
                         {
-                            <MudStack Spacing="1">
+                            <div class="base-images-table__lines">
                                 @foreach (var runtimeContainer in context.RuntimeContainers)
                                 {
-                                    <MudLink Href="@($"/runtime-containers/{runtimeContainer.DockerInstanceId}/{runtimeContainer.ContainerId}")" Class="table-link">@runtimeContainer.ContainerName</MudLink>
-                                    <span class="table-secondary">@runtimeContainer.DockerInstanceName</span>
+                                    <div>
+                                        <MudLink Href="@($"/runtime-containers/{runtimeContainer.DockerInstanceId}/{runtimeContainer.ContainerId}")" Class="table-link">@runtimeContainer.ContainerName</MudLink>
+                                        <span class="table-secondary">@runtimeContainer.DockerInstanceName</span>
+                                    </div>
                                 }
-                            </MudStack>
+                            </div>
                         }
                     </MudTd>
-                    <MudTd DataLabel="Observed Images">@context.ObservedImageCount</MudTd>
-                    <MudTd DataLabel="Vulnerabilities">
-                        <MudChip T="string" Size="Size.Small" Color="@GetVulnerabilityStatusColor(context.VulnerabilityAssessment.Status, context.VulnerabilityAssessment.SeveritySummary)">@context.VulnerabilityAssessment.Status</MudChip>
-                        <VulnerabilitySeverityChips Summary="context.VulnerabilityAssessment.SeveritySummary" Compact="true" />
+                    <MudTd DataLabel="Observed images" Class="base-images-table__observed">@context.ObservedImageCount</MudTd>
+                    <MudTd DataLabel="Vulnerabilities" Class="base-images-table__vulnerabilities dug-list-table__stacked">
+                        <span class="dug-vulnerability-cell__chips">
+                            <VulnerabilityStatusChips Status="@context.VulnerabilityAssessment.Status" SeveritySummary="context.VulnerabilityAssessment.SeveritySummary" />
+                        </span>
                         <span class="table-secondary">@($"{context.VulnerabilityAssessment.ActiveFindingCount} active · {context.VulnerabilityAssessment.Source}")</span>
                         @if (string.IsNullOrWhiteSpace(context.VulnerabilityAssessment.Message) == false)
                         {
@@ -88,6 +82,6 @@
                     </MudTd>
                 </RowTemplate>
             </MudTable>
-        </MudPaper>
+        </SectionPanel>
     }
 </MudStack>

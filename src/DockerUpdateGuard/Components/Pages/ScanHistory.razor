@@ -3,39 +3,37 @@
 <PageTitle>Scan History</PageTitle>
 
 <MudStack Spacing="3" Class="page-shell">
-    <div class="page-header">
-        <div>
-            <MudText Typo="Typo.overline" Class="page-eyebrow">Execution timeline</MudText>
-            <MudText Typo="Typo.h3">Scan History</MudText>
-            <MudText Class="page-description">Operational history of observed image scans, runtime container scans and vulnerability refreshes.</MudText>
-        </div>
-        @if (VulnerabilitiesEnabled)
-        {
-            <MudStack Spacing="1" AlignItems="AlignItems.End">
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Disabled="@_isRefreshingVulnerabilities"
-                           OnClick="TriggerVulnerabilityRefreshAsync">
-                    @if (_isRefreshingVulnerabilities)
+    <PageHeader Title="Scan History"
+                Description="Image, runtime container and vulnerability scan runs with trigger, target and outcome.">
+        <Actions>
+            @if (VulnerabilitiesEnabled)
+            {
+                <div class="scan-history-actions">
+                    @if (_schedule?.VulnerabilityScanningEnabled == true)
                     {
-                        <MudProgressCircular Class="me-2"
-                                             Size="Size.Small"
-                                             Indeterminate="true"
-                                             Color="Color.Inherit" />
-                        <span>Refreshing vulnerabilities...</span>
+                        <span class="table-secondary">Next scheduled vulnerability refresh: @FormatNextVulnerabilityRefresh(_schedule)</span>
                     }
-                    else
-                    {
-                        <span>Refresh vulnerabilities</span>
-                    }
-                </MudButton>
-                @if (_schedule?.VulnerabilityScanningEnabled == true)
-                {
-                    <MudText Typo="Typo.caption">Next scheduled vulnerability refresh: @FormatNextVulnerabilityRefresh(_schedule)</MudText>
-                }
-            </MudStack>
-        }
-    </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="@_isRefreshingVulnerabilities"
+                               OnClick="TriggerVulnerabilityRefreshAsync">
+                        @if (_isRefreshingVulnerabilities)
+                        {
+                            <MudProgressCircular Class="me-2"
+                                                 Size="Size.Small"
+                                                 Indeterminate="true"
+                                                 Color="Color.Inherit" />
+                            <span>Refreshing vulnerabilities...</span>
+                        }
+                        else
+                        {
+                            <span>Refresh vulnerabilities</span>
+                        }
+                    </MudButton>
+                </div>
+            }
+        </Actions>
+    </PageHeader>
 
     @if (string.IsNullOrWhiteSpace(_errorMessage) == false)
     {
@@ -50,7 +48,7 @@
         }
         else
         {
-            <TableSkeleton Title="Recent and historical scans" />
+            <TableSkeleton Title="Latest 20 runs" />
         }
     }
     else if (_scans.Count == 0)
@@ -61,31 +59,32 @@
     }
     else
     {
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">Recent and historical scans</MudText>
-                <MudText Class="section-description">Review trigger source, target, and outcome of the latest 20 runs.</MudText>
-            </div>
-            <MudTable Items="_scans" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+        <SectionPanel Title="Latest 20 runs" Meta="@ListPageMetaFormatter.FormatScanHistoryMeta(_scans)" Flush="true">
+            <MudTable Items="_scans" Hover="true" Dense="false" Breakpoint="Breakpoint.Sm" Class="section-table dug-list-table scan-history-table">
                 <HeaderContent>
-                    <MudTh>Type</MudTh>
-                    <MudTh>Status</MudTh>
-                    <MudTh>Trigger</MudTh>
-                    <MudTh>Target</MudTh>
-                    <MudTh>Started</MudTh>
-                    <MudTh>Error</MudTh>
+                    <MudTh Class="scan-history-table__type">Type</MudTh>
+                    <MudTh Class="scan-history-table__status">Status</MudTh>
+                    <MudTh Class="scan-history-table__trigger">Trigger</MudTh>
+                    <MudTh Class="scan-history-table__target">Target</MudTh>
+                    <MudTh Class="scan-history-table__started">Started</MudTh>
+                    <MudTh Class="scan-history-table__error">Error</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Type">@context.Type</MudTd>
-                    <MudTd DataLabel="Status">
-                        <MudChip T="string" Size="Size.Small" Color="@ScanStatusDisplayFormatter.GetStatusColor(context.Status)">@context.Status</MudChip>
+                    <MudTd DataLabel="Type" Class="scan-history-table__type">@context.Type</MudTd>
+                    <MudTd DataLabel="Status" Class="scan-history-table__status">
+                        <ScanStatusIndicator Status="@context.Status" />
                     </MudTd>
-                    <MudTd DataLabel="Trigger">@context.TriggerSource</MudTd>
-                    <MudTd DataLabel="Target">@context.SubjectName</MudTd>
-                    <MudTd DataLabel="Started">@TimestampFormatter.Format(context.StartedAtUtc)</MudTd>
-                    <MudTd DataLabel="Error">@context.ErrorMessage</MudTd>
+                    <MudTd DataLabel="Trigger" Class="scan-history-table__trigger"><span class="table-secondary">@context.TriggerSource</span></MudTd>
+                    <MudTd DataLabel="Target" Class="scan-history-table__target">@context.SubjectName</MudTd>
+                    <MudTd DataLabel="Started" Class="scan-history-table__started"><span class="table-secondary">@TimestampFormatter.Format(context.StartedAtUtc)</span></MudTd>
+                    <MudTd DataLabel="Error" Class="scan-history-table__error">
+                        @if (string.IsNullOrWhiteSpace(context.ErrorMessage) == false)
+                        {
+                            <span class="@GetErrorClass(context.Status)">@context.ErrorMessage</span>
+                        }
+                    </MudTd>
                 </RowTemplate>
             </MudTable>
-        </MudPaper>
+        </SectionPanel>
     }
 </MudStack>

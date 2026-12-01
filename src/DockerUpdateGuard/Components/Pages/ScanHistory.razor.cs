@@ -110,6 +110,18 @@ public sealed partial class ScanHistory : IDisposable
     #region Static methods
 
     /// <summary>
+    /// Resolve the CSS classes of the error text of a run
+    /// </summary>
+    /// <param name="status">Run status</param>
+    /// <returns>CSS classes</returns>
+    private static string GetErrorClass(string status)
+    {
+        return string.Equals(status, "Failed", StringComparison.Ordinal)
+                   ? "scan-history-table__error--failed"
+                   : "table-secondary";
+    }
+
+    /// <summary>
     /// Format the estimated next scheduled vulnerability refresh
     /// </summary>
     /// <param name="schedule">Vulnerability refresh schedule</param>

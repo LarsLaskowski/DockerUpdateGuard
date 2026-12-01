@@ -103,9 +103,30 @@ public sealed partial class DockerInstances : IDisposable
                    : $"{ResourceUsageFormatter.FormatBytesPerSecond(usage.NetworkRxBytesPerSecond)} ↓ / {ResourceUsageFormatter.FormatBytesPerSecond(usage.NetworkTxBytesPerSecond)} ↑";
     }
 
+    /// <summary>
+    /// Calculate the memory usage as a percentage of the host memory total
+    /// </summary>
+    /// <param name="usage">Usage data</param>
+    /// <returns>Rounded percentage, or <c>null</c> without usage or host memory total</returns>
+    private static int? GetMemoryPercent(ResourceUsagePointViewData? usage)
+    {
+        return usage is null ? null : ResourceUsageFormatter.GetMemoryPercent(usage.MemoryUsageBytes, usage.MemoryLimitBytes);
+    }
+
     #endregion // Static methods
 
     #region Methods
+
+    /// <summary>
+    /// Resolve the CSS classes of the instance table
+    /// </summary>
+    /// <returns>CSS classes</returns>
+    private string GetTableClass()
+    {
+        return _singleInstanceDetail is null
+                   ? "section-table dug-list-table docker-instances-table"
+                   : "section-table dug-list-table docker-instances-table docker-instances-table--single";
+    }
 
     /// <summary>
     /// Load the Docker-instance list and, for a single configured instance, its detail

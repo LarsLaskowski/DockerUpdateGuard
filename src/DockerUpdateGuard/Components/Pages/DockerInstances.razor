@@ -3,13 +3,8 @@
 <PageTitle>Docker Instances</PageTitle>
 
 <MudStack Spacing="3" Class="page-shell">
-    <div class="page-header">
-        <div>
-            <MudText Typo="Typo.overline" Class="page-eyebrow">Endpoint inventory</MudText>
-            <MudText Typo="Typo.h3">Docker Instances</MudText>
-            <MudText Class="page-description">Configured Docker endpoints, connectivity mode, runtime coverage, and current container RAM usage relative to host memory.</MudText>
-        </div>
-    </div>
+    <PageHeader Title="Docker Instances"
+                Description="Configured Docker endpoints with their connection, latest runtime scan and current resource usage." />
 
     @if (_instances is null)
     {
@@ -32,126 +27,79 @@
     {
         @if (_singleInstanceDetail is not null)
         {
-            <MudPaper Class="section-paper" Elevation="0">
-                <div class="section-header">
-                    <MudText Typo="Typo.h4">@_singleInstanceDetail.Name</MudText>
-                    <MudText Class="section-description">@_singleInstanceDetail.EndpointUri</MudText>
+            <SectionPanel Title="@_singleInstanceDetail.Name" Meta="@_singleInstanceDetail.EndpointUri">
+                <div class="dug-usage">
+                    <div class="dug-usage__cell">
+                        <span class="dug-usage__label">CPU</span>
+                        <span class="dug-usage__value">@FormatCpu(_singleInstanceDetail.CurrentResourceUsage)</span>
+                        <ResourceHistoryChart History="_singleInstanceDetail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Cpu" />
+                    </div>
+                    <div class="dug-usage__cell">
+                        <span class="dug-usage__label">Memory</span>
+                        <span class="dug-usage__value">@FormatMemory(_singleInstanceDetail.CurrentResourceUsage)</span>
+                        <ResourceHistoryChart History="_singleInstanceDetail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Memory" />
+                    </div>
+                    <div class="dug-usage__cell">
+                        <span class="dug-usage__label">Network</span>
+                        <span class="dug-usage__value">@FormatNetwork(_singleInstanceDetail.CurrentResourceUsage)</span>
+                        <ResourceHistoryChart History="_singleInstanceDetail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Network" />
+                    </div>
                 </div>
 
-                <MudGrid Spacing="2" Class="details-grid">
-                    <MudItem xs="12" md="4">
-                        <MudPaper Class="summary-card" Elevation="0">
-                            <span class="summary-label">CPU</span>
-                            <span class="summary-value">@FormatCpu(_singleInstanceDetail.CurrentResourceUsage)</span>
-                        </MudPaper>
-                    </MudItem>
-                    <MudItem xs="12" md="4">
-                        <MudPaper Class="summary-card" Elevation="0">
-                            <span class="summary-label">Memory</span>
-                            <span class="summary-value">@FormatMemory(_singleInstanceDetail.CurrentResourceUsage)</span>
-                        </MudPaper>
-                    </MudItem>
-                    <MudItem xs="12" md="4">
-                        <MudPaper Class="summary-card" Elevation="0">
-                            <span class="summary-label">Network</span>
-                            <span class="summary-value">@FormatNetwork(_singleInstanceDetail.CurrentResourceUsage)</span>
-                        </MudPaper>
-                    </MudItem>
-                </MudGrid>
-            </MudPaper>
-
-            <MudPaper Class="section-paper" Elevation="0">
-                <div class="section-header">
-                    <MudText Typo="Typo.h5">Usage history</MudText>
-                    <MudText Class="section-description">Recent aggregated samples across the containers currently running on this Docker instance, with host memory total from Docker engine info.</MudText>
-                </div>
                 @if (_singleInstanceDetail.ResourceUsageHistory.Count == 0)
                 {
                     <MudPaper Class="empty-state-panel" Elevation="0">
                         <MudText>No resource history is currently stored for this Docker instance.</MudText>
                     </MudPaper>
                 }
-                else
-                {
-                    <MudGrid Spacing="2" Class="details-grid">
-                        <MudItem xs="12" lg="6">
-                            <MudPaper Class="summary-card" Elevation="0">
-                                <span class="summary-label">CPU history</span>
-                                <div class="dug-chart">
-                                    <MudChart ChartType="ChartType.Line"
-                                              ChartSeries="@ResourceUsageChartBuilder.GetCpuSeries(_singleInstanceDetail.ResourceUsageHistory)"
-                                              ChartLabels="@ResourceUsageChartBuilder.GetChartLabels(_singleInstanceDetail.ResourceUsageHistory, 5)"
-                                              Height="100%"
-                                              Width="100%"
-                                              MatchBoundsToSize="true" />
-                                </div>
-                            </MudPaper>
-                        </MudItem>
-                        <MudItem xs="12" lg="6">
-                            <MudPaper Class="summary-card" Elevation="0">
-                                <span class="summary-label">Memory history</span>
-                                <div class="dug-chart">
-                                    <MudChart ChartType="ChartType.Line"
-                                              ChartSeries="@ResourceUsageChartBuilder.GetMemorySeries(_singleInstanceDetail.ResourceUsageHistory)"
-                                              ChartLabels="@ResourceUsageChartBuilder.GetChartLabels(_singleInstanceDetail.ResourceUsageHistory, 5)"
-                                              Height="100%"
-                                              Width="100%"
-                                              MatchBoundsToSize="true" />
-                                </div>
-                            </MudPaper>
-                        </MudItem>
-                        <MudItem xs="12">
-                            <MudPaper Class="summary-card" Elevation="0">
-                                <span class="summary-label">Network history</span>
-                                <div class="dug-chart">
-                                    <MudChart ChartType="ChartType.Line"
-                                              ChartSeries="@ResourceUsageChartBuilder.GetNetworkSeries(_singleInstanceDetail.ResourceUsageHistory)"
-                                              ChartLabels="@ResourceUsageChartBuilder.GetChartLabels(_singleInstanceDetail.ResourceUsageHistory, 8)"
-                                              Height="100%"
-                                              Width="100%"
-                                              MatchBoundsToSize="true" />
-                                </div>
-                            </MudPaper>
-                        </MudItem>
-                    </MudGrid>
-                }
-            </MudPaper>
+            </SectionPanel>
         }
 
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">Configured instances</MudText>
-                <MudText Class="section-description">Registered endpoints with connection details, runtime coverage, and recent container RAM usage relative to host memory.</MudText>
-            </div>
-            <MudTable Items="_instances" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+        <SectionPanel Title="Configured instances" Meta="@ListPageMetaFormatter.FormatDockerInstancesMeta(_instances)" Flush="true">
+            <MudTable Items="_instances" Hover="true" Dense="false" Breakpoint="Breakpoint.Sm" Class="@GetTableClass()">
                 <HeaderContent>
-                    <MudTh>Name</MudTh>
-                    <MudTh>Endpoint</MudTh>
-                    <MudTh>Connection</MudTh>
+                    <MudTh Class="docker-instances-table__name">Name</MudTh>
+                    <MudTh Class="docker-instances-table__endpoint">Endpoint</MudTh>
+                    <MudTh Class="docker-instances-table__connection">Connection</MudTh>
+                    <MudTh Class="docker-instances-table__scan">Latest scan</MudTh>
                     @if (_singleInstanceDetail is null)
                     {
-                        <MudTh>CPU</MudTh>
-                        <MudTh>Memory</MudTh>
-                        <MudTh>Network</MudTh>
+                        <MudTh Class="docker-instances-table__cpu">CPU</MudTh>
+                        <MudTh Class="docker-instances-table__memory">Memory</MudTh>
+                        <MudTh Class="docker-instances-table__network">Network</MudTh>
                     }
-                    <MudTh>Containers</MudTh>
+                    <MudTh Class="docker-instances-table__containers">Containers</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Name">
+                    <MudTd DataLabel="Name" Class="docker-instances-table__name">
                         <MudLink Href="@($"/docker-instances/{context.Id}")" Class="table-link">@context.Name</MudLink>
-                        <span class="table-secondary">@context.LatestScanStatus · @TimestampFormatter.FormatOptional(context.LatestScanCompletedAtUtc)</span>
                     </MudTd>
-                    <MudTd DataLabel="Endpoint">@context.EndpointUri</MudTd>
-                    <MudTd DataLabel="Connection">@context.ConnectionKind</MudTd>
+                    <MudTd DataLabel="Endpoint" Class="docker-instances-table__endpoint">@context.EndpointUri</MudTd>
+                    <MudTd DataLabel="Connection" Class="docker-instances-table__connection">@context.ConnectionKind</MudTd>
+                    <MudTd DataLabel="Latest scan" Class="docker-instances-table__scan dug-list-table__stacked">
+                        <ScanStatusIndicator Status="@context.LatestScanStatus" />
+                        @if (context.LatestScanCompletedAtUtc.HasValue)
+                        {
+                            <span class="table-secondary">@TimestampFormatter.FormatOptional(context.LatestScanCompletedAtUtc)</span>
+                        }
+                    </MudTd>
                     @if (_singleInstanceDetail is null)
                     {
-                        <MudTd DataLabel="CPU">@FormatCpu(context.CurrentResourceUsage)</MudTd>
-                        <MudTd DataLabel="Memory">@FormatMemory(context.CurrentResourceUsage)</MudTd>
-                        <MudTd DataLabel="Network">@FormatNetwork(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="CPU" Class="docker-instances-table__cpu">@FormatCpu(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="Memory" Class="docker-instances-table__memory dug-list-table__stacked">
+                            <span>@FormatMemory(context.CurrentResourceUsage)</span>
+                            @if (GetMemoryPercent(context.CurrentResourceUsage) is { } memoryPercent)
+                            {
+                                <div class="dug-meter" role="img" aria-label="@($"{memoryPercent} percent of host memory")">
+                                    <div class="dug-meter__fill" style="@($"width: {Math.Min(memoryPercent, 100)}%")"></div>
+                                </div>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Network" Class="docker-instances-table__network">@FormatNetwork(context.CurrentResourceUsage)</MudTd>
                     }
-                    <MudTd DataLabel="Containers">@context.RuntimeContainerCount</MudTd>
+                    <MudTd DataLabel="Containers" Class="docker-instances-table__containers">@context.RuntimeContainerCount</MudTd>
                 </RowTemplate>
             </MudTable>
-        </MudPaper>
+        </SectionPanel>
     }
 </MudStack>

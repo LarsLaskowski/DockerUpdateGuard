@@ -1,6 +1,6 @@
 # 0082: The list pages name the highest active severity and keep a failed check's status beside it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
 - **Area:** List pages
 - **Source:** Issue #455, Issue #458
