@@ -31,6 +31,17 @@ public static class ResourceUsageFormatter
     }
 
     /// <summary>
+    /// Calculates the memory usage as a percentage of the limit
+    /// </summary>
+    /// <param name="usageBytes">Usage bytes</param>
+    /// <param name="limitBytes">Limit bytes</param>
+    /// <returns>Rounded percentage, or <c>null</c> without a limit</returns>
+    public static int? GetMemoryPercent(long usageBytes, long limitBytes)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
+    /// <summary>
     /// Format a byte-rate value
     /// </summary>
     /// <param name="bytesPerSecond">Rate value</param>
