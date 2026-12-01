@@ -110,6 +110,40 @@ public class AppStylesheetVulnerabilitiesTests
         Assert.IsTrue(disabled.GetValueOrDefault("border", string.Empty).StartsWith("1px", StringComparison.Ordinal), "A disabled pager button must keep its 1 px border");
     }
 
+    /// <summary>
+    /// Verify below 960 px the cells shrink and wrap long values, the label keeps its width and the value group sits at the end
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetVulnerabilitiesCardCellsWrapLongValues()
+    {
+        var cell = GetCardDeclarations(".vulnerabilities-table .mud-table-body .mud-table-cell");
+        var label = GetCardDeclarations(".vulnerabilities-table .mud-table-body .mud-table-cell::before");
+        var value = GetCardDeclarations(".vulnerabilities-table .mud-table-body .vulnerabilities-table__value");
+
+        Assert.AreEqual("0", cell.GetValueOrDefault("min-width"), "A card cell must be allowed to shrink");
+        Assert.AreEqual("anywhere", cell.GetValueOrDefault("overflow-wrap"), "A card cell must wrap at any character");
+        Assert.AreEqual("0", label.GetValueOrDefault("flex-shrink"), "The label must keep its width");
+        Assert.AreEqual("0", value.GetValueOrDefault("min-width"), "The value group must be allowed to shrink");
+        Assert.AreEqual("end", value.GetValueOrDefault("text-align"), "The value group must sit at the end of the line");
+    }
+
+    /// <summary>
+    /// Verify the detail content cell is a block below 960 px only, with the selector specific enough to beat the card cell rule
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetVulnerabilitiesDetailContentIsBlockBelow960Pixels()
+    {
+        const string selector = ".vulnerabilities-table .mud-table-body .mud-table-cell.vulnerabilities-table__detail-content";
+
+        var rules = GetEntries().Where(rule => rule.Entry == selector).ToList();
+
+        Assert.IsNotEmpty(rules, "A rule with the four-class selector must exist");
+        Assert.IsTrue(rules.All(rule => rule.Context == CardContext), "The rule must apply below 960 px only");
+        Assert.AreEqual("block", GetCardDeclarations(selector).GetValueOrDefault("display"), "The detail content must be a block");
+    }
+
     #endregion // Methods
 
     #region Helper methods
@@ -124,6 +158,26 @@ public class AppStylesheetVulnerabilitiesTests
         var merged = new Dictionary<string, string>();
 
         foreach (var rule in GetEntries().Where(rule => rule.Context.Length == 0 && match(rule.Entry)))
+        {
+            foreach (var (name, value) in StylesheetReader.GetDeclarationList(rule.Body))
+            {
+                merged[name] = value;
+            }
+        }
+
+        return merged;
+    }
+
+    /// <summary>
+    /// Merge the declarations of the rules with exactly the given selector entry inside the card media query
+    /// </summary>
+    /// <param name="selector">Selector entry</param>
+    /// <returns>Property name to value, later rules winning</returns>
+    private static Dictionary<string, string> GetCardDeclarations(string selector)
+    {
+        var merged = new Dictionary<string, string>();
+
+        foreach (var rule in GetEntries().Where(rule => rule.Context == CardContext && rule.Entry == selector))
         {
             foreach (var (name, value) in StylesheetReader.GetDeclarationList(rule.Body))
             {

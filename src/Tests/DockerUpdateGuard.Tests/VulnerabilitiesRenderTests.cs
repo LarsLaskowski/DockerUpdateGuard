@@ -539,9 +539,76 @@ public class VulnerabilitiesRenderTests
         {
             var page = RenderPage(testContext, CreateItems(3));
 
-            Assert.IsNotEmpty(page.FindAll(".vulnerabilities-table.mud-md-table"), "The table must use the medium card breakpoint (class mud-md-table)");
-            Assert.IsEmpty(page.FindAll(".mud-sm-table"), "The table must not use the small breakpoint");
+            Assert.IsNotEmpty(page.FindAll(".vulnerabilities-table.mud-sm-table"), "The table must use the small card breakpoint (class mud-sm-table)");
+            Assert.IsEmpty(page.FindAll(".mud-md-table"), "The table must not use the medium breakpoint");
             Assert.HasCount(3, page.FindAll("tr td .vulnerabilities-table__expand"), "Every row must hold its expand button in a cell");
+        }
+    }
+
+    /// <summary>
+    /// Verify the advisory and severity cells group their contents in one value element
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task VulnerabilitiesAdvisoryAndSeverityCellsGroupTheirValues()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var item = new VulnerabilityOverviewItemData
+                       {
+                           AdvisoryId = "CVE-2026-9101",
+                           Title = "Long title",
+                           Severity = "Critical",
+                           CvssScore = 9.8m,
+                           ReferenceUrl = "https://example.com/CVE-2026-9101"
+                       };
+
+            var page = RenderPage(testContext, [item]);
+
+            var advisory = page.FindAll("td[data-label='Advisory'] div.vulnerabilities-table__value");
+            var severity = page.FindAll("td[data-label='Severity'] div.vulnerabilities-table__value");
+
+            Assert.HasCount(1, advisory, "The advisory cell must hold one value group");
+            Assert.HasCount(1, severity, "The severity cell must hold one value group");
+            Assert.IsNotNull(advisory[0].QuerySelector("a.table-link"), "The advisory group must hold the link");
+            Assert.AreEqual("Long title", advisory[0].QuerySelector(".table-secondary")?.TextContent.Trim(), "The advisory group must hold the title");
+            Assert.IsNotNull(severity[0].QuerySelector(".dug-chip"), "The severity group must hold the chip");
+            Assert.AreEqual("CVSS 9.8", severity[0].QuerySelector(".table-secondary")?.TextContent.Trim(), "The severity group must hold the CVSS line");
+            Assert.IsEmpty(page.FindAll("td[data-label='Package'] div.vulnerabilities-table__value"), "Other cells must not get a value group");
+        }
+    }
+
+    /// <summary>
+    /// Verify the content cell of an expanded detail carries the block class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task VulnerabilitiesExpandedDetailContentCellCarriesBlockClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var item = new VulnerabilityOverviewItemData
+                       {
+                           AdvisoryId = "CVE-2026-9102",
+                           Severity = "Low",
+                           AffectedImages = [CreateImage(Guid.NewGuid(), false)]
+                       };
+
+            var page = RenderPage(testContext, [item]);
+
+            await page.Find(ExpandButton).ClickAsync().ConfigureAwait(false);
+
+            var content = page.Find("tr.vulnerabilities-table__detail td.vulnerabilities-table__detail-content");
+
+            Assert.AreEqual("6", content.GetAttribute("colspan"), "The content cell must span six columns");
+            Assert.IsFalse(page.Find("td.vulnerabilities-table__detail-spacer").ClassList.Contains("vulnerabilities-table__detail-content"), "The spacer must not carry the content class");
+            Assert.AreEqual("Affected images", content.QuerySelector(".table-secondary")?.TextContent.Trim(), "The content cell must hold the detail label");
         }
     }
 
