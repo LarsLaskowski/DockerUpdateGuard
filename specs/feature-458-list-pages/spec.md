@@ -1,7 +1,7 @@
 # Spec: Flat refresh 8/9 — list pages My Images, Observed Images, Base Images, Docker Instances and Scan History
 
 Source: Issue #458
-Status: Draft
+Status: Approved by Lead
 
 ## Problem
 
@@ -23,7 +23,8 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
   (`ScanStatusIndicator`) in the shared tone (`Succeeded` green, `Partial` orange, `Failed` red, `Running` blue).
   Every other state is a `StatusChip`. While a page loads, its panel shows the table skeleton with the panel title.
 - S2: Given My Images, then the header reads `My Images` — `Own images discovered from the configured Docker Hub
-  account; running ones come first.`. The panel title is the Docker Hub user name, as today. The meta reads
+  account; running ones come first.`. The panel title, also on the loading skeleton, is the configured Docker Hub user name, or `Images from Docker
+  account` without one (today `Images from Docker account ({user name})`). The meta reads
   `{n} images · {r} running` (`1 image`), where `r` counts the images with at least one running container. The columns
   are *Name*, *Image*, *Latest scan*, *Running*, *Base runtime* and *Vulnerabilities*:
   - *Name*: a link to `/my-images/{id}`, with the description muted below it.
@@ -32,7 +33,7 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
   - *Running*: `{n} containers`, or `1 container`, as plain text, or `Not running` in muted text. No chip.
   - *Base runtime*: the alert summary, semibold in the high-severity text color, or `No runtime warning` in muted
     text. No chip.
-  - *Vulnerabilities*: the shared vulnerability cell (S7).
+  - *Vulnerabilities*: the shared cell (S7).
 - S3: Given Observed Images, then the header reads `Observed Images` — `Manually tracked images. Register a registry
   reference to scan it right away.`. A panel `Register image` shows the labels above three fields in one row: `Name`;
   `Image reference`, wider, with the placeholder `registry/repository:tag`; and `Description` with a muted
@@ -56,9 +57,10 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
   - *Runtime containers*: one link per line to the container's detail page, with the instance name muted beside it,
     or `No linked container` in muted text.
   - *Observed images*: the count.
-  - *Vulnerabilities*: a `StatusChip` with the highest active severity, or with the status when there are no active
-    findings. Below it, muted, the line `{count} active · {source}`, and the assessment message when there is one. No
-    rescan button.
+  - *Vulnerabilities*: the chips of S7 (highest active severity, the status beside it when it is not `Findings
+    detected`; the status alone without active findings). Below them, muted, the line `{count} active · {source}`,
+    and the assessment message when there is one. No rescan button. The per-severity counts of today's compact chips
+    leave this list.
 - S6: Given Docker Instances with two or more instances, then the header reads `Docker Instances` — `Configured Docker
   endpoints with their connection, latest runtime scan and current resource usage.`. A panel `Configured instances`
   follows, with the meta `{n} instances · {c} containers` (`1 instance`, `1 container`), where `c` is the sum of the
@@ -80,7 +82,8 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
   - Then `Checked {UTC time}` or `Never scanned`, the rescan error when there is one, and the `Base images affected`
     chip with its summary when base images have active findings.
   - The rescan icon button on the right.
-- S8: Given Docker Instances with exactly one instance, then a panel above the table has the instance name as its
+- S8: Given Docker Instances with exactly one instance whose detail has loaded (as today; without it the table keeps
+  its usage columns and no panel shows), then a panel above the table has the instance name as its
   title and the endpoint as its meta. It shows three usage cells, `CPU`, `Memory` and `Network`, each with its current
   value and the history chart of #456. The table hides *CPU*, *Memory* and *Network* and keeps *Latest scan*. The
   summary cards and the *Usage history* section with its three large charts are gone.
@@ -101,12 +104,7 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
 
 ## Errors and edge cases
 
-- E1: A list without items shows its empty-state text of today inside a panel, with no meta and no table:
-  - `No own images from the Docker account are currently available.`
-  - `No manual observed images are registered yet.`
-  - `No base image is used by two or more enabled images or containers yet.`
-  - `No docker instances are configured.`
-  - `No scan history exists yet.`
+- E1: A list without items shows its empty-state text of today (unchanged) in a panel, with no meta and no table.
 - E2: A failed first load shows today's error alert, with today's prefix, in place of the skeleton. On Observed
   Images the alert stays inside *Manual images*, and the registration form stays usable.
 - E3: A scan status that is not one of the five run statuses, such as `NotScanned` or `NotSet`, shows its text as
@@ -119,14 +117,17 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
 - E6: The single instance has no stored history. Then the usage cells show their current values without a chart, and
   below them stands today's text `No resource history is currently stored for this Docker instance.`.
 - E7: An image without a description shows nothing under its name. A scan without a message, or a run without an
-  error, leaves that line or cell empty.
-- E8: An endpoint with user info shows it masked (`https://***@host/`), in the table and in the single-instance panel
-  alike ([0005](../../docs/decisions/0005-urls-are-output-with-user-info-masked.md)).
+  error, leaves that line or cell empty. A never-scanned Docker instance shows `NotScanned` in the neutral tone and no
+  time line.
+- E8: An endpoint stays masked in the table and the single-instance panel
+  ([0005](../../docs/decisions/0005-urls-are-output-with-user-info-masked.md)).
 
 ## Non-functional requirements
 
 - N1: No page has horizontal overflow at 390, 768 and 1280 px. Below 960 px each table row is a card. The form
-  fields stack below 960 px, and the button takes the full width below 600 px.
+  fields stack below 960 px, and the button takes the full width below 600 px. Long unbroken values (an image
+  reference with a `@sha256:` digest, a long stored error or scan message, a long endpoint) wrap inside their cell or
+  card on every page.
 - N2: Colors come only from the theme tokens of #451, so the dark theme applies unchanged. No page keeps its own
   color helper (`GetVulnerabilityStatusColor`, MudBlazor `Color` mapping of a status).
 - N3: What each page lists, in which order, and how its values are computed stay as they are, and so do the
@@ -147,8 +148,7 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
   the success tone, and an unknown status the neutral tone (S1, S2, S3, S6, S9, E3).
 - AC4: My Images, Observed Images and Runtime Containers render their vulnerability cell with one shared component in
   `Components/Common`, with the content of S7. The pages keep no vulnerability color helper of their own (S7, N2).
-- AC5: Base Images shows the vulnerability chip in the tone of its highest active severity, or of its status, with
-  the count and source line and any message, and no rescan button (S5).
+- AC5: Base Images shows the chips of S7, the count and source line and any message, and no rescan button (S5).
 - AC6: The registration form shows its labels, the three fields and the button in the stated row. Its validation,
   busy state, error alert and navigation behave as before (S3, S4, N1).
 - AC7: Docker Instances shows the latest scan in its own column, and the memory meter with its `aria-label` only when
@@ -158,7 +158,8 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
   columns (S8, E6).
 - AC9: Scan History shows the stated description and the meta counts in the stated order. The error cell is red only
   for a `Failed` run. The refresh action, its schedule line and its error alert behave as before (S9, S10, E4).
-- AC10: No page has horizontal overflow at 390, 768 and 1280 px, and below 960 px each row is a card (N1).
+- AC10: No page has horizontal overflow at 390, 768 and 1280 px, also with the long values of N1, and below 960 px
+  each row is a card (N1).
 - AC11: `docs/areas/list-pages.md` describes the five pages as built. `docs/areas/web-ui.md` points to it from their
   rows of *Pages and routes* and no longer names chips for their scan statuses (N3).
 
@@ -181,10 +182,9 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
   whose *Consequences* leave this to this issue): the breakdown replaces the compact severity chips, a failed check
   keeps its status chip, and the assessment message leaves the two image lists (it stays on their detail pages). The
   plan extends 0082.
-- Base Images description: the issue's `Resolved base images …` is wrong, the page lists only shared ones (its
-  empty state says so). Answered: S5's wording; the title becomes `Base Images` as the issue says.
-- The formats hint under the registration form, omitted by issue and mockup. Answered: it stays (no value is lost
-  unless the issue says so).
+- Base Images description: the issue's `Resolved base images …` is wrong, the page lists only shared ones.
+  Answered: S5's wording.
+- The formats hint under the form, omitted by issue and mockup. Answered: it stays.
 
 ## Area documents
 
@@ -195,37 +195,13 @@ this feature keeps them fixed. Layout and texts follow the issue's *Scope* and t
   link to List pages; the runtime-container line of *Shared display* a pointer to the shared cell; the scan-status
   chip sentence without these pages; `Shared Base Images` renamed `Base Images`.
 
-## Challenge notes
+## Challenge
 
-I found no major objections to the spec of #458 (`/home/user/DockerUpdateGuard/specs/feature-458-list-pages/spec.md`) and five minor ones. I checked its factual claims against the code and they hold:
-- #274 and #278 are closed, and `UI/ScanStatusDisplayFormatter.cs:19-23` colors `Succeeded` and `Partial`.
-- Base Images lists only shared bases (`docs/areas/base-images.md`, *Shared base images*).
-- `SharedBaseImageListItemData.ParentImageReferences` is a list of strings with no image id (`UI/SharedBaseImageListItemData.cs:33`).
-- Today's `1 containers` comes from `MyImages.razor:63`.
-- The answered open question about the cell's count line agrees with the *Consequences* of decision 0082.
-- `docs/areas/list-pages.md` already exists and says the other list pages join it when they are converted.
-- `web-ui.md` is at 4960 of the 5000 words `AREA_MAX_WORDS` allows, so the spec is right that it must not grow.
+Devil's Advocate, 5 minor objections, all accepted:
 
-Minor objections (each written for the Lead):
-
-1. **minor: S5/AC5, the Base Images vulnerability chip hides a failed check and drops the breakdown without saying so.** Why it matters: it repeats on a sibling page the option decision 0082 rejected.
-   - Evidence: the base item's status comes from `imageVersion.VulnerabilityAssessmentStatus` while its findings stay active (`UI/VulnerabilityViewMapper.cs:147-157`). After a failed check, S5's "severity chip, status only when no active findings" makes the row look current. 0082 rejected exactly that as option 2.
-   - Evidence: today the cell also shows the compact severity chips (`SharedBaseImages.razor:82`). S5 replaces them with `{count} active · {source}`, which has no breakdown. AC2 allows losing a value only "where this spec says so", and the spec never says so.
-   - Instruction: in S5, show the status chip beside the severity chip when the status is not `Findings detected`, as S7 does. Also state that the severity breakdown leaves the Base Images list.
-
-2. **minor: S2's panel title "the Docker Hub user name, as today" is not what the page shows today.** Why it matters: the Dev cannot tell which of the two titles is meant.
-   - Evidence: `MyImages.razor.cs:90-96` returns `Images from Docker account ({userName})`, or `Images from Docker account` when no user name is configured. The skeleton always uses the second text (`MyImages.razor:22`).
-   - Instruction: state the exact title in both cases (with and without a user name), and that the skeleton uses the same title.
-
-3. **minor: S8 and E7 leave two Docker Instances states open.** Why it matters: both happen on a real installation and the spec gives no text for either.
-   - Evidence: the single-instance panel depends on the instance's detail actually loading (`DockerInstances.razor.cs:118-121`, markup `_singleInstanceDetail is not null`). If the one instance disappears between the two queries, the detail is null and today the table keeps its usage columns.
-   - Evidence: `TimestampFormatter.FormatOptional` returns an empty string for a scan that never completed (`UI/TimestampFormatter.cs:47-52`). The status is then `NotScanned` (`ApplicationViewService.cs:1216`).
-   - Instruction: say that the panel shows, and the usage columns hide, only when the single instance's detail is loaded. Add to E7 that a never-scanned instance shows `NotScanned` in the neutral tone with no time line.
-
-4. **minor: test follow-up for the chart swap.** Why it matters: the issue lists `DockerInstancesRenderTests` as an existing test that must follow, and its old assertion cannot survive the change.
-   - Evidence: the test asserts the class `dug-chart`. The #456 component renders `dug-history-chart` (`Components/Common/ResourceHistoryChart.razor:3`) and draws a chart from a single sample (`ResourceHistoryChart.razor.cs`, `_hasChart = samples.Count > 0`). E6's empty-history text is only for zero samples.
-   - Instruction: the Tester replaces that assertion with one that the `dug-history-chart` charts render and the old `dug-chart` wrapper is gone, the way `RuntimeContainerDetailRenderTests.cs:96` does it.
-
-5. **minor: AC10 (no horizontal overflow) would pass on a build that only handles short sample data.** Why it matters: these are the values most likely to widen a table, and the criterion does not force a test on them.
-   - Evidence: S2 and S6 say only the My Images reference and the endpoint break anywhere. Base Images references, the Scan History *Target* and *Error* (stored messages of any length) and the Observed Images reference have no wrapping rule.
-   - Instruction: state that long unbroken values (an image reference with a `@sha256:` digest, a long stored error message, a long endpoint) wrap inside the cell or card on every page. List-pages already states this for the Vulnerabilities page under *Layout*. The overflow check should use such values.
+1. Base Images chip hides a failed check, drops the breakdown silently: S5 and AC5 take S7's chips and say the counts
+   leave; 0082 covers the page.
+2. My Images panel title: S2 names both titles; the skeleton uses the same.
+3. Docker Instances detail-null and never-scanned: S8 keeps today's condition; E7 adds the never-scanned instance.
+4. `DockerInstancesRenderTests` asserts `dug-chart`: the plan has the Tester assert `dug-history-chart` instead.
+5. AC10 on short data: N1 requires long unbroken values to wrap; AC10 and its manual check use them.
