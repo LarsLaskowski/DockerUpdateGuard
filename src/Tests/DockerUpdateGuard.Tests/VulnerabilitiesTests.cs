@@ -26,6 +26,7 @@ public class VulnerabilitiesTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC6")]
     public async Task VulnerabilitiesActiveAdvisoriesRendersOverviewRow()
     {
         var testContext = BlazorTestContextFactory.Create();
@@ -73,6 +74,7 @@ public class VulnerabilitiesTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC6")]
     public async Task VulnerabilitiesNoActiveFindingsShowsEmptyState()
     {
         var testContext = BlazorTestContextFactory.Create();
@@ -99,6 +101,7 @@ public class VulnerabilitiesTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC6")]
     public async Task VulnerabilitiesFreeTextFilterHidesNonMatchingAdvisories()
     {
         var testContext = BlazorTestContextFactory.Create();
@@ -127,7 +130,7 @@ public class VulnerabilitiesTests
 
             var component = testContext.Render<VulnerabilitiesPage>();
 
-            await component.Find("input[placeholder='Filter by advisory, package, or title']").InputAsync("7002").ConfigureAwait(false);
+            await component.Find("input[placeholder='Advisory, title or package']").InputAsync("7002").ConfigureAwait(false);
 
             Assert.Contains("CVE-2026-7002", component.Markup, "A matching advisory must remain visible after filtering by text");
             Assert.DoesNotContain("CVE-2026-7003", component.Markup, "A non-matching advisory must be hidden after filtering by text");
@@ -135,11 +138,12 @@ public class VulnerabilitiesTests
     }
 
     /// <summary>
-    /// Verify a critical advisory row carries the severity-rail CSS class
+    /// Verify no row carries a severity rail class
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    public async Task VulnerabilitiesCriticalAdvisoryRendersSeverityRailClass()
+    [TestCategory("AC4")]
+    public async Task VulnerabilitiesRowsCarryNoRailClass()
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -152,8 +156,14 @@ public class VulnerabilitiesTests
                                     new()
                                     {
                                         AdvisoryId = "CVE-2026-7004",
-                                        Title = "Critical rail advisory",
+                                        Title = "Critical advisory",
                                         Severity = "Critical",
+                                    },
+                                    new()
+                                    {
+                                        AdvisoryId = "CVE-2026-7005",
+                                        Title = "Low advisory",
+                                        Severity = "Low",
                                     }
                                 ]);
 
@@ -161,7 +171,44 @@ public class VulnerabilitiesTests
 
             var component = testContext.Render<VulnerabilitiesPage>();
 
-            Assert.Contains("dug-rail-critical", component.Markup, "A critical advisory row must carry the severity-rail CSS class");
+            Assert.DoesNotContain("dug-rail-", component.Markup, "No row may carry a severity rail class");
+            Assert.IsNotEmpty(component.FindAll(".vulnerabilities-table__expand"), "The page must render its rows in the reworked table");
+        }
+    }
+
+    /// <summary>
+    /// Verify a filter that matches nothing shows the no-match text, a zero count of the total and no pager
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task VulnerabilitiesEmptyFilterShowsNoMatchText()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = Substitute.For<IApplicationViewService>();
+
+            viewService.GetVulnerabilityOverviewAsync(Arg.Any<CancellationToken>())
+                       .Returns([
+                                    new()
+                                    {
+                                        AdvisoryId = "CVE-2026-7006",
+                                        Title = "Some advisory",
+                                        Severity = "High",
+                                    }
+                                ]);
+
+            testContext.Services.AddSingleton(viewService);
+
+            var component = testContext.Render<VulnerabilitiesPage>();
+
+            await component.Find("input[placeholder='Advisory, title or package']").InputAsync("nothing-matches").ConfigureAwait(false);
+
+            Assert.Contains("No advisories match the current filter.", component.Markup, "An empty filter result must show the no-match text");
+            Assert.AreEqual("0 of 1", component.Find(".vulnerabilities-count").TextContent.Replace("·", string.Empty, StringComparison.Ordinal).Trim(), "The title must count zero of the total");
+            Assert.IsEmpty(component.FindAll(".dug-pager"), "No pager must show without matches");
         }
     }
 
@@ -170,8 +217,7 @@ public class VulnerabilitiesTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC1")]
-    [TestCategory("AC2")]
+    [TestCategory("AC6")]
     public async Task VulnerabilitiesLoadFailureShowsFixedErrorAndLogs()
     {
         var exception = new InvalidOperationException("secret text");
