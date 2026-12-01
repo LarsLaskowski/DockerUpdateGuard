@@ -214,3 +214,23 @@ the same state, and renders no new external link; the link rule stays in `Vulner
 
 - The other `MudTablePager` users (`VulnerabilityFindingsTable`) keep MudBlazor's pager until their refresh issue.
 - `docs/ui-concept/README.md` keeps the concept's rails: it records the concept, not today's behavior
+
+## Challenge notes
+
+Devil's Advocate, mode `plan`, for specs/feature-457-vulnerabilities-severity-bar/ (issue #457).
+
+I checked the plan's claims against the code and they hold:
+- **Rails:** the four `.dug-rail-*` rules are top-level (`src/DockerUpdateGuard/wwwroot/app.css:994-1009`). Their only users are `Vulnerabilities.razor:66` and `Vulnerabilities.razor.cs` (`GetSeverityRailClass`) and the test assertion at `VulnerabilitiesTests.cs:164`.
+- **`GetSeverityColor`:** its only production caller is the page.
+- **`SeverityBar`:** it adds `OtherCount` to low (`SeverityBar.razor.cs:53`) and renders nothing when the summary is empty.
+- **Severity summary:** `VulnerabilityViewMapper.CreateSeveritySummary` is internal in `DockerUpdateGuard.UI` and takes enum/count pairs, so the planned formatter can reuse it.
+- **Unknown severity:** `StatusToneFormatter.GetSeverityTone` gives the Low tone to anything that is not critical, high or medium (`StatusToneFormatter.cs:88-106`). `VulnerabilitySeverityChips.razor:23` already shows `Unknown` in the Low tone.
+- **`SectionPanel`:** today it has only `Title`, `Meta`, `HeaderContent` and `Flush`, so the two optional fragments are a real gap and not a duplicate.
+- **`PageHeader`:** it already supports title and description without an eyebrow.
+- **Decision 0084:** it exists and matches the *Approach*.
+- **Documents:** `web-ui.md:96-99` is the bullet the plan moves. `web-ui.md:322` ("not paged except the Vulnerabilities page") stays true. `ARCHITECTURE.md:435-438` does carry the stale "shared with the Vulnerabilities page" claim the plan fixes.
+- **Need and scope:** the scope matches the issue and I found no simpler option. Fact 8 is still unverified, but the plan gives a fallback for it.
+
+Objections:
+
+1. minor — The native page-size `<select>` does not show the current size. Evidence: the plan (*Approach*, *Paging* and *Pager layout*) gives the native `select.dug-pager__select` only `ChangePageSize(ChangeEventArgs)` and binds no value. The pager is shown only while more than 25 advisories match. So if a user picks 50, filters down to 25 or fewer matches (the pager disappears) and then clears the filter, the select is created again showing its first option (25) while `_pageSize` is still 50. The same thing happens when an unlisted value is ignored. Why minor: the Dev can fix it without changing the plan. Instruction for the Dev: render the select with its current value (`value="@_pageSize"`, or `selected` on the matching option). Instruction for the Tester: in `VulnerabilitiesPageSizeChangeShowsFirstPageWithMoreRows`, or in a new test, assert that after picking 50 and setting then clearing a filter that hides the pager, the select's selected value is still 50 and the table shows 50 rows.
