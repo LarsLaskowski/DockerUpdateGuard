@@ -1,0 +1,14 @@
+# Tasks: Vulnerabilities page with a severity bar and without row rails
+
+Plan: [plan.md](plan.md)
+
+| # | Group | Task | Files | Criteria | Depends on | Owner | Done |
+| - | ----- | ---- | ----- | -------- | ---------- | ----- | ---- |
+| 1 | G1 | Skeleton: `SectionPanel.TitleContent`, `SubtitleContent`; `VulnerabilityOverviewFormatter.CreateSeveritySummary`, `FormatAdvisoryCount`, `FormatSeverity`; `TablePagingFormatter.FormatRange`, `IsLastPage` | src/DockerUpdateGuard/Components/Common/SectionPanel.razor.cs, src/DockerUpdateGuard/UI/VulnerabilityOverviewFormatter.cs, src/DockerUpdateGuard/UI/TablePagingFormatter.cs | AC1, AC2, AC3, AC4, AC7 | — | Dev | [ ] |
+| 2 | G1 | Tests first: the `SectionPanelTests`, `VulnerabilityOverviewFormatterTests` and `TablePagingFormatterTests` rows of *Tests per criterion* | src/Tests/DockerUpdateGuard.Tests/SectionPanelTests.cs, src/Tests/DockerUpdateGuard.Tests/VulnerabilityOverviewFormatterTests.cs, src/Tests/DockerUpdateGuard.Tests/TablePagingFormatterTests.cs | AC1, AC2, AC3, AC4, AC7 | 1 | Tester | [ ] |
+| 3 | G1 | Implement the fragments (markup unchanged without them, title-group CSS) and both formatters | src/DockerUpdateGuard/Components/Common/SectionPanel.razor, src/DockerUpdateGuard/Components/Common/SectionPanel.razor.cs, src/DockerUpdateGuard/UI/VulnerabilityOverviewFormatter.cs, src/DockerUpdateGuard/UI/TablePagingFormatter.cs, src/DockerUpdateGuard/wwwroot/app.css | AC1, AC2, AC3, AC4, AC7 | 2 | Dev | [ ] |
+| 4 | G2 | Skeleton: no new API (page members are private) | — | AC1–AC8 | 3 | Dev | [ ] |
+| 5 | G2 | Tests first: the page and stylesheet rows of *Tests per criterion*; adapt `VulnerabilitiesTests` (placeholder, rail test) and remove the `GetSeverityColor` test | src/Tests/DockerUpdateGuard.Tests/VulnerabilitiesRenderTests.cs, src/Tests/DockerUpdateGuard.Tests/VulnerabilitiesTests.cs, src/Tests/DockerUpdateGuard.Tests/AppStylesheetVulnerabilitiesTests.cs, src/Tests/DockerUpdateGuard.Tests/VulnerabilityDisplayFormatterTests.cs | AC1–AC8 | 4 | Tester | [ ] |
+| 6 | G2 | Rework the page (header, panel, table, detail, paging, pager), remove rails and `GetSeverityColor`, add the page and pager CSS | src/DockerUpdateGuard/Components/Pages/Vulnerabilities.razor, src/DockerUpdateGuard/Components/Pages/Vulnerabilities.razor.cs, src/DockerUpdateGuard/UI/VulnerabilityDisplayFormatter.cs, src/DockerUpdateGuard/wwwroot/app.css | AC1–AC8 | 5 | Dev | [ ] |
+| 7 | G2 | Documentation: `list-pages.md` (new), `web-ui.md`, areas index, `ARCHITECTURE.md` §9 as *Documentation updates* | docs/areas/list-pages.md, docs/areas/web-ui.md, docs/areas/README.md, docs/ARCHITECTURE.md | AC9 | 6 | Dev | [ ] |
+| 8 | PM | Manual check of AC8 at 390, 768 and 1280 px on a local run of the branch head | — | AC8 | 6 | Product Manager | [ ] |

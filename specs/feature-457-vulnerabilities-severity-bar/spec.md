@@ -1,7 +1,7 @@
 # Spec: Vulnerabilities page with a severity bar and without row rails
 
 Source: Issue #457
-Status: Draft
+Status: Approved by Lead
 
 ## Problem
 
@@ -26,8 +26,8 @@ than restating every pixel value.
   31. When the filter is cleared the title reads `Active advisories · 31` again.
 - S3: Given the table, then each row shows, without a colored rail: the expand button; the advisory identifier
   (semibold; a link that opens in a new tab when the reference is an absolute `http` or `https` address) with the
-  title below it when there is one; the severity as a chip in the tone of its severity with `CVSS 9.8` below it when
-  a score exists; the packages and the fixed versions joined with a comma, or `—`; the number of affected images and
+  title below it when there is one; the severity as a chip in the tone of its severity (an advisory without a known
+  severity reads `Unknown`) with `CVSS 9.8` below it when a score exists; the packages and the fixed versions joined with a comma, or `—`; the number of affected images and
   of running containers.
 - S4: Given a collapsed row, then its expand button shows a downward chevron and is announced as `Show affected
   images`, collapsed (`aria-expanded="false"`). When the user activates it, the row and a detail below it take the
@@ -36,8 +36,8 @@ than restating every pixel value.
   and plain text otherwise. The button now shows an upward chevron and is announced as `Hide affected images`,
   expanded (`aria-expanded="true"`). Activating it again collapses the row.
 - S5: Given more than 25 matching advisories, then the bottom of the panel shows, right-aligned below a hairline,
-  `Rows per page` with a select (25, 50, 100), the range (`1–25 of 31`) and the buttons `Previous page` and `Next
-  page`; a button that cannot move is disabled with a muted icon. Given 25 or fewer matches, no pager is shown.
+  `Rows per page` with a select (25, 50, 100), the range (`1–25 of 31`) and only the two buttons `Previous page` and
+  `Next page`; a button that cannot move is disabled with a muted icon. Given 25 or fewer matches, no pager is shown.
 - S6: Given a window narrower than 960 px, then each row is a card in which the expand button can still be reached,
   and the filter field and the severity select each take the full width of the panel header.
 - S7: While the advisories load, the page shows the table skeleton of the panel `Active advisories`.
@@ -47,14 +47,17 @@ than restating every pixel value.
 - E1: The filter matches no advisory: the table shows `No advisories match the current filter.`, the title reads
   `Active advisories · 0 of {n}`, the bar still shows all advisories, and no pager is shown.
 - E2: An advisory has no known severity (`NotSet`): the bar counts it as low, as the shared severity bar does
-  ([Web UI](../../docs/areas/web-ui.md), *Shared display*), its chip uses the low tone, and, as today, the severity
-  select lists it only under `All` — so the bar's low count may exceed what `Low` lists.
+  ([Web UI](../../docs/areas/web-ui.md), *Shared display*), its chip reads `Unknown` in the low tone (as on the
+  runtime container list), and, as today, the severity select lists it only under `All` — so the bar's low count may
+  exceed what `Low` lists.
 - E3: No active advisory at all: the page shows today's empty panel `No active vulnerability findings have been
   recorded yet.` with no count and no bar.
 - E4: Loading fails: the page shows today's error alert in place of the skeleton.
 - E5: A filter is set but hides nothing (every advisory matches): the title reads `Active advisories · {n}`, not
   `{n} of {n}`.
 - E6: An expanded row that a filter hides stays expanded when it shows again, as today.
+- E7: A user on a later page changes the filter text, the severity or the rows per page: the table lists the matching
+  advisories from their first page, never an empty page beside a match count above 0.
 
 ## Non-functional requirements
 
@@ -74,7 +77,8 @@ than restating every pixel value.
 - AC3: The severity bar shows the distribution of all active advisories regardless of the filter, an advisory without
   a known severity counted as low (S2, E1, E2).
 - AC4: No table row carries a severity rail class, `app.css` has no `.dug-rail-*` rule, and each row shows the cells of
-  S3 with the severity as a chip in its severity's tone (S3, E2).
+  S3 with the severity as a chip in its severity's tone, `Unknown` in the low tone for an advisory without a known
+  severity (S3, E2).
 - AC5: The expand button carries `aria-label` `Show affected images` and `aria-expanded="false"` when collapsed and
   `Hide affected images` and `aria-expanded="true"` when expanded; an expanded row and its detail have the subtle
   background, and the detail shows the label `Affected images` with each observed image linked to its detail page and
@@ -82,12 +86,15 @@ than restating every pixel value.
 - AC6: The advisories listed, their order, the free-text and severity filter rules, the page sizes, the advisory link
   rule, the empty-filter text, the empty and error states and the persistent component state behave as before (S2,
   S3, E1, E3, E4, N3).
-- AC7: The pager is shown only when more than 25 advisories match, with `Rows per page`, the range and the buttons
-  labelled `Previous page` and `Next page` (S5, E1).
-- AC8: At 390, 768 and 1280 px the page has no horizontal overflow; below 960 px the rows are cards with a reachable
-  expand button and the filter and select take the full width (S6, N1, N2).
-- AC9: `docs/areas/web-ui.md` describes the page's severity overview, the count in the panel title and the expand
-  button's accessible name (S1–S5).
+- AC7: The pager is shown only when more than 25 advisories match, with `Rows per page`, the range and only the two
+  buttons labelled `Previous page` and `Next page`, disabled on the first and the last page; a change of the filter
+  text, the severity or the rows per page shows the first page (S5, E1, E7).
+- AC8: Below 960 px the rows are cards with a reachable expand button and the filter and select take the full width,
+  the expand and pager buttons are 44 × 44 px and the fields at least 44 px high (stylesheet and render tests); at 390,
+  768 and 1280 px the page has no horizontal overflow (checked by hand in a browser) (S6, N1, N2).
+- AC9: The area documents describe the page's severity overview (one advisory counted once, at its highest
+  severity, regardless of the filter), the count in the panel title, the pager and the expand button's accessible
+  name (S1–S5, E7).
 
 ## Out of scope
 
@@ -109,41 +116,40 @@ than restating every pixel value.
   `Critical`, `High`, `Medium`, `Low` or `NotSet`; `NotSet` is the "other" severity of AC3 and E2.
 - Does a severity summary for all advisories exist? Answered: no — the dashboard's summary counts only advisories of
   running containers; the page's bar counts the page's own advisory list (a plan decision how).
-- Are the pager texts MudBlazor's defaults? Answered: they are fixed by the issue (`Rows per page`, `1–25 of 31` with
-  an en dash); whether `MudTablePager` renders them unchanged is a third-party rendering detail the plan checks with a
-  probe before it plans the markup.
+- Are the pager texts MudBlazor's defaults? Answered: no — `MudTablePager` 9.14.0 documents the range format
+  `{first_item}-{last_item} of {all_items}` (hyphen) and has first- and last-page buttons; the page draws its own pager
+  (plan, *Approach*), so the texts and the two buttons are the page's own.
+- Which text does the chip of an advisory without a known severity show? Answered: `Unknown` (Challenge 1).
 
 ## Area documents
 
-- `docs/areas/web-ui.md`, *Pages and routes*: the `/vulnerabilities` row adds the severity bar of all active
-  advisories and the count `{matching} of {all}` in the panel title; the Vulnerabilities bullet keeps its filter,
-  paging and link rules and adds that the bar ignores the filter and that the expand button is announced as `Show
-  affected images` / `Hide affected images`
+- `docs/areas/web-ui.md` is at 4,994 of its 5,000 words, so the page's layout goes into a new area document
+  `docs/areas/list-pages.md` (*List pages*: the layout and contents of the list pages, so far the Vulnerabilities
+  page — panel header with count and severity bar, filters, columns, expandable rows, pager), beside *Detail pages*.
+  The Vulnerabilities bullet of *Pages and routes* (filters, page sizes, link rule) moves there; the `/vulnerabilities`
+  route row stays in *Web UI*, adds the severity overview and links to *List pages*.
+- `docs/areas/list-pages.md` states the count `{n}` / `{matching} of {all}`, the bar of all advisories (one per
+  advisory at its highest severity, unknown as low, regardless of the filter), the `Unknown` chip, the expand
+  button's names, the detail's linking rule and the pager (shown above 25 matches, first page after a filter or size
+  change).
 
-## Challenge notes
+## Challenge
 
-Devil's Advocate, mode `spec`, for `/home/user/DockerUpdateGuard/specs/feature-457-vulnerabilities-severity-bar/spec.md` (issue #457)
+Devil's Advocate, mode `spec`: 0 major, 6 minor objections.
 
-The spec holds up on the main points, and I have no major objections. I checked each `Answered:` open question against the code and found nothing that contradicts them:
-- **Rails:** `app.css` has exactly four `.dug-rail-*` rules (lines 994–1009), none inside a media query. `Vulnerabilities.razor.cs:116` is their only user, and `VulnerabilitiesTests.cs:164` is the only test that asserts one.
-- **Severity of an advisory:** it is the highest severity of its findings, written as text (`ApplicationViewService` `Severity = advisoryGroup.Max(...).ToString()`).
-- **Low tone for unknown severities:** `StatusToneFormatter.GetSeverityTone` maps anything unknown to Low, so the low tone in E2 is right.
-- **Severity bar:** `SeverityBar` adds `OtherCount` to the low segment, which matches AC3 and E2.
-- **Pager:** today it is shown only when `filteredItems.Count > 25` (`Vulnerabilities.razor`, `PagerContent`).
-- **Expanded rows:** they are kept in `_expandedAdvisoryIds` and survive filtering, which matches E6.
-
-Minor objections. Each is written as an instruction for the spec's *Challenge notes*:
-
-1. **Chip text for `NotSet` is not specified (S3, E2, AC4).** Today's chip prints the raw enum text `NotSet` (`Vulnerabilities.razor:97`, `@context.Severity`). The refreshed runtime container list shows `Unknown` in the low tone (`docs/areas/web-ui.md`, *Shared display*), and so does `VulnerabilitySeverityChips.razor:23`. State which text the chip shows for an advisory without a known severity, so the test can assert it. Either keep `NotSet` as today or use `Unknown` to match the rest of the refresh.
-
-2. **The `SectionPanel` header cannot render the target layout as it stands.** `SectionPanel.razor` renders `Title` as a plain string inside `<h2 class="dug-panel__title">`, with `HeaderContent` in a sibling div. That allows no muted ` · {n}` part inside the title and no bar under the title in the left group. The component has 14 users. If the plan extends it, add a constraint (for example to *Out of scope* or N-level): every other panel renders unchanged. Also say whether the accessible title of the `h2` includes the count.
-
-3. **The pager may show more buttons than the issue wants (AC7 and S5).** As far as I recall MudBlazor's markup (I could not inspect the 9.14.0 package here), `MudTablePager` renders first-page and last-page buttons as well as previous and next. AC7 as written passes even with four buttons. The issue wants exactly two icon buttons. Change the wording to "only the buttons `Previous page` and `Next page`", and have the plan's MudBlazor probe confirm the default markup.
-
-4. **Edge case missing: filtering while on a later page.** A user on page 2 of 31 types a filter that leaves 4 matches. The pager is then hidden, but `MudTable` keeps its current page. I did not verify whether MudBlazor 9.14 clamps the page in that case. Add an edge case saying the table lists the matching advisories from their first page, and have the Tester cover it. If today's page shows an empty table there, that is a defect this layout makes more visible, and the Lead decides whether it is in scope.
-
-5. **AC8 cannot be checked by a bUnit test as written.** "No horizontal overflow at 390, 768 and 1280 px" needs a browser. Earlier refresh pull requests checked layout with stylesheet tests (`AppStylesheetRuntimeContainersTests.cs` in #603). Either narrow AC8 to stylesheet rules (for example full width below 960 px, no fixed widths over 390 px), or mark it as a `manual:` check so the plan names who runs it and on which build (`.squad/routing.md`, *Criteria verified only in CI*).
-
-6. **Two loose ends in cleanup and documentation.**
-   - *Dead helper:* once the chip uses `StatusChip` with `StatusToneFormatter.GetSeverityTone`, nothing calls `VulnerabilityDisplayFormatter.GetSeverityColor` any more. Its only caller is `Vulnerabilities.razor.cs:108`; `GetStatusColor` keeps five callers. State that the helper and its test (`VulnerabilityDisplayFormatterTests.cs:32`) are removed, so no dead code is left behind (issue §6).
-   - *Wording for AC9:* the *Shared display* bullet in `docs/areas/web-ui.md` says the severity bar shows "the active findings". For this page, the documentation should say the bar counts advisories, one per advisory at its highest severity.
+1. *Chip text for `NotSet` unspecified.* Accepted: the chip reads `Unknown` in the low tone, as the runtime container
+   list and `VulnerabilitySeverityChips` already show it; S3, E2 and AC4 say so. The severity filter still compares the
+   stored text, so such an advisory stays under `All` only (E2).
+2. *`SectionPanel` cannot render the count and the bar in its header.* Accepted: the plan extends `SectionPanel` with
+   two optional fragments beside and below the title; a panel that sets neither renders exactly as before (a
+   `SectionPanelTests` case pins it). The `h2` holds `Active advisories` only; the count stands beside it, outside the
+   heading, so the heading keeps a stable name.
+3. *The pager may show first- and last-page buttons.* Accepted: `MudTablePager` 9.14.0 has `FirstIcon` and `LastIcon`
+   and a hyphen range format; the page draws its own pager, and S5 and AC7 now say "only the two buttons".
+4. *Filtering while on a later page.* Accepted as E7 and in AC7: a change of the filter text, the severity or the rows
+   per page shows the first page. The page keeps the page index itself, so the behavior does not rest on MudTable.
+5. *AC8 needs a browser.* Accepted: AC8 is split into the parts a stylesheet or render test checks and the overflow at
+   390, 768 and 1280 px, which the Product Manager checks by hand on a local run of the branch head (plan, *Tests per
+   criterion*).
+6. *Dead helper and AC9 wording.* Accepted: `VulnerabilityDisplayFormatter.GetSeverityColor` and its test are removed
+   (plan); AC9 says the bar counts one advisory once, at its highest severity.
