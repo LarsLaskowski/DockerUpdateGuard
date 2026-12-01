@@ -433,9 +433,13 @@ Pages, routes and what each page shows or triggers are specified in
   the component tree, at the cost of `ApplicationViewService` being a
   fairly wide surface (one method per page/section).
 - **`Components\Common`** holds cross-page building blocks: loading
-  skeletons and the vulnerability widgets shared between the
+  skeletons (the detail page skeleton among them) and the vulnerability
+  widgets shared between the
   Vulnerabilities page and image/container detail pages, the
-  `ContainerActionConfirmation` dialog, and the status chip, scan status
+  `ContainerActionConfirmation` dialog, the resource history chart (SVG paths
+  from one path builder shared with the Runtime Containers list,
+  [decision 0083](decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md)),
+  and the status chip, scan status
   indicator, severity bar, page header and section panel, which take their
   tone from `UI\StatusToneFormatter`
   ([decision 0079](decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md)).

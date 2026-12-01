@@ -67,6 +67,50 @@ public class PageHeaderTests
         }
     }
 
+    /// <summary>
+    /// Verify a description fragment renders inside the description paragraph and wins over the plain text
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task PageHeaderDescriptionContentRendersFragment()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = testContext.Render<PageHeader>(parameters => parameters.Add(header => header.Title, "Container")
+                                                                                   .Add(header => header.Description, "Plain description")
+                                                                                   .Add(header => header.DescriptionContent, CreateFragment("<a id=\"inst\" href=\"/docker-instances/1\">Production</a> · observed today")));
+            var description = component.FindAll("p.dug-page-header__description");
+
+            Assert.HasCount(1, description, "The header must render exactly one description paragraph");
+            Assert.AreEqual("Production", description[0].QuerySelector("a#inst")?.TextContent, "The description fragment must render its link inside the description paragraph");
+            Assert.AreEqual("/docker-instances/1", description[0].QuerySelector("a#inst")?.GetAttribute("href"), "The description link must keep its target");
+            Assert.Contains("observed today", description[0].TextContent, "The description fragment must render its text");
+            Assert.DoesNotContain("Plain description", component.Markup, "The description fragment must win over the plain description");
+        }
+    }
+
+    /// <summary>
+    /// Verify a description fragment alone renders the description paragraph without a plain description
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task PageHeaderDescriptionContentWithoutPlainDescriptionRendersParagraph()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = testContext.Render<PageHeader>(parameters => parameters.Add(header => header.Title, "Container")
+                                                                                   .Add(header => header.DescriptionContent, CreateFragment("<span id=\"only\">Rich line</span>")));
+
+            Assert.AreEqual("Rich line", component.Find("p.dug-page-header__description #only").TextContent, "The fragment must render without a plain description");
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods

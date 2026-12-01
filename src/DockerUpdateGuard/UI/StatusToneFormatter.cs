@@ -26,6 +26,7 @@ internal static class StatusToneFormatter
                                                                               ["Failed"] = StatusTone.Danger,
                                                                               ["Running"] = StatusTone.Info,
                                                                               ["Pending"] = StatusTone.Neutral,
+                                                                              ["Requested"] = StatusTone.Warning,
                                                                               ["NotSet"] = StatusTone.Neutral,
                                                                               ["NotScanned"] = StatusTone.Neutral,
                                                                               ["Update available"] = StatusTone.Warning,

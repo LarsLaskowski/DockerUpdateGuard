@@ -45,7 +45,7 @@ All keys live under `DockerUpdateGuard:Vulnerabilities`:
 - A full refresh runs on the schedule `DockerUpdateGuard:Scanning:VulnerabilityRefreshIntervalMinutes` (default `180`,
   range `1`–`10080`, see [Scan engine](scan-engine.md)) and can be started manually from the scan history page.
 - A **manual rescan** of a single image version can be started from the observed image, own image and runtime
-  container lists. It follows the same rules for that one image version. An image version that does not exist is
+  container lists and from the runtime container detail page. It follows the same rules for that one image version. An image version that does not exist is
   ignored without a scan run.
 - Every refresh is recorded as one scan run of type *vulnerability* with trigger *scheduled* or *manual*, also when it
   covers no image version.

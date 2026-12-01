@@ -23,6 +23,12 @@ public partial class PageHeader
     public string? Description { get; set; }
 
     /// <summary>
+    /// Rich content shown below the title in place of the plain description
+    /// </summary>
+    [Parameter]
+    public RenderFragment? DescriptionContent { get; set; }
+
+    /// <summary>
     /// Actions shown beside the title
     /// </summary>
     [Parameter]
