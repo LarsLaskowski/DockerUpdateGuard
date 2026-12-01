@@ -128,6 +128,26 @@ public class SectionPanelTests
         }
     }
 
+    /// <summary>
+    /// Verify a panel without title or subtitle content renders the heading alone, directly in the header
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task SectionPanelWithoutTitleFragmentsRendersHeadingAlone()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = testContext.Render<SectionPanel>(parameters => parameters.Add(panel => panel.Title, "Findings"));
+
+            Assert.IsEmpty(component.FindAll(".dug-panel__title-group"), "No title group must render without title or subtitle content");
+            Assert.IsEmpty(component.FindAll(".dug-panel__title-row"), "No title row must render without title or subtitle content");
+            Assert.AreEqual("Findings", component.Find(".dug-panel__header > h2.dug-panel__title").TextContent, "The heading must be a direct child of the header");
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods
