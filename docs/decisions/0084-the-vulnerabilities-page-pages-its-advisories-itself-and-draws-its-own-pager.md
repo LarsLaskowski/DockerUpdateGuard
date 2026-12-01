@@ -2,7 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-01
-- **Area:** Web UI
+- **Area:** List pages
 - **Source:** Issue #457
 - **Supersedes:** —
 

@@ -315,7 +315,8 @@ never their values.
   the latest-scan columns and the detail pages.
 - If the connection to the server is lost, the page stops being interactive until the browser reconnects or the page
   is reloaded.
-- Lists are not paged except the Vulnerabilities page ([List pages](list-pages.md)); all other lists show every item or the fixed number stated
+- Lists are not paged except the Vulnerabilities page ([List pages](list-pages.md)) and the vulnerability findings tables of the detail
+  pages (25 rows per page, page sizes 25, 50 and 100, a pager above 25 findings); all other lists show every item or the fixed number stated
   above.
 
 ## Related decisions
