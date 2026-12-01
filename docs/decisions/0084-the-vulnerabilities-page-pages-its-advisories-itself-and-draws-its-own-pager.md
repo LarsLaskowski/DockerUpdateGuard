@@ -1,6 +1,6 @@
 # 0084: The Vulnerabilities page pages its advisories itself and draws its own pager
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
 - **Area:** List pages
 - **Source:** Issue #457
