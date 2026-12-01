@@ -138,12 +138,12 @@ rely on them to see what is running, what was scanned and what needs attention.
 
 ### Layout
 
-- Below 960 px each row of every list is a card with a label before each value; multi-line cells (name, scan,
-  vulnerabilities, parent images, containers, memory) stack their lines. On Vulnerabilities the card keeps its
-  expand button, and the filter field and the severity select each take the full width of the panel header; the
-  vulnerability cell's rescan control takes the full width of its card. From 960 px a table is fixed-layout and never
-  wider than its panel, with the columns in fixed shares; on Vulnerabilities the field is 260 px and the select 150 px
-  wide.
+- Below 960 px each row of every list is a card with a label before each value; multi-line cells (name, scan, base
+  runtime, vulnerabilities, parent images, containers, memory) stack their lines, and the rescan control of the
+  vulnerability cell takes the full width of its card. On Vulnerabilities the card keeps its expand button, and the
+  filter field and the severity select each take the full width of the panel header. From 960 px the tables of My
+  Images, Observed Images, Base Images, Docker Instances and Scan History are fixed-layout and never wider than their
+  panel, with the columns in fixed shares; on Vulnerabilities the field is 260 px and the select 150 px wide.
 - Long values, such as a package name, an image reference with a digest, a stored error or an endpoint, break anywhere
   and wrap inside their cell or card instead of widening the page.
 

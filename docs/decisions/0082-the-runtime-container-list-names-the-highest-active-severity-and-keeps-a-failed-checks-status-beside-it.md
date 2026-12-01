@@ -36,7 +36,7 @@ image lists showed the compact severity chips and the message line until then.
 With active findings the Vulnerabilities cell of the runtime container, My Images and Observed Images lists — one
 shared component — shows the highest active severity as its chip and the severity counts as its count line; a status
 other than `Findings detected` is shown as a second chip beside it. The Base Images list shows the same chips with its
-own `{count} active · {source}` line. The texts, tones and order are stated in [List pages](../areas/list-pages.md).
+own `{count} active · {source}` line. The texts and order are stated in [List pages](../areas/list-pages.md), the tones in [Web UI](../areas/web-ui.md).
 
 ## Consequences
 
