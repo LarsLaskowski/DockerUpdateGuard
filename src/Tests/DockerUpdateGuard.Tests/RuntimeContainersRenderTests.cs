@@ -1,5 +1,6 @@
 using Bunit;
 
+using DockerUpdateGuard.Components.Common;
 using DockerUpdateGuard.Components.Pages;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Tests.Data;
@@ -670,6 +671,41 @@ public class RuntimeContainersRenderTests
             Assert.Contains("<b>evil</b>", page.Find("td.runtime-containers-table__container a.table-link").TextContent, "The container name must be shown as text");
             Assert.Contains("<i>host</i>", page.Find("td.runtime-containers-table__instance").TextContent, "The instance name must be shown as text");
             Assert.Contains("<u>img</u>", page.Find("td.runtime-containers-table__container a[href^='/observed-images/']").TextContent, "The own image name must be shown as text");
+        }
+    }
+
+    /// <summary>
+    /// Verify every row renders its vulnerability cell with the shared component and the values of the row
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task RuntimeContainersRenderVulnerabilityCellUsesSharedComponent()
+    {
+        var first = CreateContainer(Guid.NewGuid(), "first");
+        var second = CreateContainer(Guid.NewGuid(), "second");
+
+        SetFindings(first, "Failed", 0, 2, 0, 0, 0);
+        first.ActiveBaseImageVulnerabilityFindingCount = 3;
+        first.BaseImageVulnerabilitySummary = "3 active finding(s) across 1 base image";
+
+        var testContext = CreateContext([first, second]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<RuntimeContainers>();
+            var cells = page.FindComponents<VulnerabilityListCell>();
+
+            Assert.HasCount(2, cells, "Every row must render the shared vulnerability cell");
+            Assert.AreEqual(first.ImageVersionId, cells[0].Instance.ImageVersionId, "The cell must rescan the image version of its row");
+            Assert.AreEqual("Failed", cells[0].Instance.Status, "The cell must receive the status of its row");
+            Assert.AreEqual(2, cells[0].Instance.SeveritySummary?.HighCount, "The cell must receive the severity summary of its row");
+            Assert.AreEqual(first.VulnerabilityCheckedAtUtc, cells[0].Instance.CheckedAtUtc, "The cell must receive the check time of its row");
+            Assert.AreEqual(3, cells[0].Instance.ActiveBaseImageFindingCount, "The cell must receive the base image finding count of its row");
+            Assert.AreEqual(first.BaseImageVulnerabilitySummary, cells[0].Instance.BaseImageSummary, "The cell must receive the base image summary of its row");
+            Assert.AreEqual(second.ImageVersionId, cells[1].Instance.ImageVersionId, "The second row must pass its own image version");
+            Assert.IsNotEmpty(page.FindAll(".dug-vulnerability-cell__chips"), "The cell must use the shared chip class");
+            Assert.IsEmpty(page.FindAll(".runtime-containers-table__chips"), "The old inline chip class must be gone");
         }
     }
 
