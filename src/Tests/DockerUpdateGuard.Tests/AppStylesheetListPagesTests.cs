@@ -217,6 +217,22 @@ public partial class AppStylesheetListPagesTests
         Assert.IsLessThanOrEqualTo(100.01, widths.Values.Sum(), "The column widths must not add up to more than the panel");
     }
 
+    /// <summary>
+    /// Verify the card cells that hold several lines stack them left aligned, and the rescan control takes the full width of the card
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public void AppStylesheetListPagesStackedCellsStackLinesAndRescanIsFullWidth()
+    {
+        var stacked = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .dug-list-table__stacked", StringComparison.Ordinal));
+        var rescan = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .dug-list-table__stacked .vulnerability-rescan-control", StringComparison.Ordinal));
+
+        Assert.AreEqual("column", stacked.GetValueOrDefault("flex-direction"), "A stacked cell must stack its lines in the card");
+        Assert.AreEqual("flex-start", stacked.GetValueOrDefault("align-items"), "A stacked cell must align its lines to the left");
+        Assert.IsTrue(stacked.ContainsKey("gap"), "A stacked cell must space its lines");
+        Assert.AreEqual("100%", rescan.GetValueOrDefault("width"), "The rescan control must take the full width of the card");
+    }
+
     #endregion // Methods
 
     #region Helper methods

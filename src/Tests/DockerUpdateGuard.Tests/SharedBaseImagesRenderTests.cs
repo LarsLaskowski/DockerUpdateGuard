@@ -239,6 +239,39 @@ public class SharedBaseImagesRenderTests
     }
 
     /// <summary>
+    /// Verify the vulnerability cell of the read-only Base Images list has no rescan button
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task SharedBaseImagesRenderVulnerabilityCellHasNoRescanButton()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var item = CreateItem("docker.io/library/debian:12");
+
+            item.VulnerabilityAssessment = new VulnerabilityAssessmentViewData
+                                           {
+                                               Status = "Findings detected",
+                                               ActiveFindingCount = 1,
+                                               SeveritySummary = new VulnerabilitySeveritySummaryViewData
+                                                                 {
+                                                                     HighCount = 1
+                                                                 },
+                                           };
+
+            var page = RenderPage(testContext, [item]);
+            var cell = ListPageAssert.FindCell(page, 0, "Vulnerabilities");
+
+            Assert.IsEmpty(page.FindComponents<VulnerabilityRescanControl>(), "The page must not render the rescan control");
+            Assert.IsEmpty(cell.QuerySelectorAll("button"), "The cell must have no button");
+            Assert.IsEmpty(cell.QuerySelectorAll(".vulnerability-rescan-control"), "The cell must have no rescan control markup");
+        }
+    }
+
+    /// <summary>
     /// Verify the table switches to cards below 960 px and labels every cell with its head
     /// </summary>
     /// <returns>Task</returns>

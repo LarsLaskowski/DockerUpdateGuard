@@ -88,6 +88,26 @@ public class DockerInstancesRenderTests
     }
 
     /// <summary>
+    /// Verify an empty list shows the empty state in a panel of its own, without table and meta
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task DockerInstancesRenderEmptyListShowsEmptyStateWithoutTable()
+    {
+        var testContext = CreateContext([]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<DockerInstancesPage>();
+
+            Assert.AreEqual("No docker instances are configured.", page.Find(".empty-state-panel").TextContent.Trim(), "The empty state must show today's text");
+            Assert.IsEmpty(page.FindAll("table"), "The table must not be shown for an empty list");
+            Assert.IsEmpty(page.FindAll(".dug-panel__meta"), "The meta text must not be shown for an empty list");
+        }
+    }
+
+    /// <summary>
     /// Verify the latest scan column shows the status as an indicator in its tone
     /// </summary>
     /// <param name="status">Scan status</param>

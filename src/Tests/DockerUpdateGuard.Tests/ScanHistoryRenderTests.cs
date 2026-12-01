@@ -1,7 +1,9 @@
 using Bunit;
 
+using DockerUpdateGuard.Components.Common;
 using DockerUpdateGuard.Components.Pages;
 using DockerUpdateGuard.Configuration;
+using DockerUpdateGuard.Data.Entities;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Tests.Data;
 using DockerUpdateGuard.Tests.Helper;
@@ -139,6 +141,109 @@ public class ScanHistoryRenderTests
             var page = testContext.Render<ScanHistory>();
 
             ListPageAssert.AssertCardLayout(page, TableClass, _columnHeads);
+        }
+    }
+
+    /// <summary>
+    /// Verify an empty list shows the empty state in a panel of its own, without table and meta
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ScanHistoryRenderEmptyListShowsEmptyStateWithoutTable()
+    {
+        var testContext = CreateContext([], false);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<ScanHistory>();
+
+            Assert.AreEqual("No scan history exists yet.", page.Find(".empty-state-panel").TextContent.Trim(), "The empty state must show today's text");
+            Assert.IsEmpty(page.FindAll("table"), "The table must not be shown for an empty list");
+            Assert.IsEmpty(page.FindAll(".dug-panel__meta"), "The meta text must not be shown for an empty list");
+        }
+    }
+
+    /// <summary>
+    /// Verify the table has the six column heads in order
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task ScanHistoryRenderShowsColumnHeadsInOrder()
+    {
+        var testContext = CreateContext([CreateScan("Succeeded")], false);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<ScanHistory>();
+
+            Assert.AreSequenceEqual(_columnHeads, ListPageAssert.GetHeads(page), "The heads must be the six columns in order");
+        }
+    }
+
+    /// <summary>
+    /// Verify a pending load shows the table skeleton with the panel title, and neither table nor empty state
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ScanHistoryRenderLoadingShowsSkeletonWithPanelTitle()
+    {
+        var testContext = CreateContext([], false);
+
+        await using (testContext)
+        {
+            var pending = new TaskCompletionSource<IReadOnlyList<ScanHistoryItemData>>();
+
+            testContext.Services.GetRequiredService<IApplicationViewService>()
+                                .GetScanHistoryAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                                .Returns(pending.Task);
+
+            var page = testContext.Render<ScanHistory>();
+
+            Assert.AreEqual("Latest 20 runs", page.FindComponent<TableSkeleton>().Instance.Title, "The skeleton must carry the panel title");
+            Assert.IsEmpty(page.FindAll("table"), "The table must not be shown while loading");
+            Assert.IsEmpty(page.FindAll(".empty-state-panel"), "The empty state must not be shown while loading");
+
+            pending.SetResult([]);
+            await page.WaitForAssertionAsync(() => Assert.IsEmpty(page.FindAll(".mud-skeleton"), "The skeleton must disappear after the load"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify the refresh button is disabled and names the running refresh while it runs, and reads Refresh vulnerabilities again after it
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public async Task ScanHistoryRenderRefreshWhileRunningDisablesButtonAndShowsProgress()
+    {
+        var testContext = CreateContext([CreateScan("Succeeded")], true);
+
+        await using (testContext)
+        {
+            var pending = new TaskCompletionSource();
+
+            testContext.Services.GetRequiredService<IVulnerabilityEnrichmentService>()
+                                .RefreshAsync(Arg.Any<ScanTriggerSource>(), Arg.Any<CancellationToken>())
+                                .Returns(pending.Task);
+
+            var page = testContext.Render<ScanHistory>();
+            var click = page.Find("div.dug-page-header__actions button").ClickAsync();
+
+            await page.WaitForAssertionAsync(() =>
+                                             {
+                                                 var button = page.Find("div.dug-page-header__actions button");
+
+                                                 Assert.AreEqual("Refreshing vulnerabilities...", button.TextContent.Trim(), "The button must name the running refresh");
+                                                 Assert.IsNotNull(button.GetAttribute("disabled"), "The button must be disabled while the refresh runs");
+                                             },
+                                             TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            pending.SetResult();
+            await click.ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.AreEqual("Refresh vulnerabilities", page.Find("div.dug-page-header__actions button").TextContent.Trim(), "The button must read Refresh vulnerabilities again"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
         }
     }
 

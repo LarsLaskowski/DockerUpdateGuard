@@ -280,6 +280,62 @@ public class MyImagesRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify an empty list shows the empty state in a panel of its own, without table and meta
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task MyImagesRenderEmptyListShowsEmptyStateWithoutTable()
+    {
+        var testContext = CreateContext([], "acme");
+
+        await using (testContext)
+        {
+            var page = testContext.Render<MyImages>();
+
+            Assert.AreEqual("No own images from the Docker account are currently available.", page.Find(".empty-state-panel").TextContent.Trim(), "The empty state must show today's text");
+            Assert.IsEmpty(page.FindAll("table"), "The table must not be shown for an empty list");
+            Assert.IsEmpty(page.FindAll(".dug-panel__meta"), "The meta text must not be shown for an empty list");
+        }
+    }
+
+    /// <summary>
+    /// Verify the name cell shows the link only when the image has no description, and the description below it otherwise
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MyImagesRenderNameCellWithoutDescriptionShowsLinkOnly()
+    {
+        var described = CreateImage("described", 0);
+        var plain = CreateImage("plain", 0);
+        var blank = CreateImage("blank", 0);
+        var empty = CreateImage("empty", 0);
+
+        described.Description = "Frontend of the shop";
+        plain.Description = null;
+        blank.Description = "   ";
+        empty.Description = string.Empty;
+
+        var testContext = CreateContext([described, plain, blank, empty], "acme");
+
+        await using (testContext)
+        {
+            var page = testContext.Render<MyImages>();
+            var describedCell = ListPageAssert.FindCell(page, 0, "Name");
+            var plainCell = ListPageAssert.FindCell(page, 1, "Name");
+            var blankCell = ListPageAssert.FindCell(page, 2, "Name");
+
+            Assert.AreEqual("Frontend of the shop", describedCell.QuerySelector("span.table-secondary")?.TextContent.Trim(), "The description must stand muted below the link");
+            Assert.AreEqual($"/my-images/{plain.Id}", plainCell.QuerySelector("a")?.GetAttribute("href"), "The link must lead to the detail page");
+            Assert.AreEqual("plain", plainCell.TextContent.Trim(), "Without a description the cell must show the name only");
+            Assert.IsEmpty(plainCell.QuerySelectorAll("span.table-secondary"), "Without a description no muted line must follow the link");
+            Assert.IsEmpty(blankCell.QuerySelectorAll("span.table-secondary"), "A blank description must show no muted line");
+            Assert.IsEmpty(ListPageAssert.FindCell(page, 3, "Name").QuerySelectorAll("span.table-secondary"), "An empty description must show no muted line");
+        }
+    }
+
     #endregion // Methods
 
     #region Helper methods

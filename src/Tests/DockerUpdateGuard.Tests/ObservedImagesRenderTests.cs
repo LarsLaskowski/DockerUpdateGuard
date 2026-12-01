@@ -2,11 +2,14 @@ using Bunit;
 
 using DockerUpdateGuard.Components.Common;
 using DockerUpdateGuard.Components.Pages;
+using DockerUpdateGuard.Data.Entities;
+using DockerUpdateGuard.Images.Data;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Tests.Data;
 using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -170,6 +173,66 @@ public class ObservedImagesRenderTests
     }
 
     /// <summary>
+    /// Verify the name cell shows the description in a muted line only when there is one, and the latest scan cell the message likewise
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task ObservedImagesRenderNameAndScanCellsShowMutedLinesOnlyWhenNotEmpty()
+    {
+        var full = CreateImage("full");
+        var empty = CreateImage("empty");
+
+        full.Description = "Backend of the shop";
+        full.LatestScanMessage = "Registry answered with 2 tags";
+        empty.Description = "  ";
+        empty.LatestScanMessage = string.Empty;
+
+        var testContext = CreateContext([full, empty]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<ObservedImages>();
+
+            Assert.AreEqual("Backend of the shop", ListPageAssert.FindCell(page, 0, "Name").QuerySelector("span.table-secondary")?.TextContent.Trim(), "The description must stand muted below the link");
+            Assert.AreEqual("Registry answered with 2 tags", ListPageAssert.FindCell(page, 0, "Latest scan").QuerySelector("span.table-secondary")?.TextContent.Trim(), "The message must stand muted below the indicator");
+            Assert.IsEmpty(ListPageAssert.FindCell(page, 1, "Name").QuerySelectorAll("span.table-secondary"), "A blank description must show no muted line");
+            Assert.IsEmpty(ListPageAssert.FindCell(page, 1, "Latest scan").QuerySelectorAll("span.table-secondary"), "An empty message must show no muted line");
+        }
+    }
+
+    /// <summary>
+    /// Verify a pending load shows the table skeleton with the panel title next to the usable form
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ObservedImagesRenderLoadingShowsSkeletonWithPanelTitle()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var pending = new TaskCompletionSource<IReadOnlyList<ObservedImageListItemData>>();
+            var viewService = Substitute.For<IApplicationViewService>();
+
+            viewService.GetManualObservedImagesAsync(Arg.Any<CancellationToken>())
+                       .Returns(pending.Task);
+            RegisterServices(testContext, viewService);
+
+            var page = testContext.Render<ObservedImages>();
+
+            Assert.AreEqual("Manual images", page.FindComponent<TableSkeleton>().Instance.Title, "The skeleton must carry the panel title");
+            Assert.IsEmpty(page.FindAll("table"), "The table must not be shown while loading");
+            Assert.IsEmpty(page.FindAll(".empty-state-panel"), "The empty state must not be shown while loading");
+            Assert.IsNotNull(page.Find("form"), "The registration form must stay");
+
+            pending.SetResult([]);
+            await page.WaitForAssertionAsync(() => Assert.IsEmpty(page.FindAll(".mud-skeleton"), "The skeleton must disappear after the load"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Verify the base runtime cell shows the hint summary in muted text, or a dash, and no chip
     /// </summary>
     /// <returns>Task</returns>
@@ -293,6 +356,71 @@ public class ObservedImagesRenderTests
             var page = testContext.Render<ObservedImages>();
 
             ListPageAssert.AssertCardLayout(page, TableClass, _columnHeads, "Name", "Latest scan", "Base runtime", "Vulnerabilities");
+        }
+    }
+
+    /// <summary>
+    /// Verify submitting the empty form shows the required messages, and registers nothing
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task ObservedImagesRegistrationWithEmptyRequiredFieldsShowsMessages()
+    {
+        var testContext = CreateContext([]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<ObservedImages>();
+
+            await page.Find("form").SubmitAsync().ConfigureAwait(false);
+
+            Assert.Contains("The Name field is required.", page.Markup, "The empty name must be reported");
+            Assert.Contains("The ImageReference field is required.", page.Markup, "The empty image reference must be reported");
+            Assert.IsEmpty(page.FindAll(".mud-alert"), "A validation message is not a failed registration");
+            await testContext.Services.GetRequiredService<IImageRegistrationService>().DidNotReceive().RegisterAsync(Arg.Any<ObservedImageRegistrationRequest>(), Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify the button is disabled while a registration runs and usable again after it
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task ObservedImagesRegistrationWhileBusyDisablesButton()
+    {
+        var testContext = CreateContext([]);
+
+        await using (testContext)
+        {
+            var pending = new TaskCompletionSource<ObservedImage>();
+
+            testContext.Services.GetRequiredService<IImageRegistrationService>()
+                                .RegisterAsync(Arg.Any<ObservedImageRegistrationRequest>(), Arg.Any<CancellationToken>())
+                                .Returns(pending.Task);
+
+            var page = testContext.Render<ObservedImages>();
+            var inputs = page.FindAll("input");
+
+            await inputs[0].ChangeAsync(new ChangeEventArgs
+                                        {
+                                            Value = "Company API"
+                                        }).ConfigureAwait(false);
+            await inputs[1].ChangeAsync(new ChangeEventArgs
+                                        {
+                                            Value = "docker.io/company/api:1.0.0"
+                                        }).ConfigureAwait(false);
+
+            Assert.IsNull(page.Find("button[type=submit]").GetAttribute("disabled"), "The button must be usable before the submit");
+
+            var submit = page.Find("form").SubmitAsync();
+
+            await page.WaitForAssertionAsync(() => Assert.IsNotNull(page.Find("button[type=submit]").GetAttribute("disabled"), "The button must be disabled while the registration runs"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            pending.SetException(new InvalidOperationException("registration failed"));
+            await submit.ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.IsNull(page.Find("button[type=submit]").GetAttribute("disabled"), "The button must be usable again after the registration"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
         }
     }
 
