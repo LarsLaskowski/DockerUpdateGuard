@@ -106,7 +106,7 @@ public class AppStylesheetVulnerabilitiesTests
         Assert.IsTrue(expand.GetValueOrDefault("width", "44px") == "44px" && expand.GetValueOrDefault("height", "44px") == "44px", "The expand rule must not shrink the button");
         Assert.AreEqual("none", expand.GetValueOrDefault("border"), "The expand button must have no border");
         Assert.AreEqual("44px", select.GetValueOrDefault("height"), "The page size select must be 44 px high");
-        Assert.AreEqual("var(--dug-text-muted)", disabled.GetValueOrDefault("color"), "A disabled pager button must be muted");
+        Assert.AreEqual("var(--dug-text-muted) !important", disabled.GetValueOrDefault("color"), "A disabled pager button must be muted and the override must stay important");
         Assert.IsTrue(disabled.GetValueOrDefault("border", string.Empty).StartsWith("1px", StringComparison.Ordinal), "A disabled pager button must keep its 1 px border");
     }
 
