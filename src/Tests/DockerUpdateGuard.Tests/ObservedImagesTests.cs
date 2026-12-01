@@ -361,16 +361,17 @@ public class ObservedImagesTests
     }
 
     /// <summary>
-    /// Verify the list shows the latest scan status in a chip of its color
+    /// Verify the list shows the latest scan status as an indicator in its tone
     /// </summary>
     /// <param name="status">Scan status</param>
-    /// <param name="expectedColorClass">Expected chip color class</param>
+    /// <param name="tone">Expected tone CSS name</param>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
-    [DataRow("Succeeded", "mud-chip-color-success")]
-    [DataRow("Partial", "mud-chip-color-warning")]
-    public async Task ObservedImagesLatestScanStatusChipShowsStatusColorAsync(string status, string expectedColorClass)
+    [TestCategory("AC3")]
+    [DataRow("Succeeded", "success")]
+    [DataRow("Partial", "warning")]
+    [DataRow("NotScanned", "neutral")]
+    public async Task ObservedImagesLatestScanShowsIndicatorInToneAsync(string status, string tone)
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -393,15 +394,16 @@ public class ObservedImagesTests
             testContext.Services.AddSingleton(viewService);
             testContext.Services.AddSingleton(Substitute.For<IImageRegistrationService>());
             testContext.Services.AddSingleton(Substitute.For<IImageScanOrchestrator>());
+            testContext.Services.AddSingleton(Substitute.For<IVulnerabilityEnrichmentService>());
             testContext.Services.AddSingleton(new DashboardRefreshState());
             testContext.Services.AddSingleton<ILogger<ObservedImages>>(new TestLogger<ObservedImages>());
 
             var page = testContext.Render<ObservedImages>();
 
-            await ScanStatusChipAssert.AssertChipAsync(page,
-                                                       root => root.FindAll("td[data-label='Latest Scan'] .mud-chip"),
-                                                       status,
-                                                       expectedColorClass).ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.IsNotEmpty(page.FindAll("td[data-label='Latest scan']"), "The page must render the latest scan cell"),
+                                             TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            ListPageAssert.AssertIndicator(page.Find("td[data-label='Latest scan']"), status, tone);
         }
     }
 

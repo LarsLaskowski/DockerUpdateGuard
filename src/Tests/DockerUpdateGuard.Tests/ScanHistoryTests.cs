@@ -29,7 +29,7 @@ public class ScanHistoryTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC1")]
+    [TestCategory("AC9")]
     public async Task ScanHistoryPageDescriptionNamesOnlyRecordedRunTypes()
     {
         var testContext = BlazorTestContextFactory.Create();
@@ -47,10 +47,10 @@ public class ScanHistoryTests
             testContext.Services.AddSingleton<IOptionsMonitor<DockerUpdateGuardOptions>>(CreateOptionsMonitor(enabled: false));
 
             var component = testContext.Render<ScanHistory>();
-            var description = component.Find(".page-description").TextContent.Trim();
+            var description = component.Find("p.dug-page-header__description").TextContent.Trim();
             var lowerCaseDescription = description.ToLowerInvariant();
 
-            Assert.AreEqual("Operational history of observed image scans, runtime container scans and vulnerability refreshes.",
+            Assert.AreEqual("Image, runtime container and vulnerability scan runs with trigger, target and outcome.",
                             description,
                             "The description must name exactly the recorded run types");
             Assert.DoesNotContain("discovery", lowerCaseDescription, "The description must not claim discovery runs");
@@ -360,16 +360,17 @@ public class ScanHistoryTests
     }
 
     /// <summary>
-    /// Verify the scan history table shows the scan status in a chip of its color
+    /// Verify the scan history table shows the scan status as an indicator in its tone
     /// </summary>
     /// <param name="status">Scan status</param>
-    /// <param name="expectedColorClass">Expected chip color class</param>
+    /// <param name="tone">Expected tone CSS name</param>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC4")]
-    [DataRow("Succeeded", "mud-chip-color-success")]
-    [DataRow("Partial", "mud-chip-color-warning")]
-    public async Task ScanHistoryScanStatusChipShowsStatusColorAsync(string status, string expectedColorClass)
+    [TestCategory("AC3")]
+    [DataRow("Succeeded", "success")]
+    [DataRow("Partial", "warning")]
+    [DataRow("NotScanned", "neutral")]
+    public async Task ScanHistoryStatusShowsIndicatorInToneAsync(string status, string tone)
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -395,10 +396,10 @@ public class ScanHistoryTests
 
             var page = testContext.Render<ScanHistory>();
 
-            await ScanStatusChipAssert.AssertChipAsync(page,
-                                                       root => root.FindAll("td[data-label='Status'] .mud-chip"),
-                                                       status,
-                                                       expectedColorClass).ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.IsNotEmpty(page.FindAll("td[data-label='Status']"), "The page must render the status cell"),
+                                             TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            ListPageAssert.AssertIndicator(page.Find("td[data-label='Status']"), status, tone);
         }
     }
 
