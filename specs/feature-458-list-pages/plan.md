@@ -227,3 +227,37 @@ The `.razor` changes make the Dev run the *Image build check* (`.squad/stack.md`
 ## Out of scope / follow-ups
 
 The detail pages' scan status chips (`ScanStatusDisplayFormatter`) belong to 9/9.
+
+## Challenge notes
+
+Devil's Advocate, mode plan, feature #458 (specs/feature-458-list-pages/plan.md, tasks.md, spec.md)
+
+I checked the plan's verified facts against the code and found no major problems. These all hold:
+- Fact 3: the cell is inline at RuntimeContainers.razor:122-151. FormatActiveFindings and IsStatusShownBesideSeverity are at RuntimeContainerListFormatter.cs:29,47.
+- Fact 4: GetSectionTitle and the skeleton fallback (MyImagesTests.cs:53,70; MyImages.razor:22).
+- Fact 5: `1 containers` comes from MyImages.razor:62.
+- Fact 8: ResourceUsageChartBuilder is used only by DockerInstances.razor and its own test. The AppStylesheet tests reference only the `--dug-chart-*` tokens, never `.dug-chart`.
+- Fact 9: ResourceHistoryChart sorts its own samples (ResourceHistoryChart.razor.cs:142), so the newest-first instance history from ApplicationViewService.cs:1069-1077 is safe.
+- Fact 10: DashboardScanStripFormatter.cs:22,33-52 gives the order succeeded, running, pending, partial, failed, in lower case.
+- Fact 14: no tag contains f055ace, so record 0082 is still unreleased.
+
+Two more facts hold:
+- The shared cell's count line does not change the count. ActiveVulnerabilityFindingCount is the TotalCount of the same summary (ApplicationViewService.cs:1481-1482).
+- `NotScanned` and `Partial` take the neutral and warning tones (StatusToneFormatter.cs:24-31).
+
+Minor objections (instructions for the Dev and Tester):
+
+1. **minor: mobile card layout for cells with more than one line.** Below 960 px, `.section-table` cells are a row with `justify-content: space-between; align-items: center` (app.css:1516-1523). Only Runtime Containers turns its multi-line cells into a column (app.css:1526-1532). The same page also stretches the rescan control to full width (app.css:1540, scoped to `runtime-containers-table__vulnerabilities`). The plan's shared `.dug-list-table` block names only `min-width: 0`, `overflow-wrap` and label `flex-shrink`. Without more rules, these cells would put their parts side by side in the card: Name with description, Latest scan with message or time, Base runtime, Parent images, Runtime containers, Memory with meter, and the shared vulnerability cell.
+   - Instruction: add both rules to the shared `.dug-list-table` block, or to a `dug-vulnerability-cell` rule: the column stacking for these cells, and full width for the rescan control.
+   - Assert both in `AppStylesheetListPagesTests` (`AppStylesheetListPagesCardCellsWrapLongValues` or a sibling test).
+   - Why minor: the Dev can do this without a plan change, but AC10 at 390 px depends on it.
+
+2. **minor: tie each form label to the `<input>`, not to MudBlazor's wrapper.** The plan sets the field id "through `UserAttributes`". MudBlazor 9.14.0 has a dedicated `MudBaseInput<T>.InputId` ("The ID of the input element", MudBlazor.xml:2254). An `id` passed through UserAttributes may end up on a wrapper element instead (MudBlazor.xml:2589-2594).
+   - Instruction: use `InputId` for the Name, Image reference and Description fields.
+   - In `ObservedImagesRenderRegistrationFormShowsLabelsFieldsAndButton`, assert that each `label[for]` matches the `id` of an `input` element.
+   - Why minor: it is a wiring detail, not a scope change.
+
+3. **minor: the button can drift when a required-field message appears.** The plan aligns the form grid with `align-items: end`. MudTextField shows its validation message under the input, inside the field's own element. When `Name` or `Image reference` shows its required-field message, that cell gets taller. The other fields and the `Register and scan` button then line up with the bottom of the message, not with the inputs.
+   - Instruction: line the button up with the inputs, for example `align-items: start` and a top offset on the button equal to the label height, so a message only lengthens its own cell.
+   - Name the rule you chose in `AppStylesheetListPagesRegisterFormIsOneRowFrom960Px`.
+   - Why minor: it only affects the form's look; the issue's "aligned with the fields" stays the target.
