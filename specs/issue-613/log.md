@@ -14,3 +14,4 @@ are quoted in full.
 | 2026-12-02 20:55 | 6 Implement | Dev | RESULT: DONE - 6 target tests green, full suite green, coverage gate PASS (new code 100%), analyzer 0 diagnostics, image build check done, docs updated (sonnet/medium · 122,229 tokens · 12 tool uses · 143 s · 22 in · 7,266 out · 1,099,839 cache read · 65,916 cache write · 228,731 weighted) |
 | 2026-12-02 20:56 | 6 Coverage skipped | Orchestrator | skipped - gate passes (new code 100%, overall 96.6%), no deferred tests or open test documentation |
 | 2026-12-02 20:56 | 6 Documentation | Orchestrator | written in 6 Implement (detail-pages.md, ARCHITECTURE.md); full Test green (3122 + 39) |
+| 2026-12-02 20:57 | 7 Gate stamp | Orchestrator | FAIL on f6524ab2191f153f3fbbc3bebe3fe40975f35658 (tier standard): Format check pass; Analyzer gate pass; Test with coverage FAIL; Coverage gate not run (Test with coverage failed); decision-check.py pass; scope-check.py pass · figure-check.py 4 hit(s) |
