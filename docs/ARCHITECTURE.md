@@ -440,7 +440,9 @@ Pages, routes and what each page shows or triggers are specified in
   (`MyImageDetail` and `ObservedImageDetail` stay thin pages with their own
   route, loading, persisted state and failure handling,
   [decision 0085](decisions/0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md)),
-  the update findings, base image chain and scan history tables and the
+  the resource usage cells (current CPU, memory and network values with their
+  history charts) shared by the Runtime Container detail, the Docker Instance
+  detail and the Docker Instances list, the update findings, base image chain and scan history tables and the
   container cell shared by the detail pages and lists, `MessagePanel` of the
   error and not-found pages, the
   `ContainerActionConfirmation` dialog, the resource history chart (SVG paths

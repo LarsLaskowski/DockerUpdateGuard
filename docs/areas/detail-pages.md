@@ -126,11 +126,14 @@ My Image detail (`/my-images/{id}`, tab `My Image Details`) and Observed Image d
 
 `/docker-instances/{id}` (tab `Docker Instance Detail`) shows the breadcrumb `Docker Instances / {instance name}`, the
 name as the title, no chips, and the line `{endpoint} · {connection kind}` with the endpoint masked as
-[Web UI](web-ui.md#secrets) states. One panel `Containers` follows, with the meta text `{n} containers` (`1
+[Web UI](web-ui.md#secrets) states. The panel *Resource usage* follows, with the meta text `Current value and the last 24
+hours` and the three cells of the Runtime Container detail (`CPU`, `Memory`, `Network`: the instance's current value,
+`n/a` without a current sample, and with samples its chart); without samples the cells show no chart and the panel says
+`No resource history is currently stored for this Docker instance.` Then the panel `Containers` follows, with the meta text `{n} containers` (`1
 container`, `0 containers`) and the table `Container`, `CPU`, `Memory` and `Network`. The container cell is that of
 the Runtime Containers list: the link to the container, the tag as `{tag} ({resolved version})` when an alias
 resolves, and `Own image · {name}` linking to the image when one is linked. Without containers the panel says `No
-containers are currently observed on this Docker instance.` There is no *Details* column and no resource usage panel.
+containers are currently observed on this Docker instance.` There is no *Details* column.
 
 ### Missing record, failed load and loading
 

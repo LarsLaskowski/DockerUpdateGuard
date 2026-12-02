@@ -32,5 +32,39 @@ public class ResourceUsageFormatterTests
         Assert.AreEqual(expected, percent, $"The share of {usageBytes} of {limitBytes} bytes must be rounded to a whole percent");
     }
 
+    /// <summary>
+    /// Verify the current-value formatters return n/a without a usage point
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void ResourceUsageFormatterFormatCurrentValuesWithoutUsageReturnNotAvailable()
+    {
+        Assert.AreEqual("n/a", ResourceUsageFormatter.FormatCurrentCpu(null), "CPU without usage must be n/a");
+        Assert.AreEqual("n/a", ResourceUsageFormatter.FormatCurrentMemory(null), "Memory without usage must be n/a");
+        Assert.AreEqual("n/a", ResourceUsageFormatter.FormatCurrentNetwork(null), "Network without usage must be n/a");
+    }
+
+    /// <summary>
+    /// Verify the current-value formatters match the existing value formats
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void ResourceUsageFormatterFormatCurrentValuesWithUsageMatchExistingFormats()
+    {
+        var usage = new ResourceUsagePointViewData
+                    {
+                        CpuPercent = 12.5m,
+                        MemoryUsageBytes = 104857600,
+                        MemoryLimitBytes = 1073741824,
+                        NetworkRxBytesPerSecond = 2048,
+                        NetworkTxBytesPerSecond = 512,
+                    };
+
+        Assert.AreEqual(ResourceUsageFormatter.FormatCpuPercent(12.5m), ResourceUsageFormatter.FormatCurrentCpu(usage), "CPU must use the CPU percent format");
+        Assert.AreEqual("12.5 %", ResourceUsageFormatter.FormatCurrentCpu(usage), "CPU must read 12.5 %");
+        Assert.AreEqual("100.0 MB / 1.0 GB", ResourceUsageFormatter.FormatCurrentMemory(usage), "Memory must show usage and limit");
+        Assert.AreEqual("2.0 KB/s ↓ / 512.0 B/s ↑", ResourceUsageFormatter.FormatCurrentNetwork(usage), "Network must show both rates");
+    }
+
     #endregion // Methods
 }

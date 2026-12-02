@@ -1,0 +1,24 @@
+<div class="dug-usage">
+    <div class="dug-usage__cell">
+        <span class="dug-usage__label">CPU</span>
+        <span class="dug-usage__value">@ResourceUsageFormatter.FormatCurrentCpu(CurrentUsage)</span>
+        <ResourceHistoryChart History="History" Kind="ResourceHistoryChartKind.Cpu" />
+    </div>
+    <div class="dug-usage__cell">
+        <span class="dug-usage__label">Memory</span>
+        <span class="dug-usage__value">@ResourceUsageFormatter.FormatCurrentMemory(CurrentUsage)</span>
+        <ResourceHistoryChart History="History" Kind="ResourceHistoryChartKind.Memory" />
+    </div>
+    <div class="dug-usage__cell">
+        <span class="dug-usage__label">Network</span>
+        <span class="dug-usage__value">@ResourceUsageFormatter.FormatCurrentNetwork(CurrentUsage)</span>
+        <ResourceHistoryChart History="History" Kind="ResourceHistoryChartKind.Network" />
+    </div>
+</div>
+
+@if (History.Count == 0)
+{
+    <MudPaper Class="empty-state-panel" Elevation="0">
+        <MudText>@EmptyText</MudText>
+    </MudPaper>
+}

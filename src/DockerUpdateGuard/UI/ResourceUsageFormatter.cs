@@ -76,5 +76,37 @@ public static class ResourceUsageFormatter
         return $"{value:F1} {suffixes[suffixIndex]}";
     }
 
+    /// <summary>
+    /// Format the current CPU usage of a usage point, or a placeholder without one
+    /// </summary>
+    /// <param name="usage">Current usage point</param>
+    /// <returns>Formatted value</returns>
+    public static string FormatCurrentCpu(ResourceUsagePointViewData? usage)
+    {
+        return usage is null ? "n/a" : FormatCpuPercent(usage.CpuPercent);
+    }
+
+    /// <summary>
+    /// Format the current memory usage of a usage point, or a placeholder without one
+    /// </summary>
+    /// <param name="usage">Current usage point</param>
+    /// <returns>Formatted value</returns>
+    public static string FormatCurrentMemory(ResourceUsagePointViewData? usage)
+    {
+        return usage is null ? "n/a" : FormatMemory(usage.MemoryUsageBytes, usage.MemoryLimitBytes);
+    }
+
+    /// <summary>
+    /// Format the current network rates of a usage point, or a placeholder without one
+    /// </summary>
+    /// <param name="usage">Current usage point</param>
+    /// <returns>Formatted value</returns>
+    public static string FormatCurrentNetwork(ResourceUsagePointViewData? usage)
+    {
+        return usage is null
+                   ? "n/a"
+                   : $"{FormatBytesPerSecond(usage.NetworkRxBytesPerSecond)} ↓ / {FormatBytesPerSecond(usage.NetworkTxBytesPerSecond)} ↑";
+    }
+
     #endregion // Methods
 }

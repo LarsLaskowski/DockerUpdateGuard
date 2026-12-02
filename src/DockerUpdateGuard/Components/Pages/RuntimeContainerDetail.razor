@@ -210,30 +210,7 @@
                 }
 
                 <SectionPanel Title="Resource usage" Meta="Current value and the last 24 hours">
-                    <div class="dug-usage">
-                        <div class="dug-usage__cell">
-                            <span class="dug-usage__label">CPU</span>
-                            <span class="dug-usage__value">@FormatCpu(_detail.CurrentResourceUsage)</span>
-                            <ResourceHistoryChart History="_detail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Cpu" />
-                        </div>
-                        <div class="dug-usage__cell">
-                            <span class="dug-usage__label">Memory</span>
-                            <span class="dug-usage__value">@FormatMemory(_detail.CurrentResourceUsage)</span>
-                            <ResourceHistoryChart History="_detail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Memory" />
-                        </div>
-                        <div class="dug-usage__cell">
-                            <span class="dug-usage__label">Network</span>
-                            <span class="dug-usage__value">@FormatNetwork(_detail.CurrentResourceUsage)</span>
-                            <ResourceHistoryChart History="_detail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Network" />
-                        </div>
-                    </div>
-
-                    @if (_detail.ResourceUsageHistory.Count == 0)
-                    {
-                        <MudPaper Class="empty-state-panel" Elevation="0">
-                            <MudText>No resource history is currently stored for this container.</MudText>
-                        </MudPaper>
-                    }
+                    <ResourceUsageCells CurrentUsage="_detail.CurrentResourceUsage" History="_detail.ResourceUsageHistory" EmptyText="No resource history is currently stored for this container." />
                 </SectionPanel>
 
                 <SectionPanel Title="Available tag candidates">

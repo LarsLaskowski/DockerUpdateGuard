@@ -11,6 +11,10 @@
             </Breadcrumb>
         </PageHeader>
 
+        <SectionPanel Title="Resource usage" Meta="Current value and the last 24 hours">
+            <ResourceUsageCells CurrentUsage="_detail.CurrentResourceUsage" History="_detail.ResourceUsageHistory" EmptyText="No resource history is currently stored for this Docker instance." />
+        </SectionPanel>
+
         <SectionPanel Title="Containers" Meta="@DashboardTextFormatter.FormatCount(_detail.RuntimeContainers.Count, "container", "containers")">
             @if (_detail.RuntimeContainers.Count == 0)
             {
@@ -31,9 +35,9 @@
                         <MudTd DataLabel="Container">
                             <RuntimeContainerCell Container="context" />
                         </MudTd>
-                        <MudTd DataLabel="CPU">@FormatCpu(context.CurrentResourceUsage)</MudTd>
-                        <MudTd DataLabel="Memory">@FormatMemory(context.CurrentResourceUsage)</MudTd>
-                        <MudTd DataLabel="Network">@FormatNetwork(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="CPU">@ResourceUsageFormatter.FormatCurrentCpu(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="Memory">@ResourceUsageFormatter.FormatCurrentMemory(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="Network">@ResourceUsageFormatter.FormatCurrentNetwork(context.CurrentResourceUsage)</MudTd>
                     </RowTemplate>
                 </MudTable>
             }
