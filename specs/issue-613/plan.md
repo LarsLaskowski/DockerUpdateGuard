@@ -161,3 +161,20 @@ No guarantee of `.squad/project.md` is touched: read-only display of data alread
   not show`; body: `GetDockerInstanceDetailAsync` sets `LatestScanStatus`, `LatestScanCompletedAtUtc` (a `ScanRuns`
   query), `PortainerEnabled` and `RuntimeContainerCount`, which neither the Docker Instance detail nor the Docker
   Instances list renders; decide whether to show them or drop them. Found while planning #613.
+
+## Challenge notes
+
+Devil's Advocate, mode `plan`, issue #613 (`/home/user/DockerUpdateGuard/specs/issue-613/plan.md`)
+
+The plan holds up. I checked its claims against the code and found nothing wrong:
+- **Fact 1, the load.** `src/DockerUpdateGuard/UI/ApplicationViewService.cs:2185` reads the history and `:2203-2204` sets both properties. `GetCurrentResourceUsage` (`:206-209`) is `history[0]`, the newest sample. So with real data, a current value without a history cannot happen, and AC2's "n/a + empty note" is the single state with no samples.
+- **Facts 2 and 3, the list still needs the query.** `DockerInstances.razor:28-56` renders both values from the single-instance detail, so dropping the query would break the list. The *Options considered* entry is correct.
+- **Fact 6, the four formatter copies are identical.** I compared them in `DockerInstanceDetail.razor.cs:85-110`, `DockerInstances.razor.cs:79-105`, `RuntimeContainerDetail.razor.cs:194-219` and `RuntimeContainers.razor.cs:109-134`. Their other call sites are the table cells the plan lists (grep).
+- **Moving markup into a child component.** There is no scoped CSS: no `*.razor.css` exists. The `.dug-usage` rules are global (`wwwroot/app.css:1142-1190`). The existing selectors still match, because a Blazor component adds no wrapper element: `.dug-usage > *` in `RuntimeContainerDetailRenderTests.cs:72` and `.dug-panel__body .empty-state-panel` in `DockerInstancesRenderTests.cs:277`.
+- **Charts with one sample.** `ResourceHistoryChart.razor.cs:145` draws a chart for `Count > 0`. So "with stored samples, its history chart" in AC1 holds with the one-sample fixture of the test being adapted (`DockerInstanceDetailRenderTests.cs:170-177`).
+- **AC3 tests.** All four exist (`RuntimeContainerDetailRenderTests.cs:59,106`, `DockerInstancesRenderTests.cs:240,266`). `plan-check.py issue-613 --matrix` marks AC3 `pass`; AC1, AC2 and AC4 are MISSING, as expected before the Tester runs.
+- **Decision records.** No accepted record conflicts with 0086 (grep of `docs/decisions` for the Docker Instance detail and the single instance). The README index lists 0086.
+
+Objections:
+
+1. `minor`: Once the three private formatters are deleted, the `#region Static methods` of `src/DockerUpdateGuard/Components/Pages/DockerInstanceDetail.razor.cs` (lines 79-112) is empty, because they are its only members. Why it matters: an empty region would be left behind, and the Reviewer and the analyzer gate flag those. Instruction for the Dev: remove the empty `#region Static methods` / `#endregion // Static methods` pair from `DockerInstanceDetail.razor.cs` in the same step that deletes the formatters. After the deletion, check the same region in the other three pages; they still hold other static methods, but confirm none is left empty.
