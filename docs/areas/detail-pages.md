@@ -134,7 +134,7 @@ containers are currently observed on this Docker instance.` There is no *Details
 
 ### Missing record, failed load and loading
 
-On the three pages above, an unknown identifier or a failed load shows the page's generic title (`Runtime Container
+On the four detail pages, an unknown identifier or a failed load shows the page's generic title (`Runtime Container
 Detail`, `My Image Details`, `Observed Image Detail` or `Docker Instance Detail`) with the breadcrumb link to its list
 alone, no chips, no description line and no columns, then the not-found note with its link back or the load alert
 ([Web UI](web-ui.md#limits-and-errors)). While loading the page shows a skeleton of the header and of both columns, or
