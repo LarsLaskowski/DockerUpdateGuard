@@ -63,11 +63,11 @@ public class MyImageDetailTests
             var component = testContext.Render<MyImageDetail>(parameters => parameters.Add(page => page.ObservedImageId, observedImageId));
 
             Assert.Contains("1 of 2 findings can be fixed by updating this image",
-                            component.Markup,
-                            "The vulnerability assessment card must show the fixable finding count");
-            Assert.Contains("Updating may resolve up to 1 of 2 active findings",
-                            component.Markup,
-                            "The update findings section must show the fixable update hint chip");
+                            ImageDetailPageHelper.GetEntry(component, "Vulnerabilities").TextContent,
+                            "The vulnerabilities entry must show the fixable finding count");
+            Assert.AreEqual("Updating may resolve up to 1 of 2 active findings:info",
+                            ImageDetailPageHelper.DescribeChips(ImageDetailPageHelper.FindPanel(component, "Update findings")),
+                            "The update findings panel must show the fixable update hint as an info chip");
         }
     }
 
@@ -170,13 +170,16 @@ public class MyImageDetailTests
             testContext.Services.AddSingleton(viewService);
 
             var component = testContext.Render<MyImageDetail>(parameters => parameters.Add(page => page.ObservedImageId, observedImageId));
-            var markup = component.Markup;
+            var started = ImageDetailPageHelper.FindPanel(component, "Scan history")
+                                               .QuerySelectorAll("td[data-label='Started']")
+                                               .Select(cell => cell.TextContent.Trim())
+                                               .ToList();
 
-            Assert.Contains("2026-11-23 21:27 UTC", markup, "The linked container observation time must be shown in UTC");
-            Assert.Contains("2026-11-23 08:05 UTC", markup, "The scan start must be shown in UTC");
-            Assert.Contains("2026-11-23 08:09 UTC", markup, "The scan completion must be shown in UTC");
-            Assert.Contains("2026-11-22 01:30 UTC", markup, "A UTC scan start must keep its wall-clock time");
-            Assert.Contains("In progress", markup, "A scan without completion must show the in-progress marker");
+            Assert.AreEqual("2026-11-23 21:27 UTC",
+                            ImageDetailPageHelper.FindPanel(component, "Running containers").QuerySelector("td[data-label='Container'] .table-secondary")?.TextContent.Trim(),
+                            "The linked container observation time must be shown in UTC");
+            Assert.AreSequenceEqual(["2026-11-23 08:05 UTC", "2026-11-22 01:30 UTC"], started, "The scan starts must be shown in UTC and a UTC start must keep its wall-clock time");
+            Assert.IsEmpty(ImageDetailPageHelper.FindPanel(component, "Scan history").QuerySelectorAll("td[data-label='Completed']"), "The scan history must no longer show the completion time");
         }
     }
 
@@ -203,6 +206,7 @@ public class MyImageDetailTests
             var page = testContext.Render<MyImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, id));
 
             await DetailPageAssert.AssertNotFoundAsync(page, "This image does not exist.", "Back to My Images", "/my-images").ConfigureAwait(false);
+            DetailPageAssert.AssertGenericHeader(page, "My Image Details", "My Images", "/my-images");
         }
     }
 
@@ -232,6 +236,7 @@ public class MyImageDetailTests
             var page = testContext.Render<MyImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, id));
 
             await DetailPageAssert.AssertLoadErrorAsync(page, "Loading the image failed: unexpected error", "secret text").ConfigureAwait(false);
+            DetailPageAssert.AssertGenericHeader(page, "My Image Details", "My Images", "/my-images");
             DetailPageAssert.AssertLoadLoggedOnce(logger, "LoadMyImageDetail", exception);
         }
     }
@@ -259,7 +264,7 @@ public class MyImageDetailTests
 
             var page = testContext.Render<MyImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, id));
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertDetailSkeleton(page);
 
             pending.SetResult(new ObservedImageDetailViewData
                               {
@@ -302,7 +307,7 @@ public class MyImageDetailTests
 
             page.Render(parameters => parameters.Add(component => component.ObservedImageId, secondId));
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertDetailSkeleton(page);
             Assert.DoesNotContain("Company API", page.Markup, "The previous record must not be shown while the new load is pending");
         }
     }
@@ -339,7 +344,7 @@ public class MyImageDetailTests
 
             await DetailPageAssert.SettleAsync(page).ConfigureAwait(false);
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertDetailSkeleton(page);
             Assert.DoesNotContain("Company API", page.Markup, "The late record of the earlier route must not be shown");
 
             pendingSecond.SetResult(CreateLoadDetail(secondId, "Company Web"));
@@ -351,16 +356,16 @@ public class MyImageDetailTests
     }
 
     /// <summary>
-    /// Verify the latest scan chip and the scan history chip show the scan status in the chip color
+    /// Verify the header, the latest scan entry and the scan history show the scan status as an indicator of its tone
     /// </summary>
     /// <param name="status">Scan status</param>
-    /// <param name="expectedColorClass">Expected chip color class</param>
+    /// <param name="expectedToneClass">Expected indicator tone class</param>
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC4")]
-    [DataRow("Succeeded", "mud-chip-color-success")]
-    [DataRow("Partial", "mud-chip-color-warning")]
-    public async Task MyImageDetailScanStatusChipsShowStatusColorAsync(string status, string expectedColorClass)
+    [DataRow("Succeeded", "dug-status--success")]
+    [DataRow("Partial", "dug-status--warning")]
+    public async Task MyImageDetailScanStatusIndicatorsShowStatusToneAsync(string status, string expectedToneClass)
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -390,14 +395,11 @@ public class MyImageDetailTests
 
             var page = testContext.Render<MyImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, id));
 
-            await ScanStatusChipAssert.AssertChipAsync(page,
-                                                       root => ScanStatusChipAssert.FindSummaryCardChips(root, "Latest scan"),
-                                                       status,
-                                                       expectedColorClass).ConfigureAwait(false);
-            await ScanStatusChipAssert.AssertChipAsync(page,
-                                                       root => ScanStatusChipAssert.FindSectionCellChips(root, "Scan history", "Status"),
-                                                       status,
-                                                       expectedColorClass).ConfigureAwait(false);
+            await ScanStatusChipAssert.AssertChipAsync(page, root => root.FindAll(".dug-page-header__description .dug-status"), status, expectedToneClass).ConfigureAwait(false);
+            await ScanStatusChipAssert.AssertChipAsync(page, root => root.FindAll(".dug-detail__aside .dug-status"), status, expectedToneClass).ConfigureAwait(false);
+            await ScanStatusChipAssert.AssertChipAsync(page, root => root.FindAll("section.dug-panel td[data-label='Status'] .dug-status"), status, expectedToneClass).ConfigureAwait(false);
+
+            Assert.IsEmpty(page.FindAll(".mud-chip"), "The scan status must not be a MudBlazor chip");
         }
     }
 

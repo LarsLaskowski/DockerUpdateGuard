@@ -85,6 +85,44 @@ internal static class DetailPageAssert
     }
 
     /// <summary>
+    /// Assert the page shows the generic header of a missing or failed record: the title, the breadcrumb link alone, no chips, no description line and no columns
+    /// </summary>
+    /// <typeparam name="TComponent">Page type</typeparam>
+    /// <param name="page">Rendered page</param>
+    /// <param name="title">Expected generic title</param>
+    /// <param name="linkText">Expected breadcrumb link text</param>
+    /// <param name="linkHref">Expected breadcrumb link target</param>
+    public static void AssertGenericHeader<TComponent>(IRenderedComponent<TComponent> page, string title, string linkText, string linkHref)
+        where TComponent : IComponent
+    {
+        var breadcrumb = page.Find(".dug-page-header__breadcrumb");
+        var link = breadcrumb.QuerySelector("a");
+
+        Assert.AreEqual(title, page.Find("h1").TextContent.Trim(), "The header must show the generic title");
+        Assert.AreEqual(linkText, link?.TextContent.Trim(), "The breadcrumb must show the list link");
+        Assert.AreEqual(linkHref, link?.GetAttribute("href"), "The breadcrumb link must point to the list");
+        Assert.AreEqual(linkText, breadcrumb.TextContent.Trim(), "The breadcrumb must hold the link alone");
+        Assert.IsEmpty(page.FindAll(".dug-page-header .dug-chip"), "The header must show no chips");
+        Assert.IsEmpty(page.FindAll(".dug-page-header__description"), "The header must show no description line");
+        Assert.IsEmpty(page.FindAll(".dug-detail"), "The page must show no columns");
+    }
+
+    /// <summary>
+    /// Assert the page shows the skeleton of the header and of both columns, and neither the not-found panel nor an error alert
+    /// </summary>
+    /// <typeparam name="TComponent">Page type</typeparam>
+    /// <param name="page">Rendered page</param>
+    public static void AssertDetailSkeleton<TComponent>(IRenderedComponent<TComponent> page)
+        where TComponent : IComponent
+    {
+        AssertLoading(page);
+
+        Assert.IsNotEmpty(page.FindAll(".dug-page-header .mud-skeleton"), "The skeleton must cover the header");
+        Assert.IsNotEmpty(page.FindAll(".dug-detail__aside .mud-skeleton"), "The skeleton must cover the details column");
+        Assert.IsNotEmpty(page.FindAll(".dug-detail__main .mud-skeleton"), "The skeleton must cover the main column");
+    }
+
+    /// <summary>
     /// Wait until the page shows the loaded detail and assert it shows neither skeleton, not-found message nor error alert
     /// </summary>
     /// <typeparam name="TComponent">Page type</typeparam>
