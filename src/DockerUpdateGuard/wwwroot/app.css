@@ -341,6 +341,12 @@ a {
     box-shadow: none;
 }
 
+.mud-switch-button .mud-switch-thumb-small,
+.mud-switch-button .mud-switch-thumb-medium,
+.mud-switch-button .mud-switch-thumb-large {
+    box-shadow: none;
+}
+
 .mud-popover:not(.mud-tooltip),
 .mud-dialog {
     border: 1px solid var(--dug-border);
