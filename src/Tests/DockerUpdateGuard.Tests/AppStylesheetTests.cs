@@ -113,6 +113,11 @@ public class AppStylesheetTests
                                                    ];
 
     /// <summary>
+    /// Classes of the assessment card that must stay in the stylesheet
+    /// </summary>
+    private static readonly string[] _assessmentCardClasses = [".summary-card__detail-toggle", ".summary-card__detail", ".summary-remediation"];
+
+    /// <summary>
     /// Selectors the wide layout hides
     /// </summary>
     private static readonly string[] _wideHiddenSelectors = [".app-header__menu-button", ".app-drawer", ".mud-drawer-overlay"];
@@ -442,8 +447,8 @@ public class AppStylesheetTests
 
         var mismatches = FindDeclarationMismatches("body",
                                                    StylesheetReader.GetDeclarations(css, "body"),
-                                                   [("font-family", "var(--dug-font-text)"), ("font-size", "0.875rem"), ("line-height", "1.45")]).Concat(FindDeclarationMismatches(".metric-value",
-                                                                                                                                                                                   StylesheetReader.GetDeclarations(css, ".metric-value"),
+                                                   [("font-family", "var(--dug-font-text)"), ("font-size", "0.875rem"), ("line-height", "1.45")]).Concat(FindDeclarationMismatches(".dug-inventory__value",
+                                                                                                                                                                                   StylesheetReader.GetDeclarations(css, ".dug-inventory__value"),
                                                                                                                                                                                    [("font-family", "var(--dug-font-display)"), ("font-weight", "600")]))
                                                                                                                                                  .Concat(FindDeclarationMismatches(".app-brand__title",
                                                                                                                                                                                    StylesheetReader.GetDeclarations(css, ".app-brand__title"),
@@ -451,6 +456,22 @@ public class AppStylesheetTests
                                                                                                                                                  .ToList();
 
         AssertNoMismatches(mismatches, "Text, figures and the product name must use the fonts of the refresh");
+    }
+
+    /// <summary>
+    /// Verify the classes of the assessment card, which pages still use, stay in the stylesheet
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public void AppStylesheetKeepsAssessmentCardClasses()
+    {
+        var selectors = StylesheetReader.GetRules(ReadStylesheet())
+                                        .Select(rule => rule.Selector)
+                                        .ToList();
+        var missing = _assessmentCardClasses.Where(name => selectors.Any(selector => selector.Contains(name, StringComparison.Ordinal)) == false)
+                                            .ToList();
+
+        AssertNoMismatches(missing, "The assessment card classes must stay in the stylesheet");
     }
 
     /// <summary>
