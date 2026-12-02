@@ -320,11 +320,13 @@ a {
     background: var(--dug-surface);
     border: 1px solid var(--dug-border);
     border-radius: var(--dug-radius-lg);
+    padding: 1.75rem;
     box-shadow: none;
 }
 
 .mud-button-root {
     transition: border-color var(--dug-transition), background-color var(--dug-transition);
+    text-transform: none;
 }
 
 .app-nav__link:focus-visible,
@@ -379,10 +381,6 @@ a {
 
 .summary-card__detail {
     margin-top: 0.1rem;
-}
-
-.empty-state-panel {
-    padding: 1.75rem;
 }
 
 .table-link {
@@ -754,10 +752,6 @@ a {
 
 .dug-panel--flush .dug-panel__body {
     padding: 0;
-}
-
-.mud-button-root {
-    text-transform: none;
 }
 
 .mud-button-filled.mud-button-filled-primary {
