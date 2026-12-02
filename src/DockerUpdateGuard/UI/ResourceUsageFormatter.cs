@@ -76,5 +76,35 @@ public static class ResourceUsageFormatter
         return $"{value:F1} {suffixes[suffixIndex]}";
     }
 
+    /// <summary>
+    /// Format the current CPU usage of a usage point, or a placeholder without one
+    /// </summary>
+    /// <param name="usage">Current usage point</param>
+    /// <returns>Formatted value</returns>
+    public static string FormatCurrentCpu(ResourceUsagePointViewData? usage)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
+    /// <summary>
+    /// Format the current memory usage of a usage point, or a placeholder without one
+    /// </summary>
+    /// <param name="usage">Current usage point</param>
+    /// <returns>Formatted value</returns>
+    public static string FormatCurrentMemory(ResourceUsagePointViewData? usage)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
+    /// <summary>
+    /// Format the current network rates of a usage point, or a placeholder without one
+    /// </summary>
+    /// <param name="usage">Current usage point</param>
+    /// <returns>Formatted value</returns>
+    public static string FormatCurrentNetwork(ResourceUsagePointViewData? usage)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
     #endregion // Methods
 }
