@@ -155,34 +155,98 @@ public class DockerInstanceDetailRenderTests
     }
 
     /// <summary>
-    /// Verify the page shows the Containers panel alone: no details column and no resource usage panel, although the instance has usage data
+    /// Verify the page shows the Resource usage and Containers panels in this order and no details column
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC8")]
-    public async Task DockerInstanceDetailShowsNoDetailsColumnOrResourcePanel()
+    [TestCategory("AC1")]
+    public async Task DockerInstanceDetailShowsNoDetailsColumn()
     {
         var testContext = BlazorTestContextFactory.Create();
 
         await using (testContext)
         {
             var detail = CreateDetail([CreateContainer("api", "latest", null)]);
-            var usage = new ResourceUsagePointViewData
-                        {
-                            CpuPercent = 3m,
-                            RecordedAtUtc = new DateTimeOffset(2026, 3, 5, 12, 0, 0, TimeSpan.Zero),
-                        };
+            var usage = CreateUsagePoint(0);
 
             detail.CurrentResourceUsage = usage;
             detail.ResourceUsageHistory = [usage];
 
             var page = Render(testContext, detail);
 
-            Assert.AreEqual("Containers", string.Join('|', page.FindAll("section.dug-panel .dug-panel__title").Select(title => title.TextContent.Trim())), "The page must show the Containers panel alone");
+            Assert.AreEqual("Resource usage|Containers", string.Join('|', page.FindAll("section.dug-panel .dug-panel__title").Select(title => title.TextContent.Trim())), "The page must show the Resource usage and Containers panels in this order");
             Assert.IsEmpty(page.FindAll(".dug-detail"), "The page must show no details column grid");
             Assert.IsEmpty(page.FindAll(".dug-detail__aside"), "The page must show no details column");
-            Assert.DoesNotContain("Resource usage", page.Markup, "The page must show no resource usage panel");
             Assert.DoesNotContain("section-paper", page.Markup, "The page must not use the old panel");
+        }
+    }
+
+    /// <summary>
+    /// Verify the Resource usage panel precedes the Containers panel and shows the meta, the three cells with their current values and a chart per cell
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task DockerInstanceDetailShowsResourceUsagePanelBeforeContainers()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail([CreateContainer("api", "latest", null)]);
+
+            detail.CurrentResourceUsage = CreateUsagePoint(0);
+            detail.ResourceUsageHistory = [CreateUsagePoint(1), CreateUsagePoint(0)];
+
+            var page = Render(testContext, detail);
+            var panel = ImageDetailPageHelper.FindPanel(page, "Resource usage");
+            var cells = panel.QuerySelectorAll(".dug-usage > *").ToList();
+            var expected = new[]
+                           {
+                               ("CPU", "12.5 %", "CPU history, last 24 hours"),
+                               ("Memory", "256.0 MB / 1.0 GB", "Memory history, last 24 hours"),
+                               ("Network", "1.0 KB/s ↓ / 512.0 B/s ↑", "Network history, last 24 hours")
+                           };
+
+            Assert.AreEqual("Resource usage|Containers", string.Join('|', page.FindAll("section.dug-panel .dug-panel__title").Select(title => title.TextContent.Trim())), "The Resource usage panel must come before the Containers panel");
+            Assert.AreEqual("Current value and the last 24 hours", panel.QuerySelector(".dug-panel__meta")?.TextContent.Trim(), "The panel must carry its meta text");
+            Assert.HasCount(3, cells, "The panel must show three usage cells");
+
+            for (var index = 0; index < expected.Length; index++)
+            {
+                var (label, value, chartLabel) = expected[index];
+
+                var text = ImageDetailPageHelper.Normalize(cells[index].TextContent);
+
+                Assert.StartsWith(label, text, $"The {label} cell must start with its label");
+                Assert.Contains(value, text, $"The {label} cell must show the current value");
+                Assert.AreEqual(chartLabel, cells[index].QuerySelector("svg[role='img']")?.GetAttribute("aria-label"), $"The {label} cell must show its chart");
+            }
+
+            Assert.DoesNotContain("No resource history is currently stored for this Docker instance.", page.Markup, "The empty note must stay hidden with samples");
+        }
+    }
+
+    /// <summary>
+    /// Verify the Resource usage panel without samples shows n/a in every cell, no chart and the empty note
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task DockerInstanceDetailResourceUsageWithoutSamplesShowsNotAvailableAndEmptyNote()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, CreateDetail([CreateContainer("api", "latest", null)]));
+            var panel = ImageDetailPageHelper.FindPanel(page, "Resource usage");
+            var cells = panel.QuerySelectorAll(".dug-usage > *").ToList();
+
+            Assert.HasCount(3, cells, "The panel must still show its three cells");
+            Assert.IsTrue(cells.All(cell => ImageDetailPageHelper.Normalize(cell.TextContent).Contains("n/a", StringComparison.Ordinal)), "Every cell must show n/a without a current sample");
+            Assert.IsEmpty(panel.QuerySelectorAll("svg"), "No chart must render without samples");
+            Assert.Contains("No resource history is currently stored for this Docker instance.", panel.TextContent, "The panel must show the empty note");
         }
     }
 
@@ -202,6 +266,25 @@ public class DockerInstanceDetailRenderTests
                    ContainerName = name,
                    CurrentTag = currentTag,
                    ResolvedVersionTag = resolvedVersionTag,
+               };
+    }
+
+    /// <summary>
+    /// Create a usage point of the instance
+    /// </summary>
+    /// <param name="minutes">Minutes after the base time</param>
+    /// <returns>Usage point</returns>
+    private static ResourceUsagePointViewData CreateUsagePoint(int minutes)
+    {
+        // 12.5 %; 268435456 B = 256.0 MB of 1073741824 B = 1.0 GB; 1024 B/s = 1.0 KB/s; 512 B/s = 512.0 B/s
+        return new ResourceUsagePointViewData
+               {
+                   CpuPercent = 12.5m,
+                   MemoryUsageBytes = 256 * 1024 * 1024,
+                   MemoryLimitBytes = 1024 * 1024 * 1024,
+                   NetworkRxBytesPerSecond = 1024,
+                   NetworkTxBytesPerSecond = 512,
+                   RecordedAtUtc = new DateTimeOffset(2026, 3, 5, 12, 0, 0, TimeSpan.Zero).AddMinutes(minutes),
                };
     }
 
