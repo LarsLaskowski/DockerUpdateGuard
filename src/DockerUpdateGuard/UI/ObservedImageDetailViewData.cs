@@ -38,6 +38,16 @@ public class ObservedImageDetailViewData
     public string? LatestScanMessage { get; set; }
 
     /// <summary>
+    /// Start time of the latest scan
+    /// </summary>
+    public DateTimeOffset? LatestScanStartedAtUtc { get; set; }
+
+    /// <summary>
+    /// Identifier of the current image version
+    /// </summary>
+    public Guid ImageVersionId { get; set; }
+
+    /// <summary>
     /// Whether the image is owned by this environment
     /// </summary>
     public bool IsOwnImage { get; set; }
