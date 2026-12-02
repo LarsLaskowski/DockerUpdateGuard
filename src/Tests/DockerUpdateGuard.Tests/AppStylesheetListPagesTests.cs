@@ -1,0 +1,290 @@
+using System.Text.RegularExpressions;
+
+using DockerUpdateGuard.Tests.Helper;
+
+namespace DockerUpdateGuard.Tests;
+
+/// <summary>
+/// Tests for the rules of <c>wwwroot/app.css</c> that style the list pages My Images, Observed Images, Base Images, Docker Instances and Scan History
+/// </summary>
+[TestClass]
+public partial class AppStylesheetListPagesTests
+{
+    #region Constants
+
+    /// <summary>
+    /// Shipped stylesheet below the host project directory
+    /// </summary>
+    private const string StylesheetPath = "wwwroot/app.css";
+
+    /// <summary>
+    /// Start of the media context of the table layout, which begins at 960 px
+    /// </summary>
+    private const string TableContextStart = "@media (min-width: 960";
+
+    /// <summary>
+    /// Media context of the card layout of table rows
+    /// </summary>
+    private const string CardContext = "@media (max-width: 959.98px)";
+
+    /// <summary>
+    /// Media context below 600 px
+    /// </summary>
+    private const string PhoneContext = "@media (max-width: 599.98px)";
+
+    /// <summary>
+    /// Selector of the registration form row
+    /// </summary>
+    private const string RegisterForm = ".register-image-form";
+
+    /// <summary>
+    /// Selector of the submit button of the registration form
+    /// </summary>
+    private const string RegisterSubmit = ".register-image-form__submit";
+
+    /// <summary>
+    /// Time limit of the column pattern in milliseconds
+    /// </summary>
+    private const int RegexTimeoutMilliseconds = 5000;
+
+    #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Column templates that stack the fields in one column
+    /// </summary>
+    private static readonly string[] _stackedColumns = ["1fr", "minmax(0, 1fr)"];
+
+    #endregion // Fields
+
+    #region Static methods
+
+    /// <summary>
+    /// Match the value of a percentage width
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@"^(\d+(\.\d+)?)%$", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreatePercentPattern();
+
+    #endregion // Static methods
+
+    #region Methods
+
+    /// <summary>
+    /// Verify the registration form is one grid row from 960 px, with the widths of the issue, and the button lines up with the inputs
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void AppStylesheetListPagesRegisterFormIsOneRowFrom960Px()
+    {
+        var row = GetDeclarations(rule => IsTableOrTopLevel(rule.Context) && rule.Entry.EndsWith(RegisterForm, StringComparison.Ordinal));
+        var submit = GetDeclarations(rule => IsTableOrTopLevel(rule.Context) && rule.Entry.EndsWith(RegisterSubmit, StringComparison.Ordinal));
+        var offset = submit.GetValueOrDefault("margin-top") ?? submit.GetValueOrDefault("padding-top") ?? "0";
+
+        Assert.AreEqual("grid", row.GetValueOrDefault("display"), "The form row must be a grid");
+        Assert.AreEqual("1fr 2fr 2fr auto", row.GetValueOrDefault("grid-template-columns"), "The row must give the fields their proportions and the button its own width");
+        Assert.AreEqual("start", row.GetValueOrDefault("align-items"), "The fields must start at the top so a validation message lengthens only its own cell, not the button's position");
+        Assert.IsTrue(offset.Length > 0 && char.IsDigit(offset[0]) && offset.StartsWith('0') == false, $"The button must be offset from the top by the label height to line up with the inputs, but its offset is '{offset}'");
+    }
+
+    /// <summary>
+    /// Verify the fields stack in one column below 960 px
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void AppStylesheetListPagesRegisterFormStacksBelow960Px()
+    {
+        var row = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(RegisterForm, StringComparison.Ordinal));
+        var submit = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(RegisterSubmit, StringComparison.Ordinal));
+
+        Assert.Contains(row.GetValueOrDefault("grid-template-columns") ?? string.Empty, _stackedColumns, "The fields must stack in one column below 960 px");
+        Assert.IsTrue(submit.GetValueOrDefault("margin-top") is null or "0", "Stacked, the button must need no label offset");
+    }
+
+    /// <summary>
+    /// Verify the button takes the full width below 600 px
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void AppStylesheetListPagesRegisterButtonIsFullWidthBelow600Px()
+    {
+        var submit = GetDeclarations(rule => rule.Context == PhoneContext && rule.Entry.EndsWith(RegisterSubmit, StringComparison.Ordinal));
+
+        Assert.AreEqual("100%", submit.GetValueOrDefault("width"), "The button must take the full width below 600 px");
+    }
+
+    /// <summary>
+    /// Verify the memory meter is a 6 px high bar of at most 140 px that takes its colors from tokens
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetListPagesMemoryMeterUsesTokensAndSize()
+    {
+        var track = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry.EndsWith(".dug-meter", StringComparison.Ordinal));
+        var fill = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry.EndsWith(".dug-meter__fill", StringComparison.Ordinal));
+
+        Assert.AreEqual("6px", track.GetValueOrDefault("height"), "The meter must be 6 px high");
+        Assert.AreEqual("140px", track.GetValueOrDefault("max-width"), "The meter must be at most 140 px wide");
+        Assert.AreEqual("var(--dug-border-inner)", track.GetValueOrDefault("background"), "The track must use the inner border token");
+        Assert.AreEqual("var(--dug-chart-memory)", fill.GetValueOrDefault("background"), "The fill must use the memory chart token");
+    }
+
+    /// <summary>
+    /// Verify the endpoint is shown in a 13 px monospace font
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetListPagesEndpointIsMonospaceSmall()
+    {
+        var endpoint = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry.EndsWith("docker-instances-table__endpoint", StringComparison.Ordinal));
+
+        Assert.Contains("monospace", endpoint.GetValueOrDefault("font-family") ?? string.Empty, "The endpoint must use a monospace font");
+        Assert.AreEqual("13px", endpoint.GetValueOrDefault("font-size"), "The endpoint must be 13 px");
+    }
+
+    /// <summary>
+    /// Verify the error text of a failed run takes the danger token
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetListPagesFailedErrorUsesDangerToken()
+    {
+        var failed = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry.EndsWith("scan-history-table__error--failed", StringComparison.Ordinal));
+
+        Assert.AreEqual("var(--dug-danger)", failed.GetValueOrDefault("color"), "The error of a failed run must use the danger token");
+    }
+
+    /// <summary>
+    /// Verify long values of the cells that hold them wrap in the table and in the card, instead of widening the page
+    /// </summary>
+    /// <param name="tableClass">Class of the page's table</param>
+    /// <param name="column">Column class suffix of the cell with the long value</param>
+    [TestMethod]
+    [TestCategory("AC10")]
+    [DataRow("my-images-table", "image")]
+    [DataRow("observed-images-table", "image")]
+    [DataRow("base-images-table", "base-image")]
+    [DataRow("docker-instances-table", "endpoint")]
+    [DataRow("scan-history-table", "error")]
+    public void AppStylesheetListPagesCardCellsWrapLongValues(string tableClass, string column)
+    {
+        var cell = GetDeclarations(rule => IsTableOrTopLevel(rule.Context) && rule.Entry.EndsWith($"{tableClass}__{column}", StringComparison.Ordinal));
+        var card = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .mud-table-body .mud-table-cell", StringComparison.Ordinal));
+        var label = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .mud-table-body .mud-table-cell::before", StringComparison.Ordinal));
+
+        Assert.AreEqual("anywhere", cell.GetValueOrDefault("overflow-wrap"), $"The {column} cell of the table must break long values anywhere from 960 px");
+        Assert.AreEqual("0", card.GetValueOrDefault("min-width"), "A card cell must be allowed to shrink below its content");
+        Assert.AreEqual("anywhere", card.GetValueOrDefault("overflow-wrap"), "A card cell must break long values anywhere");
+        Assert.AreEqual("0", label.GetValueOrDefault("flex-shrink"), "The label of a card cell must keep its width");
+    }
+
+    /// <summary>
+    /// Verify the tables are laid out fixed inside their panel from 960 px, and the column widths of each page add up to at most the full width
+    /// </summary>
+    /// <param name="tableClass">Class of the page's table</param>
+    /// <param name="columnCount">Number of columns that have a width</param>
+    /// <param name="isSingle">Whether the widths are those of the single-instance modifier</param>
+    [TestMethod]
+    [TestCategory("AC10")]
+    [DataRow("my-images-table", 6, false)]
+    [DataRow("observed-images-table", 6, false)]
+    [DataRow("base-images-table", 5, false)]
+    [DataRow("docker-instances-table", 8, false)]
+    [DataRow("docker-instances-table", 5, true)]
+    [DataRow("scan-history-table", 6, false)]
+    public void AppStylesheetListPagesTablesStayInsidePanelFrom960Px(string tableClass, int columnCount, bool isSingle)
+    {
+        var layout = GetDeclarations(rule => IsTableContext(rule.Context) && rule.Entry.EndsWith(".dug-list-table .mud-table-root", StringComparison.Ordinal));
+        var columnPattern = new Regex($@"{Regex.Escape(tableClass)}__([a-z0-9-]+)", RegexOptions.None, TimeSpan.FromMilliseconds(RegexTimeoutMilliseconds));
+        var widths = new Dictionary<string, double>();
+
+        foreach (var rule in GetEntries().Where(rule => IsTableContext(rule.Context) && rule.Entry.Contains("--single", StringComparison.Ordinal) == isSingle))
+        {
+            var match = columnPattern.Match(rule.Entry);
+            var width = StylesheetReader.GetDeclarationList(rule.Body).FirstOrDefault(declaration => declaration.Name == "width").Value;
+            var percent = CreatePercentPattern().Match(width ?? string.Empty);
+
+            if (match.Success && percent.Success)
+            {
+                widths[match.Groups[1].Value] = double.Parse(percent.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+
+        Assert.AreEqual("fixed", layout.GetValueOrDefault("table-layout"), "From 960 px the table layout must be fixed");
+        Assert.AreEqual("100%", layout.GetValueOrDefault("width"), "From 960 px the table must not be wider than its panel");
+        Assert.HasCount(columnCount, widths, $"Every column of {tableClass} must have a percentage width from 960 px");
+        Assert.IsLessThanOrEqualTo(100.01, widths.Values.Sum(), "The column widths must not add up to more than the panel");
+    }
+
+    /// <summary>
+    /// Verify the card cells that hold several lines stack them left aligned, and the rescan control takes the full width of the card
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public void AppStylesheetListPagesStackedCellsStackLinesAndRescanIsFullWidth()
+    {
+        var stacked = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .dug-list-table__stacked", StringComparison.Ordinal));
+        var rescan = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .dug-list-table__stacked .vulnerability-rescan-control", StringComparison.Ordinal));
+
+        Assert.AreEqual("column", stacked.GetValueOrDefault("flex-direction"), "A stacked cell must stack its lines in the card");
+        Assert.AreEqual("flex-start", stacked.GetValueOrDefault("align-items"), "A stacked cell must align its lines to the left");
+        Assert.IsTrue(stacked.ContainsKey("gap"), "A stacked cell must space its lines");
+        Assert.AreEqual("100%", rescan.GetValueOrDefault("width"), "The rescan control must take the full width of the card");
+    }
+
+    #endregion // Methods
+
+    #region Helper methods
+
+    /// <summary>
+    /// Determine whether a media context is the table layout from 960 px
+    /// </summary>
+    /// <param name="context">Media context, empty at the top level</param>
+    /// <returns><c>true</c> for the table layout context</returns>
+    private static bool IsTableContext(string context)
+    {
+        return context.StartsWith(TableContextStart, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Determine whether a media context is the top level or the table layout from 960 px
+    /// </summary>
+    /// <param name="context">Media context, empty at the top level</param>
+    /// <returns><c>true</c> for the top level or the table layout context</returns>
+    private static bool IsTableOrTopLevel(string context)
+    {
+        return context.Length == 0 || IsTableContext(context);
+    }
+
+    /// <summary>
+    /// Merge the declarations of the rules matching the predicate
+    /// </summary>
+    /// <param name="match">Rule predicate</param>
+    /// <returns>Property name to value, later rules winning</returns>
+    private static Dictionary<string, string> GetDeclarations(Func<(string Entry, string Body, string Context), bool> match)
+    {
+        var merged = new Dictionary<string, string>();
+
+        foreach (var rule in GetEntries().Where(match))
+        {
+            foreach (var (name, value) in StylesheetReader.GetDeclarationList(rule.Body))
+            {
+                merged[name] = value;
+            }
+        }
+
+        return merged;
+    }
+
+    /// <summary>
+    /// Read every selector of every rule of the stylesheet, in every media context
+    /// </summary>
+    /// <returns>Selector, rule body and media context</returns>
+    private static List<(string Entry, string Body, string Context)> GetEntries()
+    {
+        return [.. StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath)).SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Select(entry => (entry, rule.Body, rule.Context)))];
+    }
+
+    #endregion // Helper methods
+}

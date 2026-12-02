@@ -4,8 +4,6 @@ using DockerUpdateGuard.UI;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Options;
 
-using MudBlazor;
-
 namespace DockerUpdateGuard.Components.Pages;
 
 /// <summary>
@@ -94,23 +92,7 @@ public sealed partial class MyImages : IDisposable
             return "Images from Docker account";
         }
 
-        return $"Images from Docker account ({userName})";
-    }
-
-    /// <summary>
-    /// Resolve the chip color for a vulnerability assessment status
-    /// </summary>
-    /// <param name="status">Vulnerability assessment status</param>
-    /// <param name="severitySummary">Severity summary of the active findings</param>
-    /// <returns>Chip color</returns>
-    private static Color GetVulnerabilityStatusColor(string? status, VulnerabilitySeveritySummaryViewData? severitySummary)
-    {
-        if (string.IsNullOrWhiteSpace(status))
-        {
-            return Color.Default;
-        }
-
-        return VulnerabilityDisplayFormatter.GetStatusColor(status, severitySummary);
+        return userName.Trim();
     }
 
     #endregion // Static methods

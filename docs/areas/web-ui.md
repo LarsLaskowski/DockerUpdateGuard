@@ -27,8 +27,8 @@ to read the state the other areas compute and to start manual scans; it computes
   `DockerUpdateGuard:DockerHub:UserName` and `DockerUpdateGuard:DockerHub:Pat` are set; *Base Images* only when at least
   one shared base image exists. Both conditions are evaluated once per page load. The pages stay reachable by their
   routes either way. When the check for shared base images fails, *Base Images* is hidden.
-- When the first load of the Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Shared Base
-  Images, Vulnerabilities or Scan History page fails, the page shows an error alert in place of its loading skeleton
+- When the first load of the Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
+  Vulnerabilities or Scan History page fails, the page shows an error alert in place of its loading skeleton
   (on Observed Images inside the *Manual images* section, the registration form stays usable) until a later load
   succeeds. A page whose load needs two answers (Docker Instances, Scan History) shows no part of its data when
   either fails. A reload that fails after a successful load keeps what is shown.
@@ -37,8 +37,7 @@ to read the state the other areas compute and to start manual scans; it computes
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process. The resource chart labels are UTC too: the first and the last label read
   `MM-dd HH:mm UTC`, the visible labels between them `HH:mm`.
-- The scan status chips of the scan history, observed image, My Images and image detail
-  pages share one color mapping: `Succeeded` green, `Partial` and `Pending` orange, `Failed` red, `Running` blue; any
+- The scan status chips of the image detail pages share one color mapping: `Succeeded` green, `Partial` and `Pending` orange, `Failed` red, `Running` blue; any
   other value, such as `NotSet` or `NotScanned`, stays neutral. The chip text is the status name.
 - While a page loads its data it shows placeholder skeletons; a list without data shows an explanatory empty state. A
   detail page (Docker instance, own image, observed image, runtime container) whose record does not exist shows a
@@ -62,7 +61,7 @@ to read the state the other areas compute and to start manual scans; it computes
 - The status of a vulnerability assessment, `Findings detected`, takes the tone of its highest severity with at least
   one finding (critical, high, medium or low); without a counted known severity it is low. Any other status ignores
   the severities, so `Failed` stays red. A severity chip uses the tone of its own severity; an unknown one is low.
-- The runtime container list shows the highest active severity as chip (`Unknown` in the low tone), beside it the status chip for a status other than `Findings detected`, and the count line `{count} active · {n} critical, …` in the order critical, high, medium, low, unknown.
+- The vulnerability cell of the runtime container, My Images and Observed Images lists is described in [List pages](list-pages.md#vulnerability-cell).
 - The severity bar shows the active findings as segments in the order critical, high, medium, low, each as wide as
   its count and at least 4 px; findings of an unknown severity count as low. A legend lists the counts and the bar
   is announced as `Severity distribution: ...`. Without findings nothing is shown.
@@ -76,17 +75,17 @@ to read the state the other areas compute and to start manual scans; it computes
 | Route | Page | Shows |
 | --- | --- | --- |
 | `/` | Dashboard | What needs attention: a headline sentence with the counts, the containers with an available update, the advisories of running containers, the own images with a base runtime warning, the last 10 scans and a strip of inventory counts; a configuration hint for vulnerability scanning (see [Dashboard](#dashboard)) |
-| `/my-images` | My Images | Images discovered from the configured Docker Hub account, with latest scan status and message, number of running containers, derived-runtime hint and vulnerability status |
+| `/my-images` | My Images | [List pages](list-pages.md#my-images) |
 | `/my-images/{id}` | My Image details | One observed image: reference, latest scan, derived-runtime hint, running containers, base image chain, update findings with tag candidates, and — when there are any — vulnerability findings and its 20 most recent scan runs |
-| `/observed-images` | Observed Images | The registration form and the manually registered images with latest scan, active update findings, derived-runtime hint and vulnerability status |
+| `/observed-images` | Observed Images | [List pages](list-pages.md#observed-images) |
 | `/observed-images/{id}` | Observed Image detail | One observed image: reference, latest scan, whether it is an own or a manual image, derived-runtime hint, running containers (own images only), base image chain, vulnerability findings and update findings with tag candidates; no scan history |
 | `/runtime-containers` | Runtime Containers | A panel `Container inventory` with the meta text `{n} containers on {m} Docker instances`; seven columns: container (name, tag with the version an alias resolves to, link to the own image), instance, CPU, memory and network usage with a trend of up to the 12 latest samples, update state with the available version, and vulnerabilities (chip, count line, last check, rescan, base image warning); [0082](../decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md) |
 | `/runtime-containers/{instanceId}/{containerId}` | Runtime Container detail | One container, laid out as [Detail pages](detail-pages.md) describes; with Portainer enabled for its Docker instance, a *Container actions* panel with the 20 most recent action runs of the container |
-| `/docker-instances` | Docker Instances | Configured Docker instances with endpoint, connection kind, latest runtime scan status and time, current resource usage and number of containers; with exactly one instance its current usage and usage history are shown on this page directly |
+| `/docker-instances` | Docker Instances | [List pages](list-pages.md#docker-instances) |
 | `/docker-instances/{id}` | Docker Instance detail | The containers currently observed on one instance with linked own image and resource usage |
-| `/base-images` | Shared Base Images | Base images used by two or more enabled images or containers, with the images built on them, the containers and number of enabled observed images that use them, and their vulnerability status |
+| `/base-images` | Base Images | [List pages](list-pages.md#base-images) |
 | `/vulnerabilities` | Vulnerabilities | Active advisories across all images, one row per advisory, with severity and CVSS score, affected packages, fixed versions, number of affected images and running containers; a row expands to the affected images; a severity bar of all advisories ([List pages](list-pages.md)) |
-| `/scan-history` | Scan History | The 20 most recent scan runs (observed image scans, runtime container scans and vulnerability refreshes, [Scan runs](scan-engine.md#scan-runs)) with type, status, trigger, target, start time and error message |
+| `/scan-history` | Scan History | [List pages](list-pages.md#scan-history) |
 | `/error` | Error | "Unexpected error" — the request could not be completed |
 | `/not-found` | Not found | "Page not found" with a link back to the dashboard |
 
@@ -296,7 +295,7 @@ never their values.
   | Observed Images | `Loading the observed images failed` | `LoadObservedImages` |
   | Runtime Containers | `Loading the containers failed` | `LoadRuntimeContainers` |
   | Docker Instances | `Loading the Docker instances failed` | `LoadDockerInstances` |
-  | Shared Base Images | `Loading the shared base images failed` | `LoadSharedBaseImages` |
+  | Base Images | `Loading the shared base images failed` | `LoadSharedBaseImages` |
   | Vulnerabilities | `Loading the vulnerabilities failed` | `LoadVulnerabilities` |
   | Scan History | `Loading the scan history failed` | `LoadScanHistory` |
 
@@ -339,8 +338,6 @@ never their values.
   map to tones in one mapping, beside the chip colors of unconverted pages.
 - [0080](../decisions/0080-the-dashboard-counts-the-containers-advisories-and-own-images-it-lists.md) — The dashboard
   counts the containers, advisories and own images it lists.
-- [0082](../decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md) — The
-  runtime container list names the highest active severity and keeps a failed check's status beside it.
 - [0083](../decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md) — Resource
   histories share one path builder.
 

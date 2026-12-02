@@ -3,19 +3,10 @@
 <PageTitle>Observed Images</PageTitle>
 
 <MudStack Spacing="3" Class="page-shell">
-    <div class="page-header">
-        <div>
-            <MudText Typo="Typo.overline" Class="page-eyebrow">Registry monitoring</MudText>
-            <MudText Typo="Typo.h3">Observed Images</MudText>
-            <MudText Class="page-description">Manually tracked images registered by the operator. Add a registry reference below and trigger a fresh scan immediately.</MudText>
-        </div>
-    </div>
+    <PageHeader Title="Observed Images"
+                Description="Manually tracked images. Register a registry reference to scan it right away." />
 
-    <MudPaper Class="section-paper section-paper--accent" Elevation="0">
-        <div class="section-header">
-            <MudText Typo="Typo.h5">Register image</MudText>
-        </div>
-
+    <SectionPanel Title="Register image">
         @if (string.IsNullOrWhiteSpace(_errorMessage) == false)
         {
             <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">
@@ -30,120 +21,123 @@
 
         <EditForm Model="_request" OnValidSubmit="RegisterAsync">
             <DataAnnotationsValidator />
-            <MudGrid Spacing="2">
-                <MudItem xs="12" sm="6" md="3">
+            <div class="register-image-form">
+                <div class="register-image-form__field">
+                    <label for="register-image-name" class="register-image-form__label">Name</label>
                     <MudTextField T="string"
                                   @bind-Value="_request.Name"
                                   For="@(() => _request.Name)"
-                                  Label="Name"
-                                  Variant="Variant.Outlined" />
-                </MudItem>
-                <MudItem xs="12" sm="6" md="4">
+                                  InputId="register-image-name"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </div>
+                <div class="register-image-form__field">
+                    <label for="register-image-reference" class="register-image-form__label">Image reference</label>
                     <MudTextField T="string"
                                   @bind-Value="_request.ImageReference"
                                   For="@(() => _request.ImageReference)"
-                                  Label="Image reference"
-                                  Placeholder="nginx:1.25 or registry.com/repo/image:tag"
-                                  Variant="Variant.Outlined" />
-                </MudItem>
-                <MudItem xs="12" sm="6" md="3">
+                                  InputId="register-image-reference"
+                                  Placeholder="registry/repository:tag"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </div>
+                <div class="register-image-form__field">
+                    <label for="register-image-description" class="register-image-form__label">Description <span class="table-secondary">(optional)</span></label>
                     <MudTextField T="string"
                                   @bind-Value="_request.Description"
                                   For="@(() => _request.Description)"
-                                  Label="Description"
-                                  Variant="Variant.Outlined" />
-                </MudItem>
-                <MudItem xs="12" sm="6" md="2" Class="d-flex align-center">
-                    <MudButton ButtonType="ButtonType.Submit"
-                               Color="Color.Primary"
-                               Variant="Variant.Filled"
-                               Disabled="@_isBusy"
-                               FullWidth="true"
-                               Class="dug-form-submit">
-                        Register and scan
-                    </MudButton>
-                </MudItem>
-                <MudItem xs="12">
-                    <MudText Typo="Typo.caption" Class="table-secondary">
-                        Formats: image:tag · repo/image:tag · registry.com/image:tag · image:tag@sha256:… — digest is optional, registry defaults to docker.io
-                    </MudText>
-                </MudItem>
-            </MudGrid>
+                                  InputId="register-image-description"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </div>
+                <MudButton ButtonType="ButtonType.Submit"
+                           Color="Color.Primary"
+                           Variant="Variant.Filled"
+                           Disabled="@_isBusy"
+                           Class="register-image-form__submit">
+                    Register and scan
+                </MudButton>
+            </div>
+            <p class="table-secondary register-image-form__hint">
+                Formats: image:tag · repo/image:tag · registry.com/image:tag · image:tag@sha256:… — digest is optional, registry defaults to docker.io
+            </p>
             <ValidationSummary />
         </EditForm>
-    </MudPaper>
+    </SectionPanel>
 
-    <MudPaper Class="section-paper" Elevation="0">
-        <div class="section-header">
-            <MudText Typo="Typo.h5">Manual images</MudText>
-            <MudText Class="section-description">Images that were manually registered by the operator.</MudText>
-        </div>
-
-        @if (_images is null)
+    @if (_images is null)
+    {
+        @if (_loadErrorMessage is not null)
         {
-            @if (_loadErrorMessage is not null)
-            {
+            <SectionPanel Title="Manual images">
                 <MudAlert Severity="Severity.Error" Dense="true">@_loadErrorMessage</MudAlert>
-            }
-            else
-            {
-                <TableSkeleton Embedded="true" />
-            }
-        }
-        else if (_images.Count == 0)
-        {
-            <MudPaper Class="empty-state-panel" Elevation="0">
-                <MudText>No manual observed images are registered yet.</MudText>
-            </MudPaper>
+            </SectionPanel>
         }
         else
         {
-            <MudTable Items="_images" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+            <TableSkeleton Title="Manual images" />
+        }
+    }
+    else if (_images.Count == 0)
+    {
+        <SectionPanel Title="Manual images">
+            <MudPaper Class="empty-state-panel" Elevation="0">
+                <MudText>No manual observed images are registered yet.</MudText>
+            </MudPaper>
+        </SectionPanel>
+    }
+    else
+    {
+        <SectionPanel Title="Manual images" Meta="@DashboardTextFormatter.FormatCount(_images.Count, "image", "images")" Flush="true">
+            <MudTable Items="_images" Hover="true" Dense="false" Breakpoint="Breakpoint.Sm" Class="section-table dug-list-table observed-images-table">
                 <HeaderContent>
-                    <MudTh>Name</MudTh>
-                    <MudTh>Image</MudTh>
-                    <MudTh>Latest Scan</MudTh>
-                    <MudTh>Updates</MudTh>
-                    <MudTh>Base runtime</MudTh>
-                    <MudTh>Vulnerabilities</MudTh>
+                    <MudTh Class="observed-images-table__name">Name</MudTh>
+                    <MudTh Class="observed-images-table__image">Image</MudTh>
+                    <MudTh Class="observed-images-table__scan">Latest scan</MudTh>
+                    <MudTh Class="observed-images-table__updates">Updates</MudTh>
+                    <MudTh Class="observed-images-table__runtime">Base runtime</MudTh>
+                    <MudTh Class="observed-images-table__vulnerabilities">Vulnerabilities</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Name">
+                    <MudTd DataLabel="Name" Class="observed-images-table__name dug-list-table__stacked">
                         <MudLink Href="@($"/observed-images/{context.Id}")" Class="table-link">@context.Name</MudLink>
-                        <span class="table-secondary">@context.Description</span>
-                    </MudTd>
-                    <MudTd DataLabel="Image">
-                        <span>@ImageReferenceFormatter.GetReference(context.ImageReference)</span>
-                    </MudTd>
-                    <MudTd DataLabel="Latest Scan">
-                        <MudChip T="string" Size="Size.Small" Color="@ScanStatusDisplayFormatter.GetStatusColor(context.LatestScanStatus)">@context.LatestScanStatus</MudChip>
-                        <span class="table-secondary">@context.LatestScanMessage</span>
-                    </MudTd>
-                    <MudTd DataLabel="Updates">@context.ActiveUpdateFindingCount</MudTd>
-                    <MudTd DataLabel="Base runtime">
-                        @if (string.IsNullOrWhiteSpace(context.BaseRuntimeAlertSummary))
+                        @if (string.IsNullOrWhiteSpace(context.Description) == false)
                         {
-                            <span class="table-secondary">No runtime hint</span>
+                            <span class="table-secondary">@context.Description</span>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Image" Class="observed-images-table__image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
+                    <MudTd DataLabel="Latest scan" Class="observed-images-table__scan dug-list-table__stacked">
+                        <ScanStatusIndicator Status="@context.LatestScanStatus" />
+                        @if (string.IsNullOrWhiteSpace(context.LatestScanMessage) == false)
+                        {
+                            <span class="table-secondary">@context.LatestScanMessage</span>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Updates" Class="observed-images-table__updates">
+                        @if (context.ActiveUpdateFindingCount > 0)
+                        {
+                            <span class="observed-images-table__update-count">@context.ActiveUpdateFindingCount</span>
                         }
                         else
                         {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Info">Runtime hint</MudChip>
-                            <span class="table-secondary">@context.BaseRuntimeAlertSummary</span>
+                            <span class="table-secondary">—</span>
                         }
                     </MudTd>
-                    <MudTd DataLabel="Vulnerabilities">
-                        <MudChip T="string" Size="Size.Small" Color="@GetVulnerabilityStatusColor(context.VulnerabilityStatus, context.VulnerabilitySeveritySummary)">@context.VulnerabilityStatus</MudChip>
-                        <VulnerabilitySeverityChips Summary="context.VulnerabilitySeveritySummary" Compact="true" />
-                        <span class="table-secondary">@($"{context.ActiveVulnerabilityFindingCount} active · {context.VulnerabilityMessage}")</span>
-                        @if (context.ActiveBaseImageVulnerabilityFindingCount > 0)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">Base images affected</MudChip>
-                            <span class="table-secondary">@context.BaseImageVulnerabilitySummary</span>
-                        }
-                        <VulnerabilityRescanControl ImageVersionId="context.CurrentImageVersionId" CheckedAtUtc="context.VulnerabilityCheckedAtUtc" OnRescanned="HandleRescannedAsync" />
+                    <MudTd DataLabel="Base runtime" Class="observed-images-table__runtime dug-list-table__stacked">
+                        <span class="table-secondary">@(string.IsNullOrWhiteSpace(context.BaseRuntimeAlertSummary) ? "—" : context.BaseRuntimeAlertSummary)</span>
+                    </MudTd>
+                    <MudTd DataLabel="Vulnerabilities" Class="observed-images-table__vulnerabilities dug-list-table__stacked">
+                        <VulnerabilityListCell ImageVersionId="context.CurrentImageVersionId"
+                                               Status="@context.VulnerabilityStatus"
+                                               SeveritySummary="context.VulnerabilitySeveritySummary"
+                                               CheckedAtUtc="context.VulnerabilityCheckedAtUtc"
+                                               ActiveBaseImageFindingCount="context.ActiveBaseImageVulnerabilityFindingCount"
+                                               BaseImageSummary="@context.BaseImageVulnerabilitySummary"
+                                               OnRescanned="HandleRescannedAsync" />
                     </MudTd>
                 </RowTemplate>
             </MudTable>
-        }
-    </MudPaper>
+        </SectionPanel>
+    }
 </MudStack>

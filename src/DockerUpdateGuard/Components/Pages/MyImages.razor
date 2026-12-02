@@ -3,13 +3,8 @@
 <PageTitle>My Images</PageTitle>
 
 <MudStack Spacing="3" Class="page-shell">
-    <div class="page-header">
-        <div>
-            <MudText Typo="Typo.overline" Class="page-eyebrow">Registry monitoring</MudText>
-            <MudText Typo="Typo.h3">My Images</MudText>
-            <MudText Class="page-description">Own images automatically discovered from the configured Docker Hub account.</MudText>
-        </div>
-    </div>
+    <PageHeader Title="My Images"
+                Description="Own images discovered from the configured Docker Hub account; running ones come first." />
 
     @if (_images is null)
     {
@@ -19,7 +14,7 @@
         }
         else
         {
-            <TableSkeleton Title="Images from Docker account" />
+            <TableSkeleton Title="@GetSectionTitle(_dockerHubUserName)" />
         }
     }
     else if (_images.Count == 0)
@@ -30,62 +25,63 @@
     }
     else
     {
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">@GetSectionTitle(_dockerHubUserName)</MudText>
-                <MudText Class="section-description">Automatically discovered images from the configured Docker account, prioritized when they are currently running.</MudText>
-            </div>
-
-            <MudTable Items="_images" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+        <SectionPanel Title="@GetSectionTitle(_dockerHubUserName)" Meta="@ListPageMetaFormatter.FormatMyImagesMeta(_images)" Flush="true">
+            <MudTable Items="_images" Hover="true" Dense="false" Breakpoint="Breakpoint.Sm" Class="section-table dug-list-table my-images-table">
                 <HeaderContent>
-                    <MudTh>Name</MudTh>
-                    <MudTh>Image</MudTh>
-                    <MudTh>Latest Scan</MudTh>
-                    <MudTh>Running</MudTh>
-                    <MudTh>Base runtime</MudTh>
-                    <MudTh>Vulnerabilities</MudTh>
+                    <MudTh Class="my-images-table__name">Name</MudTh>
+                    <MudTh Class="my-images-table__image">Image</MudTh>
+                    <MudTh Class="my-images-table__scan">Latest scan</MudTh>
+                    <MudTh Class="my-images-table__running">Running</MudTh>
+                    <MudTh Class="my-images-table__runtime">Base runtime</MudTh>
+                    <MudTh Class="my-images-table__vulnerabilities">Vulnerabilities</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Name">
+                    <MudTd DataLabel="Name" Class="my-images-table__name dug-list-table__stacked">
                         <MudLink Href="@($"/my-images/{context.Id}")" Class="table-link">@context.Name</MudLink>
-                        <span class="table-secondary">@context.Description</span>
+                        @if (string.IsNullOrWhiteSpace(context.Description) == false)
+                        {
+                            <span class="table-secondary">@context.Description</span>
+                        }
                     </MudTd>
-                    <MudTd DataLabel="Image">
-                        <span>@ImageReferenceFormatter.GetReference(context.ImageReference)</span>
+                    <MudTd DataLabel="Image" Class="my-images-table__image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
+                    <MudTd DataLabel="Latest scan" Class="my-images-table__scan dug-list-table__stacked">
+                        <ScanStatusIndicator Status="@context.LatestScanStatus" />
+                        @if (string.IsNullOrWhiteSpace(context.LatestScanMessage) == false)
+                        {
+                            <span class="table-secondary">@context.LatestScanMessage</span>
+                        }
                     </MudTd>
-                    <MudTd DataLabel="Latest Scan">
-                        <MudChip T="string" Size="Size.Small" Color="@ScanStatusDisplayFormatter.GetStatusColor(context.LatestScanStatus)">@context.LatestScanStatus</MudChip>
-                        <span class="table-secondary">@context.LatestScanMessage</span>
+                    <MudTd DataLabel="Running" Class="my-images-table__running">
+                        @if (context.LinkedRuntimeContainerCount > 0)
+                        {
+                            @DashboardTextFormatter.FormatCount(context.LinkedRuntimeContainerCount, "container", "containers")
+                        }
+                        else
+                        {
+                            <span class="table-secondary">Not running</span>
+                        }
                     </MudTd>
-                    <MudTd DataLabel="Running">
-                        <MudChip T="string" Size="Size.Small" Color="@(context.LinkedRuntimeContainerCount > 0 ? Color.Success : Color.Default)">
-                            @(context.LinkedRuntimeContainerCount > 0 ? $"{context.LinkedRuntimeContainerCount} containers" : "Not running")
-                        </MudChip>
-                    </MudTd>
-                    <MudTd DataLabel="Base runtime">
+                    <MudTd DataLabel="Base runtime" Class="my-images-table__runtime dug-list-table__stacked">
                         @if (string.IsNullOrWhiteSpace(context.BaseRuntimeAlertSummary))
                         {
                             <span class="table-secondary">No runtime warning</span>
                         }
                         else
                         {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">Runtime warning</MudChip>
-                            <span class="table-secondary">@context.BaseRuntimeAlertSummary</span>
+                            <span class="my-images-table__warning">@context.BaseRuntimeAlertSummary</span>
                         }
                     </MudTd>
-                    <MudTd DataLabel="Vulnerabilities">
-                        <MudChip T="string" Size="Size.Small" Color="@GetVulnerabilityStatusColor(context.VulnerabilityStatus, context.VulnerabilitySeveritySummary)">@context.VulnerabilityStatus</MudChip>
-                        <VulnerabilitySeverityChips Summary="context.VulnerabilitySeveritySummary" Compact="true" />
-                        <span class="table-secondary">@($"{context.ActiveVulnerabilityFindingCount} active · {context.VulnerabilityMessage}")</span>
-                        @if (context.ActiveBaseImageVulnerabilityFindingCount > 0)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">Base images affected</MudChip>
-                            <span class="table-secondary">@context.BaseImageVulnerabilitySummary</span>
-                        }
-                        <VulnerabilityRescanControl ImageVersionId="context.CurrentImageVersionId" CheckedAtUtc="context.VulnerabilityCheckedAtUtc" OnRescanned="HandleRescannedAsync" />
+                    <MudTd DataLabel="Vulnerabilities" Class="my-images-table__vulnerabilities dug-list-table__stacked">
+                        <VulnerabilityListCell ImageVersionId="context.CurrentImageVersionId"
+                                               Status="@context.VulnerabilityStatus"
+                                               SeveritySummary="context.VulnerabilitySeveritySummary"
+                                               CheckedAtUtc="context.VulnerabilityCheckedAtUtc"
+                                               ActiveBaseImageFindingCount="context.ActiveBaseImageVulnerabilityFindingCount"
+                                               BaseImageSummary="@context.BaseImageVulnerabilitySummary"
+                                               OnRescanned="HandleRescannedAsync" />
                     </MudTd>
                 </RowTemplate>
             </MudTable>
-        </MudPaper>
+        </SectionPanel>
     }
 </MudStack>

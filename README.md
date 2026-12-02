@@ -21,7 +21,7 @@ It is designed for teams that want more than "a newer tag exists". The app keeps
 - **Observed Images**: repositories and tags discovered from Docker Hub account data
 - **Runtime Containers**: live workload inventory with update and vulnerability state
 - **Docker Instances**: configured engines plus usage history
-- **Shared Base Images**: base-image reuse across observed images
+- **Base Images**: base-image reuse across observed images
 - **Scan History**: recent background activity and outcomes
 
 ## Runtime requirements

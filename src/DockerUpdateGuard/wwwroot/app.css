@@ -522,26 +522,6 @@ a {
     margin-top: 0.1rem;
 }
 
-.dug-chart {
-    position: relative;
-    min-height: 200px;
-    height: 280px;
-    overflow: hidden;
-}
-
-.dug-chart .mud-chart {
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-}
-
-.dug-chart .mud-chart svg {
-    flex: 1 1 auto;
-    width: 100%;
-    min-height: 0;
-}
-
 .empty-state-panel {
     padding: 1.75rem;
 }
@@ -1126,6 +1106,23 @@ a {
     border: 1px solid var(--dug-border);
 }
 
+.dug-list-table .mud-table-cell {
+    min-width: 0;
+}
+
+.dug-list-table .dug-list-table__stacked {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 960px) {
+    .dug-list-table .mud-table-root {
+        table-layout: fixed;
+        width: 100%;
+    }
+}
+
 .runtime-containers-table .runtime-containers-table__container,
 .runtime-containers-table .runtime-containers-table__update,
 .runtime-containers-table .runtime-containers-table__vulnerabilities {
@@ -1150,13 +1147,13 @@ a {
     font-variant-numeric: tabular-nums;
 }
 
-.runtime-containers-table .runtime-containers-table__chips {
+.dug-vulnerability-cell__chips {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 0.35rem;
 }
 
-.runtime-containers-table .runtime-containers-table__findings {
+.dug-vulnerability-cell__findings {
     color: var(--dug-text);
     font-size: 13px;
 }
@@ -1541,12 +1538,27 @@ a {
         width: 100%;
     }
 
-    .runtime-containers-table .runtime-containers-table__sparkline {
-        max-width: 100%;
+    .dug-list-table .mud-table-body .mud-table-cell {
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 
-    .dug-chart {
-        height: 240px;
+    .dug-list-table .mud-table-body .mud-table-cell::before {
+        flex-shrink: 0;
+    }
+
+    .dug-list-table .dug-list-table__stacked {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.35rem;
+    }
+
+    .dug-list-table .dug-list-table__stacked .vulnerability-rescan-control {
+        width: 100%;
+    }
+
+    .runtime-containers-table .runtime-containers-table__sparkline {
+        max-width: 100%;
     }
 }
 
@@ -1565,14 +1577,6 @@ a {
     .empty-state-panel,
     .hero-panel {
         padding: 1.2rem;
-    }
-
-    .dug-chart {
-        height: 200px;
-    }
-
-    .dug-form-submit {
-        width: 100%;
     }
 }
 
@@ -1817,5 +1821,294 @@ a {
     *::after {
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
+    }
+}
+
+.my-images-table .my-images-table__image {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.observed-images-table .observed-images-table__image {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.base-images-table .base-images-table__base-image {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.docker-instances-table .docker-instances-table__endpoint {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+}
+
+.scan-history-table .scan-history-table__error {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.my-images-table .my-images-table__warning {
+    color: var(--dug-chip-high-fg);
+    font-weight: 600;
+}
+
+.observed-images-table .observed-images-table__update-count {
+    font-weight: 500;
+}
+
+.base-images-table .base-images-table__reference {
+    font-weight: 600;
+}
+
+.base-images-table .base-images-table__lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.docker-instances-table .docker-instances-table__network {
+    white-space: nowrap;
+}
+
+.scan-history-table .scan-history-table__started {
+    font-variant-numeric: tabular-nums;
+}
+
+.scan-history-table .scan-history-table__error--failed {
+    color: var(--dug-danger);
+}
+
+.scan-history-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+.scan-history-actions .table-secondary {
+    font-size: 13px;
+}
+
+.dug-meter {
+    width: 100%;
+    max-width: 140px;
+    height: 6px;
+    margin-top: 0.35rem;
+    overflow: hidden;
+    background: var(--dug-border-inner);
+    border-radius: 3px;
+}
+
+.dug-meter__fill {
+    height: 100%;
+    background: var(--dug-chart-memory);
+    border-radius: 3px;
+}
+
+.register-image-form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem 1rem;
+    align-items: start;
+}
+
+.register-image-form__field {
+    min-width: 0;
+}
+
+.register-image-form__label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+}
+
+.register-image-form__hint {
+    margin: 0.75rem 0 0;
+    font-size: 13px;
+}
+
+@media (min-width: 960px) {
+    .register-image-form {
+        display: grid;
+        grid-template-columns: 1fr 2fr 2fr auto;
+        align-items: start;
+    }
+
+    .register-image-form .register-image-form__submit {
+        margin-top: 24px;
+    }
+
+    .my-images-table .my-images-table__name {
+        width: 17%;
+    }
+
+    .my-images-table .my-images-table__image {
+        width: 22%;
+    }
+
+    .my-images-table .my-images-table__scan {
+        width: 14%;
+    }
+
+    .my-images-table .my-images-table__running {
+        width: 9%;
+    }
+
+    .my-images-table .my-images-table__runtime {
+        width: 14%;
+    }
+
+    .my-images-table .my-images-table__vulnerabilities {
+        width: 24%;
+    }
+
+    .observed-images-table .observed-images-table__name {
+        width: 17%;
+    }
+
+    .observed-images-table .observed-images-table__image {
+        width: 22%;
+    }
+
+    .observed-images-table .observed-images-table__scan {
+        width: 14%;
+    }
+
+    .observed-images-table .observed-images-table__updates {
+        width: 8%;
+    }
+
+    .observed-images-table .observed-images-table__runtime {
+        width: 15%;
+    }
+
+    .observed-images-table .observed-images-table__vulnerabilities {
+        width: 24%;
+    }
+
+    .base-images-table .base-images-table__base-image {
+        width: 22%;
+    }
+
+    .base-images-table .base-images-table__parents {
+        width: 24%;
+    }
+
+    .base-images-table .base-images-table__containers {
+        width: 22%;
+    }
+
+    .base-images-table .base-images-table__observed {
+        width: 8%;
+    }
+
+    .base-images-table .base-images-table__vulnerabilities {
+        width: 24%;
+    }
+
+    .docker-instances-table .docker-instances-table__name {
+        width: 10%;
+    }
+
+    .docker-instances-table .docker-instances-table__endpoint {
+        width: 17%;
+    }
+
+    .docker-instances-table .docker-instances-table__connection {
+        width: 8%;
+    }
+
+    .docker-instances-table .docker-instances-table__scan {
+        width: 12%;
+    }
+
+    .docker-instances-table .docker-instances-table__cpu {
+        width: 7%;
+    }
+
+    .docker-instances-table .docker-instances-table__memory {
+        width: 15%;
+    }
+
+    .docker-instances-table .docker-instances-table__network {
+        width: 23%;
+    }
+
+    .docker-instances-table .docker-instances-table__containers {
+        width: 8%;
+    }
+
+    .docker-instances-table--single .docker-instances-table__name {
+        width: 18%;
+    }
+
+    .docker-instances-table--single .docker-instances-table__endpoint {
+        width: 30%;
+    }
+
+    .docker-instances-table--single .docker-instances-table__connection {
+        width: 14%;
+    }
+
+    .docker-instances-table--single .docker-instances-table__scan {
+        width: 22%;
+    }
+
+    .docker-instances-table--single .docker-instances-table__containers {
+        width: 16%;
+    }
+
+    .scan-history-table .scan-history-table__type {
+        width: 12%;
+    }
+
+    .scan-history-table .scan-history-table__status {
+        width: 12%;
+    }
+
+    .scan-history-table .scan-history-table__trigger {
+        width: 11%;
+    }
+
+    .scan-history-table .scan-history-table__target {
+        width: 20%;
+    }
+
+    .scan-history-table .scan-history-table__started {
+        width: 17%;
+    }
+
+    .scan-history-table .scan-history-table__error {
+        width: 28%;
+    }
+}
+
+@media (max-width: 959.98px) {
+    .register-image-form {
+        grid-template-columns: 1fr;
+    }
+
+    .register-image-form .register-image-form__submit {
+        margin-top: 0;
+    }
+}
+
+@media (max-width: 599.98px) {
+    .register-image-form .register-image-form__submit {
+        width: 100%;
     }
 }
