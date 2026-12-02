@@ -158,6 +158,65 @@ public class ObservedImageDetailRenderTests
     }
 
     /// <summary>
+    /// Verify a successful rescan reloads the detail of the page
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task ObservedImageDetailSuccessfulRescanReloadsDetail()
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var controlLogger = new TestLogger<VulnerabilityRescanControl>();
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var before = ImageDetailPageHelper.CreateDetail(true);
+            var after = ImageDetailPageHelper.CreateDetail(true);
+
+            after.Id = before.Id;
+            after.Name = "Company API reloaded";
+
+            enrichmentService.RefreshImageVersionAsync(Arg.Any<Guid>(), Arg.Any<ScanTriggerSource>(), Arg.Any<CancellationToken>())
+                             .Returns(Task.CompletedTask);
+            viewService.GetObservedImageDetailAsync(before.Id, Arg.Any<CancellationToken>())
+                       .Returns(before, after);
+            ImageDetailPageHelper.RegisterServices(testContext, viewService, enrichmentService, controlLogger);
+
+            var page = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, before.Id));
+
+            await DetailPageAssert.AssertLoadedAsync(page, "Company API", "This observed image does not exist.").ConfigureAwait(false);
+            await ImageDetailPageHelper.FindButton(page, "Rescan").ClickAsync().ConfigureAwait(false);
+            await DetailPageAssert.AssertLoadedAsync(page, "Company API reloaded", "This observed image does not exist.").ConfigureAwait(false);
+
+            Assert.AreEqual("Company API reloaded", page.Find("h1").TextContent.Trim(), "The page must show the reloaded detail after the rescan");
+        }
+    }
+
+    /// <summary>
+    /// Verify the fix hint chip stays hidden when fixable findings exist but no update finding is active
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task ObservedImageDetailFixHintHiddenWithoutActiveUpdateFinding()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = ImageDetailPageHelper.CreateFullDetail(true);
+
+            detail.UpdateFindings[0].IsActive = false;
+
+            var page = Render(testContext, detail);
+
+            Assert.DoesNotContain("Updating may resolve", page.Markup, "The hint must be hidden when no update finding is active");
+        }
+    }
+
+    /// <summary>
     /// Verify the main column of an own image shows its four panels in order, the findings panel even without findings, and no scan history
     /// </summary>
     /// <returns>Task</returns>
