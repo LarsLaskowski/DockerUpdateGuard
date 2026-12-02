@@ -252,6 +252,27 @@ public class AppStylesheetTests
     }
 
     /// <summary>
+    /// Verify a rule removes the elevation shadow of each switch thumb size of MudBlazor (<c>box-shadow: none</c>), matching the thumb class as a whole name
+    /// </summary>
+    /// <param name="size">Thumb size suffix</param>
+    [TestMethod]
+    [TestCategory("AC11")]
+    [DataRow("small")]
+    [DataRow("medium")]
+    [DataRow("large")]
+    public void AppStylesheetSwitchThumbHasNoElevationShadow(string size)
+    {
+        var thumbClass = $"mud-switch-thumb-{size}";
+        var pattern = new Regex($@"(?<![A-Za-z0-9_-])\.{Regex.Escape(thumbClass)}(?![A-Za-z0-9_-])", RegexOptions.None, TimeSpan.FromSeconds(5));
+
+        var flattened = StylesheetReader.GetRules(StylesheetReader.StripComments(ReadStylesheet()))
+                                        .Where(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Any(entry => pattern.IsMatch(entry)))
+                                        .Any(rule => StylesheetReader.GetDeclarationList(rule.Body).Any(declaration => declaration.Name == "box-shadow" && declaration.Value == "none"));
+
+        Assert.IsTrue(flattened, $"A rule must set box-shadow: none for .{thumbClass}, because MudBlazor draws an elevation shadow on the thumb");
+    }
+
+    /// <summary>
     /// Verify none of the removed tokens is declared or used
     /// </summary>
     [TestMethod]
