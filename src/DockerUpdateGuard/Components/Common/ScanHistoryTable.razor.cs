@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Components;
 namespace DockerUpdateGuard.Components.Common;
 
 /// <summary>
-/// ScanHistoryTable
+/// Table of scan runs with status indicator, trigger, start time and error
 /// </summary>
 public partial class ScanHistoryTable
 {

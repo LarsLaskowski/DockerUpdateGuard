@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Components;
 namespace DockerUpdateGuard.Components.Common;
 
 /// <summary>
-/// BaseImageChainTable
+/// Table of the base image chain with each base image's vulnerabilities, or an empty note
 /// </summary>
 public partial class BaseImageChainTable
 {

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Components;
 namespace DockerUpdateGuard.Components.Common;
 
 /// <summary>
-/// UpdateFindingsTable
+/// Table of update findings with their tag candidates, or an empty note
 /// </summary>
 public partial class UpdateFindingsTable
 {

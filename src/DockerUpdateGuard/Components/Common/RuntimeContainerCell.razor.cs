@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Components;
 namespace DockerUpdateGuard.Components.Common;
 
 /// <summary>
-/// RuntimeContainerCell
+/// Container cell of the runtime container tables: link, tag with resolved version and own image link
 /// </summary>
 public partial class RuntimeContainerCell
 {

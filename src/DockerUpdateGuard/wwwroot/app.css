@@ -1283,8 +1283,7 @@ a {
     .app-header__inner {
         padding-inline: 16px;
     }
-
-    }
+}
 
 @media (min-width: 960px) {
     .section-table .mud-table-body .mud-table-cell:first-child {
@@ -1410,7 +1409,7 @@ a {
 }
 
 @media (max-width: 599.98px) {
-        .page-container,
+    .page-container,
     .app-header__inner {
         padding-inline: 12px;
     }
