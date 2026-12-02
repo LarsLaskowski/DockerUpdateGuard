@@ -7,9 +7,8 @@ Status: Draft
 
 After the sub-issues #451–#458, the My Image, Observed Image and Docker Instance detail pages and the error and
 not-found pages still have the old structure: a generic page title with an eyebrow label, section descriptions, a grid
-of summary cards and MudBlazor chip colors. A user switching from the refreshed Runtime Container detail page
-([Detail pages](../../docs/areas/detail-pages.md)) to one of them finds the name of the image or instance only in the
-second block of the page, and the facts spread over cards instead of one *Details* column. `app.css` still carries
+of summary cards and MudBlazor chip colors. Unlike the refreshed Runtime Container detail page, they bury the subject's name
+in the second block and spread the facts over cards. `app.css` still carries
 rules that no markup uses (hero panel, metric cards, `--dug-surface-solid`), and the old color helpers
 `ScanStatusDisplayFormatter` and `VulnerabilityDisplayFormatter` are left for these pages only
 ([decision 0079](../../docs/decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md)).
@@ -44,7 +43,8 @@ take their tone from the shared mapping ([Web UI](../../docs/areas/web-ui.md#sha
   1. *Image*: the reference; the description below it when there is one.
   2. *Latest scan*: the scan status indicator, the start time of the latest scan, and its message as stored.
   3. *Base runtime*, only with a derived-runtime alert: the chip `Runtime warning` (warning tone) for an own image, else
-     `Runtime hint` (info tone), then the summary and the details when present.
+     `Runtime hint` (info tone) — on both pages by the image's source, so a manual image opened under `/my-images/{id}`
+     now shows `Runtime hint` — then the summary and the details when present.
   4. *Vulnerabilities*: the assessment as on the Runtime Container detail page — status, severities, source and count,
      `Checked {time}` when the image was checked, the stored message — and the text button `Rescan`, announced as
      `Rescan vulnerabilities`.
@@ -74,8 +74,8 @@ take their tone from the shared mapping ([Web UI](../../docs/areas/web-ui.md#sha
 - S7: Given a Docker instance, when the user opens `/docker-instances/{id}`, then the header shows the breadcrumb
   `Docker Instances / {name}`, the instance name as the title, no chips, and the line `{endpoint, masked} · {connection
   kind}`; below it one panel `Containers` with the meta `{n} containers` (`1 container`) and the containers currently
-  observed on the instance: `Container` (as in the Runtime Containers list: a link to the container, the tag with a
-  resolved alias version, and `Own image · {name}` linking to the image when one is linked), `CPU`, `Memory` and
+  observed on the instance: `Container` (as in the Runtime Containers list: a link to the container, the tag as `{tag} ({resolved version})` when an alias resolves — today's
+  `{tag} · {resolved version}` takes the list's separator — and `Own image · {name}` linking to the image when one is linked), `CPU`, `Memory` and
   `Network` with today's values. There is no *Details* column and no resource usage panel. The tab still reads
   `Docker Instance Detail`.
 - S8: Given a request that fails or an unknown route, when `/error` or `/not-found` renders, then one panel, centered,
@@ -112,11 +112,12 @@ take their tone from the shared mapping ([Web UI](../../docs/areas/web-ui.md#sha
 - N1: Every page, in both themes, at 390, 768 and 1280 px: no horizontal overflow.
 - N2: Text contrast of at least 4.5:1 (3:1 from 24 px) against its background in both themes, chips, muted text and
   links on the subtle surface included; every interactive element reachable by keyboard, with a visible focus outline,
-  an accessible name and at least 44 px high (buttons).
+  an accessible name; primary and secondary buttons and fields at least 44 px high, as
+  [Web UI](../../docs/areas/web-ui.md#shared-display) states.
 - N3: No gradient, blur or elevation shadow anywhere; `app.css` keeps only rules whose classes the application's
   markup or code uses (MudBlazor's own classes excepted).
 - N4: No change to routes, persisted state, data loaded or computed, run and sample counts, timestamp format, load and
-  error messages and their logging, beyond the additions S1–S4 and S7 name.
+  error messages and their logging, beyond the additions S1–S4, S7 and E10 name.
 - N5: The masked endpoint is shown as the view service delivers it today; no unmasked URL reaches the page.
 
 ## Acceptance criteria
@@ -139,13 +140,15 @@ take their tone from the shared mapping ([Web UI](../../docs/areas/web-ui.md#sha
 - AC9: The error and not-found pages show S8's panel with their existing titles, texts and link, and no icon or
   eyebrow (S8).
 - AC10: `app.css` has no rule or token for `.hero-panel`, `.hero-description`, `.hero-meta-card`, `.metric-card*`,
-  `.metric-label`, `.metric-value`, `.summary-card*`, `.summary-grid`, `.summary-label`, `.summary-value`,
+  `.metric-label`, `.metric-value`, `.summary-card` (the bare class), `.summary-grid`, `.summary-label`, `.summary-value`,
   `.page-eyebrow`, `.section-eyebrow`, `.details-grid` or `--dug-surface-solid`, and every other class
-  it styles is used by the application (MudBlazor's own excepted); `ScanStatusDisplayFormatter`,
+  it styles is used by the application (MudBlazor's own excepted; `.summary-card__detail-toggle`, `.summary-card__detail`
+  and `.summary-remediation*` stay, as the assessment card uses them); `ScanStatusDisplayFormatter`,
   `VulnerabilityDisplayFormatter`, the detail pages' private color helpers and the assessment card's framed variant
   are gone, as is any other component no page uses (N3).
 - AC11: A check of every page in both themes at 390, 768 and 1280 px finds no horizontal overflow, no text below the
-  contrast rule, no interactive element without keyboard focus outline or accessible name, and no gradient, blur or
+  contrast rule, no interactive element without keyboard focus outline or accessible name, no
+  primary or secondary button or field below 44 px, and no gradient, blur or
   elevation shadow; findings are fixed in this change (N1, N2, N3).
 - AC12: *Web UI*, *Detail pages*, section 9 of `docs/ARCHITECTURE.md` and `docs/ui-concept/flat-refresh/README.md`
   describe the interface as built (N4).
@@ -160,10 +163,9 @@ take their tone from the shared mapping ([Web UI](../../docs/areas/web-ui.md#sha
 
 ## Open questions
 
-- One shared component with two routes, or two pages sharing panels? Answered: two pages. Their routes, tab titles,
-  not-found texts, load prefixes and logged actions, persisted state keys and section conditions differ (S5, E7, E8);
-  what they show identically — the header parts, the *Details* entries and the panels — is built once and used by
-  both, so the two pages cannot drift apart. The shared pieces are the plan's.
+- One shared component with two routes, or two pages sharing panels? Answered: two pages. Routes, tab titles, not-found
+  texts, load messages, persisted state and section conditions differ (S5, E7, E8); what they show identically is built once and used by
+  both. The shared pieces are the plan's.
 - The issue asks for content today's pages do not show (the latest scan's time, the rescan with its `Checked` line on
   the image pages, the connection kind) and also says what the pages show must not change and new content is out of
   scope. Answered: the explicitly named items of the issue's *Scope* are in, nothing else (N4). The time is the start
@@ -182,11 +184,23 @@ take their tone from the shared mapping ([Web UI](../../docs/areas/web-ui.md#sha
 
 - `docs/areas/detail-pages.md`: scope widens to all four detail pages; new sections *Image detail header*, *Image
   details panel* and *Image main column* (S1–S6, E1–E3) beside the Runtime Container ones, *Docker Instance detail* (S7,
-  E10), and the shared not-found, failure and loading states (E7–E9); *Not here* loses "the other detail pages". A
-  rule both kinds share (layout, details list) is stated once.
+  E10), and the shared not-found, failure and loading states (E7–E9); *Not here* loses "the other detail pages".
 - `docs/areas/web-ui.md`: the route rows of the three detail pages point to *Detail pages*; the error and not-found rows
   describe S8; the *General* section reads as one description of the refreshed interface and drops the bullet on the
   old scan status chip colors of the image detail pages; *Rescan (per image)* lists My Image and Observed Image detail.
-  The document is near `AREA_MAX_WORDS` (4777 words), so detail moves to *Detail pages* rather than growing here.
+  At 4777 words it is near `AREA_MAX_WORDS`, so detail moves to *Detail pages*.
 - `docs/ARCHITECTURE.md` section 9 and `docs/ui-concept/flat-refresh/README.md` (a note that the concept is
   implemented and what the implementation decided differently) are documentation updates, not area documents.
+
+## Challenge
+
+- MAJOR 1 (AC10 forbids `.summary-card*`, but `.summary-card__detail-toggle` and `.summary-card__detail` are used by
+  the assessment card): accepted. AC10 names the bare `.summary-card` and states that those two classes and
+  `.summary-remediation*` stay.
+- MINOR 1 (base runtime chip changes on My Image detail): accepted. S3 states that both pages choose the chip by the
+  image's source, so a manual image under `/my-images/{id}` now shows `Runtime hint`.
+- MINOR 2 (tag format in S7 ambiguous): accepted. S7 names the list's `{tag} ({resolved version})` and records the
+  separator change from today's `·`.
+- MINOR 3 (N2 widens the 44 px rule; AC11 lacks a height check): accepted. N2 follows *Web UI* (primary and secondary
+  buttons and fields), and AC11 checks that height.
+- MINOR 4 (E10's note missing from N4's additions): accepted. N4 lists E10.
