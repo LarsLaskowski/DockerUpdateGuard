@@ -505,6 +505,34 @@ public class AppStylesheetSharedComponentsTests
         }
     }
 
+    /// <summary>
+    /// Verify the message panel is centered, at most 560 px wide and 96 px below the header (the container's top padding plus the panel's top margin), with a 28 px display font title and a muted text
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetMessagePanelIsCenteredNarrowAndBelowHeader()
+    {
+        var panel = GetDeclarations(".dug-message-panel");
+        var title = GetDeclarations(".dug-message-panel__title");
+        var text = GetDeclarations(".dug-message-panel__text");
+        var (marginTop, marginLeft, marginRight) = ReadMargin(panel);
+
+        var paddingTop = ReadTopPadding(GetDeclarations(".page-container"));
+
+        var mismatches = FindLengthMismatches(".dug-message-panel", panel, [("max-width", "560px")]).Concat(FindLengthMismatches(".dug-message-panel__title", title, [("font-size", "28px"), ("margin", "0 0 8px")]))
+                                                                                                    .Concat(FindExactMismatches(".dug-message-panel__title", title, [("font-family", "var(--dug-font-display)")]))
+                                                                                                    .Concat(FindExactMismatches(".dug-message-panel__text", text, [("color", "var(--dug-text-muted)")]))
+                                                                                                    .Concat(FindLengthMismatches(".dug-message-panel__text", text, [("margin", "0")]))
+                                                                                                    .ToList();
+
+        Assert.AreEqual("auto", marginLeft, "The message panel must be centered: the left margin must be auto");
+        Assert.AreEqual("auto", marginRight, "The message panel must be centered: the right margin must be auto");
+        Assert.IsNotNull(marginTop, "The message panel must declare a top margin");
+        Assert.IsNotNull(paddingTop, "The page container must declare a top padding");
+        Assert.AreEqual(96m, marginTop + paddingTop, "The message panel must sit 96 px below the header: the container's top padding plus the panel's top margin");
+        AssertNoMismatches(mismatches, "The message panel must be narrow and its title and text must use the display font and the muted color");
+    }
+
     #endregion // Methods
 
     #region Helper methods
@@ -635,6 +663,54 @@ public class AppStylesheetSharedComponentsTests
                    3 => [parts[0], parts[1], parts[2], parts[1]],
                    _ => parts,
                };
+    }
+
+    /// <summary>
+    /// Read the top margin in pixels and the left and right margin of a rule, a longhand or the logical property overriding the shorthand
+    /// </summary>
+    /// <param name="declarations">Declarations of the rule</param>
+    /// <returns>Top margin in pixels (null when not declared), left margin and right margin as normalized text</returns>
+    private static (decimal? Top, string Left, string Right) ReadMargin(Dictionary<string, string> declarations)
+    {
+        var box = declarations.TryGetValue("margin", out var shorthand) ? ExpandBox([.. shorthand.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(NormalizeLengthToken)]) : [string.Empty, string.Empty, string.Empty, string.Empty];
+        var top = ReadFirstToken(declarations, "margin-top", "margin-block-start", "margin-block") ?? (box[0].Length == 0 ? null : box[0]);
+        var left = ReadFirstToken(declarations, "margin-left", "margin-inline-start", "margin-inline") ?? box[3];
+        var right = ReadFirstToken(declarations, "margin-right", "margin-inline-end", "margin-inline") ?? box[1];
+
+        return (ToPixels(top), left, right);
+    }
+
+    /// <summary>
+    /// Read the top padding of a rule in pixels
+    /// </summary>
+    /// <param name="declarations">Declarations of the rule</param>
+    /// <returns>Top padding in pixels, null when not declared</returns>
+    private static decimal? ReadTopPadding(Dictionary<string, string> declarations)
+    {
+        return ToPixels(ReadFirstToken(declarations, "padding-top", "padding-block-start", "padding-block", "padding"));
+    }
+
+    /// <summary>
+    /// Read the first value token of the first declared property of a list
+    /// </summary>
+    /// <param name="declarations">Declarations of the rule</param>
+    /// <param name="names">Property names, most specific first</param>
+    /// <returns>Normalized first token, null when none is declared</returns>
+    private static string? ReadFirstToken(Dictionary<string, string> declarations, params string[] names)
+    {
+        var name = names.FirstOrDefault(declarations.ContainsKey);
+
+        return name is null ? null : NormalizeLengthToken(declarations[name].Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]);
+    }
+
+    /// <summary>
+    /// Convert a normalized length token to pixels
+    /// </summary>
+    /// <param name="token">Normalized token</param>
+    /// <returns>Pixels, null when the token is missing or not a number</returns>
+    private static decimal? ToPixels(string? token)
+    {
+        return decimal.TryParse(token, NumberStyles.Number, CultureInfo.InvariantCulture, out var pixels) ? pixels : null;
     }
 
     /// <summary>

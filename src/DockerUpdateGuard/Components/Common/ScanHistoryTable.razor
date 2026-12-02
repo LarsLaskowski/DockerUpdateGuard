@@ -1,0 +1,16 @@
+<MudTable Items="Scans" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+    <HeaderContent>
+        <MudTh>Status</MudTh>
+        <MudTh>Trigger</MudTh>
+        <MudTh>Started</MudTh>
+        <MudTh>Error</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Status">
+            <ScanStatusIndicator Status="@context.Status" />
+        </MudTd>
+        <MudTd DataLabel="Trigger">@context.TriggerSource</MudTd>
+        <MudTd DataLabel="Started">@TimestampFormatter.Format(context.StartedAtUtc)</MudTd>
+        <MudTd DataLabel="Error">@context.ErrorMessage</MudTd>
+    </RowTemplate>
+</MudTable>

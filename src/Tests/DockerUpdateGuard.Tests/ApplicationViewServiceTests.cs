@@ -3301,6 +3301,98 @@ public class ApplicationViewServiceTests
     }
 
     /// <summary>
+    /// Verify the observed image detail returns the current image version and the start, status and message of the newest observed-image scan
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ApplicationViewServiceGetObservedImageDetailReturnsLatestScanStartAndImageVersion()
+    {
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString())
+                                                                               .Options;
+
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var imageCatalogRepository = new ImageCatalogRepository(dbContext);
+            var imageVersion = await imageCatalogRepository.GetOrCreateImageVersionAsync("docker.io",
+                                                                                         "company/api",
+                                                                                         "1.0.0",
+                                                                                         "sha256:api",
+                                                                                         cancellationToken: CancellationToken.None)
+                                                           .ConfigureAwait(false);
+
+            var observedImage = new ObservedImage
+                                {
+                                    Name = "Company API",
+                                    CurrentImageVersionId = imageVersion.Id,
+                                };
+            var newestStartedAtUtc = new DateTimeOffset(2026, 3, 5, 12, 0, 0, TimeSpan.Zero);
+
+            dbContext.ObservedImages.Add(observedImage);
+            dbContext.ScanRuns.Add(CreateObservedImageScanRun(observedImage.Id, ScanRunType.ObservedImage, ScanRunStatus.Failed, "Old failure", newestStartedAtUtc.AddDays(-2)));
+            dbContext.ScanRuns.Add(CreateObservedImageScanRun(observedImage.Id, ScanRunType.ObservedImage, ScanRunStatus.Partial, "Newest message", newestStartedAtUtc));
+            dbContext.ScanRuns.Add(CreateObservedImageScanRun(observedImage.Id, ScanRunType.Vulnerability, ScanRunStatus.Succeeded, null, newestStartedAtUtc.AddHours(1)));
+
+            await dbContext.SaveChangesAsync(CancellationToken.None)
+                           .ConfigureAwait(false);
+
+            var detail = await ReadObservedImageDetailAsync(dbContext, observedImage.Id).ConfigureAwait(false);
+
+            Assert.IsNotNull(detail, "The observed image detail must be returned");
+            Assert.AreEqual(imageVersion.Id, detail.ImageVersionId, "The detail must carry the current image version identifier");
+            Assert.AreEqual(newestStartedAtUtc, detail.LatestScanStartedAtUtc, "The latest scan start must come from the newest observed-image run, not from a run of another type");
+            Assert.AreEqual("Partial", detail.LatestScanStatus, "The latest scan status must come from the same run");
+            Assert.AreEqual("Newest message", detail.LatestScanMessage, "The latest scan message must come from the same run");
+        }
+    }
+
+    /// <summary>
+    /// Verify the observed image detail of a never scanned image has no scan start and the not-scanned status
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ApplicationViewServiceGetObservedImageDetailNeverScannedReturnsNoScanStart()
+    {
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString())
+                                                                               .Options;
+
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var imageCatalogRepository = new ImageCatalogRepository(dbContext);
+            var imageVersion = await imageCatalogRepository.GetOrCreateImageVersionAsync("docker.io",
+                                                                                         "company/api",
+                                                                                         "1.0.0",
+                                                                                         "sha256:api",
+                                                                                         cancellationToken: CancellationToken.None)
+                                                           .ConfigureAwait(false);
+
+            var observedImage = new ObservedImage
+                                {
+                                    Name = "Company API",
+                                    CurrentImageVersionId = imageVersion.Id,
+                                };
+
+            dbContext.ObservedImages.Add(observedImage);
+
+            await dbContext.SaveChangesAsync(CancellationToken.None)
+                           .ConfigureAwait(false);
+
+            var detail = await ReadObservedImageDetailAsync(dbContext, observedImage.Id).ConfigureAwait(false);
+
+            Assert.IsNotNull(detail, "The observed image detail must be returned");
+            Assert.AreEqual(imageVersion.Id, detail.ImageVersionId, "The detail must carry the current image version identifier");
+            Assert.IsNull(detail.LatestScanStartedAtUtc, "A never scanned image must have no scan start");
+            Assert.AreEqual("NotScanned", detail.LatestScanStatus, "A never scanned image must have the not-scanned status");
+            Assert.IsNull(detail.LatestScanMessage, "A never scanned image must have no scan message");
+        }
+    }
+
+    /// <summary>
     /// Create a Docker instance of the action history test
     /// </summary>
     /// <param name="name">Instance name</param>
@@ -3357,6 +3449,29 @@ public class ApplicationViewServiceTests
                    RequestedAtUtc = requestedAtUtc,
                    CompletedAtUtc = requestedAtUtc.AddSeconds(5),
                    ErrorMessage = $"message {requestedAtUtc.Minute}",
+               };
+    }
+
+    /// <summary>
+    /// Create a scan run of an observed image
+    /// </summary>
+    /// <param name="observedImageId">Observed image identifier</param>
+    /// <param name="type">Scan run type</param>
+    /// <param name="status">Scan run status</param>
+    /// <param name="errorMessage">Scan run message</param>
+    /// <param name="startedAtUtc">Scan run start timestamp</param>
+    /// <returns>Scan run</returns>
+    private static ScanRun CreateObservedImageScanRun(Guid observedImageId, ScanRunType type, ScanRunStatus status, string? errorMessage, DateTimeOffset startedAtUtc)
+    {
+        return new ScanRun
+               {
+                   Type = type,
+                   Status = status,
+                   TriggerSource = ScanTriggerSource.Manual,
+                   ObservedImageId = observedImageId,
+                   StartedAtUtc = startedAtUtc,
+                   CompletedAtUtc = startedAtUtc.AddMinutes(1),
+                   ErrorMessage = errorMessage,
                };
     }
 

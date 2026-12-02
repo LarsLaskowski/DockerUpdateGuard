@@ -2,9 +2,10 @@
 
 ## Scope
 
-The layout and contents of the detail pages, so far the Runtime Container detail: its header, the details column, the
-panels of the main column in order and the resource history charts. Operators rely on it to find a container's state
-at a glance.
+The layout and contents of the four detail pages: Runtime Container, My Image, Observed Image and Docker Instance
+detail, with the error and not-found pages that share their panel pattern. For the Runtime Container detail it covers
+the header, the details column, the panels of the main column in order and the resource history charts. Operators rely
+on it to find the state of a container, an image or an instance at a glance.
 
 ## Behavior
 
@@ -73,6 +74,79 @@ The panels follow in this order, without description lines except where stated:
 
 Without candidates, update findings or base image chain the panel says `No tag candidates are currently stored for this container.`, `No update findings are currently stored for this container.` or `No base image chain is currently stored for this runtime image.`
 
+### Image detail pages
+
+My Image detail (`/my-images/{id}`, tab `My Image Details`) and Observed Image detail (`/observed-images/{id}`, tab
+`Observed Image Detail`) are one shared view of the same image data, laid out as the Runtime Container detail
+(*Layout* above); the differences are listed under *Differences between the image pages*.
+
+- **Header.** The breadcrumb `My Images / {image name}` or `Observed Images / {image name}`, the first part linking to
+  the list; the image name as the title; beside it the vulnerability chips of the
+  [vulnerability cell](list-pages.md#vulnerability-cell). Under the title the line `{image reference} · {scan status
+  indicator}` follows with the start time of the latest scan (`yyyy-MM-dd HH:mm UTC`) when there is one: a never scanned
+  image shows `NotScanned` without a time, a running scan its start time. There is no eyebrow, generic title, section
+  description or summary card.
+- **Details panel**, entries in order, an entry without a value left out:
+  1. *Image*: the reference without digest and, as a muted line, the description when there is one.
+  2. *Latest scan*: the scan status indicator, then muted lines with the start time and the stored scan message, each
+     only when set.
+  3. *Base runtime*, only with a base runtime alert: the chip `Runtime warning` (warning tone) for an own image, else
+     `Runtime hint` (info tone) on both pages, then the summary and the details when present.
+  4. *Vulnerabilities*: the assessment as on the Runtime Container detail with one `Checked {date and time}` line
+     when the image was checked, and the text button `Rescan`, announced as `Rescan vulnerabilities`. A rescan
+     refreshes the image's current version and reloads the page; a failure shows `Vulnerability rescan failed:
+     {reason}` under the assessment, and the outcome of an earlier route is not shown on a new one.
+  5. *Base image vulnerabilities*, only when base images have active findings: the chip `Findings detected` (warning
+     tone) and the summary.
+- **Main column** panels, in this order, without description lines:
+  1. *Running containers*: `Container` (a link to the container, the observation time muted below), `Instance`,
+     `Status` (a status chip) and `Image`; without containers `This image is currently not linked to a running
+     container.`, on Observed Image detail `This own image is currently not linked to a running container.`
+  2. *Update findings*: the info chip `Updating may resolve up to {n} of {m} active findings` when active update
+     findings exist and findings are fixable, then `Type`, `Summary`, `Recommended` and `Tag candidates`; without
+     findings `No update findings are currently stored.`
+  3. *Vulnerability findings*, meta text `{n} active · checked {date and time}` (`{n} active` when never checked),
+     the findings table flush in the panel.
+  4. *Base image chain* with `Depth`, `Base image`, `Source` and `Vulnerabilities`; without a chain `No base image
+     chain is currently stored for this image.`, on Observed Image detail `… for this observed image.`
+  5. *Scan history*: `Status` (scan status indicator), `Trigger`, `Started` and `Error` of the 20 most recent scan runs
+     of the image, newest first.
+
+#### Differences between the image pages
+
+| | My Image detail | Observed Image detail |
+| --- | --- | --- |
+| Breadcrumb | `My Images` | `Observed Images` |
+| Source chip before the vulnerability chips | none | neutral `Own image from Docker account` or `Manual image` |
+| *Running containers* | always | own images only |
+| *Vulnerability findings* | only with findings | always |
+| *Scan history* | only with scan runs | never |
+
+### Docker Instance detail
+
+`/docker-instances/{id}` (tab `Docker Instance Detail`) shows the breadcrumb `Docker Instances / {instance name}`, the
+name as the title, no chips, and the line `{endpoint} · {connection kind}` with the endpoint masked as
+[Web UI](web-ui.md#secrets) states. One panel `Containers` follows, with the meta text `{n} containers` (`1
+container`, `0 containers`) and the table `Container`, `CPU`, `Memory` and `Network`. The container cell is that of
+the Runtime Containers list: the link to the container, the tag as `{tag} ({resolved version})` when an alias
+resolves, and `Own image · {name}` linking to the image when one is linked. Without containers the panel says `No
+containers are currently observed on this Docker instance.` There is no *Details* column and no resource usage panel.
+
+### Missing record, failed load and loading
+
+On the four detail pages, an unknown identifier or a failed load shows the page's generic title (`Runtime Container
+Detail`, `My Image Details`, `Observed Image Detail` or `Docker Instance Detail`) with the breadcrumb link to its list
+alone, no chips, no description line and no columns, then the not-found note with its link back or the load alert
+([Web UI](web-ui.md#limits-and-errors)). While loading the page shows a skeleton of the header and of both columns, or
+of the header and one panel on Docker Instance detail.
+
+### Error and not-found pages
+
+`/error` and `/not-found` show one panel, centered, at most 560 px wide and 96 px below the header, with the title in
+the display font at 28 px (`Unexpected error`, `Page not found`) and the text muted below it (`The current request
+could not be completed.`, `The requested page could not be found.`). The not-found page adds the secondary button
+`Back to dashboard` to `/`. Neither page shows an icon, eyebrow or colored background.
+
 ### Resource history charts
 
 - A chart shows the stored samples of the last 24 hours, at most 48, oldest at the left, 72 px high and without axes.
@@ -97,6 +171,8 @@ Without candidates, update findings or base image chain the panel says `No tag c
   — the charts and the list's sparklines share one path builder.
 - [`decisions/0059-a-detail-page-shows-a-missing-record-or-a-failed-load-inline.md`](../decisions/0059-a-detail-page-shows-a-missing-record-or-a-failed-load-inline.md)
   — a missing record or a failed load shows inline under the page header.
+- [`decisions/0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md`](../decisions/0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md)
+  — the two image pages render one shared view and keep their own routes.
 
 ## Not here
 
@@ -104,4 +180,5 @@ Without candidates, update findings or base image chain the panel says `No tag c
 - How update states, tag candidates, vulnerability values and resource values are computed in
   [Update detection](update-detection.md), [Vulnerabilities](vulnerabilities.md) and
   [Docker instances](docker-instances.md).
-- The other detail pages, which join this area when they are converted.
+- Which pages exist and the shared states of every page in [Web UI](web-ui.md); how the vulnerability cell and the
+  list columns look in [List pages](list-pages.md).

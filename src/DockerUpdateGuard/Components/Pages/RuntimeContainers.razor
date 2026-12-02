@@ -63,19 +63,7 @@
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Container" Class="runtime-containers-table__container">
-                        <MudLink Href="@($"/runtime-containers/{context.DockerInstanceId}/{context.ContainerId}")" Class="table-link">@context.ContainerName</MudLink>
-                        @if (string.IsNullOrWhiteSpace(context.ResolvedVersionTag))
-                        {
-                            <span class="table-secondary">@context.CurrentTag</span>
-                        }
-                        else
-                        {
-                            <span class="table-secondary">@($"{context.CurrentTag} ({context.ResolvedVersionTag})")</span>
-                        }
-                        @if (context.LinkedObservedImageId is Guid observedImageId)
-                        {
-                            <MudLink Href="@($"/observed-images/{observedImageId}")" Class="table-secondary">@($"Own image · {context.LinkedObservedImageName ?? "linked image"}")</MudLink>
-                        }
+                        <RuntimeContainerCell Container="context" />
                     </MudTd>
                     <MudTd DataLabel="Instance" Class="runtime-containers-table__instance">@context.DockerInstanceName</MudTd>
                     <MudTd DataLabel="CPU" Class="runtime-containers-table__cpu">

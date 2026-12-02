@@ -61,11 +61,11 @@ public class ObservedImageDetailTests
             var component = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(page => page.ObservedImageId, observedImageId));
 
             Assert.Contains("2 of 3 findings can be fixed by updating this image",
-                            component.Markup,
-                            "The vulnerability assessment card must show the fixable finding count");
-            Assert.Contains("Updating may resolve up to 2 of 3 active findings",
-                            component.Markup,
-                            "The update findings section must show the fixable update hint chip");
+                            ImageDetailPageHelper.GetEntry(component, "Vulnerabilities").TextContent,
+                            "The vulnerabilities entry must show the fixable finding count");
+            Assert.AreEqual("Updating may resolve up to 2 of 3 active findings:info",
+                            ImageDetailPageHelper.DescribeChips(ImageDetailPageHelper.FindPanel(component, "Update findings")),
+                            "The update findings panel must show the fixable update hint as an info chip");
         }
     }
 
@@ -147,9 +147,10 @@ public class ObservedImageDetailTests
             testContext.Services.AddSingleton(viewService);
 
             var component = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(page => page.ObservedImageId, observedImageId));
-            var markup = component.Markup;
 
-            Assert.Contains("2026-11-23 21:27 UTC", markup, "The linked container observation time must be shown in UTC");
+            Assert.AreEqual("2026-11-23 21:27 UTC",
+                            ImageDetailPageHelper.FindPanel(component, "Running containers").QuerySelector("td[data-label='Container'] .table-secondary")?.TextContent.Trim(),
+                            "The linked container observation time must be shown in UTC");
         }
     }
 
@@ -176,6 +177,7 @@ public class ObservedImageDetailTests
             var page = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, id));
 
             await DetailPageAssert.AssertNotFoundAsync(page, "This observed image does not exist.", "Back to Observed Images", "/observed-images").ConfigureAwait(false);
+            DetailPageAssert.AssertGenericHeader(page, "Observed Image Detail", "Observed Images", "/observed-images");
         }
     }
 
@@ -205,6 +207,7 @@ public class ObservedImageDetailTests
             var page = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, id));
 
             await DetailPageAssert.AssertLoadErrorAsync(page, "Loading the observed image failed: unexpected error", "secret text").ConfigureAwait(false);
+            DetailPageAssert.AssertGenericHeader(page, "Observed Image Detail", "Observed Images", "/observed-images");
             DetailPageAssert.AssertLoadLoggedOnce(logger, "LoadObservedImageDetail", exception);
         }
     }
@@ -243,12 +246,13 @@ public class ObservedImageDetailTests
             page.Render(parameters => parameters.Add(component => component.ObservedImageId, unknownId));
 
             await DetailPageAssert.AssertNotFoundAsync(page, "This observed image does not exist.", "Back to Observed Images", "/observed-images").ConfigureAwait(false);
+            DetailPageAssert.AssertGenericHeader(page, "Observed Image Detail", "Observed Images", "/observed-images");
 
             Assert.DoesNotContain("Company API", page.Markup, "The previous detail must not be shown for the unknown identifier");
 
             page.Render(parameters => parameters.Add(component => component.ObservedImageId, thirdId));
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertDetailSkeleton(page);
 
             pending.SetResult(CreateObservedImageDetailViewData(thirdId, "Company Web"));
 
@@ -279,7 +283,7 @@ public class ObservedImageDetailTests
 
             var page = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, id));
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertDetailSkeleton(page);
 
             pending.SetResult(CreateObservedImageDetailViewData(id, "Company API"));
 
@@ -320,6 +324,7 @@ public class ObservedImageDetailTests
             page.Render(parameters => parameters.Add(component => component.ObservedImageId, failingId));
 
             await DetailPageAssert.AssertLoadErrorAsync(page, "Loading the observed image failed: unexpected error", "secret text").ConfigureAwait(false);
+            DetailPageAssert.AssertGenericHeader(page, "Observed Image Detail", "Observed Images", "/observed-images");
 
             Assert.DoesNotContain("Company API", page.Markup, "The previous detail must not be shown after the new load failed");
             DetailPageAssert.AssertLoadLoggedOnce(logger, "LoadObservedImageDetail", exception);
@@ -356,7 +361,7 @@ public class ObservedImageDetailTests
 
             page.Render(parameters => parameters.Add(component => component.ObservedImageId, secondId));
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertDetailSkeleton(page);
             Assert.DoesNotContain("Company API", page.Markup, "The previous record must not be shown while the new load is pending");
         }
     }
@@ -393,7 +398,7 @@ public class ObservedImageDetailTests
 
             await DetailPageAssert.SettleAsync(page).ConfigureAwait(false);
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertDetailSkeleton(page);
             Assert.DoesNotContain("Company API", page.Markup, "The late record of the earlier route must not be shown");
 
             pendingSecond.SetResult(CreateObservedImageDetailViewData(secondId, "Company Web"));
@@ -405,16 +410,16 @@ public class ObservedImageDetailTests
     }
 
     /// <summary>
-    /// Verify the detail shows the latest scan status in a chip of its color
+    /// Verify the header and the latest scan entry show the scan status as an indicator of its tone
     /// </summary>
     /// <param name="status">Scan status</param>
-    /// <param name="expectedColorClass">Expected chip color class</param>
+    /// <param name="expectedToneClass">Expected indicator tone class</param>
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC4")]
-    [DataRow("Succeeded", "mud-chip-color-success")]
-    [DataRow("Partial", "mud-chip-color-warning")]
-    public async Task ObservedImageDetailLatestScanStatusChipShowsStatusColorAsync(string status, string expectedColorClass)
+    [DataRow("Succeeded", "dug-status--success")]
+    [DataRow("Partial", "dug-status--warning")]
+    public async Task ObservedImageDetailLatestScanStatusIndicatorShowsStatusToneAsync(string status, string expectedToneClass)
     {
         var testContext = BlazorTestContextFactory.Create();
 
@@ -433,10 +438,10 @@ public class ObservedImageDetailTests
 
             var page = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(component => component.ObservedImageId, id));
 
-            await ScanStatusChipAssert.AssertChipAsync(page,
-                                                       root => ScanStatusChipAssert.FindSummaryCardChips(root, "Latest scan"),
-                                                       status,
-                                                       expectedColorClass).ConfigureAwait(false);
+            await ScanStatusChipAssert.AssertChipAsync(page, root => root.FindAll(".dug-page-header__description .dug-status"), status, expectedToneClass).ConfigureAwait(false);
+            await ScanStatusChipAssert.AssertChipAsync(page, root => root.FindAll(".dug-detail__aside .dug-status"), status, expectedToneClass).ConfigureAwait(false);
+
+            Assert.IsEmpty(page.FindAll(".mud-chip"), "The scan status must not be a MudBlazor chip");
         }
     }
 

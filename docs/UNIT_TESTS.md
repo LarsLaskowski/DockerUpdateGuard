@@ -195,16 +195,16 @@ conditional logic:
 
 ```csharp
 [TestMethod]
-[DataRow(nameof(ScanRunStatus.Succeeded), Color.Success)]
-[DataRow(nameof(ScanRunStatus.Failed), Color.Error)]
-[DataRow(nameof(ScanRunStatus.Running), Color.Info)]
-public void ScanStatusDisplayFormatterGetStatusColorKnownStatusReturnsExpectedColor(string status, Color expectedColor)
+[DataRow(nameof(ScanRunStatus.Succeeded), StatusTone.Success)]
+[DataRow(nameof(ScanRunStatus.Failed), StatusTone.Danger)]
+[DataRow(nameof(ScanRunStatus.Running), StatusTone.Info)]
+public void StatusToneFormatterGetStatusToneKnownStatusReturnsExpectedTone(string status, StatusTone expectedTone)
 {
-    var color = ScanStatusDisplayFormatter.GetStatusColor(status);
+    var tone = StatusToneFormatter.GetStatusTone(status);
 
-    Assert.AreEqual(expectedColor,
-                    color,
-                    $"Scan status '{status}' must map to Color.{expectedColor}");
+    Assert.AreEqual(expectedTone,
+                    tone,
+                    $"Scan status '{status}' must map to {expectedTone}");
 }
 ```
 

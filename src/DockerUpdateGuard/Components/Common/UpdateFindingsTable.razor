@@ -1,0 +1,44 @@
+@if (Findings.Count == 0)
+{
+    <MudPaper Class="empty-state-panel" Elevation="0">
+        <MudText>@EmptyText</MudText>
+    </MudPaper>
+}
+else
+{
+    <MudTable Items="Findings" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+        <HeaderContent>
+            <MudTh>Type</MudTh>
+            <MudTh>Summary</MudTh>
+            <MudTh>Recommended</MudTh>
+            <MudTh>Tag candidates</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Type">@context.Type</MudTd>
+            <MudTd DataLabel="Summary">
+                <span>@context.Summary</span>
+                <span class="table-secondary">@context.Details</span>
+            </MudTd>
+            <MudTd DataLabel="Recommended">@context.RecommendedImage</MudTd>
+            <MudTd DataLabel="Tag candidates">
+                <MudStack Row="true" Spacing="1">
+                    @foreach (var candidate in context.TagCandidates)
+                    {
+                        <MudTooltip Text="@candidate.Reason">
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@(candidate.IsRecommended ? Color.Primary : Color.Default)"
+                                     Variant="@(candidate.IsSelected ? Variant.Filled : Variant.Outlined)">
+                                @candidate.Tag
+                            </MudChip>
+                        </MudTooltip>
+                        @if (string.IsNullOrWhiteSpace(candidate.ResolvedVersionTag) == false)
+                        {
+                            <span class="table-secondary">@candidate.ResolvedVersionTag</span>
+                        }
+                    }
+                </MudStack>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}

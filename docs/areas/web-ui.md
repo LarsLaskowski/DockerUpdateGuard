@@ -37,8 +37,6 @@ to read the state the other areas compute and to start manual scans; it computes
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process. The resource chart labels are UTC too: the first and the last label read
   `MM-dd HH:mm UTC`, the visible labels between them `HH:mm`.
-- The scan status chips of the image detail pages share one color mapping: `Succeeded` green, `Partial` and `Pending` orange, `Failed` red, `Running` blue; any
-  other value, such as `NotSet` or `NotScanned`, stays neutral. The chip text is the status name.
 - While a page loads its data it shows placeholder skeletons; a list without data shows an explanatory empty state. A
   detail page (Docker instance, own image, observed image, runtime container) whose record does not exist shows a
   not-found note with a link back to its list instead, and keeps its route. When the page gets another route
@@ -76,18 +74,18 @@ to read the state the other areas compute and to start manual scans; it computes
 | --- | --- | --- |
 | `/` | Dashboard | What needs attention: a headline sentence with the counts, the containers with an available update, the advisories of running containers, the own images with a base runtime warning, the last 10 scans and a strip of inventory counts; a configuration hint for vulnerability scanning (see [Dashboard](#dashboard)) |
 | `/my-images` | My Images | [List pages](list-pages.md#my-images) |
-| `/my-images/{id}` | My Image details | One observed image: reference, latest scan, derived-runtime hint, running containers, base image chain, update findings with tag candidates, and — when there are any — vulnerability findings and its 20 most recent scan runs |
+| `/my-images/{id}` | My Image details | [Detail pages](detail-pages.md#image-detail-pages) |
 | `/observed-images` | Observed Images | [List pages](list-pages.md#observed-images) |
-| `/observed-images/{id}` | Observed Image detail | One observed image: reference, latest scan, whether it is an own or a manual image, derived-runtime hint, running containers (own images only), base image chain, vulnerability findings and update findings with tag candidates; no scan history |
+| `/observed-images/{id}` | Observed Image detail | [Detail pages](detail-pages.md#image-detail-pages) |
 | `/runtime-containers` | Runtime Containers | A panel `Container inventory` with the meta text `{n} containers on {m} Docker instances`; seven columns: container (name, tag with the version an alias resolves to, link to the own image), instance, CPU, memory and network usage with a trend of up to the 12 latest samples, update state with the available version, and vulnerabilities (chip, count line, last check, rescan, base image warning); [0082](../decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md) |
 | `/runtime-containers/{instanceId}/{containerId}` | Runtime Container detail | One container, laid out as [Detail pages](detail-pages.md) describes; with Portainer enabled for its Docker instance, a *Container actions* panel with the 20 most recent action runs of the container |
 | `/docker-instances` | Docker Instances | [List pages](list-pages.md#docker-instances) |
-| `/docker-instances/{id}` | Docker Instance detail | The containers currently observed on one instance with linked own image and resource usage |
+| `/docker-instances/{id}` | Docker Instance detail | [Detail pages](detail-pages.md#docker-instance-detail) |
 | `/base-images` | Base Images | [List pages](list-pages.md#base-images) |
 | `/vulnerabilities` | Vulnerabilities | Active advisories across all images, one row per advisory, with severity and CVSS score, affected packages, fixed versions, number of affected images and running containers; a row expands to the affected images; a severity bar of all advisories ([List pages](list-pages.md)) |
 | `/scan-history` | Scan History | [List pages](list-pages.md#scan-history) |
-| `/error` | Error | "Unexpected error" — the request could not be completed |
-| `/not-found` | Not found | "Page not found" with a link back to the dashboard |
+| `/error` | Error | "Unexpected error" — the request could not be completed; [Detail pages](detail-pages.md#error-and-not-found-pages) |
+| `/not-found` | Not found | "Page not found" with a link back to the dashboard; [Detail pages](detail-pages.md#error-and-not-found-pages) |
 
 - Detail routes accept only identifiers in GUID format (the container identifier of the runtime container route is
   free text); any other path renders the not-found page.
@@ -102,7 +100,7 @@ to read the state the other areas compute and to start manual scans; it computes
 | Register and scan | Observed Images | Registers an image from name (trimmed), image reference and optional description ([Image catalog](image-catalog.md)), scans it immediately as a manual observed-image scan and opens its detail page; a reference already tracked as an enabled own image is rejected with an `Open own image` link to that image and starts no scan |
 | Check image updates | Runtime Containers | Runs a manual runtime container scan of all enabled Docker instances |
 | Refresh vulnerabilities | Scan History, shown only when vulnerability scanning is enabled | Runs a manual vulnerability refresh of all live images; the page also shows when the next scheduled refresh is expected |
-| Rescan (per image) | Observed Images, My Images, Runtime Containers, Runtime Container detail (text button `Rescan`, without its own last-check line) | Runs a manual vulnerability refresh of that one image version; with it the time of the last check or "Never scanned"; the button is announced as `Rescan vulnerabilities` |
+| Rescan (per image) | Observed Images, My Images, Runtime Containers, and the Runtime Container, My Image and Observed Image detail pages (text button `Rescan`, without its own last-check line) | Runs a manual vulnerability refresh of that one image version; with it the time of the last check or "Never scanned"; the button is announced as `Rescan vulnerabilities` |
 | Select / Clear selection | Runtime Container detail | Stores or removes a manual tag preference for that container ([Update detection](update-detection.md)); it does not change or redeploy the container |
 | Start / Stop / Restart | Runtime Container detail, *Container actions* section | Starts, stops or restarts that container through Portainer after a confirmation, and records the action as an action run ([Container actions](container-actions.md)) |
 

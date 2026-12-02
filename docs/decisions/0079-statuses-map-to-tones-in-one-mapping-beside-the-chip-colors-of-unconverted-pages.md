@@ -36,4 +36,4 @@ adopted the components. The tones of each value are stated in [Web UI](../areas/
 Until the last page sub-issue of #450, a scan status can be colored by both mappings, and they differ for `Pending`
 (orange in the old one, neutral in the new one; the application never stores it) and for update states and
 vulnerability statuses the old mappings default to blue. Each page sub-issue removes the page's private mappings, and
-the last one deletes the two old formatters with their tests.
+the last one (#459) deletes the two old formatters with their tests, leaving `StatusToneFormatter` as the only mapping.

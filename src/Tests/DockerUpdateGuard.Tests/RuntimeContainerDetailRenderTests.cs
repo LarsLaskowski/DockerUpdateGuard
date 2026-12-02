@@ -361,8 +361,8 @@ public class RuntimeContainerDetailRenderTests
 
             Assert.IsNotNull(control, "The entry must use the split layout of the rescan control");
             Assert.Contains("Findings detected", details?.TextContent ?? string.Empty, "The assessment must sit in the control's leading content");
-            Assert.IsEmpty(entry.QuerySelectorAll(".summary-card"), "The embedded assessment must have no card frame");
-            Assert.IsEmpty(entry.QuerySelectorAll(".summary-label"), "The embedded assessment must have no label");
+            Assert.IsEmpty(entry.QuerySelectorAll(".summary-card"), "The assessment must have no card frame");
+            Assert.IsEmpty(entry.QuerySelectorAll(".summary-label"), "The assessment must have no label");
             Assert.AreEqual(1, Regex.Count(entry.TextContent, "Checked ", RegexOptions.None, TimeSpan.FromSeconds(1)), "The entry must show exactly one check line");
             Assert.DoesNotContain("Never scanned", entry.TextContent, "The entry must not show the never-scanned hint");
             Assert.IsNull(details?.QuerySelector("button[aria-label='Rescan vulnerabilities']"), "The button must stand beside the details, not inside them");

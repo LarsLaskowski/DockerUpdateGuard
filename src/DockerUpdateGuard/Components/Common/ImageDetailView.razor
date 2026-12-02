@@ -1,0 +1,160 @@
+@{
+    var isMyImage = PageKind == ImageDetailPageKind.MyImage;
+    var listTitle = isMyImage ? "My Images" : "Observed Images";
+    var listHref = isMyImage ? "/my-images" : "/observed-images";
+    var imageNoun = isMyImage ? "image" : "own image";
+    var chainNoun = isMyImage ? "image" : "observed image";
+}
+
+<PageHeader Title="@Detail.Name">
+    <Breadcrumb>
+        <MudLink Href="@listHref" Class="table-link">@listTitle</MudLink> / @Detail.Name
+    </Breadcrumb>
+    <TitleContent>
+        @if (isMyImage == false)
+        {
+            <StatusChip Text="@(Detail.IsOwnImage ? "Own image from Docker account" : "Manual image")" Tone="StatusTone.Neutral" />
+        }
+        <VulnerabilityStatusChips Status="@Detail.VulnerabilityAssessment.Status" SeveritySummary="Detail.VulnerabilityAssessment.SeveritySummary" />
+    </TitleContent>
+    <DescriptionContent>
+        @ImageReferenceFormatter.GetReference(Detail.ImageReference) · <ScanStatusIndicator Status="@Detail.LatestScanStatus" />@if (Detail.LatestScanStartedAtUtc is DateTimeOffset startedAtUtc)
+        {
+            @($" {TimestampFormatter.Format(startedAtUtc)}")
+        }
+    </DescriptionContent>
+</PageHeader>
+
+<div class="dug-detail">
+    <aside class="dug-detail__aside">
+        <SectionPanel Title="Details">
+            <dl class="dug-detail-list">
+                <div class="dug-detail-list__entry">
+                    <dt>Image</dt>
+                    <dd>
+                        <span class="dug-detail-list__value dug-detail-list__value--break">@ImageReferenceFormatter.GetReference(Detail.ImageReference)</span>
+                        @if (string.IsNullOrWhiteSpace(Detail.Description) == false)
+                        {
+                            @(" ")
+                            <span class="table-secondary">@Detail.Description</span>
+                        }
+                    </dd>
+                </div>
+                <div class="dug-detail-list__entry">
+                    <dt>Latest scan</dt>
+                    <dd>
+                        <ScanStatusIndicator Status="@Detail.LatestScanStatus" />
+                        @if (Detail.LatestScanStartedAtUtc is DateTimeOffset latestStartedAtUtc)
+                        {
+                            <span class="table-secondary">@TimestampFormatter.Format(latestStartedAtUtc)</span>
+                        }
+                        @if (string.IsNullOrWhiteSpace(Detail.LatestScanMessage) == false)
+                        {
+                            <span class="table-secondary">@Detail.LatestScanMessage</span>
+                        }
+                    </dd>
+                </div>
+                @if (string.IsNullOrWhiteSpace(Detail.BaseRuntimeAlertSummary) == false)
+                {
+                    <div class="dug-detail-list__entry">
+                        <dt>Base runtime</dt>
+                        <dd>
+                            <StatusChip Text="@(Detail.IsOwnImage ? "Runtime warning" : "Runtime hint")" Tone="@(Detail.IsOwnImage ? StatusTone.Warning : StatusTone.Info)" />
+                            <span class="table-secondary">@Detail.BaseRuntimeAlertSummary</span>
+                            @if (string.IsNullOrWhiteSpace(Detail.BaseRuntimeAlertDetails) == false)
+                            {
+                                <span class="table-secondary">@Detail.BaseRuntimeAlertDetails</span>
+                            }
+                        </dd>
+                    </div>
+                }
+                <div class="dug-detail-list__entry">
+                    <dt>Vulnerabilities</dt>
+                    <dd>
+                        <VulnerabilityRescanControl @key="RouteKey"
+                                                    ImageVersionId="Detail.ImageVersionId"
+                                                    ButtonText="Rescan"
+                                                    ShowCheckedAt="false"
+                                                    OnRescanned="RescannedCallback">
+                            <LeadingContent>
+                                <VulnerabilityAssessmentCard Assessment="Detail.VulnerabilityAssessment" ShowCheckedAt="true" />
+                            </LeadingContent>
+                        </VulnerabilityRescanControl>
+                    </dd>
+                </div>
+                @if (Detail.ActiveBaseImageVulnerabilityFindingCount > 0)
+                {
+                    <div class="dug-detail-list__entry">
+                        <dt>Base image vulnerabilities</dt>
+                        <dd>
+                            <StatusChip Text="Findings detected" Tone="StatusTone.Warning" />
+                            <span class="table-secondary">@Detail.BaseImageVulnerabilitySummary</span>
+                        </dd>
+                    </div>
+                }
+            </dl>
+        </SectionPanel>
+    </aside>
+
+    <div class="dug-detail__main">
+        @if (isMyImage || Detail.IsOwnImage)
+        {
+            <SectionPanel Title="Running containers">
+                @if (Detail.LinkedRuntimeContainers.Count == 0)
+                {
+                    <MudPaper Class="empty-state-panel" Elevation="0">
+                        <MudText>@($"This {imageNoun} is currently not linked to a running container.")</MudText>
+                    </MudPaper>
+                }
+                else
+                {
+                    <MudTable Items="Detail.LinkedRuntimeContainers" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+                        <HeaderContent>
+                            <MudTh>Container</MudTh>
+                            <MudTh>Instance</MudTh>
+                            <MudTh>Status</MudTh>
+                            <MudTh>Image</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="Container">
+                                <MudLink Href="@($"/runtime-containers/{context.DockerInstanceId}/{context.ContainerId}")" Class="table-link">@context.ContainerName</MudLink>
+                                <span class="table-secondary">@TimestampFormatter.Format(context.RecordedAtUtc)</span>
+                            </MudTd>
+                            <MudTd DataLabel="Instance">@context.DockerInstanceName</MudTd>
+                            <MudTd DataLabel="Status">
+                                <StatusChip Text="@context.RuntimeStatus" Tone="@StatusToneFormatter.GetStatusTone(context.RuntimeStatus)" />
+                            </MudTd>
+                            <MudTd DataLabel="Image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+            </SectionPanel>
+        }
+
+        <SectionPanel Title="Update findings">
+            @if (Detail.UpdateFindings.Any(finding => finding.IsActive) && Detail.VulnerabilityAssessment.FixableFindingCount > 0)
+            {
+                <StatusChip Text="@($"Updating may resolve up to {Detail.VulnerabilityAssessment.FixableFindingCount} of {Detail.VulnerabilityAssessment.ActiveFindingCount} active findings")" Tone="StatusTone.Info" />
+            }
+            <UpdateFindingsTable Findings="Detail.UpdateFindings" EmptyText="No update findings are currently stored." />
+        </SectionPanel>
+
+        @if (isMyImage == false || Detail.VulnerabilityFindings.Count > 0)
+        {
+            <SectionPanel Title="Vulnerability findings" Meta="@DetailPageFormatter.FormatFindingsMeta(Detail.VulnerabilityAssessment)" Flush="true">
+                <VulnerabilityFindingsTable Findings="Detail.VulnerabilityFindings" />
+            </SectionPanel>
+        }
+
+        <SectionPanel Title="Base image chain">
+            <BaseImageChainTable BaseImages="Detail.BaseImages" EmptyText="@($"No base image chain is currently stored for this {chainNoun}.")" />
+        </SectionPanel>
+
+        @if (isMyImage && Detail.ScanHistory.Count > 0)
+        {
+            <SectionPanel Title="Scan history">
+                <ScanHistoryTable Scans="Detail.ScanHistory" />
+            </SectionPanel>
+        }
+    </div>
+</div>
