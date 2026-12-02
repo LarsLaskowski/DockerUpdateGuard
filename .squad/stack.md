@@ -117,7 +117,7 @@ SonarQube Cloud's JavaScript rules would report on one first in the *Sonar gate*
 rules from the start. The one that bit (`javascript:S2486`): a `catch` block that ignores the exception holds
 exactly one whole-line comment and nothing else — a comment before a `return` inside the block is still flagged.
 
-Own stylesheets (`wwwroot/*.css`) have no local analyzer either. SonarQube Cloud's `css:S4666` (duplicate selector: a selector already declared in the same file gets a second block) is first reported by the *Sonar gate* below; avoid it by merging the declarations into the first block of that selector and keeping the later value where two blocks set the same property.
+Own stylesheets (`wwwroot/*.css`) have no local analyzer either. SonarQube Cloud's `css:S4666` (duplicate selector: a selector already declared in the same file gets a second block) is first reported by the *Sonar gate* below; avoid it by merging the declarations into the first block of that selector and keeping the later value where two blocks set the same property, after checking that no rule of equal specificity between the two blocks sets the moved property on the same elements (moving it earlier would let that rule win).
 
 Changed shell scripts (`*.sh`), GitHub workflows (`.github/workflows/*.yml`) and Dockerfiles are checked with
 `shellcheck`, `actionlint` and `hadolint`; the SessionStart hook installs the three as pinned, checksum-verified
