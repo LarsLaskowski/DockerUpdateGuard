@@ -35,5 +35,23 @@ public partial class ImageDetailView
     [Parameter]
     public EventCallback OnRescanned { get; set; }
 
+    /// <summary>
+    /// Callback of the rescan control, which has no receiver so that the control may raise it from any thread
+    /// </summary>
+    private EventCallback RescannedCallback => new(null, (Func<Task>)ForwardRescannedAsync);
+
     #endregion // Properties
+
+    #region Methods
+
+    /// <summary>
+    /// Forward the completed rescan to the page on the dispatcher of the view
+    /// </summary>
+    /// <returns>Task</returns>
+    private Task ForwardRescannedAsync()
+    {
+        return InvokeAsync(() => OnRescanned.InvokeAsync());
+    }
+
+    #endregion // Methods
 }

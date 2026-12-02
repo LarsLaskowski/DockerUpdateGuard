@@ -91,6 +91,15 @@ public sealed partial class MyImageDetail : IDisposable
     }
 
     /// <summary>
+    /// Reload the detail after a manual rescan
+    /// </summary>
+    /// <returns>Task</returns>
+    private async Task HandleRescannedAsync()
+    {
+        await LoadAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Persist the current detail so the interactive render can reuse the prerendered data
     /// </summary>
     /// <returns>Task</returns>

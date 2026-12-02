@@ -2,8 +2,6 @@ using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
 
-using MudBlazor;
-
 namespace DockerUpdateGuard.Components.Pages;
 
 /// <summary>
@@ -77,20 +75,6 @@ public sealed partial class ObservedImageDetail : IDisposable
 
     #endregion // Properties
 
-    #region Static methods
-
-    /// <summary>
-    /// Resolve the chip color for a base-runtime alert
-    /// </summary>
-    /// <param name="isOwnImage">Whether the image is owned</param>
-    /// <returns>Chip color</returns>
-    private static Color GetBaseRuntimeAlertColor(bool isOwnImage)
-    {
-        return isOwnImage ? Color.Warning : Color.Info;
-    }
-
-    #endregion // Static methods
-
     #region Methods
 
     /// <summary>
@@ -104,6 +88,15 @@ public sealed partial class ObservedImageDetail : IDisposable
                                       .ConfigureAwait(false);
 
         await InvokeAsync(() => _detail = _loadState.Found(routeKey, detail, _detail)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reload the detail after a manual rescan
+    /// </summary>
+    /// <returns>Task</returns>
+    private async Task HandleRescannedAsync()
+    {
+        await LoadAsync().ConfigureAwait(false);
     }
 
     /// <summary>

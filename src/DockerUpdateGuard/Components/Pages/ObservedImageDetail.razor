@@ -3,226 +3,32 @@
 <PageTitle>Observed Image Detail</PageTitle>
 
 <MudStack Spacing="3" Class="page-shell">
-    <div class="page-header">
-        <div>
-            <MudText Typo="Typo.overline" Class="page-eyebrow">Image drilldown</MudText>
-            <MudText Typo="Typo.h3">Observed Image Detail</MudText>
-            <MudText Class="page-description">Inspect base lineage, findings, historical scans, and deployment links for a tracked image.</MudText>
-        </div>
-    </div>
-
-    @if (_loadState.ErrorMessage is not null)
+    @if (_loadState.ErrorMessage is null && _detail is not null)
     {
-        <MudAlert Severity="Severity.Error" Dense="true">@_loadState.ErrorMessage</MudAlert>
+        <ImageDetailView Detail="_detail" PageKind="ImageDetailPageKind.ObservedImage" RouteKey="@RouteKey" OnRescanned="HandleRescannedAsync" />
     }
-    else if (_detail is not null)
+    else if (_loadState.ErrorMessage is not null || _loadState.IsNotFound)
     {
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h4">@_detail.Name</MudText>
-                <MudText Class="section-description">Latest state and metadata for the selected image.</MudText>
-            </div>
-            <MudText Class="muted-text">@_detail.Description</MudText>
+        <PageHeader Title="Observed Image Detail">
+            <Breadcrumb>
+                <MudLink Href="/observed-images" Class="table-link">Observed Images</MudLink>
+            </Breadcrumb>
+        </PageHeader>
 
-            <MudGrid Spacing="2" Class="details-grid">
-                <MudItem xs="12" md="6">
-                    <MudPaper Class="summary-card" Elevation="0">
-                        <span class="summary-label">Image</span>
-                        <span class="summary-value">@ImageReferenceFormatter.GetReference(_detail.ImageReference)</span>
-                    </MudPaper>
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudPaper Class="summary-card" Elevation="0">
-                        <span class="summary-label">Latest scan</span>
-                        <MudChip T="string" Size="Size.Small" Color="@ScanStatusDisplayFormatter.GetStatusColor(_detail.LatestScanStatus)">@_detail.LatestScanStatus</MudChip>
-                        @if (string.IsNullOrWhiteSpace(_detail.LatestScanMessage) == false)
-                        {
-                            <span class="table-secondary">@_detail.LatestScanMessage</span>
-                        }
-                    </MudPaper>
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudPaper Class="summary-card" Elevation="0">
-                        <span class="summary-label">Source</span>
-                        <MudChip T="string" Size="Size.Small" Color="@(_detail.IsOwnImage ? Color.Primary : Color.Default)">
-                            @(_detail.IsOwnImage ? "Own image from Docker account" : "Manual image")
-                        </MudChip>
-                    </MudPaper>
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <VulnerabilityAssessmentCard Assessment="_detail.VulnerabilityAssessment" />
-                </MudItem>
-                @if (string.IsNullOrWhiteSpace(_detail.BaseRuntimeAlertSummary) == false)
-                {
-                    <MudItem xs="12" md="6">
-                        <MudPaper Class="summary-card" Elevation="0">
-                            <span class="summary-label">Base runtime</span>
-                            <MudChip T="string" Size="Size.Small" Color="@GetBaseRuntimeAlertColor(_detail.IsOwnImage)">
-                                @(_detail.IsOwnImage ? "Runtime warning" : "Runtime hint")
-                            </MudChip>
-                            <span class="table-secondary">@_detail.BaseRuntimeAlertSummary</span>
-                            @if (string.IsNullOrWhiteSpace(_detail.BaseRuntimeAlertDetails) == false)
-                            {
-                                <span class="table-secondary">@_detail.BaseRuntimeAlertDetails</span>
-                            }
-                        </MudPaper>
-                    </MudItem>
-                }
-                @if (_detail.ActiveBaseImageVulnerabilityFindingCount > 0)
-                {
-                    <MudItem xs="12" md="6">
-                        <MudPaper Class="summary-card" Elevation="0">
-                            <span class="summary-label">Base image vulnerabilities</span>
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">Findings detected</MudChip>
-                            <span class="table-secondary">@_detail.BaseImageVulnerabilitySummary</span>
-                        </MudPaper>
-                    </MudItem>
-                }
-            </MudGrid>
-        </MudPaper>
-
-        @if (_detail.IsOwnImage)
+        @if (_loadState.ErrorMessage is not null)
         {
-            <MudPaper Class="section-paper" Elevation="0">
-                <div class="section-header">
-                    <MudText Typo="Typo.h5">Running containers</MudText>
-                    <MudText Class="section-description">Runtime containers currently matched to this own image by normalized registry/repository.</MudText>
-                </div>
-                @if (_detail.LinkedRuntimeContainers.Count == 0)
-                {
-                    <MudPaper Class="empty-state-panel" Elevation="0">
-                        <MudText>This own image is currently not linked to a running container.</MudText>
-                    </MudPaper>
-                }
-                else
-                {
-                    <MudTable Items="_detail.LinkedRuntimeContainers" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
-                        <HeaderContent>
-                            <MudTh>Container</MudTh>
-                            <MudTh>Instance</MudTh>
-                            <MudTh>Status</MudTh>
-                            <MudTh>Image</MudTh>
-                        </HeaderContent>
-                        <RowTemplate>
-                            <MudTd DataLabel="Container">
-                                <MudLink Href="@($"/runtime-containers/{context.DockerInstanceId}/{context.ContainerId}")" Class="table-link">@context.ContainerName</MudLink>
-                                <span class="table-secondary">@TimestampFormatter.Format(context.RecordedAtUtc)</span>
-                            </MudTd>
-                            <MudTd DataLabel="Instance">@context.DockerInstanceName</MudTd>
-                            <MudTd DataLabel="Status">@context.RuntimeStatus</MudTd>
-                            <MudTd DataLabel="Image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
-                        </RowTemplate>
-                    </MudTable>
-                }
+            <MudAlert Severity="Severity.Error" Dense="true">@_loadState.ErrorMessage</MudAlert>
+        }
+        else
+        {
+            <MudPaper Class="empty-state-panel" Elevation="0">
+                <MudText>This observed image does not exist.</MudText>
+                <MudLink Href="/observed-images">Back to Observed Images</MudLink>
             </MudPaper>
         }
-
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">Base image chain</MudText>
-                <MudText Class="section-description">Resolved dependency chain from the observed image to its parents.</MudText>
-            </div>
-            @if (_detail.BaseImages.Count == 0)
-            {
-                <MudPaper Class="empty-state-panel" Elevation="0">
-                    <MudText>No base image chain is currently stored for this observed image.</MudText>
-                </MudPaper>
-            }
-            else
-            {
-                <MudTable Items="_detail.BaseImages" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
-                    <HeaderContent>
-                        <MudTh>Depth</MudTh>
-                        <MudTh>Base Image</MudTh>
-                        <MudTh>Source</MudTh>
-                        <MudTh>Vulnerabilities</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="Depth">@context.Depth</MudTd>
-                        <MudTd DataLabel="Base Image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
-                        <MudTd DataLabel="Source">@ImageReferenceFormatter.GetReference(context.SourceReference ?? string.Empty)</MudTd>
-                        <MudTd DataLabel="Vulnerabilities">
-                            <MudChip T="string" Size="Size.Small" Color="@VulnerabilityDisplayFormatter.GetStatusColor(context.VulnerabilityAssessment.Status, context.VulnerabilityAssessment.SeveritySummary)">@context.VulnerabilityAssessment.Status</MudChip>
-                            <VulnerabilitySeverityChips Summary="context.VulnerabilityAssessment.SeveritySummary" />
-                            <span class="table-secondary">@($"{context.VulnerabilityAssessment.ActiveFindingCount} active · {context.VulnerabilityAssessment.Source}")</span>
-                        </MudTd>
-                    </RowTemplate>
-                </MudTable>
-            }
-        </MudPaper>
-
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">Vulnerability findings</MudText>
-                <MudText Class="section-description">Active and historical vulnerability findings for the current image version.</MudText>
-            </div>
-            <VulnerabilityFindingsTable Findings="_detail.VulnerabilityFindings" />
-        </MudPaper>
-
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">Update findings</MudText>
-                <MudText Class="section-description">Recommended upgrades and alternative tags for manual review.</MudText>
-            </div>
-            @if (_detail.UpdateFindings.Any(finding => finding.IsActive) && _detail.VulnerabilityAssessment.FixableFindingCount > 0)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Info">@($"Updating may resolve up to {_detail.VulnerabilityAssessment.FixableFindingCount} of {_detail.VulnerabilityAssessment.ActiveFindingCount} active findings")</MudChip>
-            }
-            @if (_detail.UpdateFindings.Count == 0)
-            {
-                <MudPaper Class="empty-state-panel" Elevation="0">
-                    <MudText>No update findings are currently stored.</MudText>
-                </MudPaper>
-            }
-            else
-            {
-                <MudTable Items="_detail.UpdateFindings" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
-                    <HeaderContent>
-                        <MudTh>Type</MudTh>
-                        <MudTh>Summary</MudTh>
-                        <MudTh>Recommended</MudTh>
-                        <MudTh>Tag candidates</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="Type">@context.Type</MudTd>
-                        <MudTd DataLabel="Summary">
-                            <span>@context.Summary</span>
-                            <span class="table-secondary">@context.Details</span>
-                        </MudTd>
-                        <MudTd DataLabel="Recommended">@context.RecommendedImage</MudTd>
-                        <MudTd DataLabel="Tag candidates">
-                            <MudStack Row="true" Spacing="1">
-                                @foreach (var candidate in context.TagCandidates)
-                                {
-                                    <MudTooltip Text="@candidate.Reason">
-                                         <MudChip T="string"
-                                                  Size="Size.Small"
-                                                  Color="@(candidate.IsRecommended ? Color.Primary : Color.Default)"
-                                                  Variant="@(candidate.IsSelected ? Variant.Filled : Variant.Outlined)">
-                                            @candidate.Tag
-                                        </MudChip>
-                                    </MudTooltip>
-                                    @if (string.IsNullOrWhiteSpace(candidate.ResolvedVersionTag) == false)
-                                    {
-                                        <span class="table-secondary">@candidate.ResolvedVersionTag</span>
-                                    }
-                                }
-                            </MudStack>
-                        </MudTd>
-                    </RowTemplate>
-                </MudTable>
-            }
-        </MudPaper>
-    }
-    else if (_loadState.IsNotFound)
-    {
-        <MudPaper Class="empty-state-panel" Elevation="0">
-            <MudText>This observed image does not exist.</MudText>
-            <MudLink Href="/observed-images">Back to Observed Images</MudLink>
-        </MudPaper>
     }
     else
     {
-        <TableSkeleton Rows="6" />
+        <DetailPageSkeleton />
     }
 </MudStack>
