@@ -168,13 +168,22 @@ The summary cards become one *Details* column; status and available update sit n
 
 ![Scan History](preview-scan-history.png)
 
+## Status
+
+The refresh is implemented. The last sub-issue (#459) converted the remaining detail pages and the error pages,
+removed the rules and the `--dug-surface-solid` token that no markup uses from `app.css`, and deleted the old color
+helpers `ScanStatusDisplayFormatter` and `VulnerabilityDisplayFormatter`; `StatusToneFormatter` is the only status
+mapping. Where the mockups and the application differ, the application and [Web UI](../../areas/web-ui.md) are right.
+
 ## What the mockups do not show
 
 - **Narrow screens.** The mockups are drawn for the desktop. Below 1360 px the navigation collapses into a menu
   button that opens a drawer, and below 960 px table rows keep the card layout of the responsive redesign, in the
   flat style.
 - **The detail pages** of My Images, Observed Images and Docker Instances, and the error and not-found pages. They
-  follow the Runtime Container detail and the page header pattern.
+  follow the Runtime Container detail and the page header pattern; the implementation (#459) is described in
+  [Detail pages](../../areas/detail-pages.md). The two image pages share one view, the Docker Instance page has one
+  *Containers* panel and no *Details* column, and the error and not-found pages are one centered panel.
 - **Loading skeletons** and empty states of the list pages.
 - **Advisory identifiers and digests** are placeholders (`CVE-[ID]`, `sha256:[DIGEST]`); all names, versions and
   figures are sample data, and the lists are shortened.

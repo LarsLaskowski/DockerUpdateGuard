@@ -434,15 +434,23 @@ Pages, routes and what each page shows or triggers are specified in
   the component tree, at the cost of `ApplicationViewService` being a
   fairly wide surface (one method per page/section).
 - **`Components\Common`** holds cross-page building blocks: loading
-  skeletons (the detail page skeleton among them) and the vulnerability
-  widgets shared between the image and container detail pages, the
+  skeletons (the detail page skeleton among them), the vulnerability
+  widgets shared between the image and container detail pages,
+  `ImageDetailView`, which renders the loaded state of both image pages
+  (`MyImageDetail` and `ObservedImageDetail` stay thin pages with their own
+  route, loading, persisted state and failure handling,
+  [decision 0085](decisions/0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md)),
+  the update findings, base image chain and scan history tables and the
+  container cell shared by the detail pages and lists, `MessagePanel` of the
+  error and not-found pages, the
   `ContainerActionConfirmation` dialog, the resource history chart (SVG paths
   from one path builder shared with the Runtime Containers list,
   [decision 0083](decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md)),
   and the status chip, scan status
   indicator, severity bar, page header and section panel, which take their
   tone from `UI\StatusToneFormatter`
-  ([decision 0079](decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md)).
+  ([decision 0079](decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md)),
+  which is the only status mapping since the last page conversion.
 - **`IContainerActionService` (`Portainer\ContainerActionService`)** backs
   the *Container actions* section of `RuntimeContainerDetail`. It is a
   singleton that opens its own `IServiceScopeFactory` scope for every
