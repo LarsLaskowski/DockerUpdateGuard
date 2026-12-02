@@ -1,6 +1,6 @@
 # 0086: The Docker Instance detail shows the resource usage of its instance
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 - **Area:** Detail pages
 - **Source:** Issue #613
