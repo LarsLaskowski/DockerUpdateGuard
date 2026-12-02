@@ -150,5 +150,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0082](0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md) | The list pages name the highest active severity and keep a failed check's status beside it | Accepted | 2026-12-01 |
 | [0083](0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md) | Resource histories are drawn as SVG sparklines from one shared path builder | Accepted | 2026-11-30 |
 | [0084](0084-the-vulnerabilities-page-pages-its-advisories-itself-and-draws-its-own-pager.md) | The Vulnerabilities page pages its advisories itself and draws its own pager | Accepted | 2026-12-01 |
-| [0085](0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md) | The two image detail pages render one shared view and keep their own routes | Proposed | 2026-12-02 |
+| [0085](0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md) | The two image detail pages render one shared view and keep their own routes | Accepted | 2026-12-02 |
 <!-- project:end index -->

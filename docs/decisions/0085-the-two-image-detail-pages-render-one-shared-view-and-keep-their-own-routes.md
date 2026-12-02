@@ -1,6 +1,6 @@
 # 0085: The two image detail pages render one shared view and keep their own routes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 - **Area:** Detail pages
 - **Source:** Issue #459
