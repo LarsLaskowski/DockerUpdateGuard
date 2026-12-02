@@ -42,5 +42,27 @@ public class DetailPageSkeletonTests
         }
     }
 
+    /// <summary>
+    /// Verify the skeleton without the details column renders the header and one panel, and no details column
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task DetailPageSkeletonWithoutDetailsColumnRendersHeaderAndOnePanel()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = testContext.Render<DetailPageSkeleton>(parameters => parameters.Add(skeleton => skeleton.ShowDetailsColumn, false));
+
+            Assert.HasCount(1, component.FindAll(".dug-page-header"), "The skeleton must render the header placeholder");
+            Assert.IsGreaterThan(0, MarkupTestHelper.CountSkeletons(component.Find(".dug-page-header").InnerHtml), "The header must hold skeleton placeholders");
+            Assert.HasCount(1, component.FindAll(".dug-panel"), "The skeleton must render exactly one panel placeholder");
+            Assert.IsGreaterThan(0, MarkupTestHelper.CountSkeletons(component.Find(".dug-panel").InnerHtml), "The panel must hold skeleton placeholders");
+            Assert.IsEmpty(component.FindAll(".dug-detail__aside"), "The skeleton must render no details column");
+        }
+    }
+
     #endregion // Methods
 }

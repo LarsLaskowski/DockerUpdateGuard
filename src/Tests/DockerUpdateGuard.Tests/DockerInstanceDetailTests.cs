@@ -43,6 +43,7 @@ public class DockerInstanceDetailTests
             var page = testContext.Render<DockerInstanceDetail>(parameters => parameters.Add(component => component.DockerInstanceId, id));
 
             await DetailPageAssert.AssertNotFoundAsync(page, "This Docker instance does not exist.", "Back to Docker Instances", "/docker-instances").ConfigureAwait(false);
+            DetailPageAssert.AssertGenericHeader(page, "Docker Instance Detail", "Docker Instances", "/docker-instances");
         }
     }
 
@@ -72,6 +73,7 @@ public class DockerInstanceDetailTests
             var page = testContext.Render<DockerInstanceDetail>(parameters => parameters.Add(component => component.DockerInstanceId, id));
 
             await DetailPageAssert.AssertLoadErrorAsync(page, "Loading the Docker instance failed: unexpected error", "secret text").ConfigureAwait(false);
+            DetailPageAssert.AssertGenericHeader(page, "Docker Instance Detail", "Docker Instances", "/docker-instances");
             DetailPageAssert.AssertLoadLoggedOnce(logger, "LoadDockerInstanceDetail", exception);
         }
     }
@@ -99,7 +101,7 @@ public class DockerInstanceDetailTests
 
             var page = testContext.Render<DockerInstanceDetail>(parameters => parameters.Add(component => component.DockerInstanceId, id));
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertSinglePanelSkeleton(page);
 
             pending.SetResult(new DockerInstanceDetailViewData
                               {
@@ -141,7 +143,7 @@ public class DockerInstanceDetailTests
 
             page.Render(parameters => parameters.Add(component => component.DockerInstanceId, secondId));
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertSinglePanelSkeleton(page);
             Assert.DoesNotContain("Prod Host A", page.Markup, "The previous record must not be shown while the new load is pending");
         }
     }
@@ -178,7 +180,7 @@ public class DockerInstanceDetailTests
 
             await DetailPageAssert.SettleAsync(page).ConfigureAwait(false);
 
-            DetailPageAssert.AssertLoading(page);
+            DetailPageAssert.AssertSinglePanelSkeleton(page);
             Assert.DoesNotContain("Prod Host A", page.Markup, "The late record of the earlier route must not be shown");
 
             pendingSecond.SetResult(CreateDetail(secondId, "Prod Host B"));

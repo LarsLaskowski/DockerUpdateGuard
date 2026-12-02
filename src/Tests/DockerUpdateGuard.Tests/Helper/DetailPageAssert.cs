@@ -123,6 +123,22 @@ internal static class DetailPageAssert
     }
 
     /// <summary>
+    /// Assert the page shows the skeleton of the header and of one panel without a details column, and neither the not-found panel nor an error alert
+    /// </summary>
+    /// <typeparam name="TComponent">Page type</typeparam>
+    /// <param name="page">Rendered page</param>
+    public static void AssertSinglePanelSkeleton<TComponent>(IRenderedComponent<TComponent> page)
+        where TComponent : IComponent
+    {
+        AssertLoading(page);
+
+        Assert.IsNotEmpty(page.FindAll(".dug-page-header .mud-skeleton"), "The skeleton must cover the header");
+        Assert.HasCount(1, page.FindAll("section.dug-panel"), "The skeleton must show one panel");
+        Assert.IsNotEmpty(page.FindAll("section.dug-panel .mud-skeleton"), "The skeleton must cover the panel");
+        Assert.IsEmpty(page.FindAll(".dug-detail__aside"), "The skeleton must show no details column");
+    }
+
+    /// <summary>
     /// Wait until the page shows the loaded detail and assert it shows neither skeleton, not-found message nor error alert
     /// </summary>
     /// <typeparam name="TComponent">Page type</typeparam>
