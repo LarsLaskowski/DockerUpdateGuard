@@ -125,7 +125,7 @@ CancellationToken)` (`AsNoTracking`, same filter and order as lines 1154-1172), 
 `<section class="dug-panel dug-message-panel"><div class="dug-panel__body"><h1 class="dug-message-panel__title">`,
 then `<p class="dug-message-panel__text">` and `ChildContent`. New `app.css` rules:
 
-- `.dug-message-panel`: `max-width: 560px; margin: 96px auto 0`;
+- `.dug-message-panel`: `max-width: 560px; margin: 60px auto 0` (the container's 36 px top padding makes 96 px below the header);
 - `__title`: `font-family: var(--dug-font-display); font-size: 28px` with margin 0 0 8px;
 - `__text`: `color: var(--dug-text-muted)`, 0 margin.
 
@@ -277,3 +277,35 @@ existing control. Pages still depend only on `IApplicationViewService`.
     in a *Resource usage* panel or drop the query.
 - Proposed issue: "[Docs] Record 0083 still says ResourceUsageChartBuilder stays until 8/9".
   - Body: the builder is gone; fold the consequence (unreleased record, `decision-consolidate`).
+
+## Challenge notes
+
+### Plan challenge: feature 459 (specs/feature-459-flat-refresh-remaining/plan.md)
+
+The plan holds up. I found no major objections and two minor ones.
+
+**Facts I checked in the code, all confirmed:**
+- **Image pages, sections and conditions (fact 1):** `MyImageDetail.razor` and `ObservedImageDetail.razor` match the plan's table. Observed Image shows *Running containers* only for own images (`ObservedImageDetail.razor:84`), always shows *Vulnerability findings*, and has no scan history. My Image shows findings and history only when they are non-empty.
+- **Latest scan (facts 3 and 4):** status and message come from the newest `ObservedImage` run (`ApplicationViewService.cs:1154-1172`). Only `ImageScanOrchestrator.cs:224` sets `ObservedImageId` on a `ScanRun`; the rescan's run in `VulnerabilityEnrichmentService.cs:528-534` has no `ObservedImageId`.
+- **Shared tables:** the Runtime Container page's update findings, base image chain and scan history tables (`RuntimeContainerDetail.razor:318-439`) take the same view-data types (`UpdateFindingViewData`, `BaseImageRelationshipData`, `ScanHistoryItemData`). Only the update-findings empty text differs, and the plan's `EmptyText` parameter covers that. The Runtime Container scan history has no empty state, which fits `ScanHistoryTable` having no `EmptyText`.
+- **Docker Instance containers:** they are `RuntimeContainerListItemData` (`DockerInstanceDetailViewData.cs:63`), so `RuntimeContainerCell` can serve both pages. `RuntimeContainers.razor:66-78` uses `{tag} ({resolved})` and `Own image · {name}`, as the spec's S7 states.
+- **Helpers and components the plan names exist:** `ConnectionKind` and `EndpointUri` are on the view data, `DashboardTextFormatter.FormatCount(int, string, string)` exists, and `VulnerabilityStatusChips` takes `Status` and `SeveritySummary`.
+- **Rescan reload:** `VulnerabilityRescanControl` takes `ImageVersionId` and `OnRescanned`, and `HandleRescannedAsync` reloading through `LoadAsync` is the same as `RuntimeContainerDetail.razor.cs:252-255`.
+- **Assessment card:** only the framed branch uses `summary-label` and `summary-card` (`VulnerabilityAssessmentCard.razor:4-6, 50-53`). The embedded branch keeps `summary-card__detail-toggle`, `summary-card__detail` and `summary-remediation*`.
+- **Old color helpers:** they appear only on the two image pages, plus `ObservedImageDetail.razor.cs:87`.
+- **Old page classes** (`page-header` the bare class, `section-paper`, `section-header`, `muted-text`, `centered-panel`, `page-description`): no markup outside the five converted pages uses them. Tests do reference some of them, and the plan already has the Tester adapt those.
+
+**Minor objections (for the plan's *Challenge notes*):**
+
+1. **The message panel would sit 132 px below the header, not 96 px.** `.page-container` already has `padding-block: 36px 48px` (`wwwroot/app.css:300`), and no media query changes it. The plan's `.dug-message-panel { margin: 96px auto 0 }` therefore puts the panel 36 + 96 = 132 px below the header, which misses S8 and AC9. The planned `AppStylesheetMessagePanelIsCenteredNarrowAndBelowHeader` would still pass if it only checks for a 96px margin.
+   - Dev: set the message panel's top margin so that it plus the container's top padding comes to 96 px (60 px against today's 36 px).
+   - Tester: assert that `.page-container`'s top padding plus `.dug-message-panel`'s top margin equals 96 px. Do not assert a literal 96px margin.
+
+2. **The stylesheet tests must match whole class names, not substrings.** A plain substring search would treat a class as still in use while a longer class contains its name:
+   - `.summary-card` through `summary-card__detail-toggle` (`VulnerabilityAssessmentCard.razor:18`);
+   - `.page-header` through `dug-page-header` (`PageHeader.razor`, `DetailPageSkeleton.razor:1`);
+   - `.dug-detail` through `dug-detail-list`.
+
+   The same applies to the rows of `AppStylesheetContainsNoRuleForRemovedClass` and to `AppStylesheetEveryStyledClassIsUsedByTheApplication`. Tester: match a class only as a whole token, with no `[A-Za-z0-9_-]` character directly before or after it. Keep the plan's `--` prefix rule for modifiers built at runtime. Also strip `url(...)` and quoted strings from `app.css` before collecting selectors: `.woff2` in `url("fonts/...woff2")` (`app.css:3, 11`) only passes today because `App.razor` happens to mention the font file.
+
+Files: /home/user/DockerUpdateGuard/specs/feature-459-flat-refresh-remaining/plan.md, /home/user/DockerUpdateGuard/src/DockerUpdateGuard/wwwroot/app.css, /home/user/DockerUpdateGuard/src/DockerUpdateGuard/Components/Common/VulnerabilityAssessmentCard.razor
