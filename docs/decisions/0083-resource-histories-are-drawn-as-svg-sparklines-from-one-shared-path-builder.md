@@ -37,4 +37,5 @@ behavior is stated where the pages that show it are described ([Detail pages](..
 - The list's sparklines and the detail charts change together; a series of equal values on the list now sits at
   mid-height instead of the bottom edge.
 - No axes: the period's range is a text line under each chart instead of grid lines.
-- `ResourceUsageChartBuilder` stays for the Docker Instances page until 8/9 moves it to the shared chart.
+- The Docker Instances page draws its histories with the same chart, so no page uses MudBlazor's line chart and
+  `ResourceUsageChartBuilder` is gone.
