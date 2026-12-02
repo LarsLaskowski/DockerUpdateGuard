@@ -1173,6 +1173,21 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     }
 
     /// <summary>
+    /// Read the newest observed-image scan run of an observed image
+    /// </summary>
+    /// <param name="observedImageId">ID of the observed image</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Newest scan run, or null when the image was never scanned</returns>
+    private async Task<ScanRun?> GetLatestObservedScanRunAsync(Guid observedImageId, CancellationToken cancellationToken)
+    {
+        return await _dbContext.ScanRuns.AsNoTracking()
+                                        .Where(entity => entity.ObservedImageId == observedImageId && entity.Type == ScanRunType.ObservedImage)
+                                        .OrderByDescending(entity => entity.StartedAtUtc)
+                                        .FirstOrDefaultAsync(cancellationToken)
+                                        .ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Load the most recent container action runs of a container on a Docker instance
     /// </summary>
     /// <param name="dockerInstanceId">ID of the Docker instance</param>
@@ -1646,6 +1661,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
 
         var baseImageVulnerabilitySummary = VulnerabilityViewMapper.SummarizeBaseImageVulnerabilities(baseImages);
         var vulnerabilityAssessmentDetail = VulnerabilityViewMapper.BuildVulnerabilityAssessmentDetail(observedImage.CurrentImageVersion, vulnerabilityFindings);
+        var latestScanRun = await GetLatestObservedScanRunAsync(observedImage.Id, cancellationToken).ConfigureAwait(false);
 
         return new ObservedImageDetailViewData
                {
@@ -1653,8 +1669,10 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    Name = observedImage.Name,
                    Description = observedImage.Description,
                    ImageReference = _imageReferenceParser.Format(observedImage.CurrentImageVersion),
-                   LatestScanStatus = GetLatestObservedScanStatus(observedImage.Id),
-                   LatestScanMessage = GetLatestObservedScanMessage(observedImage.Id),
+                   ImageVersionId = observedImage.CurrentImageVersionId,
+                   LatestScanStatus = latestScanRun?.Status.ToString() ?? "NotScanned",
+                   LatestScanMessage = latestScanRun?.ErrorMessage,
+                   LatestScanStartedAtUtc = latestScanRun?.StartedAtUtc,
                    IsOwnImage = observedImage.Source == RegistrationSource.Discovery,
                    BaseImages = baseImages ?? [],
                    ActiveBaseImageVulnerabilityFindingCount = baseImageVulnerabilitySummary.ActiveFindingCount,

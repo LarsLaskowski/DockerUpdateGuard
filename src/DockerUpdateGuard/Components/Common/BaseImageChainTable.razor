@@ -1,0 +1,27 @@
+@if (BaseImages.Count == 0)
+{
+    <MudPaper Class="empty-state-panel" Elevation="0">
+        <MudText>@EmptyText</MudText>
+    </MudPaper>
+}
+else
+{
+    <MudTable Items="BaseImages" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+        <HeaderContent>
+            <MudTh>Depth</MudTh>
+            <MudTh>Base image</MudTh>
+            <MudTh>Source</MudTh>
+            <MudTh>Vulnerabilities</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Depth">@context.Depth</MudTd>
+            <MudTd DataLabel="Base image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
+            <MudTd DataLabel="Source">@ImageReferenceFormatter.GetReference(context.SourceReference ?? string.Empty)</MudTd>
+            <MudTd DataLabel="Vulnerabilities">
+                <StatusChip Text="@context.VulnerabilityAssessment.Status" Tone="@StatusToneFormatter.GetStatusTone(context.VulnerabilityAssessment.Status, context.VulnerabilityAssessment.SeveritySummary)" />
+                <VulnerabilitySeverityChips Summary="context.VulnerabilityAssessment.SeveritySummary" />
+                <span class="table-secondary">@($"{context.VulnerabilityAssessment.ActiveFindingCount} active · {context.VulnerabilityAssessment.Source}")</span>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}

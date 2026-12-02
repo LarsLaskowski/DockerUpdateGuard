@@ -14,7 +14,9 @@ internal static class DetailPageFormatter
     /// <returns>Active count, with the check time when the image was checked</returns>
     public static string FormatFindingsMeta(VulnerabilityAssessmentViewData assessment)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return assessment.CheckedAtUtc is DateTimeOffset checkedAtUtc
+                   ? $"{assessment.ActiveFindingCount} active · checked {TimestampFormatter.Format(checkedAtUtc)}"
+                   : $"{assessment.ActiveFindingCount} active";
     }
 
     #endregion // Static methods

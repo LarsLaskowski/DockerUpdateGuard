@@ -317,103 +317,19 @@
                 </SectionPanel>
 
                 <SectionPanel Title="Update findings">
-                    @if (_detail.UpdateFindings.Count == 0)
-                    {
-                        <MudPaper Class="empty-state-panel" Elevation="0">
-                            <MudText>No update findings are currently stored for this container.</MudText>
-                        </MudPaper>
-                    }
-                    else
-                    {
-                        <MudTable Items="_detail.UpdateFindings" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
-                            <HeaderContent>
-                                <MudTh>Type</MudTh>
-                                <MudTh>Summary</MudTh>
-                                <MudTh>Recommended</MudTh>
-                                <MudTh>Tag candidates</MudTh>
-                            </HeaderContent>
-                            <RowTemplate>
-                                <MudTd DataLabel="Type">@context.Type</MudTd>
-                                <MudTd DataLabel="Summary">
-                                    <span>@context.Summary</span>
-                                    <span class="table-secondary">@context.Details</span>
-                                </MudTd>
-                                <MudTd DataLabel="Recommended">@context.RecommendedImage</MudTd>
-                                <MudTd DataLabel="Tag candidates">
-                                    <MudStack Row="true" Spacing="1">
-                                        @foreach (var candidate in context.TagCandidates)
-                                        {
-                                            <MudTooltip Text="@candidate.Reason">
-                                                <MudChip T="string"
-                                                         Size="Size.Small"
-                                                         Color="@(candidate.IsRecommended ? Color.Primary : Color.Default)"
-                                                         Variant="@(candidate.IsSelected ? Variant.Filled : Variant.Outlined)">
-                                                    @candidate.Tag
-                                                </MudChip>
-                                            </MudTooltip>
-                                            @if (string.IsNullOrWhiteSpace(candidate.ResolvedVersionTag) == false)
-                                            {
-                                                <span class="table-secondary">@candidate.ResolvedVersionTag</span>
-                                            }
-                                        }
-                                    </MudStack>
-                                </MudTd>
-                            </RowTemplate>
-                        </MudTable>
-                    }
+                    <UpdateFindingsTable Findings="_detail.UpdateFindings" EmptyText="No update findings are currently stored for this container." />
                 </SectionPanel>
 
-                <SectionPanel Title="Vulnerability findings" Meta="@FormatFindingsMeta(_detail.VulnerabilityAssessment)" Flush="true">
+                <SectionPanel Title="Vulnerability findings" Meta="@DetailPageFormatter.FormatFindingsMeta(_detail.VulnerabilityAssessment)" Flush="true">
                     <VulnerabilityFindingsTable Findings="_detail.VulnerabilityFindings" />
                 </SectionPanel>
 
                 <SectionPanel Title="Base image chain">
-                    @if (_detail.BaseImages.Count == 0)
-                    {
-                        <MudPaper Class="empty-state-panel" Elevation="0">
-                            <MudText>No base image chain is currently stored for this runtime image.</MudText>
-                        </MudPaper>
-                    }
-                    else
-                    {
-                        <MudTable Items="_detail.BaseImages" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
-                            <HeaderContent>
-                                <MudTh>Depth</MudTh>
-                                <MudTh>Base image</MudTh>
-                                <MudTh>Source</MudTh>
-                                <MudTh>Vulnerabilities</MudTh>
-                            </HeaderContent>
-                            <RowTemplate>
-                                <MudTd DataLabel="Depth">@context.Depth</MudTd>
-                                <MudTd DataLabel="Base image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
-                                <MudTd DataLabel="Source">@ImageReferenceFormatter.GetReference(context.SourceReference ?? string.Empty)</MudTd>
-                                <MudTd DataLabel="Vulnerabilities">
-                                    <StatusChip Text="@context.VulnerabilityAssessment.Status" Tone="@StatusToneFormatter.GetStatusTone(context.VulnerabilityAssessment.Status, context.VulnerabilityAssessment.SeveritySummary)" />
-                                    <VulnerabilitySeverityChips Summary="context.VulnerabilityAssessment.SeveritySummary" />
-                                    <span class="table-secondary">@($"{context.VulnerabilityAssessment.ActiveFindingCount} active · {context.VulnerabilityAssessment.Source}")</span>
-                                </MudTd>
-                            </RowTemplate>
-                        </MudTable>
-                    }
+                    <BaseImageChainTable BaseImages="_detail.BaseImages" EmptyText="No base image chain is currently stored for this runtime image." />
                 </SectionPanel>
 
                 <SectionPanel Title="Scan history">
-                    <MudTable Items="_detail.ScanHistory" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
-                        <HeaderContent>
-                            <MudTh>Status</MudTh>
-                            <MudTh>Trigger</MudTh>
-                            <MudTh>Started</MudTh>
-                            <MudTh>Error</MudTh>
-                        </HeaderContent>
-                        <RowTemplate>
-                            <MudTd DataLabel="Status">
-                                <ScanStatusIndicator Status="@context.Status" />
-                            </MudTd>
-                            <MudTd DataLabel="Trigger">@context.TriggerSource</MudTd>
-                            <MudTd DataLabel="Started">@TimestampFormatter.Format(context.StartedAtUtc)</MudTd>
-                            <MudTd DataLabel="Error">@context.ErrorMessage</MudTd>
-                        </RowTemplate>
-                    </MudTable>
+                    <ScanHistoryTable Scans="_detail.ScanHistory" />
                 </SectionPanel>
             </div>
         </div>
