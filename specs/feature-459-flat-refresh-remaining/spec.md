@@ -1,7 +1,7 @@
 # Spec: Flat refresh 9/9 — remaining detail pages, error pages and removal of the old styles
 
 Source: Issue #459 (part of #450)
-Status: Draft
+Status: Approved by Lead
 
 ## Problem
 
@@ -14,7 +14,7 @@ rules that no markup uses (hero panel, metric cards, `--dug-surface-solid`), and
 ([decision 0079](../../docs/decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md)).
 The refresh is finished when every page follows one pattern and nothing unused is left.
 
-Checked against the code (base `3cd5dab`), the issue differs in this: `MetricGridSkeleton`, `.section-paper--accent`, `.nav-section-label` and the
+Checked against the code (base `3cd5dab`), the issue differs: `MetricGridSkeleton`, `.section-paper--accent`, `.nav-section-label` and the
 old top-bar rules are already gone; a test that reads the stylesheet already exists (`AppStylesheetTests`); the image
 detail pages show no latest-scan time, no rescan and no `Checked` line today; the Docker Instance detail page shows
 no usage of the instance itself (removed in `64f8ffc`) and no connection kind; the issues #40, #36, #274 and #278 are
