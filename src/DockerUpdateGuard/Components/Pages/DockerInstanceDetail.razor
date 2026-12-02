@@ -3,78 +3,64 @@
 <PageTitle>Docker Instance Detail</PageTitle>
 
 <MudStack Spacing="3" Class="page-shell">
-    <div class="page-header">
-        <div>
-            <MudText Typo="Typo.overline" Class="page-eyebrow">Endpoint drilldown</MudText>
-            <MudText Typo="Typo.h3">Docker Instance Detail</MudText>
-            <MudText Class="page-description">Inspect the current runtime containers observed on this Docker instance.</MudText>
-        </div>
-    </div>
-
-    @if (_loadState.ErrorMessage is not null)
+    @if (_loadState.ErrorMessage is null && _detail is not null)
     {
-        <MudAlert Severity="Severity.Error" Dense="true">@_loadState.ErrorMessage</MudAlert>
-    }
-    else if (_detail is not null)
-    {
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h4">@_detail.Name</MudText>
-                <MudText Class="section-description">@_detail.EndpointUri</MudText>
-            </div>
-        </MudPaper>
+        <PageHeader Title="@_detail.Name" Description="@($"{_detail.EndpointUri} · {_detail.ConnectionKind}")">
+            <Breadcrumb>
+                <MudLink Href="/docker-instances" Class="table-link">Docker Instances</MudLink> / @_detail.Name
+            </Breadcrumb>
+        </PageHeader>
 
-        <MudPaper Class="section-paper" Elevation="0">
-            <div class="section-header">
-                <MudText Typo="Typo.h5">Runtime containers</MudText>
-                <MudText Class="section-description">Current containers on this Docker instance, including linked own images and live resource usage.</MudText>
-            </div>
-            <MudTable Items="_detail.RuntimeContainers" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
-                <HeaderContent>
-                    <MudTh>Container</MudTh>
-                    <MudTh>Own image</MudTh>
-                    <MudTh>CPU</MudTh>
-                    <MudTh>Memory</MudTh>
-                    <MudTh>Network</MudTh>
-                </HeaderContent>
+        <SectionPanel Title="Containers" Meta="@DashboardTextFormatter.FormatCount(_detail.RuntimeContainers.Count, "container", "containers")">
+            @if (_detail.RuntimeContainers.Count == 0)
+            {
+                <MudPaper Class="empty-state-panel" Elevation="0">
+                    <MudText>No containers are currently observed on this Docker instance.</MudText>
+                </MudPaper>
+            }
+            else
+            {
+                <MudTable Items="_detail.RuntimeContainers" Hover="true" Dense="false" Breakpoint="Breakpoint.Md" Class="section-table">
+                    <HeaderContent>
+                        <MudTh>Container</MudTh>
+                        <MudTh>CPU</MudTh>
+                        <MudTh>Memory</MudTh>
+                        <MudTh>Network</MudTh>
+                    </HeaderContent>
                     <RowTemplate>
                         <MudTd DataLabel="Container">
-                            <MudLink Href="@($"/runtime-containers/{context.DockerInstanceId}/{context.ContainerId}")" Class="table-link">@context.ContainerName</MudLink>
-                            @if (string.IsNullOrWhiteSpace(context.ResolvedVersionTag))
-                            {
-                                <span class="table-secondary">@context.CurrentTag</span>
-                            }
-                            else
-                            {
-                                <span class="table-secondary">@($"{context.CurrentTag} · {context.ResolvedVersionTag}")</span>
-                            }
+                            <RuntimeContainerCell Container="context" />
                         </MudTd>
-                    <MudTd DataLabel="Own image">
-                        @if (context.LinkedObservedImageId is Guid observedImageId)
-                        {
-                            <MudLink Href="@($"/observed-images/{observedImageId}")" Class="table-link">@context.LinkedObservedImageName</MudLink>
-                        }
-                        else
-                        {
-                            <span class="table-secondary">No own image link</span>
-                        }
-                    </MudTd>
-                    <MudTd DataLabel="CPU">@FormatCpu(context.CurrentResourceUsage)</MudTd>
-                    <MudTd DataLabel="Memory">@FormatMemory(context.CurrentResourceUsage)</MudTd>
-                    <MudTd DataLabel="Network">@FormatNetwork(context.CurrentResourceUsage)</MudTd>
-                </RowTemplate>
-            </MudTable>
-        </MudPaper>
+                        <MudTd DataLabel="CPU">@FormatCpu(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="Memory">@FormatMemory(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="Network">@FormatNetwork(context.CurrentResourceUsage)</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </SectionPanel>
     }
-    else if (_loadState.IsNotFound)
+    else if (_loadState.ErrorMessage is not null || _loadState.IsNotFound)
     {
-        <MudPaper Class="empty-state-panel" Elevation="0">
-            <MudText>This Docker instance does not exist.</MudText>
-            <MudLink Href="/docker-instances">Back to Docker Instances</MudLink>
-        </MudPaper>
+        <PageHeader Title="Docker Instance Detail">
+            <Breadcrumb>
+                <MudLink Href="/docker-instances" Class="table-link">Docker Instances</MudLink>
+            </Breadcrumb>
+        </PageHeader>
+
+        @if (_loadState.ErrorMessage is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">@_loadState.ErrorMessage</MudAlert>
+        }
+        else
+        {
+            <MudPaper Class="empty-state-panel" Elevation="0">
+                <MudText>This Docker instance does not exist.</MudText>
+                <MudLink Href="/docker-instances">Back to Docker Instances</MudLink>
+            </MudPaper>
+        }
     }
     else
     {
-        <TableSkeleton Title="Runtime containers" Rows="6" />
+        <DetailPageSkeleton ShowDetailsColumn="false" />
     }
 </MudStack>

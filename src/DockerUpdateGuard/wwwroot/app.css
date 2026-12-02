@@ -2112,3 +2112,19 @@ a {
         width: 100%;
     }
 }
+
+.dug-message-panel {
+    max-width: 560px;
+    margin: 60px auto 0;
+}
+
+.dug-message-panel__title {
+    font-family: var(--dug-font-display);
+    font-size: 28px;
+    margin: 0 0 8px;
+}
+
+.dug-message-panel__text {
+    color: var(--dug-text-muted);
+    margin: 0;
+}
