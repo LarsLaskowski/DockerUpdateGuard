@@ -48,7 +48,6 @@ public class AppStylesheetTests
     private static readonly (string Name, string Light, string? Dark)[] _tokens = [
                                                                                       ("--dug-bg-page", "#F6F7F9", "#0F1216"),
                                                                                       ("--dug-surface", "#FFFFFF", "#171B21"),
-                                                                                      ("--dug-surface-solid", "#FFFFFF", "#171B21"),
                                                                                       ("--dug-surface-subtle", "#FAFBFC", "#1B2027"),
                                                                                       ("--dug-border", "#E3E6EB", "#272D36"),
                                                                                       ("--dug-border-inner", "#EEF0F3", "#20262E"),
@@ -148,6 +147,7 @@ public class AppStylesheetTests
                                                           "--dug-shadow-hover",
                                                           "--dug-blur",
                                                           "--dug-bg-gradient",
+                                                          "--dug-surface-solid",
                                                       ];
 
     /// <summary>
@@ -259,6 +259,62 @@ public class AppStylesheetTests
                                   .ToList();
 
         AssertNoMismatches(found, "No removed token may remain declared or referenced");
+    }
+
+    /// <summary>
+    /// Verify no rule styles a class the refresh removed, matching whole class names only (<c>.summary-card</c> is not <c>.summary-card__detail</c>, <c>.page-header</c> is not <c>.dug-page-header</c>); a name ending in an asterisk stands for every class that starts with it
+    /// </summary>
+    /// <param name="className">Class name without the dot</param>
+    [TestMethod]
+    [TestCategory("AC10")]
+    [DataRow("hero-panel")]
+    [DataRow("hero-description")]
+    [DataRow("hero-meta-card")]
+    [DataRow("metric-card*")]
+    [DataRow("metric-label")]
+    [DataRow("metric-value")]
+    [DataRow("summary-card")]
+    [DataRow("summary-grid")]
+    [DataRow("summary-label")]
+    [DataRow("summary-value")]
+    [DataRow("page-eyebrow")]
+    [DataRow("section-eyebrow")]
+    [DataRow("details-grid")]
+    [DataRow("dug-skeleton-card")]
+    [DataRow("centered-panel")]
+    [DataRow("muted-text")]
+    [DataRow("page-description")]
+    [DataRow("page-header")]
+    [DataRow("section-description")]
+    [DataRow("section-header")]
+    [DataRow("section-paper")]
+    public void AppStylesheetContainsNoRuleForRemovedClass(string className)
+    {
+        var isPrefix = className.EndsWith('*');
+        var name = className.TrimEnd('*');
+
+        var found = GetStyledClassNames().Where(styled => isPrefix ? styled.StartsWith(name, StringComparison.Ordinal) : styled == name)
+                                         .Select(styled => $".{styled}")
+                                         .ToList();
+
+        AssertNoMismatches(found, $"No selector may name the removed class .{className}");
+    }
+
+    /// <summary>
+    /// Verify every class the stylesheet styles (MudBlazor's own excepted) is used by the application: its whole name occurs in a razor, C# or JavaScript file of the host project, or the part of a modifier name up to its last double dash does
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public void AppStylesheetEveryStyledClassIsUsedByTheApplication()
+    {
+        var sources = ReadHostSources();
+
+        var unused = GetStyledClassNames().Where(name => name.StartsWith("mud-", StringComparison.Ordinal) == false)
+                                          .Where(name => IsClassUsed(sources, name) == false)
+                                          .Select(name => $".{name}")
+                                          .ToList();
+
+        AssertNoMismatches(unused, "Every styled class must be used by the application");
     }
 
     /// <summary>
@@ -450,42 +506,6 @@ public class AppStylesheetTests
     }
 
     /// <summary>
-    /// Verify a dashboard metric card changes only its border on hover, shows the 2 px primary outline on keyboard focus of its link, and the link has no own outline
-    /// </summary>
-    [TestMethod]
-    [TestCategory("AC7")]
-    public void AppStylesheetMetricCardHoverChangesOnlyBorderAndFocusDrawsPrimaryOutline()
-    {
-        var css = ReadStylesheet();
-
-        var hover = StylesheetReader.GetDeclarations(css, ".metric-card-link:hover .metric-card");
-        var focus = StylesheetReader.GetDeclarations(css, ".metric-card-link:focus-visible .metric-card");
-        var link = StylesheetReader.GetDeclarations(css, ".metric-card-link:focus-visible");
-
-        var mismatches = FindDeclarationMismatches(".metric-card-link:hover .metric-card", hover, [("border-color", "var(--dug-border-control)")]).Concat(FindDeclarationMismatches(".metric-card-link:focus-visible .metric-card", focus, [("outline", "2px solid var(--dug-primary)"), ("outline-offset", "2px")]))
-                                                                                                                                                  .ToList();
-
-        Assert.HasCount(1, hover, "The hover rule of a metric card may change only its border color");
-        Assert.DoesNotContain("outline", link.Keys, "The link itself must not draw an outline, the card does");
-        AssertNoMismatches(mismatches, "The metric card must change its border on hover and draw the primary outline on focus");
-    }
-
-    /// <summary>
-    /// Verify summary cards, which are not clickable, have no hover rule and no focus rule of their own
-    /// </summary>
-    [TestMethod]
-    [TestCategory("AC7")]
-    public void AppStylesheetSummaryAndMetricCardsHaveNoOwnHoverOrFocusRule()
-    {
-        var selectors = StylesheetReader.GetRules(ReadStylesheet())
-                                        .SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ','))
-                                        .Where(selector => selector is ".summary-card:hover" or ".summary-card:active" or ".summary-card:focus-visible" or ".metric-card:hover" or ".metric-card:active" or ".metric-card:focus-visible")
-                                        .ToList();
-
-        AssertNoMismatches(selectors, "Only the link of a metric card reacts to hover and focus");
-    }
-
-    /// <summary>
     /// Verify transitions animate only border and background colors
     /// </summary>
     [TestMethod]
@@ -512,11 +532,7 @@ public class AppStylesheetTests
     /// <param name="selector">Panel selector</param>
     [TestMethod]
     [TestCategory("AC7")]
-    [DataRow(".hero-panel")]
-    [DataRow(".metric-card")]
-    [DataRow(".section-paper")]
     [DataRow(".empty-state-panel")]
-    [DataRow(".summary-card")]
     public void AppStylesheetPanelsAreOpaqueSurfacesWithHairlineBorder(string selector)
     {
         var declarations = StylesheetReader.GetDeclarations(ReadStylesheet(), selector);
@@ -587,25 +603,6 @@ public class AppStylesheetTests
                                                                                                                                                        .ToList();
 
         AssertNoMismatches(mismatches, "Links and sparklines must use the link and chart tokens");
-    }
-
-    /// <summary>
-    /// Verify the warning and danger metric cards differ from other cards only by the color of their figure and icon
-    /// </summary>
-    [TestMethod]
-    [TestCategory("AC7")]
-    public void AppStylesheetWarningAndDangerCardsColorOnlyFigureAndIcon()
-    {
-        var css = ReadStylesheet();
-
-        var mismatches = FindDeclarationMismatches(".metric-card--warning .metric-value", StylesheetReader.GetDeclarations(css, ".metric-card--warning .metric-value"), [("color", "var(--dug-attention)")]).Concat(FindDeclarationMismatches(".metric-card--danger .metric-value", StylesheetReader.GetDeclarations(css, ".metric-card--danger .metric-value"), [("color", "var(--dug-danger)")]))
-                                                                                                                                                                                                            .Concat(FindDeclarationMismatches(".metric-card--warning .metric-card__icon", StylesheetReader.GetDeclarations(css, ".metric-card--warning .metric-card__icon"), [("color", "var(--dug-attention)")]))
-                                                                                                                                                                                                            .Concat(FindDeclarationMismatches(".metric-card--danger .metric-card__icon", StylesheetReader.GetDeclarations(css, ".metric-card--danger .metric-card__icon"), [("color", "var(--dug-danger)")]))
-                                                                                                                                                                                                            .Concat(FindTintedBackgrounds(css, ".metric-card--warning"))
-                                                                                                                                                                                                            .Concat(FindTintedBackgrounds(css, ".metric-card--danger"))
-                                                                                                                                                                                                            .ToList();
-
-        AssertNoMismatches(mismatches, "Warning and danger cards must look like other cards except for their figure and icon color");
     }
 
     /// <summary>
@@ -844,6 +841,61 @@ public class AppStylesheetTests
     #region Helper methods
 
     /// <summary>
+    /// Read the names of the classes the selectors of the stylesheet name, in every media context; comments, quoted strings and <c>url(...)</c> are removed first, so a file name in a font source is not a class
+    /// </summary>
+    /// <returns>Distinct class names without the dot</returns>
+    private static List<string> GetStyledClassNames()
+    {
+        var css = StylesheetReader.StripComments(ReadStylesheet());
+
+        css = Regex.Replace(css, @"url\([^)]*\)", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(5));
+        css = Regex.Replace(css, "\"[^\"]*\"|'[^']*'", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(5));
+
+        return [
+                   .. StylesheetReader.GetRules(css)
+                                      .Where(rule => rule.Selector.StartsWith('@') == false)
+                                      .SelectMany(rule => Regex.Matches(rule.Selector, @"\.([A-Za-z_][A-Za-z0-9_-]*)", RegexOptions.None, TimeSpan.FromSeconds(5)))
+                                      .Select(match => match.Groups[1].Value)
+                                      .Distinct(StringComparer.Ordinal)
+               ];
+    }
+
+    /// <summary>
+    /// Read the text of every razor, C# and JavaScript file of the host project outside <c>bin</c>, <c>obj</c> and <c>wwwroot/lib</c>
+    /// </summary>
+    /// <returns>Concatenated text</returns>
+    private static string ReadHostSources()
+    {
+        var root = HostProjectDirectory.GetPath();
+        string[] excluded = ["bin", "obj", Path.Combine("wwwroot", "lib")];
+
+        var files = Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+                             .Where(file => file.EndsWith(".razor", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".js", StringComparison.Ordinal))
+                             .Where(file => excluded.Any(folder => Path.GetRelativePath(root, file).StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal)) == false);
+
+        return string.Join('\n', files.Select(file => File.ReadAllText(file)));
+    }
+
+    /// <summary>
+    /// Tell whether a class occurs in the sources as a whole name, with no letter, digit, underscore or dash directly before or after it, or, for a modifier, whether the part up to its last double dash occurs after such a boundary (modifiers are built at runtime)
+    /// </summary>
+    /// <param name="sources">Text of the sources</param>
+    /// <param name="name">Class name</param>
+    /// <returns><c>true</c> when the class is used</returns>
+    private static bool IsClassUsed(string sources, string name)
+    {
+        var modifierIndex = name.LastIndexOf("--", StringComparison.Ordinal);
+        var whole = $"(?<![A-Za-z0-9_-]){Regex.Escape(name)}(?![A-Za-z0-9_-])";
+
+        if (Regex.IsMatch(sources, whole, RegexOptions.None, TimeSpan.FromSeconds(30)))
+        {
+            return true;
+        }
+
+        return modifierIndex > 0 && Regex.IsMatch(sources, @"(?<![A-Za-z0-9_-])" + Regex.Escape(name[..(modifierIndex + 2)]), RegexOptions.None, TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>
     /// Read the shipped stylesheet with normalized line endings
     /// </summary>
     /// <returns>Stylesheet text</returns>
@@ -994,20 +1046,6 @@ public class AppStylesheetTests
                                .Where(declaration => _colorLiteralPattern.IsMatch(declaration.Value)
                                                      || (_colorPropertyPattern.IsMatch(declaration.Name) && _namedColorPattern.IsMatch(declaration.Value)))
                                .Select(declaration => $"{rule.Selector} {{ {declaration.Name}: {declaration.Value} }}");
-    }
-
-    /// <summary>
-    /// Find a background of a metric card variant: the card must not be tinted
-    /// </summary>
-    /// <param name="css">Stylesheet text</param>
-    /// <param name="selector">Card variant selector</param>
-    /// <returns>One text when the variant sets a background</returns>
-    private static IEnumerable<string> FindTintedBackgrounds(string css, string selector)
-    {
-        var declarations = StylesheetReader.GetDeclarations(css, selector);
-
-        return declarations.Keys.Where(name => name.StartsWith("background", StringComparison.Ordinal))
-                                .Select(name => $"{selector} sets {name}");
     }
 
     /// <summary>
