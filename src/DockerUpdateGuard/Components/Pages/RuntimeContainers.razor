@@ -67,7 +67,7 @@
                     </MudTd>
                     <MudTd DataLabel="Instance" Class="runtime-containers-table__instance">@context.DockerInstanceName</MudTd>
                     <MudTd DataLabel="CPU" Class="runtime-containers-table__cpu">
-                        <div>@FormatCpu(context.CurrentResourceUsage)</div>
+                        <div>@ResourceUsageFormatter.FormatCurrentCpu(context.CurrentResourceUsage)</div>
                         @if (HasResourceHistory(context))
                         {
                             <div class="runtime-containers-table__sparkline">
@@ -78,7 +78,7 @@
                         }
                     </MudTd>
                     <MudTd DataLabel="Memory" Class="runtime-containers-table__memory">
-                        <div>@FormatMemory(context.CurrentResourceUsage)</div>
+                        <div>@ResourceUsageFormatter.FormatCurrentMemory(context.CurrentResourceUsage)</div>
                         @if (HasResourceHistory(context))
                         {
                             <div class="runtime-containers-table__sparkline">
@@ -89,7 +89,7 @@
                         }
                     </MudTd>
                     <MudTd DataLabel="Network" Class="runtime-containers-table__network">
-                        <div>@FormatNetwork(context.CurrentResourceUsage)</div>
+                        <div>@ResourceUsageFormatter.FormatCurrentNetwork(context.CurrentResourceUsage)</div>
                         @if (HasResourceHistory(context))
                         {
                             <div class="runtime-containers-table__sparkline">

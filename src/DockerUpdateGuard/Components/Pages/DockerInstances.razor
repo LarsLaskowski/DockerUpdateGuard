@@ -28,30 +28,7 @@
         @if (_singleInstanceDetail is not null)
         {
             <SectionPanel Title="@_singleInstanceDetail.Name" Meta="@_singleInstanceDetail.EndpointUri">
-                <div class="dug-usage">
-                    <div class="dug-usage__cell">
-                        <span class="dug-usage__label">CPU</span>
-                        <span class="dug-usage__value">@FormatCpu(_singleInstanceDetail.CurrentResourceUsage)</span>
-                        <ResourceHistoryChart History="_singleInstanceDetail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Cpu" />
-                    </div>
-                    <div class="dug-usage__cell">
-                        <span class="dug-usage__label">Memory</span>
-                        <span class="dug-usage__value">@FormatMemory(_singleInstanceDetail.CurrentResourceUsage)</span>
-                        <ResourceHistoryChart History="_singleInstanceDetail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Memory" />
-                    </div>
-                    <div class="dug-usage__cell">
-                        <span class="dug-usage__label">Network</span>
-                        <span class="dug-usage__value">@FormatNetwork(_singleInstanceDetail.CurrentResourceUsage)</span>
-                        <ResourceHistoryChart History="_singleInstanceDetail.ResourceUsageHistory" Kind="ResourceHistoryChartKind.Network" />
-                    </div>
-                </div>
-
-                @if (_singleInstanceDetail.ResourceUsageHistory.Count == 0)
-                {
-                    <MudPaper Class="empty-state-panel" Elevation="0">
-                        <MudText>No resource history is currently stored for this Docker instance.</MudText>
-                    </MudPaper>
-                }
+                <ResourceUsageCells CurrentUsage="_singleInstanceDetail.CurrentResourceUsage" History="_singleInstanceDetail.ResourceUsageHistory" EmptyText="No resource history is currently stored for this Docker instance." />
             </SectionPanel>
         }
 
@@ -85,9 +62,9 @@
                     </MudTd>
                     @if (_singleInstanceDetail is null)
                     {
-                        <MudTd DataLabel="CPU" Class="docker-instances-table__cpu">@FormatCpu(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="CPU" Class="docker-instances-table__cpu">@ResourceUsageFormatter.FormatCurrentCpu(context.CurrentResourceUsage)</MudTd>
                         <MudTd DataLabel="Memory" Class="docker-instances-table__memory dug-list-table__stacked">
-                            <span>@FormatMemory(context.CurrentResourceUsage)</span>
+                            <span>@ResourceUsageFormatter.FormatCurrentMemory(context.CurrentResourceUsage)</span>
                             @if (GetMemoryPercent(context.CurrentResourceUsage) is { } memoryPercent)
                             {
                                 <div class="dug-meter" role="img" aria-label="@($"{memoryPercent} percent of host memory")">
@@ -95,7 +72,7 @@
                                 </div>
                             }
                         </MudTd>
-                        <MudTd DataLabel="Network" Class="docker-instances-table__network">@FormatNetwork(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="Network" Class="docker-instances-table__network">@ResourceUsageFormatter.FormatCurrentNetwork(context.CurrentResourceUsage)</MudTd>
                     }
                     <MudTd DataLabel="Containers" Class="docker-instances-table__containers">@context.RuntimeContainerCount</MudTd>
                 </RowTemplate>

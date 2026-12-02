@@ -83,7 +83,7 @@ public static class ResourceUsageFormatter
     /// <returns>Formatted value</returns>
     public static string FormatCurrentCpu(ResourceUsagePointViewData? usage)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return usage is null ? "n/a" : FormatCpuPercent(usage.CpuPercent);
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ public static class ResourceUsageFormatter
     /// <returns>Formatted value</returns>
     public static string FormatCurrentMemory(ResourceUsagePointViewData? usage)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return usage is null ? "n/a" : FormatMemory(usage.MemoryUsageBytes, usage.MemoryLimitBytes);
     }
 
     /// <summary>
@@ -103,7 +103,9 @@ public static class ResourceUsageFormatter
     /// <returns>Formatted value</returns>
     public static string FormatCurrentNetwork(ResourceUsagePointViewData? usage)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return usage is null
+                   ? "n/a"
+                   : $"{FormatBytesPerSecond(usage.NetworkRxBytesPerSecond)} ↓ / {FormatBytesPerSecond(usage.NetworkTxBytesPerSecond)} ↑";
     }
 
     #endregion // Methods
