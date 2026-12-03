@@ -116,6 +116,24 @@ public class DockerInstanceDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the containers table of the instance switches to cards below 960 px with MudBlazor's small breakpoint, so it never shows header-less cells between 960 and 1280 px
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task DockerInstanceDetailContainersTableSwitchesToCardsBelow960Px()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, CreateDetail([CreateContainer("api", "latest", null)]));
+
+            DetailPageAssert.AssertSmallCardBreakpoint(page, ".mud-table.section-table");
+        }
+    }
+
+    /// <summary>
     /// Verify one container is counted in the singular
     /// </summary>
     /// <returns>Task</returns>

@@ -111,19 +111,14 @@ public class AppStylesheetVulnerabilitiesTests
     }
 
     /// <summary>
-    /// Verify below 960 px the cells shrink and wrap long values, the label keeps its width and the value group sits at the end
+    /// Verify below 960 px the value group shrinks and sits at the end
     /// </summary>
     [TestMethod]
     [TestCategory("AC8")]
     public void AppStylesheetVulnerabilitiesCardCellsWrapLongValues()
     {
-        var cell = GetCardDeclarations(".vulnerabilities-table .mud-table-body .mud-table-cell");
-        var label = GetCardDeclarations(".vulnerabilities-table .mud-table-body .mud-table-cell::before");
         var value = GetCardDeclarations(".vulnerabilities-table .mud-table-body .vulnerabilities-table__value");
 
-        Assert.AreEqual("0", cell.GetValueOrDefault("min-width"), "A card cell must be allowed to shrink");
-        Assert.AreEqual("anywhere", cell.GetValueOrDefault("overflow-wrap"), "A card cell must wrap at any character");
-        Assert.AreEqual("0", label.GetValueOrDefault("flex-shrink"), "The label must keep its width");
         Assert.AreEqual("0", value.GetValueOrDefault("min-width"), "The value group must be allowed to shrink");
         Assert.AreEqual("end", value.GetValueOrDefault("text-align"), "The value group must sit at the end of the line");
     }

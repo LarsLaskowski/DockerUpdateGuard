@@ -15,6 +15,34 @@ public class UpdateFindingsTableTests
     #region Methods
 
     /// <summary>
+    /// Verify the table switches to cards below 960 px with MudBlazor's small breakpoint, so it never shows header-less cells between 960 and 1280 px
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task UpdateFindingsTableSwitchesToCardsBelow960Px()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var findings = new List<UpdateFindingViewData>
+                           {
+                               new()
+                               {
+                                   Type = "Image update",
+                                   Summary = "A newer tag exists",
+                               }
+                           };
+
+            var component = testContext.Render<UpdateFindingsTable>(parameters => parameters.Add(table => table.Findings, findings)
+                                                                                            .Add(table => table.EmptyText, "No findings"));
+
+            DetailPageAssert.AssertSmallCardBreakpoint(component, ".mud-table.section-table");
+        }
+    }
+
+    /// <summary>
     /// Verify the table shows one row per finding with its columns and tag candidates
     /// </summary>
     /// <returns>Task</returns>

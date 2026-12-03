@@ -390,6 +390,28 @@ public class MyImageDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the linked runtime containers table of the image detail switches to cards below 960 px with MudBlazor's small breakpoint, so it never shows header-less cells between 960 and 1280 px
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task MyImageDetailLinkedContainersTableSwitchesToCardsBelow960Px()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = ImageDetailPageHelper.CreateDetail(true);
+
+            detail.LinkedRuntimeContainers = ImageDetailPageHelper.CreateFullDetail(true).LinkedRuntimeContainers;
+
+            var page = Render(testContext, detail);
+
+            DetailPageAssert.AssertSmallCardBreakpoint(page, ".mud-table.section-table");
+        }
+    }
+
+    /// <summary>
     /// Verify the findings and the history panels are hidden without findings or runs, while the other panels stay
     /// </summary>
     /// <returns>Task</returns>

@@ -327,6 +327,21 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify a cell of a row card shrinks below its content and breaks long values anywhere, and its label keeps its width
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetRowCardCellsWrapLongValues()
+    {
+        var cell = GetRowCardDeclarations(".section-table .mud-table-body .mud-table-cell");
+        var label = GetRowCardDeclarations(".section-table .mud-table-body .mud-table-cell::before");
+
+        Assert.AreEqual("0", cell.GetValueOrDefault("min-width"), "A card cell must be allowed to shrink below its content");
+        Assert.AreEqual("anywhere", cell.GetValueOrDefault("overflow-wrap"), "A card cell must break long values anywhere");
+        Assert.AreEqual("0", label.GetValueOrDefault("flex-shrink"), "The label of a card cell must keep its width");
+    }
+
+    /// <summary>
     /// Verify the label in front of a value of a row card is 12 px, weight 500, sentence case, without letter spacing and faint
     /// </summary>
     [TestMethod]
@@ -545,6 +560,26 @@ public class AppStylesheetSharedComponentsTests
     private static Dictionary<string, string> GetDeclarations(string selector)
     {
         return StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), selector);
+    }
+
+    /// <summary>
+    /// Read the declarations of the rules below 960 px that name a selector, a later declaration overriding an earlier one
+    /// </summary>
+    /// <param name="selector">One selector of a rule's selector list</param>
+    /// <returns>Property name to collapsed value, empty when no rule names the selector</returns>
+    private static Dictionary<string, string> GetRowCardDeclarations(string selector)
+    {
+        var declarations = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var rule in GetEntries().Where(rule => rule.Context == RowCardContext && rule.Entry == selector))
+        {
+            foreach (var (name, value) in ToDeclarationMap(rule.Body))
+            {
+                declarations[name] = value;
+            }
+        }
+
+        return declarations;
     }
 
     /// <summary>

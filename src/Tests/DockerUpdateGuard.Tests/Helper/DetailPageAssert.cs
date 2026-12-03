@@ -157,6 +157,22 @@ internal static class DetailPageAssert
     }
 
     /// <summary>
+    /// Assert the one table the selector matches switches to cards at MudBlazor's small breakpoint and the component holds no table of the medium breakpoint
+    /// </summary>
+    /// <typeparam name="TComponent">Component type</typeparam>
+    /// <param name="component">Rendered component</param>
+    /// <param name="tableSelector">Selector that matches exactly one table element of the component</param>
+    public static void AssertSmallCardBreakpoint<TComponent>(IRenderedComponent<TComponent> component, string tableSelector)
+        where TComponent : IComponent
+    {
+        var tables = component.FindAll(tableSelector);
+
+        Assert.HasCount(1, tables, $"The selector '{tableSelector}' must match exactly one table");
+        Assert.IsTrue(tables[0].ClassList.Contains("mud-sm-table"), "The table must switch to cards below 960 px, where the app's card styling starts");
+        Assert.IsEmpty(component.FindAll(".mud-md-table"), "No table may hide its head up to 1280 px, which the app's cards do not cover");
+    }
+
+    /// <summary>
     /// Let the answers that are already completed reach the page's dispatcher
     /// </summary>
     /// <typeparam name="TComponent">Page type</typeparam>

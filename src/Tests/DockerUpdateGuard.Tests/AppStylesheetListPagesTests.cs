@@ -170,13 +170,8 @@ public partial class AppStylesheetListPagesTests
     public void AppStylesheetListPagesCardCellsWrapLongValues(string tableClass, string column)
     {
         var cell = GetDeclarations(rule => IsTableOrTopLevel(rule.Context) && rule.Entry.EndsWith($"{tableClass}__{column}", StringComparison.Ordinal));
-        var card = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .mud-table-body .mud-table-cell", StringComparison.Ordinal));
-        var label = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .mud-table-body .mud-table-cell::before", StringComparison.Ordinal));
 
         Assert.AreEqual("anywhere", cell.GetValueOrDefault("overflow-wrap"), $"The {column} cell of the table must break long values anywhere from 960 px");
-        Assert.AreEqual("0", card.GetValueOrDefault("min-width"), "A card cell must be allowed to shrink below its content");
-        Assert.AreEqual("anywhere", card.GetValueOrDefault("overflow-wrap"), "A card cell must break long values anywhere");
-        Assert.AreEqual("0", label.GetValueOrDefault("flex-shrink"), "The label of a card cell must keep its width");
     }
 
     /// <summary>

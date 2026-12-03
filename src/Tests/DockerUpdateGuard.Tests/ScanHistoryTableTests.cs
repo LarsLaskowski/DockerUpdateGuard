@@ -15,6 +15,34 @@ public class ScanHistoryTableTests
     #region Methods
 
     /// <summary>
+    /// Verify the table switches to cards below 960 px with MudBlazor's small breakpoint, so it never shows header-less cells between 960 and 1280 px
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ScanHistoryTableSwitchesToCardsBelow960Px()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var scans = new List<ScanHistoryItemData>
+                        {
+                            new()
+                            {
+                                Status = "Succeeded",
+                                TriggerSource = "Scheduled",
+                                StartedAtUtc = new DateTimeOffset(2026, 3, 4, 8, 0, 0, TimeSpan.Zero),
+                            }
+                        };
+
+            var component = testContext.Render<ScanHistoryTable>(parameters => parameters.Add(table => table.Scans, scans));
+
+            DetailPageAssert.AssertSmallCardBreakpoint(component, ".mud-table.section-table");
+        }
+    }
+
+    /// <summary>
     /// Verify the table shows one row per scan with status indicator, trigger, start time in UTC and error
     /// </summary>
     /// <returns>Task</returns>

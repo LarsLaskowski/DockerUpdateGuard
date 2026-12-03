@@ -780,6 +780,39 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
+    /// Verify the action history table switches to cards below 960 px with MudBlazor's small breakpoint, so it never shows header-less cells between 960 and 1280 px
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailActionHistoryTableSwitchesToCardsBelow960PxAsync()
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var containerActionService = CreateContainerActionService(CreateAvailability("Running"));
+        var testContext = CreateActionContext(containerActionService, viewService, new TestLogger<RuntimeContainerDetail>());
+
+        viewService.GetRuntimeContainerDetailAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
+                   .Returns(CreateActionDetail([
+                                                   new ContainerActionRunViewData
+                                                   {
+                                                       Action = "Restart",
+                                                       Status = "Succeeded",
+                                                       RequestedAtUtc = _requestedAtUtc,
+                                                       RequestedBy = "UI",
+                                                   }
+                                               ]));
+
+        await using (testContext)
+        {
+            var page = RenderActionPage(testContext);
+
+            await page.WaitForAssertionAsync(() => Assert.HasCount(1, FindActionSection(page).QuerySelectorAll("tbody tr"), "The history must list the run"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            DetailPageAssert.AssertSmallCardBreakpoint(page, ".dug-panel__subtitle ~ .mud-table.section-table");
+        }
+    }
+
+    /// <summary>
     /// Verify an unknown container shows the not-found panel with a link back to the list instead of the skeleton
     /// </summary>
     /// <returns>Task</returns>
