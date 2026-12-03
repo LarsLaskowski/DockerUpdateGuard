@@ -169,3 +169,24 @@ No guarantee of `.squad/project.md` is touched; markup attributes and CSS of the
   blocks of the tables to `max-width: 960px` and the table-layout rules to `min-width: 960.02px`, as the Runtime
   Containers table already does, splitting the list column widths from the register form's block. Found while
   working on #610."
+
+## Challenge notes
+
+I found nothing major in the plan for issue #610 (specs/issue-610/plan.md). Two minor points.
+
+**What I checked in the code:**
+- `grep Breakpoint.Md` under `/home/user/DockerUpdateGuard/src/DockerUpdateGuard` returns exactly the eight lines the plan lists. The five list pages, Runtime Containers and Vulnerabilities already use `Breakpoint.Sm`, so the plan is right to refute the issue's list-page claim.
+- MudBlazor 9.14.0 (`~/.nuget/packages/mudblazor/9.14.0/staticwebassets/MudBlazor.min.css`) hides the head of `.mud-md-table` under `@media(max-width: 1280px)`. The app's card block starts at `app.css:1334` (`max-width: 959.98px`).
+- The rules the plan wants to remove are at `app.css:905-912` and `:1381-1388`, and they match the shared rule it adds exactly. Every `dug-list-table` and the Vulnerabilities table also carry `section-table` (`DockerInstances.razor.cs:95-96`), so removing them changes nothing that renders.
+- The Vulnerabilities detail-content rule at `app.css:919` keeps winning on specificity. The tests that read the removed rules are named correctly: `AppStylesheetListPagesTests.cs:173-174` and `AppStylesheetVulnerabilitiesTests.cs:120-121`. No existing test asserts `mud-md-table` on a detail table.
+- The new test names do not clash with existing ones. `DetailPageAssert` exists as `internal static class` (`Helper/DetailPageAssert.cs:13`).
+- The detail column has `min-width: 0` (`app.css:1053-1055`), and in the 960-1280 px range it sits in the `minmax(560px, 1fr) 320px` grid (`app.css:1064-1068`). A wide table there scrolls inside its own container, as the plan says. No decision record covers table breakpoints; 0081 is about the navigation only.
+
+**Objections:**
+
+1. **minor — the AC1 table selector cannot be told apart.** The Tester should not count on a CSS selector that uniquely names one detail table. None of the eight tables has a class of its own; all carry only `section-table` (for example `RuntimeContainerDetail.razor:188` and `:244`, `ImageDetailView.razor:111`). `SectionPanel` writes its title as text in `dug-panel__title`, which a selector cannot match.
+   - On the RuntimeContainerDetail and MyImageDetail pages, fill only the target table in the fixture and leave the others empty, so `.section-table.mud-table` matches exactly one element.
+   - Alternatively, have `AssertSmallCardBreakpoint` fail when the selector matches more than one table, rather than taking the first match.
+   - Why minor: the page-wide check that no `.mud-md-table` is left still catches the defect, so only the per-table assertion is at risk.
+
+2. **minor — the follow-up issue body is wrong about Runtime Containers.** It says to move the card blocks to `max-width: 960px` "as the Runtime Containers table already does". That table only moved its table-layout rules to `@media (min-width: 960.02px)` (`app.css:1300`). Its card rules are still in the `max-width: 959.98px` block (`app.css:1334`, `.runtime-containers-table .runtime-containers-table__container` …). The orchestrator should reword the body to "as the Runtime Containers table already does for its table-layout rules (`min-width: 960.02px`)". Why minor: it only affects the text of a follow-up issue, not this change.
