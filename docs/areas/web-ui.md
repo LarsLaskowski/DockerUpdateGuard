@@ -64,7 +64,8 @@ to read the state the other areas compute and to start manual scans; it computes
   its count and at least 4 px; findings of an unknown severity count as low. A legend lists the counts and the bar
   is announced as `Severity distribution: ...`. Without findings nothing is shown.
 - Tables use a sentence-case head with hairlines, hairline rows, tabular figures and a subtle hovered row. Below 960
-  px each row is a bordered card with the large radius.
+  px each row is a bordered card with the large radius, and a long value in a card, such as an image reference or a
+  package name, breaks anywhere instead of widening the page.
 - Buttons are not uppercase. Primary and secondary buttons and the fields are at least 44 px high; error and
   disabled buttons keep MudBlazor's look. The per-image rescan button is announced as `Rescan vulnerabilities`.
 

@@ -902,15 +902,6 @@ a {
         display: none;
     }
 
-    .vulnerabilities-table .mud-table-body .mud-table-cell {
-        min-width: 0;
-        overflow-wrap: anywhere;
-    }
-
-    .vulnerabilities-table .mud-table-body .mud-table-cell::before {
-        flex-shrink: 0;
-    }
-
     .vulnerabilities-table .mud-table-body .vulnerabilities-table__value {
         min-width: 0;
         text-align: end;
@@ -1352,9 +1343,12 @@ a {
         gap: 0.75rem;
         padding: 0.4rem 0;
         border-bottom: none;
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 
     .section-table .mud-table-body .mud-table-cell::before {
+        flex-shrink: 0;
         color: var(--dug-text-faint);
         font-size: 12px;
         font-weight: 500;
@@ -1376,15 +1370,6 @@ a {
 
     .runtime-containers-table .runtime-containers-table__vulnerabilities .vulnerability-rescan-control {
         width: 100%;
-    }
-
-    .dug-list-table .mud-table-body .mud-table-cell {
-        min-width: 0;
-        overflow-wrap: anywhere;
-    }
-
-    .dug-list-table .mud-table-body .mud-table-cell::before {
-        flex-shrink: 0;
     }
 
     .dug-list-table .dug-list-table__stacked {
