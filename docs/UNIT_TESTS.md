@@ -81,9 +81,9 @@ MSTest with **NSubstitute** (`Substitute.For<T>()`) for collaborators that cross
 - `TestDevelopmentConfiguration` (`Data/`) — the development configuration files
 - `SaveChangesFailingDbContext` (`Data/`) — a database whose save fails
 - `SetRecordingDbContext` (`Data/`) — a database that records which entity sets the code asks for
-- `GatedSaveChangesDbContext` (`Data/`, created by `SqliteTestDatabase.CreateGatedSaveChangesDbContext`) — a database whose first save of an added vulnerability finding signals `SaveEntered` and waits for `ReleaseSave` before touching the database
+- `GatedSaveChangesDbContext` (`Data/`, created by `SqliteTestDatabase.CreateGatedSaveChangesDbContext`) — a database whose first save of an added vulnerability finding signals `SaveEntered` and waits for `ReleaseSave` before touching the database; `HoldCompletionSave` additionally holds the next save that completes a scan run (`CompletionSaveEntered`, `ReleaseCompletionSave`), so a test keeps the shared connection to one flow at a time
 - `ScanLockObserver` (`Helper/`) — a scan lock registry observer: `WaitUntilWaitingAsync` yields until a second reference of a key exists or the run's task has completed
-- `SqliteTestDatabase` (`Data/` of both test projects) — the PostgreSQL database, as SQLite
+- `SqliteTestDatabase` (`Data/` of both test projects) — the PostgreSQL database, as SQLite; all its contexts share one open connection, which two flows may not use at once
 - `ThrowingExecutionStrategy` (`Helper/`) — the EF Core execution strategy, which fails every operation after the first ones with a given exception
 - `CommandTimeoutRecordingInterceptor` (`Helper/`) — the EF Core command pipeline, which records each executed command's timeout and fails every command with its own exception
 - `ContainerActionRunWriteFailingInterceptor` (`Helper/`) — the database's save of a container action run, which fails for the given statuses in every context and scope
