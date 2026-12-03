@@ -23,9 +23,24 @@ internal sealed class GatedSaveChangesDbContext : DockerUpdateGuardDbContext
     private readonly TaskCompletionSource _saveReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
+    /// Completed when the held completion persistence has been reached
+    /// </summary>
+    private readonly TaskCompletionSource _completionSaveEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Completed when the test lets the held completion persistence continue
+    /// </summary>
+    private readonly TaskCompletionSource _completionSaveReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
     /// 1 once the gate has held a persistence
     /// </summary>
     private int _gateTaken;
+
+    /// <summary>
+    /// 1 while the completion gate is armed and has not held a persistence yet
+    /// </summary>
+    private int _completionGateArmed;
 
     #endregion // Fields
 
@@ -49,9 +64,30 @@ internal sealed class GatedSaveChangesDbContext : DockerUpdateGuardDbContext
     /// </summary>
     public Task SaveEntered => _saveEntered.Task;
 
+    /// <summary>
+    /// Task that completes when the held completion persistence has been reached, before it touches the database
+    /// </summary>
+    public Task CompletionSaveEntered => _completionSaveEntered.Task;
+
     #endregion // Properties
 
     #region Methods
+
+    /// <summary>
+    /// Arm the completion gate: the next persistence that completes a scan run is held until the test releases it
+    /// </summary>
+    public void HoldCompletionSave()
+    {
+        Interlocked.Exchange(ref _completionGateArmed, 1);
+    }
+
+    /// <summary>
+    /// Let the held completion persistence continue
+    /// </summary>
+    public void ReleaseCompletionSave()
+    {
+        _completionSaveReleased.TrySetResult();
+    }
 
     /// <summary>
     /// Let the held persistence continue
@@ -76,6 +112,16 @@ internal sealed class GatedSaveChangesDbContext : DockerUpdateGuardDbContext
             _saveEntered.TrySetResult();
 
             await _saveReleased.Task.ConfigureAwait(false);
+        }
+
+        var completesScanRun = ChangeTracker.Entries<ScanRun>()
+                                            .Any(entry => entry.State == EntityState.Modified && entry.Entity.CompletedAtUtc is not null);
+
+        if (completesScanRun && Interlocked.CompareExchange(ref _completionGateArmed, 0, 1) == 1)
+        {
+            _completionSaveEntered.TrySetResult();
+
+            await _completionSaveReleased.Task.ConfigureAwait(false);
         }
 
         return await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
