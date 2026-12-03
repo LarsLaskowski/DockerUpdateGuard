@@ -28,7 +28,7 @@ on it to find the state of a container, an image or an instance at a glance.
   From 960 px the main column stands left and the *Details* panel right, 320 px wide and top-aligned, 24 px apart; the
   main column is at least 560 px wide. In the markup the *Details* panel always precedes the main column. Both columns
   may shrink below their content, so wide values wrap instead of overflowing the page.
-- Below 960 px the tables show as cards and the three usage cells stack; from 960 px every table shows as a table with
+- Below 960 px the tables show as cards and the three usage cells stack; above 960 px every table shows as a table with
   its head.
 
 ### Details panel

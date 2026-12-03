@@ -167,7 +167,7 @@ No guarantee of `.squad/project.md` is touched; markup attributes and CSS of the
   959.98 px and its table-layout rules (edge padding, fixed layout and column widths of the list tables) start at
   960 px. At a viewport of exactly 960 px every table shows header-less cells without card styling. Fix: move the card
   blocks of the tables to `max-width: 960px` and the table-layout rules to `min-width: 960.02px`, as the Runtime
-  Containers table already does, splitting the list column widths from the register form's block. Found while
+  Containers table already does for its table-layout rules, splitting the list column widths from the register form's block. Found while
   working on #610."
 
 ## Challenge notes
