@@ -21,9 +21,9 @@ public class AppStylesheetRuntimeContainersTests
     private const string TableContext = "@media (min-width: 960.02px)";
 
     /// <summary>
-    /// Media context of the card layout of table rows
+    /// Media context of the card layout of table rows, up to and including 960 px like MudBlazor's query
     /// </summary>
-    private const string RowCardContext = "@media (max-width: 959.98px)";
+    private const string RowCardContext = "@media (max-width: 960px)";
 
     /// <summary>
     /// Prefix of the page's class names

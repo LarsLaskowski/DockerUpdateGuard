@@ -16,9 +16,14 @@ public class AppStylesheetVulnerabilitiesTests
     private const string StylesheetPath = "wwwroot/app.css";
 
     /// <summary>
-    /// Media context of the card layout of table rows
+    /// Media context of the card layout of table rows, which MudBlazor applies up to and including 960 px
     /// </summary>
-    private const string CardContext = "@media (max-width: 959.98px)";
+    private const string CardContext = "@media (max-width: 960px)";
+
+    /// <summary>
+    /// Media context of the full-width filters, which ends below 960 px
+    /// </summary>
+    private const string FilterContext = "@media (max-width: 959.98px)";
 
     /// <summary>
     /// Subtle surface value
@@ -72,12 +77,12 @@ public class AppStylesheetVulnerabilitiesTests
         var filterRules = GetEntries().Where(rule => rule.Entry.Contains("vulnerabilities-filters", StringComparison.Ordinal))
                                       .ToList();
 
-        var wide = filterRules.Where(rule => rule.Context != CardContext)
+        var wide = filterRules.Where(rule => rule.Context != FilterContext)
                               .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
                               .Select(declaration => declaration.Value)
                               .ToList();
 
-        var narrow = filterRules.Where(rule => rule.Context == CardContext)
+        var narrow = filterRules.Where(rule => rule.Context == FilterContext)
                                 .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
                                 .Where(declaration => declaration.Name == "flex-basis")
                                 .Select(declaration => declaration.Value)

@@ -28,14 +28,24 @@ public class AppStylesheetSharedComponentsTests
     private const string HairlineBorder = "1px solid var(--dug-border)";
 
     /// <summary>
-    /// Media context of the card layout of table rows
+    /// Media context of the card layout of table rows, up to and including 960 px like MudBlazor's query
     /// </summary>
-    private const string RowCardContext = "@media (max-width: 959.98px)";
+    private const string RowCardContext = "@media (max-width: 960px)";
 
     /// <summary>
     /// Media context of the table layout of wide screens
     /// </summary>
-    private const string WideContext = "@media (min-width: 960px)";
+    private const string WideContext = "@media (min-width: 960.02px)";
+
+    /// <summary>
+    /// Former media context of the card layout, which ended below MudBlazor's query at 960 px
+    /// </summary>
+    private const string OldCardContext = "@media (max-width: 959.98px)";
+
+    /// <summary>
+    /// Former media context of the table layout, which started at 960 px where MudBlazor still shows cards
+    /// </summary>
+    private const string OldTableContext = "@media (min-width: 960px)";
 
     /// <summary>
     /// Pseudo class a rule needs so that a disabled button keeps MudBlazor's disabled look
@@ -285,6 +295,34 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify no rule naming a table class stands in the old card query that ends below 960 px, so MudBlazor's card layout at exactly 960 px is styled
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetTableRulesAreNotInOldCardBreakpoint()
+    {
+        var offending = GetEntries().Where(rule => rule.Context == OldCardContext && rule.Entry.Contains("-table", StringComparison.Ordinal))
+                                    .Select(rule => rule.Entry)
+                                    .ToList();
+
+        Assert.IsEmpty(offending, $"No table rule may stand in {OldCardContext}, but found: {string.Join(" | ", offending)}");
+    }
+
+    /// <summary>
+    /// Verify no rule naming a table class stands in the old table query that starts at 960 px, so MudBlazor's card layout at exactly 960 px keeps no table layout
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetTableRulesAreNotInOldTableBreakpoint()
+    {
+        var offending = GetEntries().Where(rule => rule.Context == OldTableContext && rule.Entry.Contains("-table", StringComparison.Ordinal))
+                                    .Select(rule => rule.Entry)
+                                    .ToList();
+
+        Assert.IsEmpty(offending, $"No table rule may stand in {OldTableContext}, but found: {string.Join(" | ", offending)}");
+    }
+
+    /// <summary>
     /// Verify the first and last body cell get their 20 px padding only where the table layout is shown, so that the row cards below 960 px keep their own padding
     /// </summary>
     [TestMethod]
@@ -302,7 +340,7 @@ public class AppStylesheetSharedComponentsTests
 
         if (leaking.Count > 0 && edgeRules.Any(rule => rule.Context == RowCardContext) == false)
         {
-            mismatches.AddRange(leaking.Select(entry => $"{entry} sets padding outside @media (min-width: 960px) and the card rule does not reset it"));
+            mismatches.AddRange(leaking.Select(entry => $"{entry} sets padding outside {WideContext} and the card rule does not reset it"));
         }
 
         AssertNoMismatches(mismatches, "The 20 px edge padding of the first and last cell must stay out of the row cards");

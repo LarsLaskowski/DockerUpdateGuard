@@ -18,14 +18,24 @@ public partial class AppStylesheetListPagesTests
     private const string StylesheetPath = "wwwroot/app.css";
 
     /// <summary>
-    /// Start of the media context of the table layout, which begins at 960 px
+    /// Media context of the table layout, which starts above MudBlazor's card query that includes 960 px
     /// </summary>
-    private const string TableContextStart = "@media (min-width: 960";
+    private const string TableContext = "@media (min-width: 960.02px)";
+
+    /// <summary>
+    /// Media context of the one-row registration form, which starts at 960 px
+    /// </summary>
+    private const string RegisterRowContext = "@media (min-width: 960px)";
+
+    /// <summary>
+    /// Media context of the stacked registration form, which ends below 960 px
+    /// </summary>
+    private const string RegisterStackContext = "@media (max-width: 959.98px)";
 
     /// <summary>
     /// Media context of the card layout of table rows
     /// </summary>
-    private const string CardContext = "@media (max-width: 959.98px)";
+    private const string CardContext = "@media (max-width: 960px)";
 
     /// <summary>
     /// Media context below 600 px
@@ -78,8 +88,8 @@ public partial class AppStylesheetListPagesTests
     [TestCategory("AC6")]
     public void AppStylesheetListPagesRegisterFormIsOneRowFrom960Px()
     {
-        var row = GetDeclarations(rule => IsTableOrTopLevel(rule.Context) && rule.Entry.EndsWith(RegisterForm, StringComparison.Ordinal));
-        var submit = GetDeclarations(rule => IsTableOrTopLevel(rule.Context) && rule.Entry.EndsWith(RegisterSubmit, StringComparison.Ordinal));
+        var row = GetDeclarations(rule => IsRegisterRowOrTopLevel(rule.Context) && rule.Entry.EndsWith(RegisterForm, StringComparison.Ordinal));
+        var submit = GetDeclarations(rule => IsRegisterRowOrTopLevel(rule.Context) && rule.Entry.EndsWith(RegisterSubmit, StringComparison.Ordinal));
         var offset = submit.GetValueOrDefault("margin-top") ?? submit.GetValueOrDefault("padding-top") ?? "0";
 
         Assert.AreEqual("grid", row.GetValueOrDefault("display"), "The form row must be a grid");
@@ -95,8 +105,8 @@ public partial class AppStylesheetListPagesTests
     [TestCategory("AC6")]
     public void AppStylesheetListPagesRegisterFormStacksBelow960Px()
     {
-        var row = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(RegisterForm, StringComparison.Ordinal));
-        var submit = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(RegisterSubmit, StringComparison.Ordinal));
+        var row = GetDeclarations(rule => rule.Context == RegisterStackContext && rule.Entry.EndsWith(RegisterForm, StringComparison.Ordinal));
+        var submit = GetDeclarations(rule => rule.Context == RegisterStackContext && rule.Entry.EndsWith(RegisterSubmit, StringComparison.Ordinal));
 
         Assert.Contains(row.GetValueOrDefault("grid-template-columns") ?? string.Empty, _stackedColumns, "The fields must stack in one column below 960 px");
         Assert.IsTrue(submit.GetValueOrDefault("margin-top") is null or "0", "Stacked, the button must need no label offset");
@@ -233,13 +243,13 @@ public partial class AppStylesheetListPagesTests
     #region Helper methods
 
     /// <summary>
-    /// Determine whether a media context is the table layout from 960 px
+    /// Determine whether a media context is the table layout above 960 px
     /// </summary>
     /// <param name="context">Media context, empty at the top level</param>
     /// <returns><c>true</c> for the table layout context</returns>
     private static bool IsTableContext(string context)
     {
-        return context.StartsWith(TableContextStart, StringComparison.Ordinal);
+        return context == TableContext;
     }
 
     /// <summary>
@@ -250,6 +260,16 @@ public partial class AppStylesheetListPagesTests
     private static bool IsTableOrTopLevel(string context)
     {
         return context.Length == 0 || IsTableContext(context);
+    }
+
+    /// <summary>
+    /// Determine whether a media context is the top level or the one-row registration form from 960 px
+    /// </summary>
+    /// <param name="context">Media context, empty at the top level</param>
+    /// <returns><c>true</c> for the top level or the one-row form context</returns>
+    private static bool IsRegisterRowOrTopLevel(string context)
+    {
+        return context.Length == 0 || context == RegisterRowContext;
     }
 
     /// <summary>
