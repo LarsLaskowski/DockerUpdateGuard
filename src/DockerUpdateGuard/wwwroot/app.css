@@ -897,7 +897,7 @@ a {
     background: var(--dug-surface-subtle);
 }
 
-@media (max-width: 959.98px) {
+@media (max-width: 960px) {
     .vulnerabilities-table .mud-table-body .vulnerabilities-table__detail-spacer {
         display: none;
     }
@@ -955,7 +955,7 @@ a {
     overflow-wrap: anywhere;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 960.02px) {
     .dug-list-table .mud-table-root {
         table-layout: fixed;
         width: 100%;
@@ -1270,7 +1270,7 @@ a {
     }
 }
 
-@media (min-width: 960px) {
+@media (min-width: 960.02px) {
     .section-table .mud-table-body .mud-table-cell:first-child {
         padding-left: 20px;
     }
@@ -1322,7 +1322,7 @@ a {
     }
 }
 
-@media (max-width: 959.98px) {
+@media (max-width: 960px) {
     .section-table .mud-table-head {
         display: none;
     }
@@ -1769,7 +1769,9 @@ a {
     .register-image-form .register-image-form__submit {
         margin-top: 24px;
     }
+}
 
+@media (min-width: 960.02px) {
     .my-images-table .my-images-table__name {
         width: 17%;
     }

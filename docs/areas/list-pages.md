@@ -4,7 +4,7 @@
 
 The layout and contents of the list pages My Images, Observed Images, Base Images, Docker Instances, Scan History and
 Vulnerabilities: header, panels, columns and cell variants, the registration form, the memory meter, the single-instance
-panel, the shared vulnerability cell and the cards below 960 px. Runtime Containers uses the shared cell too. Users
+panel, the shared vulnerability cell and the cards up to 960 px. Runtime Containers uses the shared cell too. Users
 rely on them to see what is running, what was scanned and what needs attention.
 
 ## Behavior
@@ -138,12 +138,13 @@ rely on them to see what is running, what was scanned and what needs attention.
 
 ### Layout
 
-- Below 960 px each row of every list is a card with a label before each value; multi-line cells (name, scan, base
+- Up to 960 px each row of every list is a card with a label before each value; multi-line cells (name, scan, base
   runtime, vulnerabilities, parent images, containers, memory) stack their lines, and the rescan control of the
-  vulnerability cell takes the full width of its card. On Vulnerabilities the card keeps its expand button, and the
-  filter field and the severity select each take the full width of the panel header. From 960 px the tables of My
-  Images, Observed Images, Base Images, Docker Instances and Scan History are fixed-layout and never wider than their
-  panel, with the columns in fixed shares; on Vulnerabilities the field is 260 px and the select 150 px wide.
+  vulnerability cell takes the full width of its card. On Vulnerabilities the card keeps its expand button, and below
+  960 px the filter field and the severity select each take the full width of the panel header. Above 960 px the
+  tables of My Images, Observed Images, Base Images, Docker Instances and Scan History are fixed-layout and never
+  wider than their panel, with the columns in fixed shares; from 960 px the Vulnerabilities field is 260 px and the
+  select 150 px wide.
 - Long values, such as a package name, an image reference with a digest, a stored error or an endpoint, break anywhere
   and wrap inside their cell or card instead of widening the page.
 

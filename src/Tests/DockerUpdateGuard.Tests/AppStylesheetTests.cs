@@ -34,9 +34,9 @@ public class AppStylesheetTests
     private const string HairlineBorder = "1px solid var(--dug-border)";
 
     /// <summary>
-    /// Media context of the card layout of table rows
+    /// Media context of the card layout of table rows, up to and including 960 px like MudBlazor's query
     /// </summary>
-    private const string RowCardContext = "@media (max-width: 959.98px)";
+    private const string RowCardContext = "@media (max-width: 960px)";
 
     #endregion // Constants
 
