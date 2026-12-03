@@ -424,6 +424,28 @@ public class RuntimeContainerDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the tag candidates table switches to cards below 960 px with MudBlazor's small breakpoint, so it never shows header-less cells between 960 and 1280 px
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailCandidatesTableSwitchesToCardsBelow960Px()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.AvailableTagCandidates = [CreateCandidate("2.0.0")];
+
+            var component = Render(testContext, detail);
+
+            DetailPageAssert.AssertSmallCardBreakpoint(component, ".dug-panel__lead ~ .mud-table.section-table");
+        }
+    }
+
+    /// <summary>
     /// Verify a stored preference shows its line with the save time, the selected chip, the saved button and the clear button in the header
     /// </summary>
     /// <returns>Task</returns>

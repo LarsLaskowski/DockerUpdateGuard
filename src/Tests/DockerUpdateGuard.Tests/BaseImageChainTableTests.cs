@@ -15,6 +15,34 @@ public class BaseImageChainTableTests
     #region Methods
 
     /// <summary>
+    /// Verify the table switches to cards below 960 px with MudBlazor's small breakpoint, so it never shows header-less cells between 960 and 1280 px
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task BaseImageChainTableSwitchesToCardsBelow960Px()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var baseImages = new List<BaseImageRelationshipData>
+                             {
+                                 new()
+                                 {
+                                     Depth = 1,
+                                     ImageReference = "docker.io/library/alpine:3.20",
+                                 }
+                             };
+
+            var component = testContext.Render<BaseImageChainTable>(parameters => parameters.Add(table => table.BaseImages, baseImages)
+                                                                                            .Add(table => table.EmptyText, "No chain"));
+
+            DetailPageAssert.AssertSmallCardBreakpoint(component, ".mud-table.section-table");
+        }
+    }
+
+    /// <summary>
     /// Verify the table shows one row per base image with the reference without its digest and the vulnerability cell
     /// </summary>
     /// <returns>Task</returns>
