@@ -18,3 +18,4 @@ are quoted in full.
 | 2026-12-03 16:51 | 8 Review | Reviewer | VERDICT: BLOCKING 0 \| NON-BLOCKING 2 on 128c3c648eada7def1979f2042cfbc2e2e69059c — (1) detail-pages.md:31 'from 960 px' should be 'above 960 px' (verbatim fix); (2) follow-up issue body wording on Runtime Containers (applied when filing) (opus/medium · 64,039 tokens · 8 tool uses · 55 s · 16 in · 5,841 out · 312,334 cache read · 62,031 cache write · 244,753 weighted) |
 | 2026-12-03 16:51 | 7 Gate stamp | Orchestrator | PASS on a89d89c44dd5391aedb0d6d1d6bfdbca95697c93 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-03 16:51 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/areas/detail-pages.md:31; [NON-BLOCKING, verbatim] specs/issue-610/plan.md (follow-up wording) — commit a89d89c |
+| 2026-12-03 16:51 | 9 PR approval | Orchestrator | approved by checklist |
