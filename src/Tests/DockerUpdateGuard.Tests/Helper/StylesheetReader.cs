@@ -33,6 +33,48 @@ internal static partial class StylesheetReader
     [GeneratedRegex(@"\s+", RegexOptions.None, RegexTimeoutMilliseconds)]
     private static partial Regex CreateWhitespacePattern();
 
+    /// <summary>
+    /// Match an attribute selector
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@"\[[^\]]*\]", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreateAttributePattern();
+
+    /// <summary>
+    /// Match a pseudo-element
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@"::[\w-]+", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreatePseudoElementPattern();
+
+    /// <summary>
+    /// Match an id selector
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@"#[\w-]+", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreateIdPattern();
+
+    /// <summary>
+    /// Match a class selector
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@"\.[\w-]+", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreateClassPattern();
+
+    /// <summary>
+    /// Match a pseudo-class and capture its name
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@":(?<name>[\w-]+)", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreatePseudoClassPattern();
+
+    /// <summary>
+    /// Match a type selector
+    /// </summary>
+    /// <returns>Regular expression</returns>
+    [GeneratedRegex(@"[A-Za-z_][\w-]*", RegexOptions.None, RegexTimeoutMilliseconds)]
+    private static partial Regex CreateTypePattern();
+
     #endregion // Static methods
 
     #region Methods
@@ -211,6 +253,79 @@ internal static partial class StylesheetReader
         }
 
         return properties;
+    }
+
+    /// <summary>
+    /// Get the specificity of one complex selector: the number of id selectors, of class, attribute and pseudo-class selectors, and of type selectors and pseudo-elements; the functional pseudo-class <c>:not</c> counts its single argument, not itself; other functional pseudo-classes and a selector list inside <c>:not</c> are not supported
+    /// </summary>
+    /// <param name="selector">One complex selector, without a comma</param>
+    /// <returns>Counts in the order that compares with <see cref="ValueTuple{T1, T2, T3}.CompareTo(ValueTuple{T1, T2, T3})"/>: ids, classes, types</returns>
+    internal static (int Ids, int Classes, int Types) GetSpecificity(string selector)
+    {
+        var text = CollapseWhitespace(selector);
+
+        (var attributes, text) = CountAndBlank(CreateAttributePattern(), text);
+        (var elements, text) = CountAndBlank(CreatePseudoElementPattern(), text);
+        (var ids, text) = CountAndBlank(CreateIdPattern(), text);
+        (var classSelectors, text) = CountAndBlank(CreateClassPattern(), text);
+
+        var pseudoClasses = 0;
+
+        foreach (var match in CreatePseudoClassPattern().Matches(text).Cast<Match>())
+        {
+            EnsureSupportedPseudoClass(match, text);
+
+            if (match.Groups["name"].Value != "not")
+            {
+                pseudoClasses++;
+            }
+        }
+
+        text = CreatePseudoClassPattern().Replace(text, " ");
+
+        var types = CreateTypePattern().Count(text);
+
+        return (ids, attributes + classSelectors + pseudoClasses, types + elements);
+    }
+
+    /// <summary>
+    /// Throw when a pseudo-class takes an argument the specificity count does not support
+    /// </summary>
+    /// <param name="match">Pseudo-class match</param>
+    /// <param name="text">Text the match was found in</param>
+    /// <exception cref="NotSupportedException">A pseudo-class other than <c>:not</c> takes an argument, or the argument of <c>:not</c> is a list</exception>
+    private static void EnsureSupportedPseudoClass(Match match, string text)
+    {
+        var end = match.Index + match.Length;
+
+        if (end >= text.Length || text[end] != '(')
+        {
+            return;
+        }
+
+        if (match.Groups["name"].Value != "not")
+        {
+            throw new NotSupportedException($"The functional pseudo-class ':{match.Groups["name"].Value}' is not supported by the specificity count");
+        }
+
+        var close = text.IndexOf(')', end);
+        var argument = close < 0 ? text[end..] : text[end..close];
+
+        if (argument.Contains(',', StringComparison.Ordinal))
+        {
+            throw new NotSupportedException("A selector list inside ':not' is not supported by the specificity count");
+        }
+    }
+
+    /// <summary>
+    /// Count the matches of a pattern and replace each with a space
+    /// </summary>
+    /// <param name="pattern">Pattern</param>
+    /// <param name="text">Text</param>
+    /// <returns>Number of matches and the text with the matches blanked</returns>
+    private static (int Count, string Text) CountAndBlank(Regex pattern, string text)
+    {
+        return (pattern.Count(text), pattern.Replace(text, " "));
     }
 
     /// <summary>

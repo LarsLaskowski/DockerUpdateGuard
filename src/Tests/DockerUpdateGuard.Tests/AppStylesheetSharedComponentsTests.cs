@@ -347,6 +347,20 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify a single-line card cell keeps its label at the start and its value at the end, because the generic cell rule is a row that spaces its children apart
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetRowCardSingleLineCellsPutLabelAtStartAndValueAtEnd()
+    {
+        var declarations = GetRowCardDeclarations(".section-table .mud-table-body .mud-table-cell");
+
+        Assert.AreEqual("flex", declarations.GetValueOrDefault("display"), "A card cell must be a flex container");
+        Assert.AreEqual("space-between", declarations.GetValueOrDefault("justify-content"), "A card cell must put its label at the start and its value at the end");
+        Assert.IsFalse(declarations.ContainsKey("flex-direction"), "The generic card cell rule must stay a row, only the stacked cells set a column");
+    }
+
+    /// <summary>
     /// Verify a table inside a flush panel has no frame, radius or background of its own
     /// </summary>
     [TestMethod]

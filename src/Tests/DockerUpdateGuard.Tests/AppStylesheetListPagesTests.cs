@@ -38,6 +38,11 @@ public partial class AppStylesheetListPagesTests
     private const string CardContext = "@media (max-width: 960px)";
 
     /// <summary>
+    /// Selector of MudBlazor 9.14.0's card cell rule below 960 px, which sets <c>align-items: center</c>
+    /// </summary>
+    private const string MudBlazorCardCell = ".mud-sm-table .mud-table-cell";
+
+    /// <summary>
     /// Media context below 600 px
     /// </summary>
     private const string PhoneContext = "@media (max-width: 599.98px)";
@@ -229,13 +234,41 @@ public partial class AppStylesheetListPagesTests
     [TestCategory("AC10")]
     public void AppStylesheetListPagesStackedCellsStackLinesAndRescanIsFullWidth()
     {
-        var stacked = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .dug-list-table__stacked", StringComparison.Ordinal));
+        var stacked = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".mud-table-cell.dug-list-table__stacked", StringComparison.Ordinal));
         var rescan = GetDeclarations(rule => rule.Context == CardContext && rule.Entry.EndsWith(".dug-list-table .dug-list-table__stacked .vulnerability-rescan-control", StringComparison.Ordinal));
 
         Assert.AreEqual("column", stacked.GetValueOrDefault("flex-direction"), "A stacked cell must stack its lines in the card");
         Assert.AreEqual("flex-start", stacked.GetValueOrDefault("align-items"), "A stacked cell must align its lines to the left");
         Assert.IsTrue(stacked.ContainsKey("gap"), "A stacked cell must space its lines");
         Assert.AreEqual("100%", rescan.GetValueOrDefault("width"), "The rescan control must take the full width of the card");
+    }
+
+    /// <summary>
+    /// Verify the rule that stacks a list page card cell outranks every card rule that centers cells, and MudBlazor's own card cell rule
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetListPagesStackedCellRuleOutranksCardCellRules()
+    {
+        var stacked = GetEntries().Where(rule => rule.Context == CardContext
+                                                 && rule.Entry.EndsWith("dug-list-table__stacked", StringComparison.Ordinal)
+                                                 && rule.Body.Contains("flex-direction", StringComparison.Ordinal))
+                                  .Select(rule => rule.Entry)
+                                  .ToList();
+        var competitors = GetEntries().Where(rule => rule.Context == CardContext
+                                                     && rule.Entry.EndsWith(".mud-table-cell", StringComparison.Ordinal)
+                                                     && StylesheetReader.GetDeclarationList(rule.Body).Any(declaration => declaration.Name == "align-items"))
+                                      .Select(rule => rule.Entry)
+                                      .Append(MudBlazorCardCell)
+                                      .ToList();
+
+        Assert.HasCount(1, stacked, "Exactly one card rule must stack the cells of the list pages");
+
+        var stackedSpecificity = StylesheetReader.GetSpecificity(stacked[0]);
+        var outranked = competitors.Where(entry => stackedSpecificity.CompareTo(StylesheetReader.GetSpecificity(entry)) <= 0)
+                                   .ToList();
+
+        Assert.IsEmpty(outranked, $"'{stacked[0]}' must outrank every card cell rule that sets align-items, but does not outrank: {string.Join(" | ", outranked)}");
     }
 
     #endregion // Methods

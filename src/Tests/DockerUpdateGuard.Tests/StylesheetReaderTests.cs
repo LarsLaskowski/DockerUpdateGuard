@@ -156,5 +156,41 @@ public class StylesheetReaderTests
         Assert.AreSequenceEqual(_expectedSplitParts, parts, "Only separators outside parentheses and quotes may split");
     }
 
+    /// <summary>
+    /// Verify the specificity counts ids, classes with attribute selectors and pseudo-classes, and types with pseudo-elements
+    /// </summary>
+    /// <param name="selector">Complex selector</param>
+    /// <param name="ids">Expected id count</param>
+    /// <param name="classes">Expected class count</param>
+    /// <param name="types">Expected type count</param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow(".a .b .c.d", 0, 4, 0)]
+    [DataRow("#x .a::before", 1, 1, 1)]
+    [DataRow("td.a:hover", 0, 2, 1)]
+    [DataRow(".a[href=\"x y\"]", 0, 2, 0)]
+    [DataRow("a:not(.b)", 0, 1, 1)]
+    [DataRow(".a   >   .b", 0, 2, 0)]
+    public void StylesheetReaderGetSpecificityCountsSelectorParts(string selector, int ids, int classes, int types)
+    {
+        var specificity = StylesheetReader.GetSpecificity(selector);
+
+        Assert.AreEqual((ids, classes, types), specificity, $"The specificity of '{selector}' must be counted by its parts");
+    }
+
+    /// <summary>
+    /// Verify the specificity rejects functional pseudo-classes other than a single-argument <c>:not</c>
+    /// </summary>
+    /// <param name="selector">Complex selector</param>
+    [TestMethod]
+    [DataRow("li:nth-child(2n+1)")]
+    [DataRow(":where(.a .b)")]
+    [DataRow(":is(.a, #b)")]
+    [DataRow(":not(.a, .b)")]
+    public void StylesheetReaderGetSpecificityUnsupportedPseudoClassThrows(string selector)
+    {
+        Assert.ThrowsExactly<NotSupportedException>(() => StylesheetReader.GetSpecificity(selector), $"The selector '{selector}' must not be counted silently");
+    }
+
     #endregion // Methods
 }
