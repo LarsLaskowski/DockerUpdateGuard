@@ -1605,8 +1605,7 @@ public class ImageScanOrchestratorTests
 
                     var secondScanTask = orchestrator2.ScanAsync(observedImageId, ScanTriggerSource.Scheduled, CancellationToken.None);
 
-                    await ScanLockObserver.WaitUntilWaitingAsync(ImageScanOrchestrator.ObservedImageScanLocks, observedImageId, secondScanTask, TestContext.CancellationToken)
-                                          .ConfigureAwait(false);
+                    await ScanLockObserver.WaitUntilWaitingAsync(ImageScanOrchestrator.ObservedImageScanLocks, observedImageId, secondScanTask, TestContext.CancellationToken).ConfigureAwait(false);
 
                     Assert.AreEqual(1,
                                     Volatile.Read(ref resolveCallCount),
