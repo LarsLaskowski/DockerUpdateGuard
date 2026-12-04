@@ -30,6 +30,11 @@ public class AppStylesheetRuntimeContainersTests
     /// </summary>
     private const string Prefix = "runtime-containers-table__";
 
+    /// <summary>
+    /// Selector of MudBlazor 9.14.0's card cell rule below 960 px, which sets <c>align-items: center</c>
+    /// </summary>
+    private const string MudBlazorCardCell = ".mud-sm-table .mud-table-cell";
+
     #endregion // Constants
 
     #region Methods
@@ -107,6 +112,38 @@ public class AppStylesheetRuntimeContainersTests
 
         Assert.AreEqual("column", declarations.GetValueOrDefault("flex-direction"), $"The {column} cell must stack its lines in the card");
         Assert.AreEqual("flex-start", declarations.GetValueOrDefault("align-items"), $"The {column} cell must start its lines at the label's edge");
+    }
+
+    /// <summary>
+    /// Verify the rule that stacks a card cell outranks every card rule that centers cells, and MudBlazor's own card cell rule
+    /// </summary>
+    /// <param name="column">Column class suffix</param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("container")]
+    [DataRow("update")]
+    [DataRow("vulnerabilities")]
+    public void AppStylesheetRuntimeContainersStackedCellRulesOutrankCardCellRules(string column)
+    {
+        var stacked = GetEntries().Where(rule => rule.Context == RowCardContext
+                                                 && rule.Entry.EndsWith($"{Prefix}{column}", StringComparison.Ordinal)
+                                                 && rule.Body.Contains("flex-direction", StringComparison.Ordinal))
+                                  .Select(rule => rule.Entry)
+                                  .ToList();
+        var competitors = GetEntries().Where(rule => rule.Context == RowCardContext
+                                                     && rule.Entry.EndsWith(".mud-table-cell", StringComparison.Ordinal)
+                                                     && StylesheetReader.GetDeclarationList(rule.Body).Any(declaration => declaration.Name == "align-items"))
+                                      .Select(rule => rule.Entry)
+                                      .Append(MudBlazorCardCell)
+                                      .ToList();
+
+        Assert.HasCount(1, stacked, $"Exactly one card rule must stack the {column} cell");
+
+        var stackedSpecificity = StylesheetReader.GetSpecificity(stacked[0]);
+        var outranked = competitors.Where(entry => stackedSpecificity.CompareTo(StylesheetReader.GetSpecificity(entry)) <= 0)
+                                   .ToList();
+
+        Assert.IsEmpty(outranked, $"'{stacked[0]}' must outrank every card cell rule that sets align-items, but does not outrank: {string.Join(" | ", outranked)}");
     }
 
     #endregion // Methods
