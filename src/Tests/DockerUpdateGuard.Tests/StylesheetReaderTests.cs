@@ -178,5 +178,19 @@ public class StylesheetReaderTests
         Assert.AreEqual((ids, classes, types), specificity, $"The specificity of '{selector}' must be counted by its parts");
     }
 
+    /// <summary>
+    /// Verify the specificity rejects functional pseudo-classes other than a single-argument <c>:not</c>
+    /// </summary>
+    /// <param name="selector">Complex selector</param>
+    [TestMethod]
+    [DataRow("li:nth-child(2n+1)")]
+    [DataRow(":where(.a .b)")]
+    [DataRow(":is(.a, #b)")]
+    [DataRow(":not(.a, .b)")]
+    public void StylesheetReaderGetSpecificityUnsupportedPseudoClassThrows(string selector)
+    {
+        Assert.ThrowsExactly<NotSupportedException>(() => StylesheetReader.GetSpecificity(selector), $"The selector '{selector}' must not be counted silently");
+    }
+
     #endregion // Methods
 }
