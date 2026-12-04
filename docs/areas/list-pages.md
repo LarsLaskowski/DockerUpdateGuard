@@ -138,8 +138,10 @@ rely on them to see what is running, what was scanned and what needs attention.
 
 ### Layout
 
-- Up to 960 px each row of every list is a card with a label before each value; multi-line cells (name, scan, base
-  runtime, vulnerabilities, parent images, containers, memory) stack their lines, and the rescan control of the
+- Up to 960 px each row of every list is a card with a label before each value; the label stands at the card's
+  start edge and a one-line value at its end, while multi-line cells (name, scan, base runtime, vulnerabilities,
+  parent images, containers, memory; on Runtime Containers the container and update cells) stack their lines under
+  the label, starting at the same edge, and the rescan control of the
   vulnerability cell takes the full width of its card. On Vulnerabilities the card keeps its expand button, and below
   960 px the filter field and the severity select each take the full width of the panel header. Above 960 px the
   tables of My Images, Observed Images, Base Images, Docker Instances and Scan History are fixed-layout and never

@@ -1360,9 +1360,9 @@ a {
         display: none;
     }
 
-    .runtime-containers-table .runtime-containers-table__container,
-    .runtime-containers-table .runtime-containers-table__update,
-    .runtime-containers-table .runtime-containers-table__vulnerabilities {
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__container,
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__update,
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__vulnerabilities {
         flex-direction: column;
         align-items: flex-start;
         gap: 0.35rem;
@@ -1372,7 +1372,7 @@ a {
         width: 100%;
     }
 
-    .dug-list-table .dug-list-table__stacked {
+    .dug-list-table .mud-table-body .mud-table-cell.dug-list-table__stacked {
         flex-direction: column;
         align-items: flex-start;
         gap: 0.35rem;
