@@ -8,3 +8,4 @@ are quoted in full.
 | 2026-12-04 07:08 | 1 Intake | Orchestrator | Issue #626 open, test-only (replace Task.Delay in ImageScanOrchestratorTests with ScanLockObserver.WaitUntilWaitingAsync); branch ccr-119b3eee-9gcxts off main 74e411a |
 | 2026-12-04 07:09 | 2 Plan | Lead | RESULT: DONE, tier patch, one test edit in ImageScanOrchestratorTests.cs (WaitUntilWaitingAsync instead of Task.Delay) (opus/medium · 48,476 tokens · 7 tool uses · 49 s · 14 in · 5,159 out · 214,675 cache read · 46,237 cache write · 188,678 weighted) |
 | 2026-12-04 07:10 | 2 Patch edits | Orchestrator | Applied the Lead's exact edits and ran Format |
+| 2026-12-04 07:12 | 7 Gate stamp | Orchestrator | FAIL on c39b106b675c03060dc1f9fd7ec4f48391d3c905 (tier patch): Format check pass; Analyzer gate FAIL; Test (project) pass; scope-check.py --tier patch pass |
