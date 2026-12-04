@@ -1495,27 +1495,7 @@ public class ImageScanOrchestratorTests
     {
         using (var database = new SqliteTestDatabase())
         {
-            var seedContext = database.CreateDbContext();
-
-            await using (seedContext.ConfigureAwait(false))
-            {
-                var imageCatalogRepository = new ImageCatalogRepository(seedContext);
-                var currentImageVersion = await imageCatalogRepository.GetOrCreateImageVersionAsync("docker.io",
-                                                                                                    "company/app",
-                                                                                                    "1.0.0",
-                                                                                                    "sha256:app",
-                                                                                                    cancellationToken: CancellationToken.None)
-                                                                      .ConfigureAwait(false);
-                var observedImage = new ObservedImage
-                                    {
-                                        Name = "Company App",
-                                        CurrentImageVersionId = currentImageVersion.Id,
-                                    };
-
-                seedContext.ObservedImages.Add(observedImage);
-                await seedContext.SaveChangesAsync(TestContext.CancellationToken)
-                                 .ConfigureAwait(false);
-            }
+            await SeedSingleObservedImageAsync(database, TestContext.CancellationToken).ConfigureAwait(false);
 
             var dbContext1 = database.CreateDbContext();
             var dbContext2 = database.CreateDbContext();
@@ -1954,6 +1934,37 @@ public class ImageScanOrchestratorTests
                     Assert.IsEmpty(failingContext.ChangeTracker.Entries().ToList(), "Nothing of the failed image may stay tracked");
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Seed one enabled observed image with a current image version
+    /// </summary>
+    /// <param name="database">Test database</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Task</returns>
+    private static async Task SeedSingleObservedImageAsync(SqliteTestDatabase database, CancellationToken cancellationToken)
+    {
+        var seedContext = database.CreateDbContext();
+
+        await using (seedContext.ConfigureAwait(false))
+        {
+            var imageCatalogRepository = new ImageCatalogRepository(seedContext);
+            var currentImageVersion = await imageCatalogRepository.GetOrCreateImageVersionAsync("docker.io",
+                                                                                                "company/app",
+                                                                                                "1.0.0",
+                                                                                                "sha256:app",
+                                                                                                cancellationToken: CancellationToken.None)
+                                                                  .ConfigureAwait(false);
+            var observedImage = new ObservedImage
+                                {
+                                    Name = "Company App",
+                                    CurrentImageVersionId = currentImageVersion.Id,
+                                };
+
+            seedContext.ObservedImages.Add(observedImage);
+            await seedContext.SaveChangesAsync(cancellationToken)
+                             .ConfigureAwait(false);
         }
     }
 
