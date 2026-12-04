@@ -10,6 +10,7 @@ using DockerUpdateGuard.Images.Enums;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Infrastructure;
 using DockerUpdateGuard.Tests.Data;
+using DockerUpdateGuard.Tests.Helper;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -1604,7 +1605,10 @@ public class ImageScanOrchestratorTests
 
                     var secondScanTask = orchestrator2.ScanAsync(observedImageId, ScanTriggerSource.Scheduled, CancellationToken.None);
 
-                    await Task.Delay(100, TestContext.CancellationToken).ConfigureAwait(false);
+                    await ScanLockObserver.WaitUntilWaitingAsync(ImageScanOrchestrator.ObservedImageScanLocks, observedImageId, secondScanTask, TestContext.CancellationToken)
+                                          .ConfigureAwait(false);
+
+                    Assert.IsFalse(secondScanTask.IsCompleted, "The second scan of the observed image must wait while the first one holds its scan lock");
 
                     Assert.AreEqual(1,
                                     Volatile.Read(ref resolveCallCount),
