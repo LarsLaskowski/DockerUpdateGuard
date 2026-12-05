@@ -23,6 +23,11 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     #region Constants
 
     /// <summary>
+    /// Element id of the navigation drawer, referenced by the menu button
+    /// </summary>
+    private const string DrawerId = "app-drawer";
+
+    /// <summary>
     /// Persistent-state key for the prerendered navigation state
     /// </summary>
     private const string NavigationStateKey = "MainLayout.Navigation";
@@ -198,6 +203,26 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     private bool _drawerOpen;
 
     /// <summary>
+    /// Whether the menu button takes the keyboard focus after the next render
+    /// </summary>
+    private bool _focusMenuButton;
+
+    /// <summary>
+    /// Whether the first drawer entry takes the keyboard focus after the next render
+    /// </summary>
+    private bool _focusDrawerEntry;
+
+    /// <summary>
+    /// Menu button of the header
+    /// </summary>
+    private MudIconButton? _menuButton;
+
+    /// <summary>
+    /// Navigation list of the drawer
+    /// </summary>
+    private NavMenu? _drawerNavigation;
+
+    /// <summary>
     /// Dark-mode state
     /// </summary>
     private bool _isDarkMode;
@@ -370,6 +395,7 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     private void ToggleDrawer()
     {
         _drawerOpen = _drawerOpen == false;
+        _focusDrawerEntry = _drawerOpen;
     }
 
     /// <summary>
@@ -405,6 +431,8 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
         if (args.Key == "Escape")
         {
             CloseDrawer();
+
+            _focusMenuButton = true;
         }
     }
 
@@ -421,6 +449,11 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
 
         _ = InvokeAsync(() =>
                         {
+                            if (_drawerOpen == false)
+                            {
+                                return;
+                            }
+
                             CloseDrawer();
                             StateHasChanged();
                         });
@@ -507,6 +540,26 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusMenuButton)
+        {
+            _focusMenuButton = false;
+
+            if (_menuButton is not null)
+            {
+                await _menuButton.FocusAsync().ConfigureAwait(false);
+            }
+        }
+
+        if (_focusDrawerEntry)
+        {
+            _focusDrawerEntry = false;
+
+            if (_drawerNavigation is not null)
+            {
+                await _drawerNavigation.FocusFirstEntryAsync().ConfigureAwait(false);
+            }
+        }
+
         if (firstRender == false)
         {
             return;

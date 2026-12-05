@@ -15,26 +15,13 @@ to read the state the other areas compute and to start manual scans; it computes
   connection. Data loaded for the first render is reused when the page becomes interactive, not loaded twice.
 - There is no sign-in. Everyone who can reach the application can see every page and start every action
   ([Hosting and configuration](hosting.md) owns the security posture).
-- All pages share one layout: a sticky header (the shield mark and product name as a link to the Dashboard, the
-  navigation and the dark-mode toggle) above the page content, which is at most 1280 px wide plus 32 px side padding
-  (16 px below 960 px, 12 px below 600 px). The page header's breadcrumb, title and description break a long word
-  anywhere rather than widen the page. From a window width of 1360 px the navigation is a row in the header; below
-  it the row gives way to a menu button that opens a drawer over the content, closed whenever a page loads, closed again
-  by an entry, Escape, a click outside or a window widened to 1360 px
-  ([decision 0081](../decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md)).
-- The navigation lists Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
-  Vulnerabilities and Scan History, the same in the row and in the drawer; the entry of the open page (a list page, a
-  page below it, or either with a query string) is marked as the current page. *My Images* is listed only when both
-  `DockerUpdateGuard:DockerHub:UserName` and `DockerUpdateGuard:DockerHub:Pat` are set; *Base Images* only when at least
-  one shared base image exists. Both conditions are evaluated once per page load. The pages stay reachable by their
-  routes either way. When the check for shared base images fails, *Base Images* is hidden.
+- The shared layout (the sticky header, the navigation row and drawer, the version line) is specified in
+  [Layout and navigation](layout-navigation.md).
 - When the first load of the Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
   Vulnerabilities or Scan History page fails, the page shows an error alert in place of its loading skeleton
   (on Observed Images inside the *Manual images* section, the registration form stays usable) until a later load
   succeeds. A page whose load needs two answers (Docker Instances, Scan History) shows no part of its data when
   either fails. A reload that fails after a successful load keeps what is shown.
-- The version line `DockerUpdateGuard <version>` ends every page and the drawer: `DockerUpdateGuard:DisplayVersion`
-  when set, otherwise the version of the running build, otherwise "unknown".
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process. The resource chart labels are UTC too: the first and the last label read
   `MM-dd HH:mm UTC`, the visible labels between them `HH:mm`.
@@ -356,6 +343,7 @@ never their values.
 
 ## Not here
 
+- The shared layout, the navigation and the version line in [Layout and navigation](layout-navigation.md).
 - The layout and contents of the list pages in [List pages](list-pages.md).
 - How update states, recommended tags, tag candidates and manual tag preferences are evaluated in
   [Update detection](update-detection.md).

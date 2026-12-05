@@ -11,6 +11,11 @@ public sealed partial class NavMenu : IDisposable
     #region Fields
 
     /// <summary>
+    /// Rendered links by link target
+    /// </summary>
+    private readonly Dictionary<string, ElementReference> _entryReferences = [];
+
+    /// <summary>
     /// Current location relative to the base address
     /// </summary>
     private string _relativePath = string.Empty;
@@ -76,17 +81,21 @@ public sealed partial class NavMenu : IDisposable
 
     #region Methods
 
-    // Skeleton: removed with the implementation
-#pragma warning disable S2325, CA1822
     /// <summary>
     /// Move the keyboard focus to the first entry
     /// </summary>
     /// <returns>Task that completes when the focus request was made</returns>
     internal ValueTask FocusFirstEntryAsync()
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var first = GetEntries().First();
+
+        if (_entryReferences.TryGetValue(first.Href, out var reference) == false)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        return reference.FocusAsync();
     }
-#pragma warning restore S2325, CA1822
 
     /// <summary>
     /// Get the entries to show, in order

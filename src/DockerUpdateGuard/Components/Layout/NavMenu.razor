@@ -6,6 +6,7 @@
         <a href="@entry.Href"
            class="@(isActive ? "app-nav__link app-nav__link--active" : "app-nav__link")"
            aria-current="@(isActive ? "page" : null)"
+           @ref="_entryReferences[entry.Href]"
            @onclick="OnEntrySelected">@entry.Label</a>
     }
 </nav>

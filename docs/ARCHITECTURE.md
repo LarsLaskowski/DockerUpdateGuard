@@ -393,7 +393,8 @@ Blazor Server (**Interactive Server** render mode, applied at the `App`
 root — no WebAssembly, no Auto mode) with **MudBlazor** as the component
 library, plus a hand-rolled CSS token layer (`wwwroot\app.css`) on top of it.
 Pages, routes and what each page shows or triggers are specified in
-[Web UI](areas/web-ui.md); the list and detail page layouts in
+[Web UI](areas/web-ui.md); the shared frame in
+[Layout and navigation](areas/layout-navigation.md); the list and detail page layouts in
 [List pages](areas/list-pages.md) and [Detail pages](areas/detail-pages.md).
 
 - **Design tokens** (`wwwroot\app.css`) are the `--dug-*` custom properties
@@ -424,7 +425,10 @@ Pages, routes and what each page shows or triggers are specified in
   interactive render); `NavMenu` renders that state as the header row and as
   the drawer list. CSS shows the row from 1360 px and a drawer below it, and
   the layout closes an open drawer when the window reaches 1360 px
-  ([decision 0081](decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md)).
+  ([decision 0081](decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md)). It also moves
+  focus into the drawer when it opens and back to the menu button on Escape, and makes the header and the page content
+  inert while the drawer is open
+  ([decision 0090](decisions/0090-the-open-drawer-makes-the-page-content-inert-and-moves-focus-in-and-out-itself.md)).
 - **Pages** (`Components\Pages`) have one `@page` route each.
 - **`IApplicationViewService` (`UI\ApplicationViewService`)** is the single
   facade every page depends on. It maps `DockerUpdateGuard.Data` entities
