@@ -159,6 +159,32 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify each severity swatch of the legend takes the color of its severity token, and the legend item and swatch are laid out as a small square beside the text
+    /// </summary>
+    /// <param name="severity">Severity name</param>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("critical")]
+    [DataRow("high")]
+    [DataRow("medium")]
+    [DataRow("low")]
+    public void AppStylesheetSharedComponentsSeveritySwatchesUseSeverityTokens(string severity)
+    {
+        var swatch = ReadBackground(GetDeclarations($".dug-severity__swatch--{severity}"));
+        var item = GetDeclarations(".dug-severity__legend-item");
+        var square = GetDeclarations(".dug-severity__swatch");
+
+        Assert.AreEqual($"var(--dug-sev-{severity})", swatch.GetValueOrDefault("background"), $"The {severity} swatch must take the {severity} severity token");
+        Assert.AreEqual("inline-flex", item.GetValueOrDefault("display"), "A legend entry must be an inline flex box");
+        Assert.AreEqual("center", item.GetValueOrDefault("align-items"), "A legend entry must center its swatch on the text");
+        Assert.AreEqual("6px", item.GetValueOrDefault("gap"), "A legend entry must keep its swatch 6 px from the text");
+        Assert.AreEqual("8px", square.GetValueOrDefault("width"), "A swatch must be 8 px wide");
+        Assert.AreEqual("8px", square.GetValueOrDefault("height"), "A swatch must be 8 px high");
+        Assert.AreEqual("2px", square.GetValueOrDefault("border-radius"), "A swatch must have 2 px rounded corners");
+        Assert.AreEqual("none", square.GetValueOrDefault("flex"), "A swatch must not shrink");
+    }
+
+    /// <summary>
     /// Verify each status indicator tone draws its dot, weight and text color as issue #452 section 3 says, and the dot is 8 px with an 8 px gap
     /// </summary>
     /// <param name="tone">Tone class suffix</param>

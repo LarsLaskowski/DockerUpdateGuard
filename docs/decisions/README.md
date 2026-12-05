@@ -152,4 +152,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0084](0084-the-vulnerabilities-page-pages-its-advisories-itself-and-draws-its-own-pager.md) | The Vulnerabilities page pages its advisories itself and draws its own pager | Accepted | 2026-12-01 |
 | [0085](0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md) | The two image detail pages render one shared view and keep their own routes | Accepted | 2026-12-02 |
 | [0086](0086-the-docker-instance-detail-shows-the-resource-usage-of-its-instance.md) | The Docker Instance detail shows the resource usage of its instance | Accepted | 2026-12-02 |
+| [0087](0087-colors-told-apart-differ-in-contrast-and-never-carry-the-meaning-alone.md) | Colors told apart differ in contrast, and never carry the meaning alone | Accepted | 2026-12-04 |
 <!-- project:end index -->

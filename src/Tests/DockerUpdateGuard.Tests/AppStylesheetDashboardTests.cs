@@ -48,7 +48,6 @@ public partial class AppStylesheetDashboardTests
     [DataRow("partial", "var(--dug-scan-partial)")]
     [DataRow("failed", "var(--dug-scan-failed)")]
     [DataRow("running", "")]
-    [DataRow("pending", "")]
     public void AppStylesheetDashboardScanSegmentsUseStatusTokens(string cssName, string expectedToken)
     {
         var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), $".dug-scan-strip__segment--{cssName}");
@@ -62,6 +61,46 @@ public partial class AppStylesheetDashboardTests
         {
             Assert.AreEqual(expectedToken, background, $"The {cssName} segment must use its status token");
         }
+    }
+
+    /// <summary>
+    /// Verify the strip list drops the margin, padding and bullets of a list
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetDashboardScanStripResetsListStyle()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-scan-strip");
+
+        Assert.AreEqual("0", declarations.GetValueOrDefault("margin"), "The strip must have no margin");
+        Assert.AreEqual("0", declarations.GetValueOrDefault("padding"), "The strip must have no padding");
+        Assert.AreEqual("none", declarations.GetValueOrDefault("list-style"), "The strip must draw no bullets");
+    }
+
+    /// <summary>
+    /// Verify the pending segment is a hollow outline in the pending token
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetDashboardPendingSegmentIsOutlined()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-scan-strip__segment--pending");
+
+        Assert.AreEqual("transparent", declarations.GetValueOrDefault("background"), "The pending segment must have no fill");
+        Assert.AreEqual("inset 0 0 0 2px var(--dug-scan-pending)", declarations.GetValueOrDefault("box-shadow"), "The pending segment must be outlined by 2 px of the pending token");
+    }
+
+    /// <summary>
+    /// Verify the running segment keeps the primary fill and gets an inner ring of the surface
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetDashboardRunningSegmentIsRinged()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-scan-strip__segment--running");
+
+        Assert.AreEqual("var(--dug-primary)", declarations.GetValueOrDefault("background"), "The running segment must keep the primary fill");
+        Assert.AreEqual("inset 0 0 0 2px var(--dug-surface)", declarations.GetValueOrDefault("box-shadow"), "The running segment must carry a 2 px inner ring of the surface");
     }
 
     /// <summary>

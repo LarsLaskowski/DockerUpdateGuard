@@ -31,12 +31,12 @@ else
         }
         else
         {
-            <div class="dug-scan-strip" role="img" aria-label="@DashboardScanStripFormatter.FormatStripLabel(scanCounts)">
+            <ol class="dug-scan-strip" aria-label="@DashboardScanStripFormatter.FormatStripLabel(scanCounts)">
                 @foreach (var scan in _dashboard.RecentScans)
                 {
-                    <span class="dug-scan-strip__segment dug-scan-strip__segment--@DashboardScanStripFormatter.GetSegmentCssName(scan.Status)" title="@DashboardScanStripFormatter.FormatSegmentTitle(scan)"></span>
+                    <li class="dug-scan-strip__segment dug-scan-strip__segment--@DashboardScanStripFormatter.GetSegmentCssName(scan.Status)" title="@DashboardScanStripFormatter.FormatSegmentTitle(scan)"><span class="dug-visually-hidden">@DashboardScanStripFormatter.FormatSegmentTitle(scan)</span></li>
                 }
-            </div>
+            </ol>
             <p class="dug-dashboard__scan-counts">
                 @for (var index = 0; index < scanCounts.Count; index++)
                 {

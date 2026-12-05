@@ -57,6 +57,20 @@ public class AppStylesheetRuntimeContainersTests
     }
 
     /// <summary>
+    /// Verify the sent sparkline of the list is dashed and the received one is solid
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppStylesheetRuntimeContainersSentSparklineIsDashed()
+    {
+        var sent = GetTopLevelDeclarations(entry => entry == $".runtime-containers-table .{Prefix}sparkline-line--network-tx");
+        var received = GetTopLevelDeclarations(entry => entry == $".runtime-containers-table .{Prefix}sparkline-line--network-rx");
+
+        Assert.AreEqual("4 3", sent.GetValueOrDefault("stroke-dasharray"), "The sent sparkline must be dashed 4 3");
+        Assert.IsFalse(received.ContainsKey("stroke-dasharray"), "The received sparkline must stay solid");
+    }
+
+    /// <summary>
     /// Verify a rule keeps the network value on one line
     /// </summary>
     [TestMethod]

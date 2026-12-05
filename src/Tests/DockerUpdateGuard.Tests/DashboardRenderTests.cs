@@ -570,13 +570,14 @@ public class DashboardRenderTests
             var component = RenderDashboard(testContext, dashboard);
 
             var panel = FindPanel(component, "Last 10 scans");
-            var strip = panel.QuerySelector("div.dug-scan-strip")!;
-            var segments = strip.QuerySelectorAll("span[class*='dug-scan-strip__segment--']");
+            var strip = panel.QuerySelector(".dug-scan-strip")!;
+            var segments = strip.QuerySelectorAll("li[class*='dug-scan-strip__segment--']");
             var classNames = segments.Select(segment => segment.ClassName!.Split(' ').Single(name => name.StartsWith("dug-scan-strip__segment--", StringComparison.Ordinal)))
                                      .ToList();
             var footer = panel.QuerySelector("a.dug-dashboard__footer-link")!;
 
-            Assert.AreEqual("img", strip.GetAttribute("role"), "The strip must be announced as an image");
+            Assert.AreEqual("ol", strip.LocalName, "The strip must be an ordered list");
+            Assert.IsNull(strip.GetAttribute("role"), "The strip must carry no role that replaces its list role");
             Assert.AreEqual("2 succeeded, 1 running, 1 failed", strip.GetAttribute("aria-label"), "The strip must be named by the counts");
             Assert.AreSequenceEqual(new List<string>
                                     {
@@ -594,6 +595,51 @@ public class DashboardRenderTests
             Assert.AreEqual("nginx:latest · registry unreachable", Normalize(panel.QuerySelector("p.dug-dashboard__scan-problem")!.TextContent), "The problem line must name the newest failed run");
             Assert.AreEqual("Open scan history", footer.TextContent.Trim(), "The footer must offer the scan history");
             Assert.AreEqual("/scan-history", footer.GetAttribute("href"), "The footer must open the scan history");
+        }
+    }
+
+    /// <summary>
+    /// Verify the strip is a list named by the counts with one item per run, newest first, each holding the run's status text
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task DashboardScanPanelRendersRunsAsListWithStatusText()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var dashboard = CreateDashboard();
+            var failed = CreateScan("Failed", "Registry", "nginx:latest", new DateTimeOffset(2026, 11, 14, 9, 42, 0, TimeSpan.Zero));
+            var succeeded = CreateScan("Succeeded", "Vulnerability refresh", null, new DateTimeOffset(2026, 11, 14, 8, 0, 0, TimeSpan.Zero));
+            var running = CreateScan("Running", "Runtime", "local", new DateTimeOffset(2026, 11, 14, 6, 0, 0, TimeSpan.Zero));
+
+            dashboard.RecentScans = [failed, succeeded, running];
+
+            var component = RenderDashboard(testContext, dashboard);
+
+            var panel = FindPanel(component, "Last 10 scans");
+            var strip = panel.QuerySelector("ol.dug-scan-strip");
+
+            Assert.IsNotNull(strip, "The strip must be an ordered list");
+
+            var items = strip.QuerySelectorAll(":scope > li");
+
+            Assert.AreEqual(DashboardScanStripFormatter.FormatStripLabel(DashboardScanStripFormatter.GetStatusCounts(dashboard.RecentScans)), strip.GetAttribute("aria-label"), "The list must be named by the counts");
+            Assert.IsNull(strip.GetAttribute("role"), "The list must carry no role that replaces its list role");
+            Assert.HasCount(3, items, "The list must hold one item per run");
+            Assert.AreEqual("dug-scan-strip__segment dug-scan-strip__segment--failed|dug-scan-strip__segment dug-scan-strip__segment--succeeded|dug-scan-strip__segment dug-scan-strip__segment--running", string.Join('|', items.Select(item => item.GetAttribute("class"))), "The items must follow the run order, newest first, with the segment classes");
+
+            for (var index = 0; index < items.Length; index++)
+            {
+                var scan = new[] { failed, succeeded, running }[index];
+                var hidden = items[index].QuerySelectorAll("span.dug-visually-hidden");
+
+                Assert.AreEqual(DashboardScanStripFormatter.FormatSegmentTitle(scan), items[index].GetAttribute("title"), "The item must keep the tooltip text");
+                Assert.HasCount(1, hidden, "The item must hold one visually hidden text");
+                Assert.AreEqual(DashboardScanStripFormatter.FormatSegmentTitle(scan), hidden[0].TextContent.Trim(), "The hidden text must be the run's segment title");
+            }
         }
     }
 
@@ -618,7 +664,7 @@ public class DashboardRenderTests
             var panel = FindPanel(component, "Last 10 scans");
 
             Assert.AreEqual("No scans have been recorded yet.", panel.QuerySelector("p.dug-dashboard__empty")!.TextContent.Trim(), "The panel must show its empty text");
-            Assert.IsNull(panel.QuerySelector("div.dug-scan-strip"), "The panel must show no strip");
+            Assert.IsNull(panel.QuerySelector(".dug-scan-strip"), "The panel must show no strip");
             Assert.IsNull(panel.QuerySelector("p.dug-dashboard__scan-counts"), "The panel must show no count line");
             Assert.IsNotNull(panel.QuerySelector("a.dug-dashboard__footer-link[href='/scan-history']"), "The scan history link must stay");
         }
