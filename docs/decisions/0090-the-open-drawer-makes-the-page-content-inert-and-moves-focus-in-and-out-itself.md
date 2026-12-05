@@ -1,6 +1,6 @@
 # 0090: The open drawer makes the header and page content inert and moves focus in and out itself
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Area:** Layout and navigation
 - **Source:** Issue #635
