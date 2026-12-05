@@ -205,6 +205,30 @@ public class DockerInstancesRenderTests
     }
 
     /// <summary>
+    /// Verify the network cell shows each rate as its own span, with the text of the formatter unchanged
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task DockerInstancesRenderNetworkCellKeepsEachRateTogether()
+    {
+        var instance = CreateInstance("one", 1);
+        var testContext = CreateContext([instance, CreateInstance("two", 1)]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<DockerInstancesPage>();
+            var cell = ListPageAssert.FindCell(page, 0, "Network");
+            var rates = cell.QuerySelectorAll("span.docker-instances-table__rate");
+
+            Assert.HasCount(2, rates, "The cell must show one span per rate");
+            Assert.AreEqual($"{ResourceUsageFormatter.FormatBytesPerSecond(1024)} \u2193", rates[0].TextContent.Trim(), "The first span must hold the receive rate and its arrow");
+            Assert.AreEqual($"{ResourceUsageFormatter.FormatBytesPerSecond(512)} \u2191", rates[1].TextContent.Trim(), "The second span must hold the transmit rate and its arrow");
+            Assert.AreEqual(ResourceUsageFormatter.FormatCurrentNetwork(instance.CurrentResourceUsage), cell.TextContent.Trim(), "The text of the cell must stay that of the formatter");
+        }
+    }
+
+    /// <summary>
     /// Verify the meter announces the share rounded to a whole percent, half away from zero
     /// </summary>
     /// <param name="usageBytes">Memory usage bytes</param>
