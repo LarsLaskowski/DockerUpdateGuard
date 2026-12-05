@@ -10,7 +10,7 @@
         <div class="dug-severity__legend">
             @foreach (var segment in Segments)
             {
-                <span>@segment.Count @segment.Name</span>
+                <span class="dug-severity__legend-item"><span class="dug-severity__swatch dug-severity__swatch--@segment.Name" aria-hidden="true"></span>@segment.Count @segment.Name</span>
             }
         </div>
     </div>

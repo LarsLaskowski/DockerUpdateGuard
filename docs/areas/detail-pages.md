@@ -159,9 +159,12 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   24 hours`.
 - One sample, or samples that are all equal, draw a flat line at mid-height; the same holds for the sparklines of the
   Runtime Containers list, whose series keep their own scales. The stroke is 1.5 px wide whatever the chart's width, and
-  the colors come from the chart tokens of both themes.
+  the colors come from the chart tokens of both themes. The sent line of the network chart and of the list's network
+  sparklines is dashed, so the two lines differ by more than their color.
 - Under each chart one muted line gives the range of the period: `Min {cpu} · max {cpu}`, `Min {memory} · max {memory}`
-  (memory used, without the limit) and `Max {received} ↓ / {sent} ↑`.
+  (memory used, without the limit) and `Max {received} ↓ / {sent} ↑`. Under the range line of a network chart a legend
+  reads `↓ received` and `↑ sent`, each with a solid and a dashed swatch in the color of its line; the CPU and memory
+  charts have none.
 
 ## Limits and errors
 
