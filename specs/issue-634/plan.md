@@ -6,19 +6,14 @@ Security areas touched: none
 
 ## Problem / root cause
 
-All in `src/DockerUpdateGuard/wwwroot/app.css` (line numbers of `main` 93fa653):
+All in `src/DockerUpdateGuard/wwwroot/app.css` (line numbers of `main` 93fa653), evidence in *Verified facts*:
 
-1. **Flush panels, cards on the panel border.** `.dug-panel--flush .dug-panel__body { padding: 0; }` (776) and
-   `.dug-panel--flush .section-table .mud-table-container { border: none; … }` (451) leave the table edge to edge; in
-   `@media (max-width: 960px)` (1386) every `.section-table .mud-table-body .mud-table-row` is a card with a 1 px border
-   and the large radius, so each card's left and right border lies against the panel's border.
-2. **Framed table in a framed panel.** `.section-table .mud-table-container` (445) draws a border and radius; only
-   flush panels remove it (451). The head cells draw `border-top` (459), and MudBlazor's `.mud-table-root` has
-   `border-spacing: 0` without `border-collapse`, so the two top borders stack into 2 px.
-3. **Centered stacked cells** — already fixed on `main` by #647 (42cc628): the stacked selectors are now
-   `… .mud-table-body .mud-table-cell.<class>` (0,4,0) and outrank the generic card cell (0,3,0); #602 is closed.
-4. **Sparkline svg capped in cards.** `.runtime-containers-table .runtime-containers-table__sparkline svg { max-width: 96px; }`
-   (1031) has no card override; the card block resets only the wrapper (1446).
+1. **Cards on the panel border:** the flush body has `padding: 0` (776) and below 960 px each row is a bordered card.
+2. **Framed table in a framed panel:** the container border (445) and the head cells' `border-top` (459) stack into
+   2 px (`border-spacing: 0`, no `border-collapse`).
+3. **Centered stacked cells:** already fixed on `main` by #647 (42cc628).
+4. **Sparkline svg capped in cards:** the svg's `max-width: 96px` (1031) has no card override (1446 resets only the
+   wrapper).
 
 ## Verified facts
 
@@ -33,7 +28,8 @@ All in `src/DockerUpdateGuard/wwwroot/app.css` (line numbers of `main` 93fa653):
 | 7 | The fix renders as intended | Chrome probe (scratch copy of `app.css` + MudBlazor 9.14.0 CSS + the three rules of *Approach*): at 500 px card x=13 inside panel x=0 (12 px probe; 20 px probe: x=21), svg 344 px = wrapper; non-flush container border 0, head cell one 1 px top border; at 1200 px flush table unchanged (padding 0) | confirmed |
 | 8 | MudBlazor's card rule `.mud-sm-table .mud-table-row .mud-table-cell:last-child` adds no line inside cards | probe: last cell `border-bottom-width: 0px` | confirmed |
 | 10 | Only the flush *Vulnerability findings* panels hold body children other than the table: the filter `MudStack` and the `.empty-state-panel` box (own border, `app.css` 321-327) of `VulnerabilityFindingsTable.razor` 1-29, at x=1 on the panel border at every width; the list pages' flush panels hold only their `MudTable`, Vulnerabilities also its `.dug-pager` (`Vulnerabilities.razor` 148) | read of the flush `SectionPanel`s; Chrome probe with the AC7 rules: filter row and empty state x=21 (panel x=0), empty state 20 px above the bottom border, cards x=21 at 500 px, `.dug-pager` x=1 and full width, table x=1 at 1200 px | confirmed |
-| 9 | In a card the usage cells (CPU, Memory, Network) stay one flex row: label, value, sparkline wrapper | `app.css` 1400-1409, `RuntimeContainers.razor` 69-101; probe: wrapper starts after the value | confirmed |
+| 9 | In a card the usage cells (CPU, Memory, Network) are one flex row: label, value, sparkline wrapper; with the 20 px inset of AC1 the Network wrapper keeps ~23 px at 390 px (before: ~63 px) | `app.css` 1400-1409, `RuntimeContainers.razor` 69-101; probe: wrapper starts after the value; step 7 manual test and Reviewer probe at 390 px | confirmed |
+| 11 | Letting the usage cells wrap with a 96 px minimum basis on the wrapper puts the Network sparkline on its own line at 390 px and leaves 768 px unchanged | Reviewer probe (step 8, round 1): Network wrapper 290 px on its own line, CPU 176, Memory 96 at 390 px; 768 px unchanged; `min-width` on the wrapper alone does not help (Network-only wrap; CPU and Memory re-measured in *Approach* step 5) | confirmed |
 
 ## Acceptance criteria
 
@@ -51,7 +47,10 @@ All in `src/DockerUpdateGuard/wwwroot/app.css` (line numbers of `main` 93fa653):
   value at the end, stacked cells start their lines at the label's edge (unchanged, held by #647's tests).
 - AC4: In a card, the Runtime Containers sparkline svg is as wide as its wrapper: a rule in `@media (max-width: 960px)`
   sets `max-width: 100%` on `.runtime-containers-table .runtime-containers-table__sparkline svg` and overrides the
-  top-level `max-width: 96px`, which stays for the table above 960 px.
+  top-level `max-width: 96px`, which stays for the table above 960 px. In the same query the wrapper is never narrower
+  than 96 px: the CPU, Memory and Network card cells (`.runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__cpu`,
+  `…__memory`, `…__network`) set `flex-wrap: wrap` and `.runtime-containers-table .runtime-containers-table__sparkline`
+  sets `flex: 1 0 96px`, so a sparkline with less room beside its value takes its own line at the card's width.
 - AC5: `docs/areas/web-ui.md`, *Shared display*, describes the frameless table in a panel, its one head hairline, the
   20 px inset of cards and of other content in flush panels and the label alignment; `docs/areas/list-pages.md`, *Layout*, the sparkline width.
 - AC6: At 390 and 768 px, Runtime Containers, Scan History, a detail page with a table in a non-flush panel, and at
@@ -74,33 +73,23 @@ All in `src/DockerUpdateGuard/wwwroot/app.css` (line numbers of `main` 93fa653):
 | AC3 | `AppStylesheetRowCardSingleLineCellsPutLabelAtStartAndValueAtEnd` (exists) | `src/Tests/DockerUpdateGuard.Tests/AppStylesheetSharedComponentsTests.cs` |
 | AC3 | `AppStylesheetRuntimeContainersStackedCellRulesOutrankCardCellRules` (exists) | `src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainersTests.cs` |
 | AC3 | `AppStylesheetListPagesStackedCellRuleOutranksCardCellRules` (exists) | `src/Tests/DockerUpdateGuard.Tests/AppStylesheetListPagesTests.cs` |
-| AC4 | `AppStylesheetRuntimeContainersCardSparklineSpansItsWrapper`; adapted `AppStylesheetRuntimeContainersSparklinesAreThinFixedSizeLines` | `src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainersTests.cs` |
+| AC4 | `AppStylesheetRuntimeContainersCardSparklineSpansItsWrapper`, `AppStylesheetRuntimeContainersCardUsageCellsWrapNarrowSparkline`; adapted `AppStylesheetRuntimeContainersSparklinesAreThinFixedSizeLines` | `src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainersTests.cs` |
 | AC5 | manual: the Reviewer, step 8, reads both bullets against `app.css` | — |
 | AC7 | `AppStylesheetFlushPanelNonTableContentIsInset` | `src/Tests/DockerUpdateGuard.Tests/AppStylesheetSharedComponentsTests.cs` |
 | AC6 | manual: the Product Manager (fallback: the orchestrator), step 7 manual test, on the build named in *Approach* | — |
 
 Test cases:
 
-- AC1: the card-context rule's padding expands (the class's `ExpandBox`) to top 0, right 20px, bottom 0, left 20px;
-  every other rule in any context whose entry ends in `.mud-table-container` and sets `padding`, `padding-left`,
-  `padding-right` or `padding-inline` loses to it (`StylesheetReader.Overrides`, *Test files*), MudBlazor's
-  `.mud-table-container` (0,1,0) added as a fixed competitor the way #647's tests add `.mud-sm-table .mud-table-cell`;
-  no rule outside `@media (max-width: 960px)` gives the flush container horizontal padding; the existing
-  `AppStylesheetSectionPanelIsFlatBorderedSurface` keeps the flush body at `0`.
-- AC2: the declarations of `.dug-panel .section-table .mud-table-container` (border `none`/`0`, radius `0`/`0px`,
-  background `none`/`transparent`); that rule overrides each rule in any context whose entry ends in
-  `.mud-table-container` and sets `border` or a `border-*` side; no top-level rule `.dug-panel--flush .section-table
-  .mud-table-container` sets a border any more (one rule, not two).
-- AC7: both top-level rules exist with exactly those selectors (the two `:not` keep the table and the pager out) and
-  values (`margin-inline` `20px`, or `margin-left`/`margin-right` `20px`; `margin-bottom` `20px`), and neither sits in
-  a media query; `GetSpecificity` counts each `:not` by its one argument, (0,4,0) and (0,5,0).
+- AC1, AC2, AC7: built in the tests named above (step 5, round 1).
 - AC4: the card rule for the svg sets `max-width: 100%` and overrides the top-level svg rule (equal specificity, later
   in file order); the same for the wrapper; the adapted test reads only the top-level rules and says "in the table"
-  in its summary and messages, its assertions unchanged.
+  in its summary and messages, its assertions unchanged. The new wrap test: inside `@media (max-width: 960px)` each of
+  the three usage-cell selectors gets `flex-wrap: wrap` and the wrapper rule `flex: 1 0 96px` (or `flex-grow` 1,
+  `flex-shrink` 0, `flex-basis` 96px); no top-level rule sets `flex-wrap` on a usage cell or `flex` on the wrapper.
 
 ## Approach
 
-Four edits in `app.css`, nothing else in production code:
+Five edits in `app.css`, nothing else in production code:
 
 1. Line 451: the selector `.dug-panel--flush .section-table .mud-table-container` becomes
    `.dug-panel .section-table .mud-table-container`, declarations unchanged (AC2). The generic frame rule (445)
@@ -118,16 +107,18 @@ Four edits in `app.css`, nothing else in production code:
    row (`MudStack`, whose `mb-2` sets only `margin-bottom: 8px !important`, so `margin-inline` is not contested) and
    the empty-state `MudPaper` of `VulnerabilityFindingsTable.razor`; only the *Vulnerability findings* panels have
    such children (fact 10). No markup changes.
+5. In the `@media (max-width: 960px)` block, after the rule of step 3: the selector list of the three usage cells of
+   AC4 with `flex-wrap: wrap`, and `.runtime-containers-table .runtime-containers-table__sparkline { flex: 1 0 96px; }`
+   (amendment of AC4, fact 11). The wrap is on all three cells, not only Network: with `flex-shrink: 0` a cell that
+   could not wrap would overflow its card once its value leaves less than 96 px. While label, value and 96 px fit, the
+   row stays one line and the wrapper grows into the room. The Dev re-measures at 390 and 768 px with the Reviewer's
+   probe (wrapper and svg width per usage cell, no cell wider than its card) before handing back.
 
-Item 3 needs no code (fact 3). Layout of the usage cells in a card stays one row (fact 9): "card width" in the issue
-means the room the wrapper has beside the value.
+Item 3 needs no code (fact 3). A usage cell in a card stays one row while its sparkline gets at least 96 px beside the
+value, otherwise the sparkline wraps to its own line (step 5).
 
-AC6 build: the Product Manager runs the branch head locally (`dotnet run --project src/DockerUpdateGuard -c Release`
-against their PostgreSQL) or builds the image from `src/DockerUpdateGuard/Dockerfile`; the orchestrator first asks
-whether they can. Fallback: the orchestrator runs `main` and the head in the session against the local PostgreSQL 16
-with synthetic rows (no real host names or images) and takes the 390 and 768 px screenshots with Playwright
-(`/opt/node22/lib/node_modules/playwright`, as `docs/ui-concept/screenshot-before.cjs` does). Before screenshots come
-from `main` 93fa653.
+AC6 build: as run in step 7 (the orchestrator, `main` 93fa653 against the head, synthetic data, Playwright at 390 and
+768 px); after step 5 it reruns 390 px on Runtime Containers.
 
 *Image build check* (`.squad/stack.md`): `app.css` is a static web asset — the Dev runs it before the review.
 
@@ -149,6 +140,9 @@ Early draft PR: no
   future table outside a panel would lose its only frame, while the scoped rule is one selector change.
 - **Left-align the generic card cell** (issue item 3 alternative): lost — #647 fixed the stacked cells by specificity,
   and moving single-line values to the start contradicts the documented "value at its end".
+- **Narrow sparklines at 390 px (step 8):** a smaller card inset loses the shared 20 px edge of AC7 and still leaves
+  Network narrow; accepting it in AC6 keeps a regression against `main`; wrapping only Network can overflow the other
+  cells; so all three usage cells wrap (AC4, amended).
 - **Raise the svg rule's specificity** (`… .mud-table-body …`) instead of relying on file order: lost — the wrapper
   reset already relies on order; one selector list keeps both in one rule, and the test asserts the order.
 
@@ -156,7 +150,7 @@ Early draft PR: no
 
 | Project | Type / file | Change |
 | ------- | ----------- | ------ |
-| DockerUpdateGuard | `wwwroot/app.css` | three edits of *Approach* |
+| DockerUpdateGuard | `wwwroot/app.css` | the edits of *Approach* |
 | DockerUpdateGuard.Tests | `Helper/StylesheetReader.cs`, `StylesheetReaderTests.cs`, `AppStylesheetSharedComponentsTests.cs`, `AppStylesheetRuntimeContainersTests.cs` | tests of *Tests per criterion* |
 
 ## Signatures (for the Dev's skeleton)
@@ -167,13 +161,10 @@ None: no production API changes; the stylesheet edits need no skeleton. The test
 
 - `src/Tests/DockerUpdateGuard.Tests/AppStylesheetSharedComponentsTests.cs` — AC1, AC2 (new tests; the existing
   `AppStylesheetFlushPanelTableHasNoOwnFrame` is renamed and adapted, Tester).
-- `src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainersTests.cs` — AC4 (new test; the existing sparkline
-  test adapted, Tester).
-- `src/Tests/DockerUpdateGuard.Tests/Helper/StylesheetReader.cs` and `StylesheetReaderTests.cs` — one shared helper
-  for the cascade comparison the AC1, AC2 and AC4 tests need in two classes, written by the Tester with its own tests
-  (higher specificity wins; equal specificity, later rule wins; equal and earlier loses):
-  `internal static bool Overrides(string selector, int order, string otherSelector, int otherOrder)` — order is the
-  rule's index in `GetRules`. The private `GetEntries` helpers of the two classes carry that index.
+- `src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainersTests.cs` — AC4 (new tests, the wrap test included; the existing
+  sparkline test adapted, Tester).
+- `src/Tests/DockerUpdateGuard.Tests/Helper/StylesheetReader.cs` and `StylesheetReaderTests.cs` — the shared
+  `StylesheetReader.Overrides` cascade helper (built, Tester).
 
 Existing test code that calls a changed signature: none.
 
@@ -182,7 +173,7 @@ Files of the change no unit test can cover: none (`app.css` is no coverage input
 ## Areas
 
 - `docs/areas/web-ui.md` (+55 words): *Shared display*, the tables bullet.
-- `docs/areas/list-pages.md` (+25 words): *Layout*, the first bullet.
+- `docs/areas/list-pages.md` (+40 words): *Layout*, the first bullet.
 
 ## Documentation updates
 
@@ -192,7 +183,8 @@ Dev, once the tests are green:
   hairline above and below its head; in a flush panel, content other than the table (a filter row, an empty state)
   stands 20 px in from the panel's border at every width, and up to 960 px the cards do too. The label alignment sentence stays as it is (already says it).
 - `docs/areas/list-pages.md`, *Layout*, first bullet: on Runtime Containers a resource sparkline is at most 96 px wide
-  in the table and as wide as the room beside its value in a card.
+  in the table; in a card it fills the room beside its value, and where less than 96 px remain it takes its own line
+  at the card's width.
 - No `README.md`, `ARCHITECTURE.md` or changelog file change; the PR carries its release-notes label (`bug`).
 
 ## Architecture check
@@ -210,8 +202,8 @@ Stylesheet only; no guarantee of `.squad/project.md` or flow of `docs/ARCHITECTU
 
 ## Out of scope / follow-ups
 
-- Stacking the usage cells (label above value and a full-card-width sparkline) in cards: a layout change no criterion
-  of #455 or #634 asks for; a new issue if wanted.
+- Always stacking the usage cells (label above value, sparkline below) in cards: only a sparkline under 96 px wraps
+  (AC4, amended); a new issue if a fixed stacked layout is wanted.
 
 ## Challenge
 
@@ -222,3 +214,9 @@ Stylesheet only; no guarantee of `.squad/project.md` or flow of `docs/ARCHITECTU
   non-flush was weighed and lost (*Options considered*).
 - **Minor — add a detail page with *Vulnerability findings* at 390 px to AC6:** accepted; AC6 names it, with the
   filter row and the empty state.
+
+## Amendments
+
+| Criterion | Change | Reason | Step | Decided by |
+| --------- | ------ | ------ | ---- | ---------- |
+| AC4 | added: usage cells wrap in cards, sparkline wrapper `flex: 1 0 96px` | the 20 px card inset of AC1 shrank the Network sparkline at 390 px to ~23 px (step 7 observation, step 8 blocking finding) | 8 | Lead |
