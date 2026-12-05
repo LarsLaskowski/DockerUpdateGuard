@@ -154,7 +154,7 @@ rely on them to see what is running, what was scanned and what needs attention.
   the shares differ from the proportions of #458 on all five tables.
 - Long values, such as a package name, an image reference with a digest, a stored error or an endpoint, break anywhere
   and wrap inside their cell or card instead of widening the page. Heads and values of these tables break anywhere at every width instead of overlapping
-  the next cell.
+  the next cell; only chips and each Docker Instances network rate stay on one line.
 
 ## Limits and errors
 
