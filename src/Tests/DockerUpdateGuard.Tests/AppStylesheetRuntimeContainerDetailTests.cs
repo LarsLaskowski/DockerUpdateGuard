@@ -118,6 +118,47 @@ public class AppStylesheetRuntimeContainerDetailTests
         Assert.AreEqual("var(--dug-chart-memory-fill)", GetDeclarations(".dug-history-chart__area--memory", _ => true).GetValueOrDefault("fill"), "The memory area must use the memory fill token");
     }
 
+    /// <summary>
+    /// Verify the sent line of the network chart is dashed and the received line is solid
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppStylesheetRuntimeContainerDetailSentLineIsDashed()
+    {
+        var sent = GetDeclarations(".dug-history-chart__line--network-tx", _ => true);
+        var received = GetDeclarations(".dug-history-chart__line--network-rx", _ => true);
+
+        Assert.AreEqual("4 3", sent.GetValueOrDefault("stroke-dasharray"), "The sent line must be dashed 4 3");
+        Assert.IsFalse(received.ContainsKey("stroke-dasharray"), "The received line must stay solid");
+    }
+
+    /// <summary>
+    /// Verify the legend of a network chart is a muted flex line whose swatches draw the line of their token, solid for received and dashed for sent
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void AppStylesheetRuntimeContainerDetailLegendSwatchesUseLineTokens()
+    {
+        var legend = GetDeclarations(".dug-history-chart__legend", _ => true);
+        var item = GetDeclarations(".dug-history-chart__legend-item", _ => true);
+        var swatch = GetDeclarations(".dug-history-chart__swatch", _ => true);
+        var received = GetDeclarations(".dug-history-chart__swatch--network-rx", _ => true);
+        var sent = GetDeclarations(".dug-history-chart__swatch--network-tx", _ => true);
+
+        Assert.AreEqual("flex", legend.GetValueOrDefault("display"), "The legend must be a flex line");
+        Assert.AreEqual("12px", legend.GetValueOrDefault("gap"), "The legend items must be 12 px apart");
+        Assert.AreEqual("var(--dug-text-muted)", legend.GetValueOrDefault("color"), "The legend must use the muted text color");
+        Assert.AreEqual("12px", legend.GetValueOrDefault("font-size"), "The legend must be 12 px high");
+        Assert.AreEqual("inline-flex", item.GetValueOrDefault("display"), "A legend item must be an inline flex box");
+        Assert.AreEqual("center", item.GetValueOrDefault("align-items"), "A legend item must center its swatch on the text");
+        Assert.AreEqual("6px", item.GetValueOrDefault("gap"), "A legend item must keep its swatch 6 px from the text");
+        Assert.AreEqual("inline-block", swatch.GetValueOrDefault("display"), "A swatch must be an inline block");
+        Assert.AreEqual("16px", swatch.GetValueOrDefault("width"), "A swatch must be 16 px wide");
+        Assert.AreEqual("0", swatch.GetValueOrDefault("height"), "A swatch must be only its top border high");
+        Assert.AreEqual("2px solid var(--dug-chart-net-rx)", received.GetValueOrDefault("border-top"), "The received swatch must be a solid line of the receive token");
+        Assert.AreEqual("2px dashed var(--dug-chart-net-tx)", sent.GetValueOrDefault("border-top"), "The sent swatch must be a dashed line of the send token");
+    }
+
     #endregion // Methods
 
     #region Helper methods

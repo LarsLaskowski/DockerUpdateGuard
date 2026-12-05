@@ -733,7 +733,7 @@ public class VulnerabilitiesRenderTests
     /// <returns>Legend entries</returns>
     private static List<string> GetLegend(IRenderedComponent<VulnerabilitiesPage> page)
     {
-        return [.. page.FindAll(".vulnerabilities-severity .dug-severity__legend span").Select(entry => StylesheetReader.CollapseWhitespace(entry.TextContent))];
+        return [.. page.FindAll(".vulnerabilities-severity .dug-severity__legend-item").Select(entry => StylesheetReader.CollapseWhitespace(entry.TextContent))];
     }
 
     /// <summary>

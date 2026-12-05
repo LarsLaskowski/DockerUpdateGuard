@@ -121,6 +121,42 @@ public partial class ResourceHistoryChartTests
     }
 
     /// <summary>
+    /// Verify a network chart renders a legend after the range line with a received and a sent item, each starting with a decorative swatch
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task ResourceHistoryChartNetworkRendersLegendWithSwatches()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = Render(testContext, ResourceHistoryChartKind.Network, [CreateSample(0, 1m, 1L, 100m, 50m), CreateSample(1, 1m, 1L, 200m, 25m)]);
+            var legend = component.Find("span.dug-history-chart__legend");
+            var items = legend.QuerySelectorAll("span.dug-history-chart__legend-item");
+            var range = component.Find("span.dug-history-chart__range");
+
+            Assert.AreSame(range.NextElementSibling, legend, "The legend must follow the range line");
+            Assert.HasCount(2, items, "The legend must hold two items");
+            Assert.AreEqual("↓ received", items[0].TextContent.Trim(), "The first item must name the received line");
+            Assert.AreEqual("↑ sent", items[1].TextContent.Trim(), "The second item must name the sent line");
+
+            var received = items[0].FirstElementChild!;
+            var sent = items[1].FirstElementChild!;
+
+            Assert.AreEqual("dug-history-chart__swatch dug-history-chart__swatch--network-rx", received.GetAttribute("class"), "The first swatch must be the received one");
+            Assert.AreEqual("dug-history-chart__swatch dug-history-chart__swatch--network-tx", sent.GetAttribute("class"), "The second swatch must be the sent one");
+            Assert.AreEqual("span", received.LocalName, "The received swatch must be a span");
+            Assert.AreEqual("span", sent.LocalName, "The sent swatch must be a span");
+            Assert.AreEqual(0, received.ChildNodes.Length + sent.ChildNodes.Length, "Both swatches must be empty");
+            Assert.AreEqual("true", received.GetAttribute("aria-hidden"), "The received swatch must be hidden from assistive technology");
+            Assert.AreEqual("true", sent.GetAttribute("aria-hidden"), "The sent swatch must be hidden from assistive technology");
+            Assert.AreSame(received, items[0].FirstChild, "The swatch must come first in the item");
+        }
+    }
+
+    /// <summary>
     /// Verify one sample or equal samples draw a flat line at mid-height
     /// </summary>
     /// <param name="kind">Chart kind</param>
