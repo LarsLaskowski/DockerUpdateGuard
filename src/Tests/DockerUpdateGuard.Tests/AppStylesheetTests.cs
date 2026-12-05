@@ -762,6 +762,18 @@ public class AppStylesheetTests
     }
 
     /// <summary>
+    /// Verify the document root keeps a scroll padding the height of the sticky header, so a focused element is scrolled clear of it
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetRootScrollPaddingClearsStickyHeader()
+    {
+        var root = StylesheetReader.GetDeclarations(ReadStylesheet(), "html");
+
+        Assert.AreEqual("61px", root.GetValueOrDefault("scroll-padding-top"), "The html rule must pad the scroll by 61 px: the 60 px of the header row and the 1 px hairline below it");
+    }
+
+    /// <summary>
     /// Verify the content container has the content width, the padding of the issue and the narrower padding below 960 px and 600 px
     /// </summary>
     [TestMethod]
