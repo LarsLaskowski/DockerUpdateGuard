@@ -64,8 +64,8 @@ Security areas touched: none
 | AC | Test(s) | Test file |
 | -- | ------- | --------- |
 | AC1 | `MainLayoutMenuButtonReportsDrawerStateAndControlsDrawer` | `src/Tests/DockerUpdateGuard.Tests/MainLayoutRenderTests.cs` |
-| AC2 | `MainLayoutEscapeMovesFocusToMenuButton` — the single `VerifyFocusAsyncInvoke` argument's `Id` equals the menu button's `blazor:elementReference` attribute; when it is first satisfied, `header` has no `inert` | `src/Tests/DockerUpdateGuard.Tests/MainLayoutRenderTests.cs` |
-| AC3 | `MainLayoutOpeningDrawerMovesFocusToFirstDrawerEntry` (the reference id equals that of `.app-drawer nav a[href=""]`; when `VerifyFocusAsyncInvoke` is first satisfied, the drawer carries `mud-drawer--open` and not `mud-drawer--closed`) | `src/Tests/DockerUpdateGuard.Tests/MainLayoutRenderTests.cs` |
+| AC2 | `MainLayoutEscapeMovesFocusToMenuButton` — after opening and `recorder.Clear()`, Escape records one request whose id equals the one a direct `FocusAsync()` on the header's menu `MudIconButton` instance records; at the request `header` has no `inert` | `src/Tests/DockerUpdateGuard.Tests/MainLayoutRenderTests.cs` |
+| AC3 | `MainLayoutOpeningDrawerMovesFocusToFirstDrawerEntry` (the one request's id equals the one `FocusFirstEntryAsync()` of the drawer's `NavMenu` instance records and differs from the header row's; at the request the drawer carries `mud-drawer--open` and not `mud-drawer--closed`); `NavMenuFocusFirstEntryFocusesDashboardLink` (a standalone `NavMenu`: the id equals `a[href=""]`'s `blazor:elementReference`) | `src/Tests/DockerUpdateGuard.Tests/MainLayoutRenderTests.cs`, `src/Tests/DockerUpdateGuard.Tests/NavMenuTests.cs` |
 | AC4 | `MainLayoutContentIsInertOnlyWhileDrawerIsOpen` (data rows per close path) | `src/Tests/DockerUpdateGuard.Tests/MainLayoutRenderTests.cs` |
 | AC5 | `MainLayoutWideViewportWithClosedDrawerDoesNotRender` (`RenderCount` unchanged after a 1920 px report, taken after the subscription) | `src/Tests/DockerUpdateGuard.Tests/MainLayoutRenderTests.cs` |
 | AC6 | `MainLayoutBrandLinkHasOneAccessibleName` | `src/Tests/DockerUpdateGuard.Tests/MainLayoutRenderTests.cs` |
@@ -136,7 +136,10 @@ Existing tests: `MainLayoutBrandMarkIsInlineShieldInPrimaryColor` asserts `role=
 SVG, which AC6 removes — the Tester adapts it to `aria-hidden` (AC6). `MainLayoutEscapeClosesDrawer`,
 `MainLayoutAttachesKeyDownHandlerOnlyWhileDrawerIsOpen`, `MainLayoutWideViewportClosesOpenDrawer` and
 `MainLayoutMenuButtonOpensDrawerWithEntriesAndVersion` keep their inputs and outcomes (loose JS interop absorbs
-the focus calls): unchanged. `NavMenuTests` render no focus path: unchanged.
+the focus calls): unchanged. `NavMenuTests` gains the AC3 test of `FocusFirstEntryAsync`, its other tests unchanged.
+A layout re-render empties the `blazor:elementReference` attribute of retained elements in bUnit's markup while the
+captured reference stays valid (Lead decision, step 6), so the layout tests compare reference ids, never that
+attribute.
 
 Files no unit test can cover: none.
 
