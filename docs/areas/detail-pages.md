@@ -26,10 +26,13 @@ on it to find the state of a container, an image or an instance at a glance.
 
 - Below 960 px the page is one column, the *Details* panel directly after the header and before every other panel.
   From 960 px the main column stands left and the *Details* panel right, 320 px wide and top-aligned, 24 px apart; the
-  main column is at least 560 px wide. In the markup the *Details* panel always precedes the main column. Both columns
-  may shrink below their content, so wide values wrap instead of overflowing the page.
-- Up to 960 px the tables show as cards, below 960 px the three usage cells stack; above 960 px every table shows as a table with
-  its head.
+  main column takes the width beside it and has no minimum. In the markup the *Details* panel always precedes the main
+  column. Both columns may shrink below their content, so wide values wrap instead of overflowing the page.
+- Up to 960 px the tables show as cards; above 960 px every table shows as a table with its head.
+- The three usage cells (`CPU`, `Memory`, `Network`) stand in one row with vertical hairlines from 960 px when the
+  three have 660 px together, otherwise they stack with a horizontal hairline between the rows; on the Runtime Container
+  detail that is up to a window width of about 1110 px
+  ([decision 0089](../decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md)).
 
 ### Details panel
 
@@ -180,6 +183,8 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   — a missing record or a failed load shows inline under the page header.
 - [`decisions/0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md`](../decisions/0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md)
   — the two image pages render one shared view and keep their own routes.
+- [`decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md`](../decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md)
+  — the usage cells stand in one row only when the wide layout gives them room for all three.
 
 ## Not here
 
