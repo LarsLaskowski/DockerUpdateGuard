@@ -17,7 +17,8 @@ to read the state the other areas compute and to start manual scans; it computes
   ([Hosting and configuration](hosting.md) owns the security posture).
 - All pages share one layout: a sticky header (the shield mark and product name as a link to the Dashboard, the
   navigation and the dark-mode toggle) above the page content, which is at most 1280 px wide plus 32 px side padding
-  (16 px below 960 px, 12 px below 600 px). From a window width of 1360 px the navigation is a row in the header; below
+  (16 px below 960 px, 12 px below 600 px). The page header's breadcrumb, title and description break a long word
+  anywhere rather than widen the page. From a window width of 1360 px the navigation is a row in the header; below
   it the row gives way to a menu button that opens a drawer over the content, closed whenever a page loads, closed again
   by an entry, Escape, a click outside or a window widened to 1360 px
   ([decision 0081](../decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md)).

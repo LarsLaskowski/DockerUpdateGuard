@@ -664,6 +664,7 @@ a {
 .dug-page-header__breadcrumb {
     color: var(--dug-text-muted);
     font-size: 13px;
+    overflow-wrap: anywhere;
 }
 
 .dug-page-header__main {
@@ -688,6 +689,8 @@ a {
 
 .dug-page-header__title {
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-family: var(--dug-font-display);
     font-size: 28px;
     font-weight: 600;
@@ -701,6 +704,7 @@ a {
     max-width: 70ch;
     color: var(--dug-text-muted);
     font-size: 14px;
+    overflow-wrap: anywhere;
 }
 
 .dug-page-header__actions {
@@ -1076,7 +1080,7 @@ a {
 @media (min-width: 960px) {
     .dug-detail {
         display: grid;
-        grid-template-columns: minmax(560px, 1fr) 320px;
+        grid-template-columns: minmax(0, 1fr) 320px;
         gap: 24px;
     }
 
@@ -1152,27 +1156,29 @@ a {
 }
 
 .dug-usage {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 0;
+    display: flex;
+    flex-wrap: wrap;
+    container-type: inline-size;
+    container-name: dug-usage;
 }
 
 .dug-usage__cell {
     display: flex;
+    flex: 1 1 100%;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
-    padding: 0 20px;
-    border-left: 1px solid var(--dug-border-inner);
+    padding: 16px 0;
+    border-top: 1px solid var(--dug-border-inner);
 }
 
 .dug-usage__cell:first-child {
-    padding-left: 0;
-    border-left: 0;
+    padding-top: 0;
+    border-top: 0;
 }
 
 .dug-usage__cell:last-child {
-    padding-right: 0;
+    padding-bottom: 0;
 }
 
 .dug-usage__label {
@@ -1187,17 +1193,23 @@ a {
     overflow-wrap: anywhere;
 }
 
-@media (max-width: 959.98px) {
-    .dug-usage {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
+@media (min-width: 960px) {
+    @container dug-usage (min-width: 660px) {
+        .dug-usage__cell {
+            flex-basis: 0;
+            padding: 0 20px;
+            border-top: 0;
+            border-left: 1px solid var(--dug-border-inner);
+        }
 
-    .dug-usage__cell,
-    .dug-usage__cell:first-child,
-    .dug-usage__cell:last-child {
-        padding: 0;
-        border-left: 0;
+        .dug-usage__cell:first-child {
+            padding-left: 0;
+            border-left: 0;
+        }
+
+        .dug-usage__cell:last-child {
+            padding-right: 0;
+        }
     }
 }
 

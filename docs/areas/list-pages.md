@@ -71,7 +71,8 @@ rely on them to see what is running, what was scanned and what needs attention.
   `n/a` without usage.
 - With exactly one instance whose detail has loaded, a panel above the table has the instance name as title and its
   endpoint as meta, and shows the cells `CPU`, `Memory` and `Network` with their current value and history chart; the
-  table then hides those three columns. Without stored history the cells show no chart and the text `No resource
+  table then hides those three columns; the cells are laid out as on the
+  [detail pages](detail-pages.md#layout). Without stored history the cells show no chart and the text `No resource
   history is currently stored for this Docker instance.` stands below them.
 
 ### Scan History
