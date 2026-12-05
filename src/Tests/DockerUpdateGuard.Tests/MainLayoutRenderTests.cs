@@ -64,11 +64,6 @@ public class MainLayoutRenderTests
     private const string ElementReferenceAttribute = "blazor:elementReference";
 
     /// <summary>
-    /// Selector of the drawer entry that leads to the dashboard
-    /// </summary>
-    private const string DrawerDashboardLink = DrawerNavigation + " a[href=\"\"]";
-
-    /// <summary>
     /// Name of the attribute that makes an element and its content unreachable
     /// </summary>
     private const string InertAttribute = "inert";
@@ -800,15 +795,20 @@ public class MainLayoutRenderTests
                                                                        }).ConfigureAwait(false);
             await component.WaitForAssertionAsync(() => Assert.HasCount(1, recorder.Requests, "Escape must request the focus once"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
 
-            testContext.JSInterop.VerifyFocusAsyncInvoke(1, "The framework's focus call must be made once");
-
             var request = recorder.Requests.Single();
             var atRequest = ParseMarkup(request.Markup);
 
             Assert.IsNotNull(request.ElementId, "The focus request must name an element");
-            Assert.AreEqual(component.Find(MenuButton).GetAttribute(ElementReferenceAttribute), request.ElementId, "The focus must go to the menu button");
             Assert.IsFalse(atRequest.QuerySelector(Drawer)!.ClassList.Contains("mud-drawer--open"), "The drawer must be closed when the focus is requested");
             Assert.IsFalse(atRequest.QuerySelector("header.app-header")!.HasAttribute(InertAttribute), "The header must no longer be inert when the focus is requested");
+
+            var menuButton = component.FindComponents<MudIconButton>().Single(button => button.Instance.Class == "app-header__menu-button");
+
+            recorder.Clear();
+
+            await component.InvokeAsync(() => menuButton.Instance.FocusAsync().AsTask()).ConfigureAwait(false);
+
+            Assert.AreEqual(request.ElementId, recorder.Requests[^1].ElementId, "The focus must go to the menu button");
         }
     }
 
@@ -838,13 +838,25 @@ public class MainLayoutRenderTests
             var request = recorder.Requests.Single();
             var atRequest = ParseMarkup(request.Markup);
             var drawerClasses = atRequest.QuerySelector(Drawer)!.ClassList;
-            var drawerLink = component.Find(DrawerDashboardLink);
 
             Assert.IsNotNull(request.ElementId, "The focus request must name an element");
-            Assert.AreEqual(drawerLink.GetAttribute(ElementReferenceAttribute), request.ElementId, "The focus must go to the Dashboard link of the drawer");
-            Assert.AreNotEqual(component.Find("header.app-header " + MainNavigation + " a[href=\"\"]").GetAttribute(ElementReferenceAttribute), request.ElementId, "The focus must not go to the Dashboard link of the header row");
             Assert.IsTrue(drawerClasses.Contains("mud-drawer--open"), "The drawer must be open when the focus is requested");
             Assert.IsFalse(drawerClasses.Contains("mud-drawer--closed"), "The drawer must no longer be closed when the focus is requested");
+
+            var drawerNavigation = component.FindComponent<MudDrawer>().FindComponent<NavMenu>();
+            var headerNavigation = component.FindComponents<NavMenu>().Single(menu => menu.Instance != drawerNavigation.Instance);
+
+            recorder.Clear();
+
+            await component.InvokeAsync(() => drawerNavigation.Instance.FocusFirstEntryAsync().AsTask()).ConfigureAwait(false);
+
+            Assert.AreEqual(request.ElementId, recorder.Requests[^1].ElementId, "The focus must go to the Dashboard link of the drawer");
+
+            recorder.Clear();
+
+            await component.InvokeAsync(() => headerNavigation.Instance.FocusFirstEntryAsync().AsTask()).ConfigureAwait(false);
+
+            Assert.AreNotEqual(request.ElementId, recorder.Requests[^1].ElementId, "The focus must not go to the Dashboard link of the header row");
         }
     }
 

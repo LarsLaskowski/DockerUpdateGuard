@@ -7,6 +7,7 @@ using DockerUpdateGuard.Tests.Helper;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 
 namespace DockerUpdateGuard.Tests;
 
@@ -285,6 +286,32 @@ public class NavMenuTests
             var after = (handlersField.GetValue(navigationManager) as Delegate)?.GetInvocationList().Length ?? 0;
 
             Assert.AreEqual(before, after, "Disposing the navigation must remove its location-change handler");
+        }
+    }
+
+    /// <summary>
+    /// Verify focusing the first entry requests the focus on the Dashboard link
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task NavMenuFocusFirstEntryFocusesDashboardLink()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var recorder = new FocusRecordingJSRuntime(testContext.JSInterop.JSRuntime);
+
+            testContext.Services.AddSingleton<IJSRuntime>(recorder);
+
+            var component = RenderNavMenu(testContext, false, false);
+            var link = component.Find("a[href=\"\"]");
+
+            await component.InvokeAsync(() => component.Instance.FocusFirstEntryAsync().AsTask()).ConfigureAwait(false);
+
+            Assert.HasCount(1, recorder.Requests, "The focus must be requested once");
+            Assert.AreEqual(link.GetAttribute("blazor:elementReference"), recorder.Requests.Single().ElementId, "The focus must go to the Dashboard link");
         }
     }
 
