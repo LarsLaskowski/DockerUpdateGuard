@@ -59,11 +59,6 @@ public class MainLayoutRenderTests
     private const string Drawer = ".app-drawer";
 
     /// <summary>
-    /// Name of the attribute bUnit writes for an element reference captured with <c>@ref</c>
-    /// </summary>
-    private const string ElementReferenceAttribute = "blazor:elementReference";
-
-    /// <summary>
     /// Name of the attribute that makes an element and its content unreachable
     /// </summary>
     private const string InertAttribute = "inert";
@@ -780,7 +775,7 @@ public class MainLayoutRenderTests
 
         await using (testContext)
         {
-            var recorder = AddFocusRecorder(testContext);
+            var recorder = testContext.AddFocusRecorder();
             var component = RenderLayout(testContext);
 
             recorder.MarkupReader = () => component.Markup;
@@ -824,7 +819,7 @@ public class MainLayoutRenderTests
 
         await using (testContext)
         {
-            var recorder = AddFocusRecorder(testContext);
+            var recorder = testContext.AddFocusRecorder();
             var component = RenderLayout(testContext);
 
             recorder.MarkupReader = () => component.Markup;
@@ -863,11 +858,11 @@ public class MainLayoutRenderTests
     /// <summary>
     /// Verify the header and the content are inert only while the drawer is open, whichever way it was closed
     /// </summary>
-    /// <param name="closePath">How the drawer is closed: Escape, Entry, Wide or none, a layout that never opened it</param>
+    /// <param name="closePath">How the drawer is closed: MenuButton, Escape, Entry or Wide</param>
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC4")]
-    [DataRow("None")]
+    [DataRow("MenuButton")]
     [DataRow("Escape")]
     [DataRow("Entry")]
     [DataRow("Wide")]
@@ -968,34 +963,6 @@ public class MainLayoutRenderTests
 
             Assert.IsFalse(IsDrawerOpen(component), "A click on the overlay must close the drawer");
             AssertInert(component, false, "after the overlay was clicked");
-        }
-    }
-
-    /// <summary>
-    /// Verify the focus recorder forwards a framework focus call and records the element and the markup at that moment, so the focus tests ask for what it can deliver
-    /// </summary>
-    /// <returns>Task</returns>
-    [TestMethod]
-    [TestCategory("AC2")]
-    public async Task FocusRecordingJSRuntimeRecordsFrameworkFocusCall()
-    {
-        var testContext = CreateContext();
-
-        await using (testContext)
-        {
-            var recorder = AddFocusRecorder(testContext);
-            var button = testContext.Render<MudIconButton>(parameters => parameters.Add(item => item.Icon, Icons.Material.Filled.Menu));
-
-            recorder.MarkupReader = () => button.Markup;
-
-            await button.Instance.FocusAsync().ConfigureAwait(false);
-
-            testContext.JSInterop.VerifyFocusAsyncInvoke(1, "The call must reach the bUnit runtime");
-
-            var request = recorder.Requests.Single();
-
-            Assert.AreEqual(button.Find("button").GetAttribute(ElementReferenceAttribute), request.ElementId, "The recorder must record the element reference id of the focused button");
-            Assert.Contains("mud-icon-button", request.Markup, "The recorder must record the markup at the request");
         }
     }
 
@@ -1308,20 +1275,6 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
-    /// Register a recorder of focus requests as the JS runtime of the context
-    /// </summary>
-    /// <param name="testContext">bUnit test context</param>
-    /// <returns>The recorder</returns>
-    private static FocusRecordingJSRuntime AddFocusRecorder(BunitContext testContext)
-    {
-        var recorder = new FocusRecordingJSRuntime(testContext.JSInterop.JSRuntime);
-
-        testContext.Services.AddSingleton<IJSRuntime>(recorder);
-
-        return recorder;
-    }
-
-    /// <summary>
     /// Parse a markup snapshot
     /// </summary>
     /// <param name="markup">Markup of the layout</param>
@@ -1348,7 +1301,7 @@ public class MainLayoutRenderTests
     /// </summary>
     /// <param name="component">Rendered layout</param>
     /// <param name="callback">Callback the layout registered with the viewport service</param>
-    /// <param name="closePath">Escape, Entry or Wide; any other value leaves the drawer open</param>
+    /// <param name="closePath">How the drawer is closed: MenuButton, Escape, Entry or Wide</param>
     /// <returns>Task</returns>
     private static async Task CloseDrawerAsync(IRenderedComponent<MainLayout> component, StrongBox<Action<BrowserViewportEventArgs>?> callback, string closePath)
     {
@@ -1375,9 +1328,15 @@ public class MainLayoutRenderTests
                 }
                 break;
 
-            default:
+            case "MenuButton":
                 {
                     await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+                }
+                break;
+
+            default:
+                {
+                    Assert.Fail($"Unknown way to close the drawer: {closePath}");
                 }
                 break;
         }

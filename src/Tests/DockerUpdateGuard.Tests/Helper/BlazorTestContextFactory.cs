@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 
 using MudBlazor.Services;
 
@@ -64,6 +65,20 @@ internal static class BlazorTestContextFactory
         testContext.SetRendererInfo(new RendererInfo("Server", true));
 
         return containerActionService;
+    }
+
+    /// <summary>
+    /// Register a recorder of focus requests as the JS runtime of the context
+    /// </summary>
+    /// <param name="testContext">bUnit test context</param>
+    /// <returns>The recorder</returns>
+    public static FocusRecordingJSRuntime AddFocusRecorder(this BunitContext testContext)
+    {
+        var recorder = new FocusRecordingJSRuntime(testContext.JSInterop.JSRuntime);
+
+        testContext.Services.AddSingleton<IJSRuntime>(recorder);
+
+        return recorder;
     }
 
     /// <summary>

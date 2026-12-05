@@ -7,7 +7,6 @@ using DockerUpdateGuard.Tests.Helper;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.JSInterop;
 
 namespace DockerUpdateGuard.Tests;
 
@@ -301,9 +300,7 @@ public class NavMenuTests
 
         await using (testContext)
         {
-            var recorder = new FocusRecordingJSRuntime(testContext.JSInterop.JSRuntime);
-
-            testContext.Services.AddSingleton<IJSRuntime>(recorder);
+            var recorder = testContext.AddFocusRecorder();
 
             var component = RenderNavMenu(testContext, false, false);
             var link = component.Find("a[href=\"\"]");
