@@ -7,3 +7,5 @@ are quoted in full.
 | ---- | ---- | ------ | ------ |
 | 2026-12-05 14:48 | 1 Intake | Orchestrator | Bug #633 (UI CSS overflow on detail pages); branch ccr-adc538aa-fv0hjq off main b60c5ad |
 | 2026-12-05 14:57 | 2 Plan | Lead | RESULT: DONE, tier standard, no security areas, plan.md + decision 0089 (opus/medium · 153,902 tokens · 60 tool uses · 524 s · 110 in · 48,676 out · 5,309,714 cache read · 152,452 cache write · 1,399,081 weighted) |
+| 2026-12-05 14:59 | 2 Plan challenge | Devil's Advocate | VERDICT: OBJECTIONS 0 major, 1 minor. Minor: wide-context prefix filter also matches the nested @container context; tests select by exact joined context. (opus/medium · 63,079 tokens · 18 tool uses · 120 s · 34 in · 12,180 out · 698,724 cache read · 55,466 cache write · 330,405 weighted) |
+| 2026-12-05 14:59 | 2 Challenge notes | Orchestrator | minor objections appended verbatim to plan.md |

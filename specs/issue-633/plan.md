@@ -175,3 +175,23 @@ No guarantee of `docs/ARCHITECTURE.md` or `.squad/project.md` is touched: no com
 
 - Other long values outside the page header (panel meta, table cells) are covered by their own rules (#632, decision
   0088); AC6 would show a remaining overflow, which then becomes a finding.
+
+## Challenge notes
+
+Mode `plan`, issue #633. I checked the plan's claims against the code and found nothing wrong with its substance. There is one minor objection.
+
+What I checked and found to hold:
+- **Grid (`app.css:1076-1080`, padding at `287-292` and `1315-1320`):** `minmax(0, 1fr) 320px` is the right fix. The plan's argument against `minmax(min(560px, 100%), 1fr)` is correct: here `100%` resolves to at least 896 px. I accept the refutation of the issue's "page scrolls sideways" (fact 3): the grid runs into the 32 px right padding but not past it. Part 1 is still a defect (uneven gutter, and `detail-pages.md:29-30` says something untrue), so it is not `NO CHANGE`. `.dug-detail` is used only by `RuntimeContainerDetail.razor:43` and `DetailPageSkeleton.razor`, so the scope is right.
+- **Header (`PageHeader.razor`):** `.dug-page-header__text` already has `min-width: 0` (`app.css:681-684`). The h1 is a flex item of the wrapping `.dug-page-header__title-row`, so `min-width: 0` plus `overflow-wrap: anywhere` on the title is enough. Adding the breadcrumb and the description is justified, because the plan's probe found both still overflow with only the title fixed.
+- **660 px threshold:** the three cells together get the main column width minus the panel's 20 px padding and 1 px border on each side (`.dug-panel__body` at `app.css:764-766`). The issue says three cells need about 702 px of main column: 702 − 42 = 660, which matches the three 220 px columns of the old grid (`app.css:1154-1158`). The figure of about 1110 px holds.
+- **Cascade order:** the row rules inside `@container` have the same specificity as the stacked `.dug-usage__cell` rule and come later in the file, so they win. The stacked rules on `:first-child` and `:last-child` set only zeros that the row state also wants, so they cannot conflict.
+- **`container-type: inline-size` side effects:** it applies layout containment. That would matter only for positioned descendants, and `ResourceHistoryChart.razor` has none (inline SVG and spans only). All three hosts (`DockerInstances.razor:31`, `DockerInstanceDetail.razor:15`, `RuntimeContainerDetail.razor:213`) put `.dug-usage` in a stretched block or flex-column parent, so its width is definite and the container does not collapse.
+- **Reader change (`StylesheetReader.cs:337-389`):** the only existing contexts are single `@media` blocks. `StylesheetReader.GetDeclarations` (line 200) reads only top-level rules. None of the tests that list every rule (`AppStylesheetTests.cs:543`, `562`) filter by context, so joining the nested preludes changes no existing result.
+- **`docs/areas/web-ui.md`:** it has 4892 words now, so adding about 20 stays under the 5000-word limit.
+- **Decision record 0089:** the options and the consequences agree with the plan's *Approach*. The stacked hairlines below 960 px change the look #456 approved, but the issue's *Expected* asks for exactly that, and no accepted record says otherwise (0086 does not cover layout).
+
+Objections:
+
+1. `minor`: the wide-context prefix also matches the new nested context. `AppStylesheetRuntimeContainerDetailTests.cs:21` defines `WideContextStart = "@media (min-width: 960"` and filters with `StartsWith`, as at lines 43-45. That prefix also matches the joined context `@media (min-width: 960px) @container dug-usage (min-width: 660px)`, so a filter on it would merge the one-row declarations of `.dug-usage__cell` with wide-layout rules. Instruction for the Tester: in `AppStylesheetUsageCellsFormOneRowWhenThreeFitInWideLayout`, select the row rules by the exact joined context, not by `WideContextStart`. Assert the "no other rule sets the cells' column count" part of AC4 over all contexts. In AC3, read the stacked state from the top-level rules only (`context.Length == 0`). Why minor: the plan is right, and the risk is only that a carelessly written test passes on a wrong stylesheet.
+
+Files read: `/home/user/DockerUpdateGuard/specs/issue-633/plan.md`, `/home/user/DockerUpdateGuard/docs/decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md`, `/home/user/DockerUpdateGuard/src/DockerUpdateGuard/wwwroot/app.css`, `/home/user/DockerUpdateGuard/src/Tests/DockerUpdateGuard.Tests/Helper/StylesheetReader.cs`, `/home/user/DockerUpdateGuard/src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainerDetailTests.cs`.
