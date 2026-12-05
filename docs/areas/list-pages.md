@@ -143,7 +143,9 @@ rely on them to see what is running, what was scanned and what needs attention.
   start edge and a one-line value at its end, while multi-line cells (name, scan, base runtime, vulnerabilities,
   parent images, containers, memory; on Runtime Containers the container and update cells) stack their lines under
   the label, starting at the same edge, and the rescan control of the
-  vulnerability cell takes the full width of its card. On Vulnerabilities the card keeps its expand button, and below
+  vulnerability cell takes the full width of its card. On Runtime Containers a resource sparkline is at most 96 px
+  wide in the table; in a card it fills the room beside its value, and where less than 96 px remain it takes its own
+  line at the card's width. On Vulnerabilities the card keeps its expand button, and below
   960 px the filter field and the severity select each take the full width of the panel header. Above 960 px the
   tables of My Images, Observed Images, Base Images, Docker Instances and Scan History are fixed-layout and never
   wider than their panel, with the columns in fixed shares; from 960 px the Vulnerabilities field is 260 px and the
