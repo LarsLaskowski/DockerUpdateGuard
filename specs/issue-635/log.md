@@ -16,3 +16,4 @@ are quoted in full.
 | 2026-12-05 20:28 | 6 Coverage | Tester | Lead's three test orders applied; 3238+39 tests pass; Coverage gate PASS (new code 94.4%, overall 96.6%); uncovered: TryGetValue-miss branch in NavMenu.FocusFirstEntryAsync (sonnet/medium · 93,651 tokens · 16 tool uses · 189 s · 26 in · 6,680 out · 1,061,733 cache read · 47,785 cache write · 199,331 weighted) |
 | 2026-12-05 20:29 | 6 Documentation | Orchestrator | written in 6 Implement; full test run green in 6 Coverage |
 | 2026-12-05 20:30 | 7 Gate stamp | Orchestrator | PASS on 059ef8dc675798527cc7fc696255d557c1db5441 (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 0 hit(s) |
+| 2026-12-05 21:06 | 7 Manual test | Product Manager | PASS: AC9 (focus in/out of drawer, Tab confined to drawer entries, Escape focus ring, scroll-padding) in Chrome and Firefox on head 059ef8d |
