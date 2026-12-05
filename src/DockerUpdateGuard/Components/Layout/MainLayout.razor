@@ -7,16 +7,19 @@
 
 <div class="app-shell" @attributes="GetShellAttributes()">
     <MudLayout Class="@GetLayoutClass()">
-        <header class="app-header">
+        <header class="app-header" inert="@_drawerOpen">
             <div class="app-header__inner">
                 <MudIconButton Icon="@Icons.Material.Filled.Menu"
                                Color="Color.Inherit"
                                OnClick="ToggleDrawer"
                                Class="app-header__menu-button"
-                               aria-label="Toggle navigation" />
+                               aria-label="Toggle navigation"
+                               aria-controls="@DrawerId"
+                               aria-expanded="@(_drawerOpen ? "true" : "false")"
+                               @ref="_menuButton" />
 
-                <a href="" class="app-brand">
-                    <svg class="app-brand__mark" viewBox="0 0 128 128" role="img" aria-label="DockerUpdateGuard logo" width="28" height="28">
+                <a href="" class="app-brand" aria-label="DockerUpdateGuard">
+                    <svg class="app-brand__mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false" width="28" height="28">
                         <path d="M64 8c20 14 37 18 52 20v34c0 28-18 47-52 58C30 109 12 90 12 62V28c15-2 32-6 52-20Z" fill="currentColor" />
                     </svg>
                     <span class="app-brand__title">DockerUpdateGuard</span>
@@ -33,18 +36,19 @@
         </header>
 
         <MudDrawer @bind-Open="_drawerOpen"
+                   id="@DrawerId"
                    Anchor="Anchor.Start"
                    ClipMode="DrawerClipMode.Never"
                    Elevation="0"
                    Variant="DrawerVariant.Temporary"
                    Width="min(360px, 92vw)"
                    Class="app-drawer">
-            <NavMenu Navigation="_navigation" OnEntrySelected="CloseDrawer" />
+            <NavMenu @ref="_drawerNavigation" Navigation="_navigation" OnEntrySelected="CloseDrawer" />
 
             <p class="app-version">DockerUpdateGuard @_navigation.DisplayVersion</p>
         </MudDrawer>
 
-        <main class="page-container">
+        <main class="page-container" inert="@_drawerOpen">
             @Body
 
             <p class="app-version">DockerUpdateGuard @_navigation.DisplayVersion</p>

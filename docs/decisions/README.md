@@ -155,4 +155,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0087](0087-colors-told-apart-differ-in-contrast-and-never-carry-the-meaning-alone.md) | Colors told apart differ in contrast, and never carry the meaning alone | Accepted | 2026-12-04 |
 | [0088](0088-list-table-columns-are-sized-for-their-longest-fixed-value-at-a-961-px-window.md) | List table columns are sized for their longest fixed value at a 961 px window | Accepted | 2026-12-05 |
 | [0089](0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md) | The usage cells stand in one row only when the wide layout gives them room for all three | Proposed | 2026-12-05 |
+| [0090](0090-the-open-drawer-makes-the-page-content-inert-and-moves-focus-in-and-out-itself.md) | The open drawer makes the header and page content inert and moves focus in and out itself | Accepted | 2026-12-05 |
 <!-- project:end index -->
