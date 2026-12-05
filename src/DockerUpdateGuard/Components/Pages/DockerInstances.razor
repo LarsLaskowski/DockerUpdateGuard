@@ -72,7 +72,16 @@
                                 </div>
                             }
                         </MudTd>
-                        <MudTd DataLabel="Network" Class="docker-instances-table__network">@ResourceUsageFormatter.FormatCurrentNetwork(context.CurrentResourceUsage)</MudTd>
+                        <MudTd DataLabel="Network" Class="docker-instances-table__network">
+                            @if (context.CurrentResourceUsage is { } usage)
+                            {
+                                <span class="docker-instances-table__rate">@ResourceUsageFormatter.FormatBytesPerSecond(usage.NetworkRxBytesPerSecond) ↓</span><text> / </text><span class="docker-instances-table__rate">@ResourceUsageFormatter.FormatBytesPerSecond(usage.NetworkTxBytesPerSecond) ↑</span>
+                            }
+                            else
+                            {
+                                @ResourceUsageFormatter.FormatCurrentNetwork(context.CurrentResourceUsage)
+                            }
+                        </MudTd>
                     }
                     <MudTd DataLabel="Containers" Class="docker-instances-table__containers">@context.RuntimeContainerCount</MudTd>
                 </RowTemplate>
