@@ -113,6 +113,35 @@ public class StylesheetReaderTests
     }
 
     /// <summary>
+    /// Verify rules inside nested at-rules, a container query in a media block, carry the preludes joined by one space, outermost first
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderGetRulesReadsNestedContainerRules()
+    {
+        const string css = """
+                           .a { color: red; }
+                           @media (min-width: 960px) {
+                               .a { color: green; }
+                               @container box (min-width: 660px) {
+                                   .a { color: blue; }
+                               }
+                           }
+                           @container box (min-width: 100px) {
+                               .b { color: pink; }
+                           }
+                           """;
+
+        var rules = StylesheetReader.GetRules(css);
+
+        Assert.HasCount(4, rules, "The four rules must be found, the at-rules themselves are not rules");
+        Assert.AreEqual(string.Empty, rules[0].Context, "A top-level rule must have no context");
+        Assert.AreEqual("@media (min-width: 960px)", rules[1].Context, "A rule under one at-rule must keep that prelude as context");
+        Assert.AreEqual("@media (min-width: 960px) @container box (min-width: 660px)", rules[2].Context, "A nested rule must carry both preludes, outermost first");
+        Assert.AreEqual("@container box (min-width: 100px)", rules[3].Context, "A rule in a container query alone must carry its prelude");
+        Assert.AreEqual(".a", rules[2].Selector, "The nested rule must keep its selector");
+    }
+
+    /// <summary>
     /// Verify the declarations of every top-level rule that names the selector are merged, a later one overriding an earlier one
     /// </summary>
     [TestMethod]

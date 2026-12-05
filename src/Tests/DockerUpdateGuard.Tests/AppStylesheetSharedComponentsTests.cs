@@ -256,6 +256,23 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify the breadcrumb, the title and the description of the page header break a long word anywhere and the title may shrink
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetPageHeaderBreaksLongWordsAnywhere()
+    {
+        var breadcrumb = GetDeclarations(".dug-page-header__breadcrumb");
+        var title = GetDeclarations(".dug-page-header__title");
+        var description = GetDeclarations(".dug-page-header__description");
+
+        Assert.AreEqual("anywhere", breadcrumb.GetValueOrDefault("overflow-wrap"), "The breadcrumb must break a long word anywhere");
+        Assert.AreEqual("anywhere", title.GetValueOrDefault("overflow-wrap"), "The title must break a long word anywhere");
+        Assert.AreEqual("anywhere", description.GetValueOrDefault("overflow-wrap"), "The description must break a long word anywhere");
+        Assert.AreEqual("0", title.GetValueOrDefault("min-width"), "The title must shrink below its longest word");
+    }
+
+    /// <summary>
     /// Verify the section panel is a flat bordered surface with a wrapping baseline header, a 15 px title, 13 px muted meta, and a body without padding at the top that is edge to edge when flush
     /// </summary>
     [TestMethod]
