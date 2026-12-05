@@ -148,9 +148,42 @@ public class AppStylesheetColorSeparationTests
         Assert.IsGreaterThanOrEqualTo(GraphicContrast, ratio, $"{token} on {SurfaceToken} in the {theme} theme has a contrast of {ratio:0.00}:1");
     }
 
+    /// <summary>
+    /// Verify the contrast against the surface falls strictly from critical over high and medium to low in the theme
+    /// </summary>
+    /// <param name="theme">Theme: light or dark</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("light")]
+    [DataRow("dark")]
+    public void AppStylesheetColorSeparationSeverityContrastFallsFromCriticalToLow(string theme)
+    {
+        var tokens = ReadTheme(theme);
+
+        var critical = GetSurfaceContrast(tokens, "--dug-sev-critical");
+        var high = GetSurfaceContrast(tokens, "--dug-sev-high");
+        var medium = GetSurfaceContrast(tokens, "--dug-sev-medium");
+        var low = GetSurfaceContrast(tokens, "--dug-sev-low");
+
+        Assert.IsGreaterThan(high, critical, $"Critical ({critical:0.00}:1) must stand out more than high ({high:0.00}:1) in the {theme} theme");
+        Assert.IsGreaterThan(medium, high, $"High ({high:0.00}:1) must stand out more than medium ({medium:0.00}:1) in the {theme} theme");
+        Assert.IsGreaterThan(low, medium, $"Medium ({medium:0.00}:1) must stand out more than low ({low:0.00}:1) in the {theme} theme");
+    }
+
     #endregion // Methods
 
     #region Helper methods
+
+    /// <summary>
+    /// Calculate the contrast of a token against the surface
+    /// </summary>
+    /// <param name="tokens">Tokens of the theme</param>
+    /// <param name="token">Token name</param>
+    /// <returns>Contrast ratio</returns>
+    private static double GetSurfaceContrast(Dictionary<string, string> tokens, string token)
+    {
+        return ContrastRatio.Calculate(ThemeTokenReader.GetColor(tokens, token), ThemeTokenReader.GetColor(tokens, SurfaceToken));
+    }
 
     /// <summary>
     /// Read the tokens a theme resolves
