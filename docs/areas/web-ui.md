@@ -68,7 +68,9 @@ to read the state the other areas compute and to start manual scans; it computes
 - Tables use a sentence-case head with hairlines, hairline rows, tabular figures and a subtle hovered row. Every table
   switches to cards at the same width (MudBlazor's small breakpoint): up to 960 px each row is a bordered card with
   the large radius, its labels stand at the card's start edge and the lines of a multi-line cell below the label, and a long value in a card, such as an image reference or a
-  package name, breaks anywhere instead of widening the page.
+  package name, breaks anywhere instead of widening the page. A table inside a panel draws no frame of its own, only
+  the one hairline above and one below its head. In a flush panel, content other than the table (a filter row, an
+  empty state) stands 20 px in from the panel's border at every width, and up to 960 px the cards do too.
 - Buttons are not uppercase. Primary and secondary buttons and the fields are at least 44 px high; error and
   disabled buttons keep MudBlazor's look. The per-image rescan button is announced as `Rescan vulnerabilities`.
 

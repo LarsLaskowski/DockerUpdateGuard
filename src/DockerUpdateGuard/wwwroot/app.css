@@ -448,7 +448,7 @@ a {
     background: var(--dug-surface);
 }
 
-.dug-panel--flush .section-table .mud-table-container {
+.dug-panel .section-table .mud-table-container {
     border: none;
     border-radius: 0;
     background: transparent;
@@ -775,6 +775,14 @@ a {
 
 .dug-panel--flush .dug-panel__body {
     padding: 0;
+}
+
+.dug-panel--flush .dug-panel__body > :not(.section-table):not(.dug-pager) {
+    margin-inline: 20px;
+}
+
+.dug-panel--flush .dug-panel__body > :last-child:not(.section-table):not(.dug-pager) {
+    margin-bottom: 20px;
 }
 
 .mud-button-filled.mud-button-filled-primary {
@@ -1397,6 +1405,10 @@ a {
         border-radius: var(--dug-radius-lg);
     }
 
+    .dug-panel--flush .section-table .mud-table-container {
+        padding: 0 20px;
+    }
+
     .section-table .mud-table-body .mud-table-cell {
         display: flex;
         justify-content: space-between;
@@ -1443,7 +1455,8 @@ a {
         width: 100%;
     }
 
-    .runtime-containers-table .runtime-containers-table__sparkline {
+    .runtime-containers-table .runtime-containers-table__sparkline,
+    .runtime-containers-table .runtime-containers-table__sparkline svg {
         max-width: 100%;
     }
 }
