@@ -186,6 +186,29 @@ public class StylesheetReaderTests
     }
 
     /// <summary>
+    /// Verify the cascade comparison: higher specificity wins whatever the order, equal specificity is decided by the later rule, and an equal earlier rule loses
+    /// </summary>
+    /// <param name="selector">Selector of the rule asked about</param>
+    /// <param name="order">Order of that rule</param>
+    /// <param name="otherSelector">Selector of the competing rule</param>
+    /// <param name="otherOrder">Order of the competing rule</param>
+    /// <param name="expected">Expected result</param>
+    [TestMethod]
+    [DataRow(".a .b", 1, ".c", 9, true)]
+    [DataRow(".c", 9, ".a .b", 1, false)]
+    [DataRow(".a .b", 5, ".c .d", 2, true)]
+    [DataRow(".a .b", 2, ".c .d", 5, false)]
+    [DataRow(".a .b", 3, ".c .d", 3, false)]
+    [DataRow(".a:not(.b)", 1, ".c", 0, true)]
+    [DataRow(".b", 7, "td.a", 1, false)]
+    public void StylesheetReaderOverridesComparesSpecificityThenOrder(string selector, int order, string otherSelector, int otherOrder, bool expected)
+    {
+        var actual = StylesheetReader.Overrides(selector, order, otherSelector, otherOrder);
+
+        Assert.AreEqual(expected, actual, $"'{selector}' (order {order}) against '{otherSelector}' (order {otherOrder})");
+    }
+
+    /// <summary>
     /// Verify the specificity counts ids, classes with attribute selectors and pseudo-classes, and types with pseudo-elements
     /// </summary>
     /// <param name="selector">Complex selector</param>

@@ -289,6 +289,21 @@ internal static partial class StylesheetReader
     }
 
     /// <summary>
+    /// Tell whether one rule wins the cascade over another for a property both set: higher specificity wins, at equal specificity the later rule
+    /// </summary>
+    /// <param name="selector">Complex selector of the rule that should win</param>
+    /// <param name="order">Index of that rule in <see cref="GetRules"/></param>
+    /// <param name="otherSelector">Complex selector of the competing rule</param>
+    /// <param name="otherOrder">Index of the competing rule in <see cref="GetRules"/></param>
+    /// <returns><c>true</c> when the first rule wins</returns>
+    internal static bool Overrides(string selector, int order, string otherSelector, int otherOrder)
+    {
+        var comparison = GetSpecificity(selector).CompareTo(GetSpecificity(otherSelector));
+
+        return comparison > 0 || (comparison == 0 && order > otherOrder);
+    }
+
+    /// <summary>
     /// Throw when a pseudo-class takes an argument the specificity count does not support
     /// </summary>
     /// <param name="match">Pseudo-class match</param>

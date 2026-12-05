@@ -40,7 +40,7 @@ public class AppStylesheetRuntimeContainersTests
     #region Methods
 
     /// <summary>
-    /// Verify the sparklines are thin fixed-size lines
+    /// Verify the sparklines in the table are thin fixed-size lines
     /// </summary>
     [TestMethod]
     [TestCategory("AC7")]
@@ -50,10 +50,42 @@ public class AppStylesheetRuntimeContainersTests
         var line = GetTopLevelDeclarations(entry => entry.EndsWith($"{Prefix}sparkline-line", StringComparison.Ordinal));
 
         Assert.AreEqual("22px", box.GetValueOrDefault("height"), "The sparkline must be 22 px high");
-        Assert.AreEqual("96px", box.GetValueOrDefault("max-width"), "The sparkline must be at most 96 px wide");
+        Assert.AreEqual("96px", box.GetValueOrDefault("max-width"), "The sparkline must be at most 96 px wide in the table");
         Assert.AreEqual("1.6", line.GetValueOrDefault("stroke-width"), "The line must be 1.6 wide");
         Assert.AreEqual("non-scaling-stroke", line.GetValueOrDefault("vector-effect"), "The line width must not scale with the box");
         Assert.AreEqual("none", line.GetValueOrDefault("fill"), "The line must have no fill");
+    }
+
+    /// <summary>
+    /// Verify in a card the sparkline and its svg are as wide as the room beside the value: each card rule sets <c>max-width: 100%</c> and overrides the table rule that caps it at 96 px
+    /// </summary>
+    /// <param name="selector">Selector of the wrapper or of its svg</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow(".runtime-containers-table .runtime-containers-table__sparkline")]
+    [DataRow(".runtime-containers-table .runtime-containers-table__sparkline svg")]
+    public void AppStylesheetRuntimeContainersCardSparklineSpansItsWrapper(string selector)
+    {
+        var cardRules = GetOrderedEntries().Where(rule => rule.Context == RowCardContext && rule.Entry == selector && rule.Body.Contains("max-width", StringComparison.Ordinal))
+                                           .ToList();
+
+        Assert.HasCount(1, cardRules, $"Exactly one rule in {RowCardContext} must set the max-width of '{selector}'");
+
+        var card = cardRules[0];
+        var cardDeclarations = StylesheetReader.GetDeclarationList(card.Body).ToDictionary(declaration => declaration.Name, declaration => declaration.Value);
+
+        Assert.AreEqual("100%", cardDeclarations.GetValueOrDefault("max-width"), $"'{selector}' must span its wrapper in a card");
+
+        var capped = GetOrderedEntries().Where(rule => rule.Context.Length == 0 && rule.Entry == selector && rule.Body.Contains("max-width: 96px", StringComparison.Ordinal))
+                                        .ToList();
+
+        Assert.IsNotEmpty(capped, $"The table rule that caps '{selector}' at 96 px must stay at the top level");
+
+        var beaten = capped.Where(rule => StylesheetReader.Overrides(card.Entry, card.Order, rule.Entry, rule.Order) == false)
+                           .Select(rule => rule.Entry)
+                           .ToList();
+
+        Assert.IsEmpty(beaten, $"The card rule for '{selector}' must override the table cap, but does not override: {string.Join(" | ", beaten)}");
     }
 
     /// <summary>
@@ -182,6 +214,15 @@ public class AppStylesheetRuntimeContainersTests
         }
 
         return merged;
+    }
+
+    /// <summary>
+    /// Read every selector of every rule of the stylesheet with the rule's index in file order
+    /// </summary>
+    /// <returns>Selector, rule body, media context and index of the rule</returns>
+    private static List<(string Entry, string Body, string Context, int Order)> GetOrderedEntries()
+    {
+        return [.. StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath)).Select((rule, order) => (rule, order)).SelectMany(item => StylesheetReader.SplitTopLevel(item.rule.Selector, ',').Select(entry => (entry, item.rule.Body, item.rule.Context, item.order)))];
     }
 
     /// <summary>
