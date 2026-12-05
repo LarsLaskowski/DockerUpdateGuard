@@ -540,24 +540,20 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_focusMenuButton)
-        {
-            _focusMenuButton = false;
+        var focusMenuButton = _focusMenuButton;
+        var focusDrawerEntry = _focusDrawerEntry;
 
-            if (_menuButton is not null)
-            {
-                await _menuButton.FocusAsync().ConfigureAwait(false);
-            }
+        _focusMenuButton = false;
+        _focusDrawerEntry = false;
+
+        if (focusMenuButton && _menuButton is not null)
+        {
+            await _menuButton.FocusAsync().ConfigureAwait(false);
         }
 
-        if (_focusDrawerEntry)
+        if (focusDrawerEntry && _drawerNavigation is not null)
         {
-            _focusDrawerEntry = false;
-
-            if (_drawerNavigation is not null)
-            {
-                await _drawerNavigation.FocusFirstEntryAsync().ConfigureAwait(false);
-            }
+            await _drawerNavigation.FocusFirstEntryAsync().ConfigureAwait(false);
         }
 
         if (firstRender == false)
