@@ -229,6 +229,30 @@ public class DockerInstancesRenderTests
     }
 
     /// <summary>
+    /// Verify the network cell shows n/a without a rate span when the instance has no resource usage
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task DockerInstancesRenderNetworkCellWithoutUsageShowsNotAvailable()
+    {
+        var instance = CreateInstance("one", 1);
+
+        instance.CurrentResourceUsage = null;
+
+        var testContext = CreateContext([instance, CreateInstance("two", 1)]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<DockerInstancesPage>();
+            var cell = ListPageAssert.FindCell(page, 0, "Network");
+
+            Assert.AreEqual("n/a", cell.TextContent.Trim(), "A missing usage must show n/a");
+            Assert.IsEmpty(cell.QuerySelectorAll("span.docker-instances-table__rate"), "A missing usage must show no rate span");
+        }
+    }
+
+    /// <summary>
     /// Verify the meter announces the share rounded to a whole percent, half away from zero
     /// </summary>
     /// <param name="usageBytes">Memory usage bytes</param>
