@@ -966,6 +966,7 @@ a {
 
 .dug-list-table .mud-table-cell {
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .dug-list-table .dug-list-table__stacked {
@@ -1748,7 +1749,7 @@ a {
     overflow-wrap: anywhere;
 }
 
-.docker-instances-table .docker-instances-table__network {
+.docker-instances-table .docker-instances-table__rate {
     white-space: nowrap;
 }
 
@@ -1826,71 +1827,71 @@ a {
 
 @media (min-width: 960.02px) {
     .my-images-table .my-images-table__name {
-        width: 17%;
+        width: 14%;
     }
 
     .my-images-table .my-images-table__image {
-        width: 22%;
+        width: 20%;
     }
 
     .my-images-table .my-images-table__scan {
-        width: 14%;
-    }
-
-    .my-images-table .my-images-table__running {
-        width: 9%;
-    }
-
-    .my-images-table .my-images-table__runtime {
-        width: 14%;
-    }
-
-    .my-images-table .my-images-table__vulnerabilities {
-        width: 24%;
-    }
-
-    .observed-images-table .observed-images-table__name {
-        width: 17%;
-    }
-
-    .observed-images-table .observed-images-table__image {
-        width: 22%;
-    }
-
-    .observed-images-table .observed-images-table__scan {
-        width: 14%;
-    }
-
-    .observed-images-table .observed-images-table__updates {
-        width: 8%;
-    }
-
-    .observed-images-table .observed-images-table__runtime {
         width: 15%;
     }
 
+    .my-images-table .my-images-table__running {
+        width: 12%;
+    }
+
+    .my-images-table .my-images-table__runtime {
+        width: 13%;
+    }
+
+    .my-images-table .my-images-table__vulnerabilities {
+        width: 26%;
+    }
+
+    .observed-images-table .observed-images-table__name {
+        width: 14%;
+    }
+
+    .observed-images-table .observed-images-table__image {
+        width: 21%;
+    }
+
+    .observed-images-table .observed-images-table__scan {
+        width: 15%;
+    }
+
+    .observed-images-table .observed-images-table__updates {
+        width: 10%;
+    }
+
+    .observed-images-table .observed-images-table__runtime {
+        width: 14%;
+    }
+
     .observed-images-table .observed-images-table__vulnerabilities {
-        width: 24%;
+        width: 26%;
     }
 
     .base-images-table .base-images-table__base-image {
-        width: 22%;
+        width: 19%;
     }
 
     .base-images-table .base-images-table__parents {
-        width: 24%;
+        width: 28.2%;
     }
 
     .base-images-table .base-images-table__containers {
-        width: 22%;
+        width: 23.7%;
     }
 
     .base-images-table .base-images-table__observed {
-        width: 8%;
+        width: 11.1%;
     }
 
     .base-images-table .base-images-table__vulnerabilities {
-        width: 24%;
+        width: 18%;
     }
 
     .docker-instances-table .docker-instances-table__name {
@@ -1898,31 +1899,31 @@ a {
     }
 
     .docker-instances-table .docker-instances-table__endpoint {
-        width: 17%;
+        width: 13.5%;
     }
 
     .docker-instances-table .docker-instances-table__connection {
-        width: 8%;
+        width: 12.5%;
     }
 
     .docker-instances-table .docker-instances-table__scan {
-        width: 12%;
+        width: 14%;
     }
 
     .docker-instances-table .docker-instances-table__cpu {
-        width: 7%;
+        width: 10%;
     }
 
     .docker-instances-table .docker-instances-table__memory {
-        width: 15%;
+        width: 10%;
     }
 
     .docker-instances-table .docker-instances-table__network {
-        width: 23%;
+        width: 18%;
     }
 
     .docker-instances-table .docker-instances-table__containers {
-        width: 8%;
+        width: 12%;
     }
 
     .docker-instances-table--single .docker-instances-table__name {
@@ -1946,27 +1947,27 @@ a {
     }
 
     .scan-history-table .scan-history-table__type {
-        width: 12%;
+        width: 18%;
     }
 
     .scan-history-table .scan-history-table__status {
-        width: 12%;
+        width: 14%;
     }
 
     .scan-history-table .scan-history-table__trigger {
-        width: 11%;
+        width: 11.5%;
     }
 
     .scan-history-table .scan-history-table__target {
-        width: 20%;
+        width: 16.5%;
     }
 
     .scan-history-table .scan-history-table__started {
-        width: 17%;
+        width: 13%;
     }
 
     .scan-history-table .scan-history-table__error {
-        width: 28%;
+        width: 27%;
     }
 }
 

@@ -64,7 +64,7 @@ rely on them to see what is running, what was scanned and what needs attention.
   the instances' container counts.
 - Columns: *Name* (link), *Endpoint* (masked as in [Web UI](web-ui.md), 13 px monospace, breaks anywhere), *Connection*,
   *Latest scan* (indicator, the completion time in UTC muted below it; none for an instance never scanned), *CPU*,
-  *Memory*, *Network* (one line) and *Containers*.
+  *Memory*, *Network* (each rate on one line; the two rates break at the separator when the column is too narrow for both) and *Containers*.
 - *Memory* shows the value, and below it a meter 6 px high and at most 140 px wide announced as `{p} percent of host
   memory`, only when the usage and a host memory total above 0 are known. `p` is the share rounded to a whole percent,
   half away from zero; above 100 the bar is full and `p` stays real. Without a total the cell shows the bytes alone, and
@@ -147,8 +147,14 @@ rely on them to see what is running, what was scanned and what needs attention.
   tables of My Images, Observed Images, Base Images, Docker Instances and Scan History are fixed-layout and never
   wider than their panel, with the columns in fixed shares; from 960 px the Vulnerabilities field is 260 px and the
   select 150 px wide.
+- The shares, in column order, are: My Images 14 / 20 / 15 / 12 / 13 / 26 %; Observed Images 14 / 21 / 15 / 10 / 14 /
+  26 %; Base Images 19 / 28.2 / 23.7 / 11.1 / 18 %; Docker Instances 10 / 13.5 / 12.5 / 14 / 10 / 10 / 18 / 12 %
+  (single instance 18 / 30 / 14 / 22 / 16 %); Scan History 18 / 14 / 11.5 / 16.5 / 13 / 27 %. Every column is at
+  least as wide as its head's longest word and its longest fixed value at a 961 px window, outer padding included, so
+  the shares differ from the proportions of #458 on all five tables.
 - Long values, such as a package name, an image reference with a digest, a stored error or an endpoint, break anywhere
-  and wrap inside their cell or card instead of widening the page.
+  and wrap inside their cell or card instead of widening the page. Heads and values of these tables break anywhere at every width instead of overlapping
+  the next cell; only chips and each Docker Instances network rate stay on one line.
 
 ## Limits and errors
 
@@ -157,6 +163,8 @@ rely on them to see what is running, what was scanned and what needs attention.
 
 ## Related decisions
 
+- [`decisions/0088-list-table-columns-are-sized-for-their-longest-fixed-value-at-a-961-px-window.md`](../decisions/0088-list-table-columns-are-sized-for-their-longest-fixed-value-at-a-961-px-window.md)
+  — the column shares follow the longest head word and fixed value, not #458's proportions.
 - [`decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md`](../decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md)
   — the shared cell names the highest active severity and keeps a failed check's status beside it.
 - [`decisions/0084-the-vulnerabilities-page-pages-its-advisories-itself-and-draws-its-own-pager.md`](../decisions/0084-the-vulnerabilities-page-pages-its-advisories-itself-and-draws-its-own-pager.md)

@@ -58,6 +58,11 @@ public partial class AppStylesheetListPagesTests
     private const string RegisterSubmit = ".register-image-form__submit";
 
     /// <summary>
+    /// Class selector suffix of the span that keeps one network rate on one line
+    /// </summary>
+    private const string RateClass = ".docker-instances-table__rate";
+
+    /// <summary>
     /// Time limit of the column pattern in milliseconds
     /// </summary>
     private const int RegexTimeoutMilliseconds = 5000;
@@ -228,6 +233,84 @@ public partial class AppStylesheetListPagesTests
     }
 
     /// <summary>
+    /// Verify head and body cells of the list tables break unbreakable words anywhere from the top-level rule, and no list table rule sets another value
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetListPagesCellsBreakWordsAnywhere()
+    {
+        var cell = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry == ".dug-list-table .mud-table-cell");
+        var others = GetEntries().Where(rule => IsTableOrTopLevel(rule.Context) && IsListTableEntry(rule.Entry))
+                                 .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body)
+                                                                     .Where(declaration => declaration.Name == "overflow-wrap" && declaration.Value != "anywhere")
+                                                                     .Select(declaration => $"{rule.Entry} {{ overflow-wrap: {declaration.Value} }}"))
+                                 .ToList();
+
+        Assert.AreEqual("anywhere", cell.GetValueOrDefault("overflow-wrap"), "The top-level cell rule of the list tables must break words anywhere, heads included");
+        Assert.IsEmpty(others, $"No list table rule may set another overflow-wrap value: {string.Join(" | ", others)}");
+    }
+
+    /// <summary>
+    /// Verify no list table rule sets <c>white-space: nowrap</c> on a cell at the top level or above 960 px, the rate span excepted
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetListPagesCellsSetNoNowrap()
+    {
+        var offenders = GetEntries().Where(rule => IsTableOrTopLevel(rule.Context)
+                                                   && IsListTableEntry(rule.Entry)
+                                                   && rule.Entry.EndsWith(RateClass, StringComparison.Ordinal) == false
+                                                   && StylesheetReader.GetDeclarationList(rule.Body).Any(declaration => declaration.Name == "white-space" && declaration.Value == "nowrap"))
+                                    .Select(rule => rule.Entry)
+                                    .ToList();
+
+        Assert.IsEmpty(offenders, $"No cell of a list table may be nowrap, but these are: {string.Join(" | ", offenders)}");
+    }
+
+    /// <summary>
+    /// Verify the column shares above 960 px are exactly the planned ones, per page and for the single-instance modifier
+    /// </summary>
+    /// <param name="tableClass">Class of the page's table</param>
+    /// <param name="isSingle">Whether the shares are those of the single-instance modifier</param>
+    /// <param name="columns">Column class suffixes in column order, comma separated</param>
+    /// <param name="shares">Expected percentage shares in column order, comma separated</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("my-images-table", false, "name,image,scan,running,runtime,vulnerabilities", "14,20,15,12,13,26")]
+    [DataRow("observed-images-table", false, "name,image,scan,updates,runtime,vulnerabilities", "14,21,15,10,14,26")]
+    [DataRow("base-images-table", false, "base-image,parents,containers,observed,vulnerabilities", "19,28.2,23.7,11.1,18")]
+    [DataRow("docker-instances-table", false, "name,endpoint,connection,scan,cpu,memory,network,containers", "10,13.5,12.5,14,10,10,18,12")]
+    [DataRow("docker-instances-table", true, "name,endpoint,connection,scan,containers", "18,30,14,22,16")]
+    [DataRow("scan-history-table", false, "type,status,trigger,target,started,error", "18,14,11.5,16.5,13,27")]
+    public void AppStylesheetListPagesColumnSharesFrom960Px(string tableClass, bool isSingle, string columns, string shares)
+    {
+        var names = columns.Split(',');
+        var expected = shares.Split(',').Select(share => double.Parse(share, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var actual = GetColumnShares(tableClass, isSingle);
+
+        Assert.HasCount(names.Length, actual, $"Every column of {tableClass} must have a percentage share");
+
+        for (var index = 0; index < names.Length; index++)
+        {
+            Assert.AreEqual(expected[index], actual.GetValueOrDefault(names[index]), 0.001, $"The {names[index]} column of {tableClass} (single: {isSingle}) must have the planned share");
+        }
+
+        Assert.AreEqual(100.0, expected.Sum(), 0.001, "The planned shares must add up to the full width");
+    }
+
+    /// <summary>
+    /// Verify each network rate span stays on one line
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetListPagesNetworkRateStaysOnOneLine()
+    {
+        var rate = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry.EndsWith(RateClass, StringComparison.Ordinal));
+
+        Assert.AreEqual("nowrap", rate.GetValueOrDefault("white-space"), "Each network rate must stay on one line");
+    }
+
+    /// <summary>
     /// Verify the card cells that hold several lines stack them left aligned, and the rescan control takes the full width of the card
     /// </summary>
     [TestMethod]
@@ -303,6 +386,47 @@ public partial class AppStylesheetListPagesTests
     private static bool IsRegisterRowOrTopLevel(string context)
     {
         return context.Length == 0 || context == RegisterRowContext;
+    }
+
+    /// <summary>
+    /// Determine whether a selector belongs to one of the five list tables
+    /// </summary>
+    /// <param name="entry">Selector</param>
+    /// <returns><c>true</c> for a selector naming the list table class or a page's table class</returns>
+    private static bool IsListTableEntry(string entry)
+    {
+        return entry.Contains(".dug-list-table", StringComparison.Ordinal)
+               || entry.Contains("my-images-table", StringComparison.Ordinal)
+               || entry.Contains("observed-images-table", StringComparison.Ordinal)
+               || entry.Contains("base-images-table", StringComparison.Ordinal)
+               || entry.Contains("docker-instances-table", StringComparison.Ordinal)
+               || entry.Contains("scan-history-table", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Read the percentage widths of the columns of a table above 960 px
+    /// </summary>
+    /// <param name="tableClass">Class of the page's table</param>
+    /// <param name="isSingle">Whether the widths are those of the single-instance modifier</param>
+    /// <returns>Column class suffix to percentage</returns>
+    private static Dictionary<string, double> GetColumnShares(string tableClass, bool isSingle)
+    {
+        var columnPattern = new Regex($@"{Regex.Escape(tableClass)}__([a-z0-9-]+)", RegexOptions.None, TimeSpan.FromMilliseconds(RegexTimeoutMilliseconds));
+        var widths = new Dictionary<string, double>();
+
+        foreach (var rule in GetEntries().Where(rule => IsTableContext(rule.Context) && rule.Entry.Contains("--single", StringComparison.Ordinal) == isSingle))
+        {
+            var match = columnPattern.Match(rule.Entry);
+            var width = StylesheetReader.GetDeclarationList(rule.Body).FirstOrDefault(declaration => declaration.Name == "width").Value;
+            var percent = CreatePercentPattern().Match(width ?? string.Empty);
+
+            if (match.Success && percent.Success)
+            {
+                widths[match.Groups[1].Value] = double.Parse(percent.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+
+        return widths;
     }
 
     /// <summary>
