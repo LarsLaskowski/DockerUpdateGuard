@@ -1459,6 +1459,16 @@ a {
     .runtime-containers-table .runtime-containers-table__sparkline svg {
         max-width: 100%;
     }
+
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__cpu,
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__memory,
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__network {
+        flex-wrap: wrap;
+    }
+
+    .runtime-containers-table .runtime-containers-table__sparkline {
+        flex: 1 0 96px;
+    }
 }
 
 @media (max-width: 599.98px) {
