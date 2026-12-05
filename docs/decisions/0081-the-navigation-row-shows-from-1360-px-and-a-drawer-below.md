@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Area:** Web UI
+- **Area:** Layout and navigation
 - **Source:** Issue #454
 - **Supersedes:** —
 
@@ -29,7 +29,7 @@ fit one row at a 1280 px viewport (the header grows to two rows, 121 px), and fi
 
 The layout shows the navigation row from a 1360 px viewport width on and the menu button with a temporary drawer
 below it; the switch is one pair of media queries in `app.css`, and the layout closes an open drawer when the window
-reaches 1360 px. The values are in [Web UI](../areas/web-ui.md#general).
+reaches 1360 px. The values are in [Layout and navigation](../areas/layout-navigation.md).
 
 ## Consequences
 
