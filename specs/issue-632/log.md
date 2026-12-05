@@ -18,3 +18,5 @@ are quoted in full.
 | 2026-12-05 10:34 | 8 Review | Reviewer | VERDICT: BLOCKING 1 \| NON-BLOCKING 0 on a203ea34a622f919f7be7687fea37900682aa91c. Blocking: list-pages.md:156 says every head and value breaks anywhere, but chips and each network rate stay nowrap; proposed wording: add 'only chips and each Docker Instances network rate stay on one line' (opus/medium · 60,563 tokens · 8 tool uses · 53 s · 16 in · 5,348 out · 336,146 cache read · 58,767 cache write · 234,044 weighted) |
 | 2026-12-05 10:35 | 8 Verbatim fix | Orchestrator | verbatim: [BLOCKING, verbatim] docs/areas/list-pages.md:156 |
 | 2026-12-05 10:35 | 7 Gate stamp | Orchestrator | PASS on 303d7310404d3920152a49df97379a50bb539f3a (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-05 10:35 | 7 Gate stamp | Orchestrator | PASS on 6941f63002e2cc2e3842c88da628d7340df6586b (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-05 10:35 | 9 PR approval | Orchestrator | approved by checklist |
