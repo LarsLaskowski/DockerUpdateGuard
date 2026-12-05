@@ -1,6 +1,6 @@
 # 0087: Colors told apart differ in contrast, and never carry the meaning alone
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Area:** Web UI
 - **Source:** Issue #631
