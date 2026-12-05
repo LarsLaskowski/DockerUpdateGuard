@@ -33,7 +33,8 @@ details track beside the 44 px rescan button at 961 px (24 % column), so it cove
 | 10 | Text widths in Chrome headless with the shipped `InterVariable.woff2`: heads (13 px/500) Containers 67.8, Connection 71.5, Updates 52.0, Observed 60.8, Endpoint 55.1, Memory 51.6; values (14 px) RuntimeContainer 118.5, NamedPipe 76.5, NotScanned 81.8, containers 69.7, `1023.9 KB/s ↓ /` 103.6, whole network value 178.0 typical / 208.5 worst; (13 px) Scheduled 65.4, `2026-12-05` 73.2; chip (12 px/600) `Base images affected` 124.8 + 16 padding, `Findings detected` 104.1 + 16 | probe page in the scratchpad measuring `getBoundingClientRect` of spans | confirmed |
 | 11 | Today at 961 px the network cell (23 % → 170 px content) overflows into *Containers* with a typical value | computed from facts 9, 10 | confirmed |
 | 12 | Rescan cell: details track `minmax(0, 1fr)`, gap 0.35rem, 44 px button | `app.css:417-422`, `825-829` | confirmed |
-| 13 | The real pages show no overlap at the planned shares | to verify: AC4 manual check by the Product Manager, step 7 (so far computed from facts 9, 10) | unverified |
+| 13 | The real pages show no overlap at the planned shares | to verify: AC4 manual check by the Product Manager, step 7 (so far computed from facts 9, 10, 14) | unverified |
+| 14 | Above 960 px the first and last cell of every `.section-table` row (head and body) has 20 px instead of 16 px on its outer side | `app.css:1321-1337` | confirmed |
 
 ## Acceptance criteria
 
@@ -74,19 +75,20 @@ with `ResourceUsageFormatter.FormatBytesPerSecond`, so its text equals `FormatCu
 nowrap; }` (`app.css:1751`) becomes `.docker-instances-table .docker-instances-table__rate { white-space: nowrap; }` in
 place. Below the width of both rates the line breaks at the separator; each rate stays whole.
 
-**Shares.** Rule: from 961 px every column is at least (longest head word or longest fixed value + 32 px) / 880 px;
-#458's proportions are kept where they meet it, free-text columns take the rest. Minimum → planned (%):
+**Shares.** Rule: from 961 px every column is at least (longest head word or longest fixed value + its padding) /
+880 px, the padding being 32 px, or 36 px for the first and last column (fact 14); free-text columns take the rest.
+No table keeps #458's proportions exactly. Minimum → planned (%):
 
 | Table | Columns in order | Minimum | Planned |
 | ----- | ---------------- | ------- | ------- |
-| My Images | name, image, scan, running, runtime, vulnerabilities | 7.8 / 8 / 14.8 / 11.6 / 9.3 / 25.3 | 14 / 20 / 15 / 12 / 13.5 / 25.5 |
-| Observed Images | name, image, scan, updates, runtime, vulnerabilities | 7.8 / 8 / 14.8 / 9.5 / 9.3 / 25.3 | 14 / 21 / 15 / 10 / 14.5 / 25.5 |
-| Base Images | base-image, parents, containers, observed, vulnerabilities | 8 / 8.8 / 11.4 / 10.5 / 17.3 | 19 / 28.6 / 23.8 / 11.1 / 17.5 (#458) |
-| Docker Instances | name, endpoint, connection, scan, cpu, memory, network, containers | 7.8 / 9.9 / 12.3 / 14 / 9.7 / 9.5 / 15.4 / 11.3 | 10 / 14 / 12.5 / 14 / 10 / 10 / 18 / 11.5 |
-| Docker Instances single | name, endpoint, connection, scan, containers | as above | 18 / 30 / 14 / 22 / 16 (unchanged) |
-| Scan History | type, status, trigger, target, started, error | 17.1 / 14 / 11.1 / 8.2 / 12 / 7.1 | 17.5 / 14 / 11.5 / 17 / 13 / 27 |
+| My Images | name, image, scan, running, runtime, vulnerabilities | 8.2 / 8 / 14.8 / 11.6 / 9.3 / 25.7 | 14 / 20 / 15 / 12 / 13 / 26 |
+| Observed Images | name, image, scan, updates, runtime, vulnerabilities | 8.2 / 8 / 14.8 / 9.5 / 9.3 / 25.7 | 14 / 21 / 15 / 10 / 14 / 26 |
+| Base Images | base-image, parents, containers, observed, vulnerabilities | 8.4 / 8.8 / 11.4 / 10.5 / 17.7 | 19 / 28.2 / 23.7 / 11.1 / 18 |
+| Docker Instances | name, endpoint, connection, scan, cpu, memory, network, containers | 8.2 / 9.9 / 12.3 / 14 / 9.7 / 9.5 / 15.4 / 11.8 | 10 / 13.5 / 12.5 / 14 / 10 / 10 / 18 / 12 |
+| Docker Instances single | name, endpoint, connection, scan, containers | 8.2 / 9.9 / 12.3 / 14 / 11.8 | 18 / 30 / 14 / 22 / 16 (unchanged) |
+| Scan History | type, status, trigger, target, started, error | 17.6 / 14 / 11.1 / 8.2 / 12 / 7.6 | 18 / 14 / 11.5 / 16.5 / 13 / 27 |
 
-Each row sums to 100. Vulnerabilities on My Images and Observed Images: chip 140.8 + gap 5.6 + button 44 + 32.
+Each row sums to 100. Vulnerabilities on My Images and Observed Images: chip 140.8 + gap 5.6 + button 44 + 36; Base Images: chip 120.1 + 36.
 Started may wrap between date and time. The Dev edits only the `width` values at `app.css:1827-1971`.
 
 No new user-visible text.
@@ -132,8 +134,8 @@ Files no unit test can cover: none.
 `docs/areas/list-pages.md` (2035 words, +~170 words): *Docker Instances* — *Network* "(one line)" becomes "each
 rate on one line; the two rates break at the separator when the column is too narrow for both". *Layout* — the
 "fixed shares" sentence gains the share table above (planned column only), the rule (every column at least as wide
-as its head's longest word and longest fixed value at a 961 px window; #458's proportions kept on Base Images, the
-other four tables deviate for that reason), and that heads and values break anywhere instead of overlapping.
+as its head's longest word and longest fixed value at a 961 px window, outer padding included; all five tables deviate from #458 for that reason), and that heads and
+values break anywhere at every width instead of overlapping.
 *Related decisions* — link 0088.
 
 ## Documentation updates
@@ -154,6 +156,17 @@ No guarantee of `docs/ARCHITECTURE.md` or `.squad/project.md` is touched: styles
 ## Decision records
 
 - `docs/decisions/0088-list-table-columns-are-sized-for-their-longest-fixed-value-at-a-961-px-window.md` (Proposed)
+
+## Challenge
+
+- **Major 1 (outer padding 20 px):** accepted. `app.css:1321-1337` gives the first and last cell 20 px on the outer
+  side above 960 px (fact 14). Minima recomputed with 36 px for those columns, the single modifier included; new
+  shares: Scan History type 18 (target 16.5), Docker Instances containers 12 (endpoint 13.5), My Images and Observed
+  Images vulnerabilities 26 (runtime 13 / 14), Base Images vulnerabilities 18 (parents 28.2, containers 23.7). Base
+  Images now deviates from #458 too; *Approach*, *Areas* and decision 0088 say so. AC2 and AC5 refer to the table and
+  need no new wording.
+- **Minor 2 (wrap rule at every width):** accepted. The rule is in the top-level block and so applies to the cards
+  as well, where card cells already wrapped; decision 0088 and the *Areas* text now say "at every width".
 
 ## Out of scope / follow-ups
 
