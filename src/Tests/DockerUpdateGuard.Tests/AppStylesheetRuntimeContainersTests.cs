@@ -89,6 +89,38 @@ public class AppStylesheetRuntimeContainersTests
     }
 
     /// <summary>
+    /// Verify in a card the usage cells wrap and the sparkline wrapper is never narrower than 96 px: the card query sets <c>flex-wrap: wrap</c> on the CPU, Memory and Network cells and <c>flex: 1 0 96px</c> on the wrapper, and no top-level rule sets them
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetRuntimeContainersCardUsageCellsWrapNarrowSparkline()
+    {
+        const string cellPrefix = ".runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__";
+        const string wrapper = ".runtime-containers-table .runtime-containers-table__sparkline";
+
+        var cells = new[] { $"{cellPrefix}cpu", $"{cellPrefix}memory", $"{cellPrefix}network" };
+
+        foreach (var cell in cells)
+        {
+            var declarations = GetDeclarations(RowCardContext, cell);
+
+            Assert.AreEqual("wrap", declarations.GetValueOrDefault("flex-wrap"), $"The card rule of '{cell}' must set flex-wrap: wrap");
+            Assert.IsEmpty(GetDeclarations(string.Empty, cell), $"No top-level rule may set anything on '{cell}'");
+        }
+
+        var wrapperCard = GetDeclarations(RowCardContext, wrapper);
+        var grow = wrapperCard.GetValueOrDefault("flex-grow");
+        var shrink = wrapperCard.GetValueOrDefault("flex-shrink");
+        var basis = wrapperCard.GetValueOrDefault("flex-basis");
+        var shorthand = wrapperCard.GetValueOrDefault("flex");
+        var isShorthand = shorthand is "1 0 96px";
+        var isLonghand = shorthand is null && grow == "1" && shrink == "0" && basis == "96px";
+
+        Assert.IsTrue(isShorthand || isLonghand, $"The card rule of '{wrapper}' must set flex: 1 0 96px, but sets flex '{shorthand}', grow '{grow}', shrink '{shrink}', basis '{basis}'");
+        Assert.IsEmpty(GetDeclarations(string.Empty, wrapper).Keys.Where(name => name.StartsWith("flex", StringComparison.Ordinal)).ToList(), $"No top-level rule may set a flex property on '{wrapper}'");
+    }
+
+    /// <summary>
     /// Verify the sent sparkline of the list is dashed and the received one is solid
     /// </summary>
     [TestMethod]
@@ -195,6 +227,27 @@ public class AppStylesheetRuntimeContainersTests
     #endregion // Methods
 
     #region Helper methods
+
+    /// <summary>
+    /// Merge the declarations of the rules of one media context whose selector entry equals the given selector
+    /// </summary>
+    /// <param name="context">Media context, empty for the top level</param>
+    /// <param name="selector">Selector entry</param>
+    /// <returns>Property name to value, later rules winning</returns>
+    private static Dictionary<string, string> GetDeclarations(string context, string selector)
+    {
+        var merged = new Dictionary<string, string>();
+
+        foreach (var rule in GetEntries().Where(rule => rule.Context == context && rule.Entry == selector))
+        {
+            foreach (var (name, value) in StylesheetReader.GetDeclarationList(rule.Body))
+            {
+                merged[name] = value;
+            }
+        }
+
+        return merged;
+    }
 
     /// <summary>
     /// Merge the declarations of the top-level rules whose selector entry matches
