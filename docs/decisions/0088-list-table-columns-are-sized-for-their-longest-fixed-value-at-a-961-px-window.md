@@ -1,6 +1,6 @@
 # 0088: List table columns are sized for their longest fixed value at a 961 px window
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Area:** List pages
 - **Source:** Issue #632
