@@ -35,7 +35,7 @@ Three stylesheet defects in `src/DockerUpdateGuard/wwwroot/app.css`:
 | 10 | Below 960 px the cells stack without hairlines | `app.css:1190-1201` | confirmed |
 | 11 | A main column narrower than 560 px does not push a table past the page: MudBlazor tables scroll inside their container | `.mud-table-container{overflow-x:auto}` in `MudBlazor.min.css` 9.14.0 | confirmed |
 | 12 | The planned rules (fact-checked layout of *Approach*) render as intended: no `scrollWidth` above the viewport at 320, 390, 768, 959, 960, 961, 965, 1024, 1109, 1111, 1280, 1600 px; cells stacked with top hairlines up to 1109 px beside *Details*, one row with left hairlines from 1111 px; without *Details* stacked at 959 px and one row from 960 px | Probe: a scratch copy of `app.css` with the *Approach* rules, `MudBlazor.min.css` and the detail markup, measured in Chrome for Testing 158 through the DevTools protocol (`/tmp/claude-0/s/097442084136/scratchpad/probe`); Chrome only, see 13 | confirmed |
-| 13 | Firefox and Safari apply a `@container` rule nested in `@media` the same way | to verify: the Product Manager's manual check (AC6) in the browser they use; a browser without container queries shows the cells stacked, the safe default | unverified |
+| 13 | Firefox and Safari apply a `@container` rule nested in `@media` the same way | to verify: open the Runtime Container detail in Firefox and Safari at 1280 px (with #606, Product Manager; AC6 ran in Chromium only, amendment); a browser without container queries shows the cells stacked, the safe default | unverified |
 | 14 | `StylesheetReader` does not descend into `@container` and keeps only the innermost prelude as a rule's context | `src/Tests/DockerUpdateGuard.Tests/Helper/StylesheetReader.cs:337-389` | confirmed |
 
 ## Acceptance criteria
@@ -54,10 +54,8 @@ Three stylesheet defects in `src/DockerUpdateGuard/wwwroot/app.css`:
   `padding: 0 20px`, `border-top: 0` and `border-left: 1px solid var(--dug-border-inner)`; the first has
   `padding-left: 0` and `border-left: 0`, the last `padding-right: 0`. No other rule sets the cells' column count.
 - AC5: `docs/areas/detail-pages.md`, `docs/areas/web-ui.md` and `docs/areas/list-pages.md` describe the layout as built.
-- AC6: No horizontal scrollbar and the usage cells in one row or stacked, never 2 + 1: Runtime Container detail with a
-  50-character container name at 320, 390, 768, 965, 1024 and 1280 px; My Image detail with a long reference and
-  Docker Instance detail at 390 and 965 px; and #606's points on the Runtime Container detail: *Details* directly
-  after the header below 960 px, and the header and panel skeleton while loading.
+- AC6: No horizontal scrollbar and the usage cells in one row or stacked, never 2 + 1: the Runtime Container detail
+  layout with a 50-character container name at 320, 390, 768, 965, 1024 and 1280 px, in Chromium.
 
 ## Tests per criterion
 
@@ -68,7 +66,7 @@ Three stylesheet defects in `src/DockerUpdateGuard/wwwroot/app.css`:
 | AC3 | `AppStylesheetUsageCellsStackWithHairlinesBetweenRows` (replaces `AppStylesheetUsageCellsStackBelow960Pixels`) | `src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainerDetailTests.cs` |
 | AC4 | `AppStylesheetUsageCellsFormOneRowWhenThreeFitInWideLayout`; helper: `StylesheetReaderGetRulesReadsNestedContainerRules` | `src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainerDetailTests.cs`, `src/Tests/DockerUpdateGuard.Tests/StylesheetReaderTests.cs` |
 | AC5 | check: Reviewer, step 8, reads the three area documents against `app.css` | — |
-| AC6 | manual: Product Manager, on a local run of the stamped head (README, *Running the application*, *Local development*), with a container started under a 50-character name such as `stack_monitoring_service.1.k3v9x2m4p7q8r1t5w6y0z2a4b`, in a browser with a classic scrollbar if available; the result recorded in the PR | — |
+| AC6 | manual: Product Manager (substitute approved by the user, step 7): headless Chromium on a static page with the real `app.css` and the Runtime Container detail markup, a 50-character name, `scrollWidth == clientWidth` at each width; the result and its scope recorded in the PR | — |
 
 ## Approach
 
@@ -155,7 +153,8 @@ Files of the change no unit test can cover: none (the stylesheet is checked by t
 The three area documents above, owner Dev, after the stylesheet is green. Sweep: `docs/ARCHITECTURE.md` (line 443
 names the shared cells, no layout), `README.md`, the other area documents (960 px statements of list pages and web
 UI are about tables and padding, unchanged) — no further hits. No changelog file exists; the PR checklist asks only
-for the area documents. The PR names #606 as closed by AC6.
+for the area documents. The PR refers to #606 without closing it and states what AC6 covered; #606 stays open for
+its own points on a running app.
 
 ## Architecture check
 
@@ -175,6 +174,9 @@ No guarantee of `docs/ARCHITECTURE.md` or `.squad/project.md` is touched: no com
 
 - Other long values outside the page header (panel meta, table cells) are covered by their own rules (#632, decision
   0088); AC6 would show a remaining overflow, which then becomes a finding.
+- Not checked by AC6 (amendment): My Image and Docker Instance detail, a running app with data, Firefox and Safari
+  (fact 13), a classic scrollbar, and #606's points (*Details* right after the header below 960 px, the skeleton while
+  loading) — these stay with #606, which remains open.
 
 ## Challenge notes
 
@@ -195,3 +197,9 @@ Objections:
 1. `minor`: the wide-context prefix also matches the new nested context. `AppStylesheetRuntimeContainerDetailTests.cs:21` defines `WideContextStart = "@media (min-width: 960"` and filters with `StartsWith`, as at lines 43-45. That prefix also matches the joined context `@media (min-width: 960px) @container dug-usage (min-width: 660px)`, so a filter on it would merge the one-row declarations of `.dug-usage__cell` with wide-layout rules. Instruction for the Tester: in `AppStylesheetUsageCellsFormOneRowWhenThreeFitInWideLayout`, select the row rules by the exact joined context, not by `WideContextStart`. Assert the "no other rule sets the cells' column count" part of AC4 over all contexts. In AC3, read the stacked state from the top-level rules only (`context.Length == 0`). Why minor: the plan is right, and the risk is only that a carelessly written test passes on a wrong stylesheet.
 
 Files read: `/home/user/DockerUpdateGuard/specs/issue-633/plan.md`, `/home/user/DockerUpdateGuard/docs/decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md`, `/home/user/DockerUpdateGuard/src/DockerUpdateGuard/wwwroot/app.css`, `/home/user/DockerUpdateGuard/src/Tests/DockerUpdateGuard.Tests/Helper/StylesheetReader.cs`, `/home/user/DockerUpdateGuard/src/Tests/DockerUpdateGuard.Tests/AppStylesheetRuntimeContainerDetailTests.cs`.
+
+## Amendments
+
+| Criterion | Change | Reason | Step | Decided by |
+| --------- | ------ | ------ | ---- | ---------- |
+| AC6 | narrowed to the Runtime Container detail layout in Chromium at the six widths; My Image detail, Docker Instance detail and #606's points dropped from it | the user-approved substitute check (static page, headless Chromium) covered only that; the dropped points stay with #606, which the PR no longer closes | 8 | Lead |
