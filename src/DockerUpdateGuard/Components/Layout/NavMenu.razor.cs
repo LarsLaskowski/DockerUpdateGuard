@@ -76,6 +76,18 @@ public sealed partial class NavMenu : IDisposable
 
     #region Methods
 
+    // Skeleton: removed with the implementation
+#pragma warning disable S2325, CA1822
+    /// <summary>
+    /// Move the keyboard focus to the first entry
+    /// </summary>
+    /// <returns>Task that completes when the focus request was made</returns>
+    internal ValueTask FocusFirstEntryAsync()
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+#pragma warning restore S2325, CA1822
+
     /// <summary>
     /// Get the entries to show, in order
     /// </summary>
