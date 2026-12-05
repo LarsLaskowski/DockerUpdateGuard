@@ -29,7 +29,7 @@ of graphic tokens; `AppStylesheetTests.AppStylesheetTokenPairsReachMinimumContra
 | 9 | Pending draws with `--dug-border-control`, which also borders the fields; running draws with `--dug-primary` | `app.css:1582-1588`, `:790, 823, 936`; pending gets its own token | confirmed |
 | 10 | No rule may draw a gradient (no stripes); an `inset` box-shadow is allowed | `AppStylesheetTests.AppStylesheetContainsNoBlurGradientOrElevationShadow`, `FindElevationShadows` (`:1070-1078`) | confirmed |
 | 11 | `StylesheetReader.GetDeclarations` finds a selector inside a selector list | `Tests/Helper/StylesheetReader.cs:200-215` | confirmed |
-| 12 | With `--dug-primary` fixed (light L 0.153), no light palette keeps running 1.5:1 from all three result colors while each stays ≤ L 0.30 (3:1 on white) | arithmetic on (L+0.05): only one 1.5 step fits between 0.203 and 0.35; running stays out of AC1 | confirmed |
+| 12 | With `--dug-primary` fixed ((L+0.05) 0.203), a light palette keeping running 1.5:1 from the three result colors exists (succeeded 0.305–0.35, partial ≤ 0.135, failed ≤ 0.090), but with partial sharing medium's value it pushes critical to ≤ 0.060 and moves every approved light value; the approved palette gives running/succeeded/partial/failed 1.63/1.04/2.39 (today 2.40/2.40/2.03), dark 1.49/1.57 (today 1.07/1.06) | arithmetic on (L+0.05) over the approved values; the earlier "no such palette" was wrong (challenge 1) | confirmed |
 | 13 | The severity bar and the scan strip sit on `--dug-surface` panels, not on hovered table rows | `Dashboard.razor:157`, `Vulnerabilities.razor:36`, `SectionPanel` | confirmed |
 | 14 | `stroke-dasharray: 4 3` stays visible as a dash on a path with `vector-effect: non-scaling-stroke` in a stretched `viewBox` (chart ≈300 px, sparkline 96 px) | to verify: Dev, step 6, headless Chrome screenshot of a static HTML copy of both SVGs with `app.css`, light and dark, path in the report; AC5 rests on the declaration only | unverified |
 
@@ -59,6 +59,8 @@ of graphic tokens; `AppStylesheetTests.AppStylesheetTokenPairsReachMinimumContra
   `span.dug-visually-hidden` whose text is `FormatSegmentTitle(scan)`. The `.dug-scan-strip` rule sets `margin: 0`,
   `padding: 0`, `list-style: none`; the pending segment rule sets `background: transparent` and `box-shadow: inset 0 0
   0 2px var(--dug-scan-pending)`.
+- AC9: The running segment rule keeps `background: var(--dug-primary)` and sets `box-shadow: inset 0 0 0 2px
+  var(--dug-surface)`, so a running run is told apart from the result colors by shape as well as hue.
 
 ## Tests per criterion
 
@@ -72,6 +74,7 @@ of graphic tokens; `AppStylesheetTests.AppStylesheetTokenPairsReachMinimumContra
 | AC6 | `ResourceHistoryChartNetworkRendersLegendWithSwatches`, `ResourceHistoryChartCpuAndMemoryRenderNoLegend`; `AppStylesheetRuntimeContainerDetailLegendSwatchesUseLineTokens` | `ResourceHistoryChartTests.cs`; `AppStylesheetRuntimeContainerDetailTests.cs` |
 | AC7 | `SeverityBarLegendEntriesStartWithSwatch`; `AppStylesheetSharedComponentsSeveritySwatchesUseSeverityTokens` | `SeverityBarTests.cs`; `AppStylesheetSharedComponentsTests.cs` |
 | AC8 | `DashboardScanPanelRendersRunsAsListWithStatusText`; `AppStylesheetDashboardScanStripResetsListStyle`, `AppStylesheetDashboardPendingSegmentIsOutlined` | `DashboardRenderTests.cs`; `AppStylesheetDashboardTests.cs` |
+| AC9 | `AppStylesheetDashboardRunningSegmentIsRinged` | `AppStylesheetDashboardTests.cs` |
 
 Thresholds as named constants in the new class: 1.5 (neighbors), 3.0 (graphics). An assert message names the theme,
 both tokens and the computed ratio, as `AppStylesheetTokenPairsReachMinimumContrast` does.
@@ -100,8 +103,10 @@ Early draft PR: no
 Partial keeps sharing medium's value and failed critical's, as today. Chip tokens and `--dug-attention` stay. The new
 token sits after `--dug-scan-failed` in both blocks.
 
-**Scope of the lightness rule.** Running (`--dug-primary`) stays out of AC1 (fact 12) and is told apart by hue and its
-run text; pending leaves it by shape (an outline). The 3:1 is against `--dug-surface` (fact 13).
+**Scope of the lightness rule.** Running (`--dug-primary`) stays out of AC1 (fact 12): in the light theme it shares
+partial's lightness, so it gets a shape cue instead, a 2px inner ring of `--dug-surface` around its fill (AC9; an
+`inset` box-shadow is allowed, fact 10; the ring reaches 5.17:1 light and 7.24:1 dark against the fill). Pending is a
+hollow outline (AC8). The 3:1 is against `--dug-surface` (fact 13).
 
 **Markup and rules (Dev).**
 - `SeverityBar.razor`: each legend entry becomes `<span class="dug-severity__legend-item"><span class="dug-severity__swatch dug-severity__swatch--@segment.Name" aria-hidden="true"></span>@segment.Count @segment.Name</span>`.
@@ -113,8 +118,8 @@ run text; pending leaves it by shape (an outline). The 3:1 is against `--dug-sur
   var(--dug-text-muted); font-size: 12px`; `.dug-history-chart__legend-item` `display: inline-flex; align-items:
   center; gap: 6px`; `.dug-history-chart__swatch` `display: inline-block; width: 16px; height: 0`, and the two
   modifier rules of AC6. `stroke-dasharray: 4 3` added to both tx line rules (AC5).
-- `Dashboard.razor`: the strip of AC8; `FormatStripLabel` now names the list. CSS of AC8; `.dug-scan-strip__segment`
-  keeps its rule.
+- `Dashboard.razor`: the strip of AC8; `FormatStripLabel` now names the list. CSS of AC8 and AC9;
+  `.dug-scan-strip__segment` keeps its rule.
 
 Layout of the new output: the chart legend is one muted line under the range line, received before sent; the severity
 swatch stands before each legend text. Nothing else moves.
@@ -129,7 +134,10 @@ swatch stands before each legend text. Nothing else moves.
    banned, fact 10) and a glyph per problem segment (its own contrast against every fill in a 24 px segment).
 4. Network: dash in CSS plus a legend in the chart (taken) against a `stroke-dasharray` attribute in two razor files
    (the colors already live in CSS rules per class) and a legend only (the list's sparklines would keep no cue).
-5. Running separated by lightness: rejected, fact 12; changing `--dug-primary` would change links and buttons.
+5. Running separated by lightness: rejected. Changing `--dug-primary` would change links and buttons; a palette that
+   places the light result colors around running exists (fact 12) but moves every approved light value again and
+   darkens critical to near black, so it would need a new Product Manager approval for a cue a shape gives as well.
+   Taken: the inner ring of AC9.
 
 ## Affected projects and types
 
@@ -157,7 +165,9 @@ Shared helper (Tester): the token reading of `AppStylesheetTests` (`GetRootToken
 exists; `StylesheetReaderTests`-style tests for it are not needed beyond its use.
 
 Existing tests whose input a criterion changes (all Tester, step 5, no signature change):
-- `AppStylesheetTests._tokens` rows of the ten tokens (AC4).
+- `AppStylesheetTests._tokens`: the rows of the ten changed tokens adapted and a new row `("--dug-scan-pending",
+  "#5B6471", "#9BA5B3")` added — the two block tests reject no extra token, so only a row makes AC4 cover all eleven
+  (AC4).
 - `AppStylesheetDashboardTests.AppStylesheetDashboardScanSegmentsUseStatusTokens`: the `pending` row moves to AC8's
   outline test.
 - `DashboardRenderTests.DashboardScanPanelRendersStripCountsProblemLineAndLink` (`div.dug-scan-strip`, `span`
@@ -171,11 +181,11 @@ Files no unit test can cover: none.
 
 ## Areas
 
-- `docs/areas/web-ui.md` (4743 words, +110 words): *Light and dark mode* gains the separation rule (1.5:1 between
+- `docs/areas/web-ui.md` (4743 words, +120 words): *Light and dark mode* gains the separation rule (1.5:1 between
   colors told apart, 3:1 for segments and lines against the panel surface, severity contrast falling from critical);
   the severity bar bullet adds the swatch per legend entry; *Last 10 scans* replaces "announced as an image named by
-  the counts" by the list named by the counts whose runs carry the tooltip text, and the pending run drawn as an
-  outline; *Related decisions* lists 0087.
+  the counts" by the list named by the counts whose runs carry the tooltip text, the pending run drawn as an
+  outline and the running run with an inner ring; *Related decisions* lists 0087.
 - `docs/areas/detail-pages.md` (2143 words, +40 words): *Resource history charts*: the sent line is dashed in the
   charts and the list's sparklines; under a network chart's range line the legend `↓ received` / `↑ sent` with a solid
   and a dashed swatch.
@@ -206,6 +216,16 @@ their one mapping (0079).
 ## Decision records
 
 - `docs/decisions/0087-colors-told-apart-differ-in-contrast-and-never-carry-the-meaning-alone.md` (Proposed)
+
+## Challenge
+
+1. Major — fact 12 was wrong and the approved palette brings running and partial to equal lightness in the light
+   theme, with no non-color cue for running. Accepted: fact 12 corrected with the measured ratios, option 5 and
+   record 0087 (options 6, *Decision*, *Consequences*) rewritten; running gets the inner ring of AC9 with its
+   stylesheet test. The approved palette stays, so no new Product Manager approval is needed: a palette around
+   running would move every light value again (option 5).
+2. Minor — the block tests reject no extra token, so `--dug-scan-pending` needs its own `_tokens` row. Accepted: named
+   for the Tester under *Test files*.
 
 ## Out of scope / follow-ups
 

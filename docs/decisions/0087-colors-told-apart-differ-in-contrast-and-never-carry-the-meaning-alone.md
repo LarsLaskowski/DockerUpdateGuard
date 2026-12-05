@@ -29,8 +29,10 @@ darkest does.
 5. **Second cue on the scan strip: a striped pattern, a glyph inside each problem segment, or a list with each run's
    text** — stripes need a gradient; a glyph needs its own contrast against every fill in a 24 px segment; the list
    gives every run its text to assistive technology and keeps the visible strip unchanged in shape.
-6. **Running scans separated by lightness too** — with the accent fixed, no light palette keeps running 1.5:1 apart
-   from the three result colors within 3:1 against white; changing the accent would change links and buttons.
+6. **Running scans separated by lightness too** — changing the accent would change links and buttons; with the
+   accent fixed, a light palette that places succeeded above and partial and failed below running exists, but with
+   partial sharing medium's value it darkens critical to near black and moves every other light value, while an
+   inner ring around the running segment tells it apart by shape at no cost to the palette.
 
 ## Decision
 
@@ -39,13 +41,14 @@ Manager approved), every segment and chart line reaches 3:1
 against the panel surface, and severities are ordered by their contrast against the surface, critical the highest, in
 both themes. No such color carries its meaning alone: the severity legend shows a swatch per entry, the sent network
 line is dashed and the history chart names both lines, and the scan strip is a list whose runs carry their text, a
-pending run drawn as an outline. The values and rules stand in [Web UI](../areas/web-ui.md#light-and-dark-mode) and
+pending run drawn as an outline and a running run with an inner ring of the surface color. The values and rules stand in [Web UI](../areas/web-ui.md#light-and-dark-mode) and
 [Detail pages](../areas/detail-pages.md#resource-history-charts).
 
 ## Consequences
 
 - The severity, scan and network tokens move away from the values of #451; the chip colors stay, so the light
   critical chip and the critical segment no longer share one value.
-- A running scan is told apart from the result colors by hue and by its text, not by lightness.
+- A running scan is told apart from the result colors by hue and by its ring, not by lightness: in the light theme it
+  shares the partial color's lightness.
 - Stylesheet tests compute the contrast of the listed pairs from both token blocks, so a later palette change that
   brings two of them closer fails the build.
