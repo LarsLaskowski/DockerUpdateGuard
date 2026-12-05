@@ -34,7 +34,8 @@ darkest does.
 
 ## Decision
 
-Colors that must be told apart differ by at least 1.5:1 in WCAG contrast, every segment and chart line reaches 3:1
+Colors that must be told apart differ by at least 1.5:1 in WCAG contrast (the threshold and palette the Product
+Manager approved), every segment and chart line reaches 3:1
 against the panel surface, and severities are ordered by their contrast against the surface, critical the highest, in
 both themes. No such color carries its meaning alone: the severity legend shows a swatch per entry, the sent network
 line is dashed and the history chart names both lines, and the scan strip is a list whose runs carry their text, a

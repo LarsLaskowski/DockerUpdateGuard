@@ -41,7 +41,7 @@ of graphic tokens; `AppStylesheetTests.AppStylesheetTokenPairsReachMinimumContra
 - AC2: In both themes each of `--dug-sev-critical`, `-high`, `-medium`, `-low`, `--dug-scan-succeeded`, `-partial`,
   `-failed`, `-pending`, `--dug-chart-net-rx`, `-tx` reaches at least 3:1 against `--dug-surface`.
 - AC3: In both themes the contrast against `--dug-surface` falls strictly from critical over high and medium to low.
-- AC4: The two token blocks hold exactly the palette of *Approach* (as the Product Manager approves it); every other
+- AC4: The two token blocks hold exactly the palette of *Approach* (approved by the Product Manager); every other
   token keeps its value.
 - AC5: The rules of `.dug-history-chart__line--network-tx` and `.runtime-containers-table
   .runtime-containers-table__sparkline-line--network-tx` declare `stroke-dasharray: 4 3`; neither received rule
@@ -80,7 +80,7 @@ both tokens and the computed ratio, as `AppStylesheetTokenPairsReachMinimumContr
 
 Early draft PR: no
 
-**Palette** (proposed; the Product Manager approves it before step 5 — see the result). Computed: light neighbors
+**Palette** (approved by the Product Manager as proposed, option A with the 1.5:1 threshold, 2026-12-05). Computed: light neighbors
 1.59 / 1.56 / 1.58, scan 1.57 / 2.47 / 3.89, network 1.59; dark 1.53 / 1.52 / 1.55, scan 1.56 / 2.33 / 3.63, network
 1.61; lowest against the surface 3.16 (light low), 3.13 (dark succeeded).
 
@@ -121,7 +121,7 @@ swatch stands before each legend text. Nothing else moves.
 
 ## Options considered
 
-1. Threshold 1.5:1 (taken) against 1.4:1 (closer to #451, harder to tell apart) and 3:1 (unreachable for four
+1. Threshold 1.5:1 (taken; approved by the Product Manager) against 1.4:1 (closer to #451, harder to tell apart) and 3:1 (unreachable for four
    severities, record 0087).
 2. Severity order by contrast against the surface (taken, keeps README:96-97) against one luminance direction in both
    themes (the dark low segment would stand out most).
