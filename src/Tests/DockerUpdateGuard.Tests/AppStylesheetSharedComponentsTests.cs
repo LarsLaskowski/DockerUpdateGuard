@@ -693,7 +693,7 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
-    /// Verify the raised label is sized against MudBlazor's 0.75 scale so it reads 13 px, and the resting label keeps 13 px at weight 500
+    /// Verify the raised label is sized against MudBlazor's 0.75 scale so it reads 13 px with 2 px of bottom padding that keeps MudBlazor's overflow clipping from cutting a descender, and the resting label keeps 13 px at weight 500
     /// </summary>
     [TestMethod]
     [TestCategory("AC2")]
@@ -704,7 +704,7 @@ public class AppStylesheetSharedComponentsTests
         var resting = GetDeclarations(restingSelector);
 
         var mismatches = FindLengthMismatches(restingSelector, resting, [("font-size", "13px")]).Concat(FindExactMismatches(restingSelector, resting, [("font-weight", "500")]))
-                                                                                                .Concat(_shrunkLabelSelectors.SelectMany(selector => FindExactMismatches(selector, GetDeclarations(selector), [("font-size", "calc(13px / 0.75)")])))
+                                                                                                .Concat(_shrunkLabelSelectors.SelectMany(selector => FindExactMismatches(selector, GetDeclarations(selector), [("font-size", "calc(13px / 0.75)"), ("padding-bottom", "2px")])))
                                                                                                 .ToList();
 
         AssertNoMismatches(mismatches, "A raised label must be sized against MudBlazor's 0.75 scale");
