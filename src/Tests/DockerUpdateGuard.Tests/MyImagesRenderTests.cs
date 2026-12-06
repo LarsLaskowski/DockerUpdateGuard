@@ -336,6 +336,24 @@ public class MyImagesRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify the name link renders the default color class, so the project class decides its color
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task MyImagesNameLinkUsesDefaultLinkColor()
+    {
+        var testContext = CreateContext([CreateImage("plain", 0)], "acme");
+
+        await using (testContext)
+        {
+            var page = testContext.Render<MyImages>();
+
+            LinkColorAssert.AssertUsesDefaultColor(ListPageAssert.FindCell(page, 0, "Name").QuerySelector("a.table-link"), "name link");
+        }
+    }
+
     #endregion // Methods
 
     #region Helper methods

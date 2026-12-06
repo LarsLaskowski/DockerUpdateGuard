@@ -340,6 +340,28 @@ public class SharedBaseImagesRenderTests
     }
 
     /// <summary>
+    /// Verify the container link renders the default color class, so the project class decides its color
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task SharedBaseImagesContainerLinkUsesDefaultLinkColor()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var item = CreateItem("docker.io/library/debian:12");
+
+            item.RuntimeContainers = [CreateContainer("api-1", "prod")];
+
+            var page = RenderPage(testContext, [item]);
+
+            LinkColorAssert.AssertUsesDefaultColor(ListPageAssert.FindCell(page, 0, "Runtime containers").QuerySelector("a.table-link"), "container link");
+        }
+    }
+
+    /// <summary>
     /// Create a base image entry without parents, containers or findings
     /// </summary>
     /// <param name="imageReference">Base image reference</param>

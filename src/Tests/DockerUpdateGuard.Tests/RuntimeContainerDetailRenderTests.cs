@@ -752,6 +752,36 @@ public class RuntimeContainerDetailRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify the observed own image link falls back to the fixed name when the linked image name is null, empty or white space
+    /// </summary>
+    /// <param name="name">Linked image name</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task RuntimeContainerDetailOwnImageWithBlankNameShowsLinkedImage(string? name)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.LinkedObservedImageId = Guid.NewGuid();
+            detail.LinkedObservedImageName = name;
+
+            var component = Render(testContext, detail);
+            var entry = GetEntries(component).First(item => item.Label == "Observed own image");
+            var link = entry.Value.QuerySelector("a");
+
+            Assert.IsNotNull(link, "A linked own image must render a link");
+            Assert.AreEqual("linked image", link.TextContent.Trim(), "A blank linked image name must show the fallback name");
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods
