@@ -129,6 +129,11 @@ public class AppStylesheetTests
     private static readonly string[] _linkFontSizes = ["14px", "0.875rem"];
 
     /// <summary>
+    /// Accepted spellings of 16 px
+    /// </summary>
+    private static readonly string[] _titleFontSizes = ["16px", "1rem"];
+
+    /// <summary>
     /// Selectors that share the side padding of the content
     /// </summary>
     private static readonly string[] _paddedSelectors = [".page-container", ".app-header__inner"];
@@ -878,6 +883,63 @@ public class AppStylesheetTests
         var mismatches = FindDeclarationMismatches(".app-brand__mark", StylesheetReader.GetDeclarations(ReadStylesheet(), ".app-brand__mark"), [("color", "var(--dug-primary)")]);
 
         AssertNoMismatches(mismatches, "The inline shield fills with the current color, which must be the primary token so it follows the theme");
+    }
+
+    /// <summary>
+    /// Verify the dark-mode toggle keeps the text color and its 44 px size and has the hairline frame with the medium radius
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetThemeToggleHasHairlineFrame()
+    {
+        var toggle = StylesheetReader.GetDeclarations(ReadStylesheet(), ".app-topbar__theme-toggle");
+
+        var mismatches = FindDeclarationMismatches(".app-topbar__theme-toggle", toggle, [("border", HairlineBorder), ("border-radius", "var(--dug-radius-md)"), ("color", "var(--dug-text)")]).ToList();
+
+        AssertNoMismatches(mismatches, "The toggle must have a 1 px token border, the medium radius and the text color");
+        Assert.AreEqual(44d, ReadPixels(toggle, "width"), "The toggle must stay 44 px wide");
+        Assert.AreEqual(44d, ReadPixels(toggle, "height"), "The toggle must stay 44 px high");
+    }
+
+    /// <summary>
+    /// Verify the brand shield is 26 px wide and high in the stylesheet
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetBrandMarkIs26PixelsSquare()
+    {
+        var mismatches = FindDeclarationMismatches(".app-brand__mark", StylesheetReader.GetDeclarations(ReadStylesheet(), ".app-brand__mark"), [("width", "26px"), ("height", "26px")]);
+
+        AssertNoMismatches(mismatches, "The brand shield must be 26 px square");
+    }
+
+    /// <summary>
+    /// Verify the product name is 16 px, bold, with a letter spacing of -0.01em
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetBrandTitleHasMockupSizeAndSpacing()
+    {
+        var title = StylesheetReader.GetDeclarations(ReadStylesheet(), ".app-brand__title");
+
+        var mismatches = FindDeclarationMismatches(".app-brand__title", title, [("letter-spacing", "-0.01em"), ("font-weight", "700")]);
+
+        AssertNoMismatches(mismatches, "The product name must be bold with a letter spacing of -0.01em");
+        Assert.Contains(title.GetValueOrDefault("font-size") ?? string.Empty, _titleFontSizes, "The product name must be 16 px");
+    }
+
+    /// <summary>
+    /// Verify the navigation row spaces its links with a column gap of 4 px and declares neither gap nor row gap, which would also space the drawer entries
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetNavigationRowSpacesLinksFourPixelsApart()
+    {
+        var row = StylesheetReader.GetDeclarations(ReadStylesheet(), ".app-nav");
+
+        Assert.AreEqual("4px", row.GetValueOrDefault("column-gap"), "The navigation row must declare a column gap of 4 px");
+        Assert.IsFalse(row.ContainsKey("gap"), "The navigation row must not declare gap, it would space the drawer entries");
+        Assert.IsFalse(row.ContainsKey("row-gap"), "The navigation row must not declare row-gap, it would space the drawer entries");
     }
 
     /// <summary>

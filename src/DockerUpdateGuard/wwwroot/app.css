@@ -185,8 +185,8 @@ a {
 
 .app-brand__mark {
     flex: 0 0 auto;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     color: var(--dug-primary);
 }
 
@@ -194,9 +194,9 @@ a {
     min-width: fit-content;
     color: var(--dug-text);
     font-family: var(--dug-font-display);
-    font-size: 1.125rem;
+    font-size: 1rem;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
     white-space: nowrap;
     overflow-wrap: normal;
 }
@@ -206,6 +206,7 @@ a {
     flex-wrap: nowrap;
     flex: 1 1 auto;
     align-items: stretch;
+    column-gap: 4px;
     min-width: 0;
 }
 
@@ -239,6 +240,8 @@ a {
     height: 44px;
     min-height: 44px;
     margin-inline-start: auto;
+    border: 1px solid var(--dug-border);
+    border-radius: var(--dug-radius-md);
     color: var(--dug-text);
 }
 
