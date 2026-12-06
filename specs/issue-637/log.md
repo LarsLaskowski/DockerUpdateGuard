@@ -22,3 +22,4 @@ are quoted in full.
 | 2026-12-06 12:43 | 8 Review delta | Reviewer | VERDICT: APPROVE on 9368bbd99e1717f114174bf1ca022400c0da5fca (opus/medium · 3,052 tokens · 2 tool uses · 10 s · 6 in · 1,068 out · 163,804 cache read · 5,087 cache write · 39,790 weighted · continued) |
 | 2026-12-06 12:43 | 7 Gate stamp | Orchestrator | PASS on 434efaaa2f753b78848a17a85b1d79060d9cb731 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-06 12:43 | 9 PR approval | Orchestrator | approved by checklist |
+| 2026-12-06 12:43 | 10 Follow-up issues | Orchestrator | Created #660 (findings table controls below 44 px) and #661 (dashboard links focus outline) from the plan's follow-ups |
