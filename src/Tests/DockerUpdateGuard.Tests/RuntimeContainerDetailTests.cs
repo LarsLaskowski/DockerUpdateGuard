@@ -1798,6 +1798,42 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
+    /// Verify a rescan whose reload answers no detail shows the not-found panel without a rescan error
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailRescanReloadWithoutDetailShowsNotFoundPanelAsync()
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var pageLogger = new TestLogger<RuntimeContainerDetail>();
+        var controlLogger = new TestLogger<VulnerabilityRescanControl>();
+        var testContext = CreateLoadContext(viewService, pageLogger, enrichmentService, controlLogger);
+
+        await using (testContext)
+        {
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(CreateRescanDetail(Guid.NewGuid(), "Findings detected"));
+
+            var page = RenderLoadPage(testContext, LoadContainerId);
+
+            await DetailPageAssert.AssertLoadedAsync(page, "load-api", "This container is not known on this Docker instance.").ConfigureAwait(false);
+
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(Task.FromResult<RuntimeContainerDetailViewData?>(null));
+
+            await FindButton(page, "Rescan").ClickAsync().ConfigureAwait(false);
+
+            await DetailPageAssert.AssertNotFoundAsync(page, "This container is not known on this Docker instance.", "Back to Runtime Containers", "/runtime-containers").ConfigureAwait(false);
+            Assert.IsEmpty(pageLogger.Entries, "The page must log nothing for a reload without detail");
+            Assert.IsEmpty(controlLogger.Entries, "The rescan control must log nothing for a reload without detail");
+            Assert.DoesNotContain("Vulnerability rescan failed", page.Markup, "The reload without detail must not show a rescan failure");
+            await viewService.Received(2).GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Verify the error of a rescan of an earlier route is not shown on a new route
     /// </summary>
     /// <returns>Task</returns>
