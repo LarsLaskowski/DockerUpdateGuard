@@ -390,13 +390,159 @@ public class DashboardRenderTests
             Assert.IsNotNull(panel.QuerySelector(".dug-severity"), "The panel must render the severity bar");
             Assert.AreEqual("/vulnerabilities", row.GetAttribute("href"), "The row must open the Vulnerabilities page");
             Assert.Contains("openssl, libssl3", row.QuerySelector(".dug-dashboard__row-title")!.TextContent, "The title must name the affected packages");
-            Assert.AreEqual("CVE-2026-0001", row.QuerySelector("span.dug-visually-hidden")!.TextContent.Trim(), "The advisory identifier must be announced with the row");
+            Assert.AreEqual(", CVE-2026-0001", row.QuerySelector("span.dug-visually-hidden")!.TextContent.Trim(), "The advisory identifier must be announced with the row after a separator");
             Assert.AreEqual("Critical", row.QuerySelector(".dug-dashboard__row-aside .dug-chip")!.TextContent.Trim(), "The severity must be shown as a chip");
             Assert.AreEqual("Fixed in 3.0.1 · 2 running containers",
                             Normalize(row.QuerySelector(".dug-dashboard__row-detail")!.TextContent),
                             "The detail must show the fix and the container count");
             Assert.AreEqual("4 more in Vulnerabilities", footer.TextContent.Trim(), "The footer must name the remainder");
             Assert.AreEqual("/vulnerabilities", footer.GetAttribute("href"), "The footer must open the Vulnerabilities page");
+        }
+    }
+
+    /// <summary>
+    /// Verify a vulnerability row with packages reads the packages, then the advisory identifier once
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task DashboardVulnerabilityRowWithPackagesReadsPackagesThenAdvisoryId()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var dashboard = CreateDashboard();
+
+            dashboard.Vulnerabilities = [
+                                            new DashboardVulnerabilityItemData
+                                            {
+                                                AdvisoryId = "CVE-2026-0001",
+                                                Severity = "Critical",
+                                                AffectedPackages = ["openssl", "libssl3"],
+                                                FixedVersions = ["3.0.1"],
+                                                AffectedContainerCount = 2
+                                            }
+                                        ];
+
+            var component = RenderDashboard(testContext, dashboard);
+
+            var row = FindPanel(component, "Vulnerabilities").QuerySelector("a.dug-dashboard__row")!;
+            var title = row.QuerySelector(".dug-dashboard__row-title")!;
+
+            Assert.AreEqual("openssl, libssl3, CVE-2026-0001", title.TextContent, "The title text must hold the separator before the identifier");
+            Assert.AreEqual(", CVE-2026-0001", title.QuerySelector("span.dug-visually-hidden")!.TextContent, "The separator and the identifier must be in the hidden span");
+            Assert.AreEqual(1, CountOccurrences(row.TextContent, "CVE-2026-0001"), "The row must hold the identifier exactly once");
+            Assert.AreEqual("openssl, libssl3, CVE-2026-0001 Critical Fixed in 3.0.1 · 2 running containers",
+                            ReadRowParts(row),
+                            "The three parts of the row must read as one sentence");
+        }
+    }
+
+    /// <summary>
+    /// Verify a vulnerability row without packages shows the advisory identifier once and no hidden element
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task DashboardVulnerabilityRowWithoutPackagesReadsAdvisoryIdOnce()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var dashboard = CreateDashboard();
+
+            dashboard.Vulnerabilities = [
+                                            new DashboardVulnerabilityItemData
+                                            {
+                                                AdvisoryId = "CVE-2026-0002",
+                                                Severity = "High",
+                                                AffectedPackages = [],
+                                                FixedVersions = [],
+                                                AffectedContainerCount = 1
+                                            }
+                                        ];
+
+            var component = RenderDashboard(testContext, dashboard);
+
+            var row = FindPanel(component, "Vulnerabilities").QuerySelector("a.dug-dashboard__row")!;
+
+            Assert.AreEqual("CVE-2026-0002", row.QuerySelector(".dug-dashboard__row-title")!.TextContent, "The title must be the identifier alone");
+            Assert.IsEmpty(row.QuerySelectorAll(".dug-visually-hidden"), "The row must hold no hidden element");
+            Assert.AreEqual(1, CountOccurrences(row.TextContent, "CVE-2026-0002"), "The row must hold the identifier exactly once");
+            Assert.AreEqual("CVE-2026-0002 High No fix available · 1 running container",
+                            ReadRowParts(row),
+                            "The three parts of the row must read as one sentence");
+        }
+    }
+
+    /// <summary>
+    /// Verify a blank advisory identifier with packages gets no hidden span
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task DashboardVulnerabilityRowWithBlankAdvisoryIdRendersNoHiddenSpan()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var dashboard = CreateDashboard();
+
+            dashboard.Vulnerabilities = [
+                                            new DashboardVulnerabilityItemData
+                                            {
+                                                AdvisoryId = string.Empty,
+                                                Severity = "High",
+                                                AffectedPackages = ["openssl"],
+                                                AffectedContainerCount = 1
+                                            }
+                                        ];
+
+            var component = RenderDashboard(testContext, dashboard);
+
+            var row = FindPanel(component, "Vulnerabilities").QuerySelector("a.dug-dashboard__row")!;
+
+            Assert.AreEqual("openssl", row.QuerySelector(".dug-dashboard__row-title")!.TextContent, "The title must be the packages alone");
+            Assert.IsEmpty(row.QuerySelectorAll(".dug-visually-hidden"), "A blank identifier must get no hidden span");
+        }
+    }
+
+    /// <summary>
+    /// Verify the page's root stack carries the container class while loading and once loaded
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task DashboardRootCarriesContainerClassWhileLoadingAndLoaded()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var completion = new TaskCompletionSource<DashboardViewData>();
+            var viewService = Substitute.For<IApplicationViewService>();
+
+            viewService.GetDashboardAsync(Arg.Any<CancellationToken>())
+                       .Returns(completion.Task);
+
+            testContext.Services.AddSingleton(viewService);
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+            testContext.Services.AddSingleton(Options.Create(new DockerUpdateGuardOptions()));
+            testContext.AddBunitPersistentComponentState();
+
+            var component = testContext.Render<DashboardPage>();
+
+            Assert.IsNotEmpty(component.FindAll(".dug-dashboard-skeleton__headline"), "The skeleton must be shown while loading");
+            Assert.HasCount(1, component.FindAll(".page-shell.dug-dashboard"), "The root stack must carry the container class while loading");
+
+            completion.SetResult(CreateDashboard());
+
+            await component.WaitForAssertionAsync(() => Assert.IsNotEmpty(component.FindAll("h1.dug-dashboard__headline"), "The dashboard must be shown once loaded"));
+
+            Assert.HasCount(1, component.FindAll(".page-shell.dug-dashboard"), "The root stack must carry the container class once loaded");
         }
     }
 
@@ -884,6 +1030,31 @@ public class DashboardRenderTests
     private static string Normalize(string text)
     {
         return string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>
+    /// Count the ordinal occurrences of a text
+    /// </summary>
+    /// <param name="text">Text to search</param>
+    /// <param name="value">Text to count</param>
+    /// <returns>Number of occurrences</returns>
+    private static int CountOccurrences(string text, string value)
+    {
+        return text.Split(value, StringSplitOptions.None).Length - 1;
+    }
+
+    /// <summary>
+    /// Read the title, aside and detail of a row joined with one space
+    /// </summary>
+    /// <param name="row">Row element</param>
+    /// <returns>Joined text</returns>
+    private static string ReadRowParts(AngleSharp.Dom.IElement row)
+    {
+        var title = Normalize(row.QuerySelector(".dug-dashboard__row-title")!.TextContent);
+        var aside = Normalize(row.QuerySelector(".dug-dashboard__row-aside")!.TextContent);
+        var detail = Normalize(row.QuerySelector(".dug-dashboard__row-detail")!.TextContent);
+
+        return $"{title} {aside} {detail}";
     }
 
     /// <summary>
