@@ -8,3 +8,4 @@ are quoted in full.
 | 2026-12-06 10:59 | 1 Intake | Orchestrator | bug: no feature label; test-only issue #605, branch ccr-0bbb1e95-99a4ni off main |
 | 2026-12-06 11:01 | 2 Plan | Lead | RESULT: DONE, tier tests, one criterion AC1, no security areas (opus/medium · 82,870 tokens · 16 tool uses · 124 s · 30 in · 12,673 out · 863,612 cache read · 81,809 cache write · 417,674 weighted) |
 | 2026-12-06 11:02 | 2 Challenge skipped | Orchestrator | challenge skipped — tier tests is never challenged |
+| 2026-12-06 11:05 | 6 Coverage | Tester | RESULT: DONE, test RuntimeContainerDetailRescanReloadWithoutDetailShowsNotFoundPanelAsync added; mutation check: fails with NullReferenceException without the ?., passes with it (sonnet/medium · 84,719 tokens · 10 tool uses · 190 s · 20 in · 4,070 out · 716,626 cache read · 83,940 cache write · 196,958 weighted) |
