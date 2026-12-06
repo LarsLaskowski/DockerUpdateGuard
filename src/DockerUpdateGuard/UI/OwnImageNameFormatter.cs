@@ -14,7 +14,7 @@ internal static class OwnImageNameFormatter
     /// <returns>Display name</returns>
     public static string Format(string? name)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return string.IsNullOrWhiteSpace(name) ? "linked image" : name;
     }
 
     #endregion // Methods

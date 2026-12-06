@@ -8,7 +8,7 @@
 
 <PageHeader Title="@Detail.Name">
     <Breadcrumb>
-        <MudLink Href="@listHref" Class="table-link">@listTitle</MudLink> / @Detail.Name
+        <MudLink Href="@listHref" Color="Color.Default" Class="table-link">@listTitle</MudLink> / @Detail.Name
     </Breadcrumb>
     <TitleContent>
         @if (isMyImage == false)
@@ -117,7 +117,7 @@
                         </HeaderContent>
                         <RowTemplate>
                             <MudTd DataLabel="Container">
-                                <MudLink Href="@($"/runtime-containers/{context.DockerInstanceId}/{context.ContainerId}")" Class="table-link">@context.ContainerName</MudLink>
+                                <MudLink Href="@($"/runtime-containers/{context.DockerInstanceId}/{context.ContainerId}")" Color="Color.Default" Class="table-link">@context.ContainerName</MudLink>
                                 <span class="table-secondary">@TimestampFormatter.Format(context.RecordedAtUtc)</span>
                             </MudTd>
                             <MudTd DataLabel="Instance">@context.DockerInstanceName</MudTd>

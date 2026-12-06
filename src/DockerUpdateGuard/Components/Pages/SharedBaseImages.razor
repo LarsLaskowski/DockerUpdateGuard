@@ -62,7 +62,7 @@
                                 @foreach (var runtimeContainer in context.RuntimeContainers)
                                 {
                                     <div>
-                                        <MudLink Href="@($"/runtime-containers/{runtimeContainer.DockerInstanceId}/{runtimeContainer.ContainerId}")" Class="table-link">@runtimeContainer.ContainerName</MudLink>
+                                        <MudLink Href="@($"/runtime-containers/{runtimeContainer.DockerInstanceId}/{runtimeContainer.ContainerId}")" Color="Color.Default" Class="table-link">@runtimeContainer.ContainerName</MudLink>
                                         <span class="table-secondary">@runtimeContainer.DockerInstanceName</span>
                                     </div>
                                 }

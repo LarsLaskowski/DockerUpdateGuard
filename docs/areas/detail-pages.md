@@ -43,7 +43,7 @@ hairlines:
    `@sha256:…` in a monospace font, with the full digest as its tooltip.
 2. *Compose project and service*, only when the project, stack or service is known:
    `{project, else stack, else Standalone} · {service, else No service label}`.
-3. *Observed own image*: a link to the own image, else `No linked own image`.
+3. *Observed own image*: a link to the own image, named `linked image` when the image has no name, else `No linked own image`.
 4. *Update assessment*: the update state like the header chip, and the update message when there is one.
 5. *Base runtime*, only with a base runtime alert: the chip `Runtime warning` (warning tone) for a container linked to
    an own image, else `Runtime hint` (info tone), then the summary and the details when present.
@@ -137,7 +137,7 @@ hours` and the three cells of the Runtime Container detail (`CPU`, `Memory`, `Ne
 `No resource history is currently stored for this Docker instance.` Then the panel `Containers` follows, with the meta text `{n} containers` (`1
 container`, `0 containers`) and the table `Container`, `CPU`, `Memory` and `Network`. The container cell is that of
 the Runtime Containers list: the link to the container, the tag as `{tag} ({resolved version})` when an alias
-resolves, and `Own image · {name}` linking to the image when one is linked. Without containers the panel says `No
+resolves, and `Own image · {name}` linking to the image when one is linked (`Own image · linked image` when the image has no name). Without containers the panel says `No
 containers are currently observed on this Docker instance.` There is no *Details* column.
 
 ### Missing record, failed load and loading

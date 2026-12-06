@@ -9,14 +9,14 @@
     {
         <PageHeader Title="@_detail.ContainerName">
             <Breadcrumb>
-                <MudLink Href="/runtime-containers" Class="table-link">Runtime Containers</MudLink> / @_detail.ContainerName
+                <MudLink Href="/runtime-containers" Color="Color.Default" Class="table-link">Runtime Containers</MudLink> / @_detail.ContainerName
             </Breadcrumb>
             <TitleContent>
                 <StatusChip Text="@_detail.RuntimeStatus" Tone="@StatusToneFormatter.GetStatusTone(_detail.RuntimeStatus)" />
                 <StatusChip Text="@FormatUpdateState(_detail.UpdateStatus, _detail.AvailableUpdateVersionTag)" Tone="@StatusToneFormatter.GetStatusTone(_detail.UpdateStatus)" />
             </TitleContent>
             <DescriptionContent>
-                <MudLink Href="@($"/docker-instances/{_detail.DockerInstanceId}")" Class="table-link">@_detail.DockerInstanceName</MudLink> · observed @TimestampFormatter.Format(_detail.RecordedAtUtc)
+                <MudLink Href="@($"/docker-instances/{_detail.DockerInstanceId}")" Color="Color.Default" Class="table-link">@_detail.DockerInstanceName</MudLink> · observed @TimestampFormatter.Format(_detail.RecordedAtUtc)
             </DescriptionContent>
         </PageHeader>
     }
@@ -24,7 +24,7 @@
     {
         <PageHeader Title="Runtime Container Detail">
             <Breadcrumb>
-                <MudLink Href="/runtime-containers" Class="table-link">Runtime Containers</MudLink>
+                <MudLink Href="/runtime-containers" Color="Color.Default" Class="table-link">Runtime Containers</MudLink>
             </Breadcrumb>
         </PageHeader>
     }
@@ -74,7 +74,7 @@
                             <dd>
                                 @if (_detail.LinkedObservedImageId is Guid observedImageId)
                                 {
-                                    <MudLink Href="@($"/observed-images/{observedImageId}")" Class="table-link">@_detail.LinkedObservedImageName</MudLink>
+                                    <MudLink Href="@($"/observed-images/{observedImageId}")" Color="Color.Default" Class="table-link">@OwnImageNameFormatter.Format(_detail.LinkedObservedImageName)</MudLink>
                                 }
                                 else
                                 {

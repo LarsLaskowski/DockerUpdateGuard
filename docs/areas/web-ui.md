@@ -58,6 +58,10 @@ to read the state the other areas compute and to start manual scans; it computes
   package name, breaks anywhere instead of widening the page. A table inside a panel draws no frame of its own, only
   the one hairline above and one below its head. In a flush panel, content other than the table (a filter row, an
   empty state) stands 20 px in from the panel's border at every width, and up to 960 px the cards do too.
+- Links to a list or detail page, in tables, breadcrumbs and detail panels, are semibold in the theme's link color
+  (`--dug-link`); the `Own image · …` line under a container is a link in the muted text color. Each such link sets
+  MudBlazor's `Default` color, so its project class decides the color. The `Back to …` and `Open own image` links take
+  the theme's primary color.
 - Buttons are not uppercase. Every button, field and select, and every dashboard panel footer link, is at least 44 px
   high in its hit area; other links, such as the `Back to …` link of a detail page's not-found panel, are sized by
   their text. Error and disabled buttons keep MudBlazor's colors. The vulnerability findings table of the
@@ -334,6 +338,8 @@ never their values.
   theme's tokens apply to the whole document while the layout is dark.
 - [0078](../decisions/0078-mudblazor-elevation-shadows-are-switched-off-in-the-theme.md) — MudBlazor elevation
   shadows are switched off in the theme.
+- [0093](../decisions/0093-links-styled-by-a-project-class-set-mudblazors-default-color.md) — Links styled by a
+  project class set MudBlazor's default color.
 
 - [0079](../decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md) — Statuses
   map to tones in one mapping, beside the chip colors of unconverted pages.

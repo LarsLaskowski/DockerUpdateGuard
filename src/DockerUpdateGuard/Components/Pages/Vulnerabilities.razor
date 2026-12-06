@@ -89,7 +89,7 @@
                             <div class="vulnerabilities-table__value">
                                 @if (string.IsNullOrWhiteSpace(context.ReferenceUrl) == false)
                                 {
-                                    <MudLink Href="@context.ReferenceUrl" Target="_blank" rel="noopener noreferrer" Class="table-link">@context.AdvisoryId</MudLink>
+                                    <MudLink Href="@context.ReferenceUrl" Target="_blank" rel="noopener noreferrer" Color="Color.Default" Class="table-link">@context.AdvisoryId</MudLink>
                                 }
                                 else
                                 {
@@ -127,7 +127,7 @@
                                         {
                                             @if (affectedImage.ObservedImageId.HasValue)
                                             {
-                                                <MudLink Href="@GetImageDetailHref(affectedImage)" Class="table-link">@ImageReferenceFormatter.GetReference(affectedImage.ImageReference)</MudLink>
+                                                <MudLink Href="@GetImageDetailHref(affectedImage)" Color="Color.Default" Class="table-link">@ImageReferenceFormatter.GetReference(affectedImage.ImageReference)</MudLink>
                                             }
                                             else
                                             {

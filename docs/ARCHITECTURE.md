@@ -418,6 +418,8 @@ Pages, routes and what each page shows or triggers are specified in
   contrast text of the dark status colors, and all 26 elevation shadows set
   to `none`
   ([decision 0078](decisions/0078-mudblazor-elevation-shadows-are-switched-off-in-the-theme.md)).
+  A `MudLink` with a project class sets MudBlazor's `Default` color so the class decides its color
+  ([decision 0093](decisions/0093-links-styled-by-a-project-class-set-mudblazors-default-color.md)).
 
 - **Layout** (`Components\Layout`): `MainLayout` owns the sticky header, the
   temporary drawer and the navigation state (the optional entries and the
