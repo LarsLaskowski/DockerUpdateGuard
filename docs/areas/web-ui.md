@@ -58,8 +58,10 @@ to read the state the other areas compute and to start manual scans; it computes
   package name, breaks anywhere instead of widening the page. A table inside a panel draws no frame of its own, only
   the one hairline above and one below its head. In a flush panel, content other than the table (a filter row, an
   empty state) stands 20 px in from the panel's border at every width, and up to 960 px the cards do too.
-- Buttons are not uppercase. Primary and secondary buttons and the fields are at least 44 px high; error and
-  disabled buttons keep MudBlazor's look. The per-image rescan button is announced as `Rescan vulnerabilities`.
+- Buttons are not uppercase. Every button, field and select, and every link that stands as a control on its own
+  (the dashboard's panel footers), is at least 44 px high in its hit area; links inside text or a table cell are
+  sized by their text. Error and disabled buttons keep MudBlazor's colors. The vulnerability findings table of the
+  detail pages keeps MudBlazor's own pager and switches. The per-image rescan button is announced as `Rescan vulnerabilities`.
 
 ### Pages and routes
 
@@ -229,7 +231,8 @@ never their values.
   with a 1 px hairline border, no blur, gradient or drop shadow (including the shadows MudBlazor draws under tables,
   the drawer and filled buttons), and no lift, scaling or shadow when a card, link or button is hovered or pressed.
   Menus, popovers (tooltips excepted) and dialogs are separated from the content by a hairline border; dialogs and snackbars also keep the drop shadow MudBlazor's own stylesheet gives them.
-- In the dark theme the dark values apply to the whole document, so menus, popovers and dialogs are dark too.
+- In the dark theme the dark values apply to the whole document, so menus, popovers and dialogs are dark too; the browser also draws its own controls (a native select's option
+  list, scrollbars) in its dark scheme.
 - Text and status labels keep a contrast of at least 4.5:1 against their background in both themes; filled
   buttons and MudBlazor status chips of the dark theme draw their label in the dark page color; the shared
   status chips take theirs from the tone's chip color pair.

@@ -398,7 +398,7 @@ Pages, routes and what each page shows or triggers are specified in
 [List pages](areas/list-pages.md) and [Detail pages](areas/detail-pages.md).
 
 - **Design tokens** (`wwwroot\app.css`) are the `--dug-*` custom properties
-  for colors, radii, fonts and the transition. The light values sit in
+  for colors, radii, fonts, the transition and the browser's color scheme. The light values sit in
   `:root`; the dark values sit in one block with the selector
   `:is(.dug-dark, :root:has(.dug-dark))`, which applies while the layout
   carries `dug-dark` and reaches the whole document, so menus, popovers and

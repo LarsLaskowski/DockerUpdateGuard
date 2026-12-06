@@ -69,7 +69,7 @@ The panels follow in this order, without description lines except where stated:
    {m} active findings` when updating can fix findings; the table `Tag`, `Digest`, `Reason`, `Published` (`—` when
    unknown) and `Action`. A candidate the update assessment recommends carries the chip `Recommended` (success
    tone), the stored preference the chip `Selected` (info tone) and the button `Saved` instead of `Select`.
-4. *Update findings*.
+4. *Update findings*, as item 2 of the image detail pages.
 5. *Vulnerability findings*, meta text `{n} active · checked {date and time}`, or `{n} active` when never checked, with
    the findings table flush in the panel.
 6. *Base image chain* with `Depth`, `Base image`, `Source` and `Vulnerabilities` (status chip, severity chips and
@@ -107,7 +107,8 @@ My Image detail (`/my-images/{id}`, tab `My Image Details`) and Observed Image d
      `Status` (a status chip) and `Image`; without containers `This image is currently not linked to a running
      container.`, on Observed Image detail `This own image is currently not linked to a running container.`
   2. *Update findings*: the info chip `Updating may resolve up to {n} of {m} active findings` when active update
-     findings exist and findings are fixable, then `Type`, `Summary`, `Recommended` and `Tag candidates`; without
+     findings exist and findings are fixable, then `Type`, `Summary`, `Recommended` and `Tag candidates` (each candidate a chip without tooltip, its reason being
+     the finding's summary); without
      findings `No update findings are currently stored.`
   3. *Vulnerability findings*, meta text `{n} active · checked {date and time}` (`{n} active` when never checked),
      the findings table flush in the panel.
@@ -185,6 +186,8 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   — the two image pages render one shared view and keep their own routes.
 - [`decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md`](../decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md)
   — the usage cells stand in one row only when the wide layout gives them room for all three.
+- [`decisions/0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md`](../decisions/0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md)
+  — a candidate chip carries no tooltip, its reason being the finding's summary.
 
 ## Not here
 

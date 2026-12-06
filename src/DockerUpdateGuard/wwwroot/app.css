@@ -64,9 +64,12 @@
     --dug-font-text: Inter, "Segoe UI", Arial, Helvetica, sans-serif;
     --dug-font-display: "Space Grotesk", Inter, "Segoe UI", Arial, sans-serif;
     --dug-transition: 0.18s ease;
+    --dug-color-scheme: light;
+    color-scheme: var(--dug-color-scheme);
 }
 
 :is(.dug-dark, :root:has(.dug-dark)) {
+    --dug-color-scheme: dark;
     --dug-bg-page: #0F1216;
     --dug-surface: #171B21;
     --dug-surface-subtle: #1B2027;
@@ -338,8 +341,13 @@ a {
     text-transform: none;
 }
 
+.mud-button-root.mud-button {
+    min-height: 44px;
+}
+
 .app-nav__link:focus-visible,
 .app-brand:focus-visible,
+.dug-pager__select:focus-visible,
 .mud-button-root:focus-visible {
     outline: 2px solid var(--dug-primary);
     outline-offset: 2px;
@@ -978,9 +986,12 @@ a {
     font: inherit;
 }
 
-.dug-pager__button:disabled {
+.dug-pager__button[aria-disabled="true"],
+.dug-pager__button[aria-disabled="true"]:hover {
     color: var(--dug-text-muted) !important;
     border: 1px solid var(--dug-border);
+    background-color: transparent;
+    cursor: default;
 }
 
 .dug-list-table .mud-table-cell {
@@ -1611,8 +1622,10 @@ a {
 }
 
 .dug-dashboard__footer-link {
-    display: inline-block;
-    margin-top: 12px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
     color: var(--dug-link);
     font-size: 13px;
     font-weight: 600;

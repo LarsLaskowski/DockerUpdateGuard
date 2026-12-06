@@ -133,7 +133,9 @@ rely on them to see what is running, what was scanned and what needs attention.
 
 - The pager shows only when more than 25 advisories match. It stands right-aligned below a hairline: `Rows per page`
   with a select (25, 50, 100), the range (`1–25 of 31`, with an en dash) and the two buttons `Previous page` and
-  `Next page`. A button that cannot move is disabled and keeps a muted icon and its border.
+  `Next page`. A button that cannot move is
+  announced as unavailable, does nothing when activated and keeps the focus, with a muted icon and its border. The
+  range is announced politely when it changes, and the select shows the shared focus outline.
 - A change of the filter text, the severity or the rows per page shows the first page. A page size the client sends
   that is not 25, 50 or 100 is ignored. The chosen size stays when the pager hides and returns.
 
@@ -172,6 +174,8 @@ rely on them to see what is running, what was scanned and what needs attention.
   — the shared cell names the highest active severity and keeps a failed check's status beside it.
 - [`decisions/0084-the-vulnerabilities-page-pages-its-advisories-itself-and-draws-its-own-pager.md`](../decisions/0084-the-vulnerabilities-page-pages-its-advisories-itself-and-draws-its-own-pager.md)
   — the page keeps the page index and size and draws its own pager.
+- [`decisions/0091-the-pagers-end-buttons-are-marked-unavailable-and-keep-the-focus.md`](../decisions/0091-the-pagers-end-buttons-are-marked-unavailable-and-keep-the-focus.md)
+  — the end buttons are marked unavailable instead of disabled, so they keep the focus.
 
 ## Not here
 
