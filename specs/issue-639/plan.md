@@ -156,3 +156,34 @@ integration change.
 
 - `(optional)` inherits the label's weight 500; the flat-refresh mockup draws it at 400. Not raised by the issue and
   not stated in an area document; no change.
+
+## Challenge notes
+
+Devil's Advocate, mode `plan`, issue #639: I checked `specs/issue-639/plan.md` and `docs/decisions/0094-raised-field-labels-are-sized-against-mudblazors-scale-to-read-13-px.md` against the code at 96a7ebf and against MudBlazor 9.14.0's stylesheet. The plan holds up. I found two minor objections and no major ones.
+
+**What I confirmed**
+- **Line numbers and specificity in `src/DockerUpdateGuard/wwwroot/app.css`:**
+  - The resting label rule is at 873 (0,3,0).
+  - The raised-label rules are at 878–885: (0,3,1) for shrunk, (0,4,1) for focused and autofilled.
+  - The Vulnerabilities rule is at 910 (0,4,0).
+  - `.table-secondary` is at 413 and is `display: block`.
+  - `.base-images-table__lines` is at 1799. `.register-image-form__label` is at 1858. The button's `margin-top: 24px` is at 1878.
+  - So the root cause is right: 9.75 px for the two filter labels, 12 px for other raised labels.
+- **MudBlazor:** it scales every raised `.mud-input-label-inputcontrol` by 0.75, and the label's `line-height: 1.15rem` is fixed. A 17.333 px font therefore keeps the same line box as before.
+- **Which fields use floating labels:** only `Vulnerabilities.razor:46` and `:55` set `Label=`, both in the default Text variant. The registration form uses plain `<label>`s (`ObservedImages.razor:25-60`). `.base-images-table__lines` and `.register-image-form__label` hold no other `.table-secondary`.
+- **Instance name spacing:** Blazor drops the whitespace-only text node between `</MudLink>` and the `<span>` (`SharedBaseImages.razor:64-67`). So `margin-left: 0.35rem` is the only gap, and it is needed.
+- **Need, scope and alternatives:** a CSS-only fix with no Razor change fits the issue. Neither the scope nor the tier needs to change.
+
+**Objections**
+
+1. `minor` — **Decision record 0094 claims too much for outlined fields.**
+   - The record says "every field label reads 13 px … resting and raised". That is not true for an outlined floating label.
+   - MudBlazor sizes the outlined border's gap from a hidden `legend` at a fixed `font-size: .75rem` (12 px) with inherited weight. Rule: `.mud-input.mud-input-outlined>.mud-input-outlined-border legend{…font-size:.75rem…}` in `~/.nuget/packages/mudblazor/9.14.0/staticwebassets/MudBlazor.min.css`.
+   - A 13 px, weight-500 label would therefore be wider than the gap, and the border line would cross its last characters.
+   - No field shows this today, because both floating labels are the Text variant.
+   - Instruction for the Lead: add to *Consequences* of 0094 that an outlined field with a floating label would also need the legend sized to 13 px at weight 500, or keep the plain label above the field.
+
+2. `minor` — **Step 5 leaves a stale test summary.**
+   - Step 5 removes only the 16 px clause from `AppStylesheetFieldsAreAtLeastControlHeight` (`src/Tests/DockerUpdateGuard.Tests/AppStylesheetSharedComponentsTests.cs:673`).
+   - Its XML summary (line 657) still says "the shrunk floating label (shrunk, focused, autofilled) is 16 px".
+   - Instruction for the Tester: remove that part of the summary in the same edit. Use `_shrunkLabelSelectors` (lines 87–91) in the new AC2 test so that all three raised selectors are checked for `calc(13px / 0.75)`.
