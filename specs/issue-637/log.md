@@ -23,3 +23,4 @@ are quoted in full.
 | 2026-12-06 12:43 | 7 Gate stamp | Orchestrator | PASS on 434efaaa2f753b78848a17a85b1d79060d9cb731 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-06 12:43 | 9 PR approval | Orchestrator | approved by checklist |
 | 2026-12-06 12:43 | 10 Follow-up issues | Orchestrator | Created #660 (findings table controls below 44 px) and #661 (dashboard links focus outline) from the plan's follow-ups |
+| 2026-12-06 12:44 | 10 Triage | Triage | RESULT: MILESTONES 0 same, 0 existing, 2 new — #660 and #661: new milestone v1.4.1 – Accessibility polish (needs Product Manager agreement) (sonnet/medium · 25,476 tokens · 2 tool uses · 17 s · 4 in · 2,141 out · 20,655 cache read · 23,482 cache write · 42,127 weighted) |
