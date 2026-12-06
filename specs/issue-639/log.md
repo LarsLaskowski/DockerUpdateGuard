@@ -13,3 +13,4 @@ are quoted in full.
 | 2026-12-06 15:55 | 6 Implement | Dev | RESULT: DONE — app.css raised labels calc(13px / 0.75), Vulnerabilities rule deleted, inline optional/instance rules, docs + record 0094; format/build/test green (3273+39), image build check passed (sonnet/medium · 92,321 tokens · 12 tool uses · 115 s · 24 in · 4,995 out · 939,917 cache read · 46,456 cache write · 177,061 weighted) |
 | 2026-12-06 15:55 | 6 Coverage skipped | Orchestrator | skipped — change is CSS and documentation only, no C# production lines; Dev reports no uncovered lines, no deferred tests |
 | 2026-12-06 15:55 | 6 Documentation | Orchestrator | written in 6 Implement (web-ui.md, list-pages.md, record 0094) |
+| 2026-12-06 15:57 | 7 Gate stamp | Orchestrator | PASS on 12cf08aaa0e142b95feddad4ed62d329acfd41ac (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 22 hit(s) |
