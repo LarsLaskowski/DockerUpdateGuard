@@ -11,6 +11,11 @@ public sealed partial class NavMenu : IDisposable
     #region Fields
 
     /// <summary>
+    /// Rendered links by link target
+    /// </summary>
+    private readonly Dictionary<string, ElementReference> _entryReferences = [];
+
+    /// <summary>
     /// Current location relative to the base address
     /// </summary>
     private string _relativePath = string.Empty;
@@ -75,6 +80,22 @@ public sealed partial class NavMenu : IDisposable
     #endregion // Static methods
 
     #region Methods
+
+    /// <summary>
+    /// Move the keyboard focus to the first entry
+    /// </summary>
+    /// <returns>Task that completes when the focus request was made</returns>
+    internal ValueTask FocusFirstEntryAsync()
+    {
+        var first = GetEntries().First();
+
+        if (_entryReferences.TryGetValue(first.Href, out var reference) == false)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        return reference.FocusAsync();
+    }
 
     /// <summary>
     /// Get the entries to show, in order

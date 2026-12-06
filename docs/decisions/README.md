@@ -152,4 +152,8 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0084](0084-the-vulnerabilities-page-pages-its-advisories-itself-and-draws-its-own-pager.md) | The Vulnerabilities page pages its advisories itself and draws its own pager | Accepted | 2026-12-01 |
 | [0085](0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md) | The two image detail pages render one shared view and keep their own routes | Accepted | 2026-12-02 |
 | [0086](0086-the-docker-instance-detail-shows-the-resource-usage-of-its-instance.md) | The Docker Instance detail shows the resource usage of its instance | Accepted | 2026-12-02 |
+| [0087](0087-colors-told-apart-differ-in-contrast-and-never-carry-the-meaning-alone.md) | Colors told apart differ in contrast, and never carry the meaning alone | Accepted | 2026-12-04 |
+| [0088](0088-list-table-columns-are-sized-for-their-longest-fixed-value-at-a-961-px-window.md) | List table columns are sized for their longest fixed value at a 961 px window | Accepted | 2026-12-05 |
+| [0089](0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md) | The usage cells stand in one row only when the wide layout gives them room for all three | Proposed | 2026-12-05 |
+| [0090](0090-the-open-drawer-makes-the-page-content-inert-and-moves-focus-in-and-out-itself.md) | The open drawer makes the header and page content inert and moves focus in and out itself | Accepted | 2026-12-05 |
 <!-- project:end index -->

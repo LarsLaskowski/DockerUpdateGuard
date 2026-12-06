@@ -15,25 +15,13 @@ to read the state the other areas compute and to start manual scans; it computes
   connection. Data loaded for the first render is reused when the page becomes interactive, not loaded twice.
 - There is no sign-in. Everyone who can reach the application can see every page and start every action
   ([Hosting and configuration](hosting.md) owns the security posture).
-- All pages share one layout: a sticky header (the shield mark and product name as a link to the Dashboard, the
-  navigation and the dark-mode toggle) above the page content, which is at most 1280 px wide plus 32 px side padding
-  (16 px below 960 px, 12 px below 600 px). From a window width of 1360 px the navigation is a row in the header; below
-  it the row gives way to a menu button that opens a drawer over the content, closed whenever a page loads, closed again
-  by an entry, Escape, a click outside or a window widened to 1360 px
-  ([decision 0081](../decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md)).
-- The navigation lists Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
-  Vulnerabilities and Scan History, the same in the row and in the drawer; the entry of the open page (a list page, a
-  page below it, or either with a query string) is marked as the current page. *My Images* is listed only when both
-  `DockerUpdateGuard:DockerHub:UserName` and `DockerUpdateGuard:DockerHub:Pat` are set; *Base Images* only when at least
-  one shared base image exists. Both conditions are evaluated once per page load. The pages stay reachable by their
-  routes either way. When the check for shared base images fails, *Base Images* is hidden.
+- The shared layout (the sticky header, the navigation row and drawer, the version line) is specified in
+  [Layout and navigation](layout-navigation.md).
 - When the first load of the Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
   Vulnerabilities or Scan History page fails, the page shows an error alert in place of its loading skeleton
   (on Observed Images inside the *Manual images* section, the registration form stays usable) until a later load
   succeeds. A page whose load needs two answers (Docker Instances, Scan History) shows no part of its data when
   either fails. A reload that fails after a successful load keeps what is shown.
-- The version line `DockerUpdateGuard <version>` ends every page and the drawer: `DockerUpdateGuard:DisplayVersion`
-  when set, otherwise the version of the running build, otherwise "unknown".
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process. The resource chart labels are UTC too: the first and the last label read
   `MM-dd HH:mm UTC`, the visible labels between them `HH:mm`.
@@ -61,12 +49,15 @@ to read the state the other areas compute and to start manual scans; it computes
   the severities, so `Failed` stays red. A severity chip uses the tone of its own severity; an unknown one is low.
 - The vulnerability cell of the runtime container, My Images and Observed Images lists is described in [List pages](list-pages.md#vulnerability-cell).
 - The severity bar shows the active findings as segments in the order critical, high, medium, low, each as wide as
-  its count and at least 4 px; findings of an unknown severity count as low. A legend lists the counts and the bar
-  is announced as `Severity distribution: ...`. Without findings nothing is shown.
+  its count and at least 4 px; findings of an unknown severity count as low. A legend lists the counts, each entry
+  starting with a small swatch in the color of its severity, and the bar is announced as `Severity distribution: ...`.
+  Without findings nothing is shown.
 - Tables use a sentence-case head with hairlines, hairline rows, tabular figures and a subtle hovered row. Every table
   switches to cards at the same width (MudBlazor's small breakpoint): up to 960 px each row is a bordered card with
   the large radius, its labels stand at the card's start edge and the lines of a multi-line cell below the label, and a long value in a card, such as an image reference or a
-  package name, breaks anywhere instead of widening the page.
+  package name, breaks anywhere instead of widening the page. A table inside a panel draws no frame of its own, only
+  the one hairline above and one below its head. In a flush panel, content other than the table (a filter row, an
+  empty state) stands 20 px in from the panel's border at every width, and up to 960 px the cards do too.
 - Buttons are not uppercase. Primary and secondary buttons and the fields are at least 44 px high; error and
   disabled buttons keep MudBlazor's look. The per-image rescan button is announced as `Rescan vulnerabilities`.
 
@@ -204,8 +195,10 @@ scans*, both over the full width. Otherwise the panels stand in three columns an
 Vulnerabilities, Own base runtime warnings, Last 10 scans on a narrow screen.
 
 *Last 10 scans* draws one segment per run, colored by status, with the tooltip `{type} · {target} · {status} · {start}`
-(the target and its separator left out when the run has none). The strip is announced as an image named by the counts
-(`8 succeeded, 1 partial, 1 failed`); below it the same counts above 0 stand in the order succeeded, running, pending,
+(the target and its separator left out when the run has none). The strip is a list named by the counts
+(`8 succeeded, 1 partial, 1 failed`) with one item per run, newest first; each item holds the tooltip text as visually
+hidden text, so the status does not rest on the color. A pending run is drawn as an outline in its own color, a running
+run keeps the primary fill with an inner ring of the panel color; below the strip the same counts above 0 stand in the order succeeded, running, pending,
 partial, failed joined with ` · `, the failed count emphasized. When one of the runs is `Failed` or `Partial` and has an
 error message, a line `{target} · {message}` names the newest such run, the message as stored. Without a run the panel
 shows `No scans have been recorded yet.` and no strip. The inventory strip below shows `My Images` (only with a Docker
@@ -240,6 +233,11 @@ never their values.
 - Text and status labels keep a contrast of at least 4.5:1 against their background in both themes; filled
   buttons and MudBlazor status chips of the dark theme draw their label in the dark page color; the shared
   status chips take theirs from the tone's chip color pair.
+- Colors that tell values apart differ in contrast, not only in hue: in both themes the neighbors of the severity
+  segments (critical, high, medium, low), of the scan statuses (succeeded, partial, failed) and of the two network
+  lines differ by at least 1.5:1, and every segment and line reaches 3:1 against the panel surface; the contrast against
+  the surface falls from critical over high and medium to low. The running segment is not part of the rule (it keeps the
+  primary color, see *Last 10 scans*).
 - Text is set in Inter; page titles, entity names, the figures of the dashboard's inventory strip and the product name
   are set in Space Grotesk. Both fonts and the styles are served by the application itself; the browser loads
   nothing from another host for them, and until a font has loaded the text shows in a fallback font.
@@ -340,9 +338,12 @@ never their values.
   counts the containers, advisories and own images it lists.
 - [0083](../decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md) — Resource
   histories share one path builder.
+- [0087](../decisions/0087-colors-told-apart-differ-in-contrast-and-never-carry-the-meaning-alone.md) — Colors told
+  apart differ in contrast, and never carry the meaning alone.
 
 ## Not here
 
+- The shared layout, the navigation and the version line in [Layout and navigation](layout-navigation.md).
 - The layout and contents of the list pages in [List pages](list-pages.md).
 - How update states, recommended tags, tag candidates and manual tag preferences are evaluated in
   [Update detection](update-detection.md).

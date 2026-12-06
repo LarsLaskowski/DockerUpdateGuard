@@ -32,13 +32,14 @@
     --dug-danger: #B42318;
     --dug-success: #067647;
     --dug-info: #1D4ED8;
-    --dug-sev-critical: #7A1C12;
-    --dug-sev-high: #D9480F;
-    --dug-sev-medium: #E8A33D;
-    --dug-sev-low: #C9CED6;
-    --dug-scan-succeeded: #9FB3C8;
-    --dug-scan-partial: #E8A33D;
-    --dug-scan-failed: #7A1C12;
+    --dug-sev-critical: #66180F;
+    --dug-sev-high: #94310A;
+    --dug-sev-medium: #9A6412;
+    --dug-sev-low: #8692A3;
+    --dug-scan-succeeded: #7B93AD;
+    --dug-scan-partial: #9A6412;
+    --dug-scan-failed: #66180F;
+    --dug-scan-pending: #5B6471;
     --dug-chip-critical-bg: #7A1C12;
     --dug-chip-critical-fg: #FFFFFF;
     --dug-chip-high-bg: #FFF1E6;
@@ -55,7 +56,7 @@
     --dug-chart-cpu-fill: #E8EFFD;
     --dug-chart-memory: #6D4AC4;
     --dug-chart-memory-fill: #EFEAFA;
-    --dug-chart-net-rx: #0F766E;
+    --dug-chart-net-rx: #0B554F;
     --dug-chart-net-tx: #B54708;
     --dug-radius-lg: 8px;
     --dug-radius-md: 6px;
@@ -83,13 +84,14 @@
     --dug-danger: #FF8A80;
     --dug-success: #5FD39A;
     --dug-info: #9CC0FF;
-    --dug-sev-critical: #FF7B72;
-    --dug-sev-high: #E0762B;
-    --dug-sev-medium: #A67C1F;
-    --dug-sev-low: #4A5361;
-    --dug-scan-succeeded: #46566B;
-    --dug-scan-partial: #E0A23D;
-    --dug-scan-failed: #FF7B72;
+    --dug-sev-critical: #FFC3BE;
+    --dug-sev-high: #E8975E;
+    --dug-sev-medium: #AC8120;
+    --dug-sev-low: #5E6A7B;
+    --dug-scan-succeeded: #576A84;
+    --dug-scan-partial: #AC8120;
+    --dug-scan-failed: #FFC3BE;
+    --dug-scan-pending: #9BA5B3;
     --dug-chip-critical-bg: #FF7B72;
     --dug-chip-critical-fg: #1A0B0A;
     --dug-chip-high-bg: #3A2413;
@@ -107,12 +109,16 @@
     --dug-chart-memory: #A98BEB;
     --dug-chart-memory-fill: #2A2145;
     --dug-chart-net-rx: #4FD1C5;
-    --dug-chart-net-tx: #F2A54A;
+    --dug-chart-net-tx: #DB7E10;
 }
 
 html,
 body {
     min-height: 100%;
+}
+
+html {
+    scroll-padding-top: 61px;
 }
 
 body {
@@ -446,7 +452,7 @@ a {
     background: var(--dug-surface);
 }
 
-.dug-panel--flush .section-table .mud-table-container {
+.dug-panel .section-table .mud-table-container {
     border: none;
     border-radius: 0;
     background: transparent;
@@ -612,19 +618,23 @@ a {
     min-width: 4px;
 }
 
-.dug-severity__segment--critical {
+.dug-severity__segment--critical,
+.dug-severity__swatch--critical {
     background: var(--dug-sev-critical);
 }
 
-.dug-severity__segment--high {
+.dug-severity__segment--high,
+.dug-severity__swatch--high {
     background: var(--dug-sev-high);
 }
 
-.dug-severity__segment--medium {
+.dug-severity__segment--medium,
+.dug-severity__swatch--medium {
     background: var(--dug-sev-medium);
 }
 
-.dug-severity__segment--low {
+.dug-severity__segment--low,
+.dug-severity__swatch--low {
     background: var(--dug-sev-low);
 }
 
@@ -636,6 +646,19 @@ a {
     font-size: 12.5px;
 }
 
+.dug-severity__legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dug-severity__swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex: none;
+}
+
 .dug-page-header {
     display: flex;
     flex-direction: column;
@@ -645,6 +668,7 @@ a {
 .dug-page-header__breadcrumb {
     color: var(--dug-text-muted);
     font-size: 13px;
+    overflow-wrap: anywhere;
 }
 
 .dug-page-header__main {
@@ -669,6 +693,8 @@ a {
 
 .dug-page-header__title {
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-family: var(--dug-font-display);
     font-size: 28px;
     font-weight: 600;
@@ -682,6 +708,7 @@ a {
     max-width: 70ch;
     color: var(--dug-text-muted);
     font-size: 14px;
+    overflow-wrap: anywhere;
 }
 
 .dug-page-header__actions {
@@ -752,6 +779,14 @@ a {
 
 .dug-panel--flush .dug-panel__body {
     padding: 0;
+}
+
+.dug-panel--flush .dug-panel__body > :not(.section-table):not(.dug-pager) {
+    margin-inline: 20px;
+}
+
+.dug-panel--flush .dug-panel__body > :last-child:not(.section-table):not(.dug-pager) {
+    margin-bottom: 20px;
 }
 
 .mud-button-filled.mud-button-filled-primary {
@@ -947,6 +982,7 @@ a {
 
 .dug-list-table .mud-table-cell {
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .dug-list-table .dug-list-table__stacked {
@@ -1033,6 +1069,7 @@ a {
 
 .runtime-containers-table .runtime-containers-table__sparkline-line--network-tx {
     stroke: var(--dug-chart-net-tx);
+    stroke-dasharray: 4 3;
 }
 
 .dug-detail {
@@ -1055,7 +1092,7 @@ a {
 @media (min-width: 960px) {
     .dug-detail {
         display: grid;
-        grid-template-columns: minmax(560px, 1fr) 320px;
+        grid-template-columns: minmax(0, 1fr) 320px;
         gap: 24px;
     }
 
@@ -1131,27 +1168,29 @@ a {
 }
 
 .dug-usage {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 0;
+    display: flex;
+    flex-wrap: wrap;
+    container-type: inline-size;
+    container-name: dug-usage;
 }
 
 .dug-usage__cell {
     display: flex;
+    flex: 1 1 100%;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
-    padding: 0 20px;
-    border-left: 1px solid var(--dug-border-inner);
+    padding: 16px 0;
+    border-top: 1px solid var(--dug-border-inner);
 }
 
 .dug-usage__cell:first-child {
-    padding-left: 0;
-    border-left: 0;
+    padding-top: 0;
+    border-top: 0;
 }
 
 .dug-usage__cell:last-child {
-    padding-right: 0;
+    padding-bottom: 0;
 }
 
 .dug-usage__label {
@@ -1166,17 +1205,23 @@ a {
     overflow-wrap: anywhere;
 }
 
-@media (max-width: 959.98px) {
-    .dug-usage {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
+@media (min-width: 960px) {
+    @container dug-usage (min-width: 660px) {
+        .dug-usage__cell {
+            flex-basis: 0;
+            padding: 0 20px;
+            border-top: 0;
+            border-left: 1px solid var(--dug-border-inner);
+        }
 
-    .dug-usage__cell,
-    .dug-usage__cell:first-child,
-    .dug-usage__cell:last-child {
-        padding: 0;
-        border-left: 0;
+        .dug-usage__cell:first-child {
+            padding-left: 0;
+            border-left: 0;
+        }
+
+        .dug-usage__cell:last-child {
+            padding-right: 0;
+        }
     }
 }
 
@@ -1215,6 +1260,7 @@ a {
 
 .dug-history-chart__line--network-tx {
     stroke: var(--dug-chart-net-tx);
+    stroke-dasharray: 4 3;
 }
 
 .dug-history-chart__area {
@@ -1232,6 +1278,33 @@ a {
 .dug-history-chart__range {
     color: var(--dug-text-muted);
     font-size: 12px;
+}
+
+.dug-history-chart__legend {
+    display: flex;
+    gap: 12px;
+    color: var(--dug-text-muted);
+    font-size: 12px;
+}
+
+.dug-history-chart__legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dug-history-chart__swatch {
+    display: inline-block;
+    width: 16px;
+    height: 0;
+}
+
+.dug-history-chart__swatch--network-rx {
+    border-top: 2px solid var(--dug-chart-net-rx);
+}
+
+.dug-history-chart__swatch--network-tx {
+    border-top: 2px dashed var(--dug-chart-net-tx);
 }
 
 .dug-assessment-embedded {
@@ -1336,6 +1409,10 @@ a {
         border-radius: var(--dug-radius-lg);
     }
 
+    .dug-panel--flush .section-table .mud-table-container {
+        padding: 0 20px;
+    }
+
     .section-table .mud-table-body .mud-table-cell {
         display: flex;
         justify-content: space-between;
@@ -1382,8 +1459,19 @@ a {
         width: 100%;
     }
 
-    .runtime-containers-table .runtime-containers-table__sparkline {
+    .runtime-containers-table .runtime-containers-table__sparkline,
+    .runtime-containers-table .runtime-containers-table__sparkline svg {
         max-width: 100%;
+    }
+
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__cpu,
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__memory,
+    .runtime-containers-table .mud-table-body .mud-table-cell.runtime-containers-table__network {
+        flex-wrap: wrap;
+    }
+
+    .runtime-containers-table .runtime-containers-table__sparkline {
+        flex: 1 0 96px;
     }
 }
 
@@ -1559,6 +1647,9 @@ a {
     display: flex;
     gap: 3px;
     height: 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
 .dug-scan-strip__segment {
@@ -1581,10 +1672,12 @@ a {
 
 .dug-scan-strip__segment--running {
     background: var(--dug-primary);
+    box-shadow: inset 0 0 0 2px var(--dug-surface);
 }
 
 .dug-scan-strip__segment--pending {
-    background: var(--dug-border-control);
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--dug-scan-pending);
 }
 
 .dug-inventory {
@@ -1695,7 +1788,7 @@ a {
     overflow-wrap: anywhere;
 }
 
-.docker-instances-table .docker-instances-table__network {
+.docker-instances-table .docker-instances-table__rate {
     white-space: nowrap;
 }
 
@@ -1773,71 +1866,71 @@ a {
 
 @media (min-width: 960.02px) {
     .my-images-table .my-images-table__name {
-        width: 17%;
+        width: 14%;
     }
 
     .my-images-table .my-images-table__image {
-        width: 22%;
+        width: 20%;
     }
 
     .my-images-table .my-images-table__scan {
-        width: 14%;
-    }
-
-    .my-images-table .my-images-table__running {
-        width: 9%;
-    }
-
-    .my-images-table .my-images-table__runtime {
-        width: 14%;
-    }
-
-    .my-images-table .my-images-table__vulnerabilities {
-        width: 24%;
-    }
-
-    .observed-images-table .observed-images-table__name {
-        width: 17%;
-    }
-
-    .observed-images-table .observed-images-table__image {
-        width: 22%;
-    }
-
-    .observed-images-table .observed-images-table__scan {
-        width: 14%;
-    }
-
-    .observed-images-table .observed-images-table__updates {
-        width: 8%;
-    }
-
-    .observed-images-table .observed-images-table__runtime {
         width: 15%;
     }
 
+    .my-images-table .my-images-table__running {
+        width: 12%;
+    }
+
+    .my-images-table .my-images-table__runtime {
+        width: 13%;
+    }
+
+    .my-images-table .my-images-table__vulnerabilities {
+        width: 26%;
+    }
+
+    .observed-images-table .observed-images-table__name {
+        width: 14%;
+    }
+
+    .observed-images-table .observed-images-table__image {
+        width: 21%;
+    }
+
+    .observed-images-table .observed-images-table__scan {
+        width: 15%;
+    }
+
+    .observed-images-table .observed-images-table__updates {
+        width: 10%;
+    }
+
+    .observed-images-table .observed-images-table__runtime {
+        width: 14%;
+    }
+
     .observed-images-table .observed-images-table__vulnerabilities {
-        width: 24%;
+        width: 26%;
     }
 
     .base-images-table .base-images-table__base-image {
-        width: 22%;
+        width: 19%;
     }
 
     .base-images-table .base-images-table__parents {
-        width: 24%;
+        width: 28.2%;
     }
 
     .base-images-table .base-images-table__containers {
-        width: 22%;
+        width: 23.7%;
     }
 
     .base-images-table .base-images-table__observed {
-        width: 8%;
+        width: 11.1%;
     }
 
     .base-images-table .base-images-table__vulnerabilities {
-        width: 24%;
+        width: 18%;
     }
 
     .docker-instances-table .docker-instances-table__name {
@@ -1845,31 +1938,31 @@ a {
     }
 
     .docker-instances-table .docker-instances-table__endpoint {
-        width: 17%;
+        width: 13.5%;
     }
 
     .docker-instances-table .docker-instances-table__connection {
-        width: 8%;
+        width: 12.5%;
     }
 
     .docker-instances-table .docker-instances-table__scan {
-        width: 12%;
+        width: 14%;
     }
 
     .docker-instances-table .docker-instances-table__cpu {
-        width: 7%;
+        width: 10%;
     }
 
     .docker-instances-table .docker-instances-table__memory {
-        width: 15%;
+        width: 10%;
     }
 
     .docker-instances-table .docker-instances-table__network {
-        width: 23%;
+        width: 18%;
     }
 
     .docker-instances-table .docker-instances-table__containers {
-        width: 8%;
+        width: 12%;
     }
 
     .docker-instances-table--single .docker-instances-table__name {
@@ -1893,27 +1986,27 @@ a {
     }
 
     .scan-history-table .scan-history-table__type {
-        width: 12%;
+        width: 18%;
     }
 
     .scan-history-table .scan-history-table__status {
-        width: 12%;
+        width: 14%;
     }
 
     .scan-history-table .scan-history-table__trigger {
-        width: 11%;
+        width: 11.5%;
     }
 
     .scan-history-table .scan-history-table__target {
-        width: 20%;
+        width: 16.5%;
     }
 
     .scan-history-table .scan-history-table__started {
-        width: 17%;
+        width: 13%;
     }
 
     .scan-history-table .scan-history-table__error {
-        width: 28%;
+        width: 27%;
     }
 }
 

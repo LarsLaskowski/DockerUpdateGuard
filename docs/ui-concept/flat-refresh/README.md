@@ -85,16 +85,19 @@ dark chips that are.
 
 | Segment | Light | Dark |
 | --- | --- | --- |
-| Critical | `#7A1C12` | `#FF7B72` |
-| High | `#D9480F` | `#E0762B` |
-| Medium | `#E8A33D` | `#A67C1F` |
-| Low | `#C9CED6` | `#4A5361` |
-| Scan succeeded | `#9FB3C8` | `#46566B` |
-| Scan partial | `#E8A33D` | `#E0A23D` |
-| Scan failed | `#7A1C12` | `#FF7B72` |
+| Critical | `#66180F` | `#FFC3BE` |
+| High | `#94310A` | `#E8975E` |
+| Medium | `#9A6412` | `#AC8120` |
+| Low | `#8692A3` | `#5E6A7B` |
+| Scan succeeded | `#7B93AD` | `#576A84` |
+| Scan partial | `#9A6412` | `#AC8120` |
+| Scan failed | `#66180F` | `#FFC3BE` |
+| Scan pending | `#5B6471` | `#9BA5B3` |
 
 In the light theme the most severe segment is the darkest, in the dark theme the lightest, so it stands out in
-both. Severities differ in lightness, not only in hue.
+both. Severities and scan statuses differ by at least 1.5:1 and reach 3:1 against the surface, the contrast falling
+from critical to low ([0087](../decisions/0087-colors-told-apart-differ-in-contrast-and-never-carry-the-meaning-alone.md)).
+The mockups keep the earlier values.
 
 ### Charts
 
@@ -102,8 +105,8 @@ both. Severities differ in lightness, not only in hue.
 | --- | --- | --- |
 | CPU | `#2563EB` | `#E8EFFD` |
 | Memory | `#6D4AC4` | `#EFEAFA` |
-| Network received | `#0F766E` | — |
-| Network sent | `#B54708` | — |
+| Network received | `#0B554F` (dark `#4FD1C5`) | — |
+| Network sent | `#B54708` (dark `#DB7E10`) | — |
 
 ### Typography and layout
 

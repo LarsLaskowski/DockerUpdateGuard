@@ -59,6 +59,11 @@ public class MainLayoutRenderTests
     private const string Drawer = ".app-drawer";
 
     /// <summary>
+    /// Name of the attribute that makes an element and its content unreachable
+    /// </summary>
+    private const string InertAttribute = "inert";
+
+    /// <summary>
     /// Name of the attribute bUnit writes for a key-down handler
     /// </summary>
     private const string KeyDownAttribute = "blazor:onkeydown";
@@ -701,7 +706,7 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
-    /// Verify the brand mark is an inline flat shield with the accessible name, filled by the current color that the stylesheet sets to the primary token
+    /// Verify the brand mark is an inline flat shield hidden from assistive technology, filled by the current color that the stylesheet sets to the primary token
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
@@ -718,8 +723,7 @@ public class MainLayoutRenderTests
 
             Assert.IsNotNull(mark, "The brand must hold an inline svg mark");
             Assert.IsNull(brand.QuerySelector("img"), "The brand mark must not be an image file");
-            Assert.AreEqual("img", mark.GetAttribute("role"), "The mark must be exposed as an image");
-            Assert.AreEqual("DockerUpdateGuard logo", mark.GetAttribute("aria-label"), "The mark must have the accessible name of the logo");
+            Assert.AreEqual("true", mark.GetAttribute("aria-hidden"), "The mark must be hidden from assistive technology, the link is named by its own label");
             Assert.AreEqual("0 0 128 128", mark.GetAttribute("viewBox"), "The mark must use the viewbox of the brand shield");
 
             var paths = mark.QuerySelectorAll("path");
@@ -728,6 +732,237 @@ public class MainLayoutRenderTests
             Assert.AreEqual(ShieldPath, paths[0].GetAttribute("d"), "The mark must be the outer shield of the brand assets");
             Assert.AreEqual("currentColor", paths[0].GetAttribute("fill"), "The shield must take the text color the stylesheet sets to the primary token");
             Assert.IsEmpty(mark.QuerySelectorAll("linearGradient, text, defs"), "The mark must have no gradient and no letters");
+        }
+    }
+
+    /// <summary>
+    /// Verify the menu button reports the state of the drawer it controls and the drawer carries the id it names
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task MainLayoutMenuButtonReportsDrawerStateAndControlsDrawer()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            Assert.AreEqual("app-drawer", component.Find(MenuButton).GetAttribute("aria-controls"), "The menu button must name the drawer it controls");
+            Assert.AreEqual("false", component.Find(MenuButton).GetAttribute("aria-expanded"), "The menu button must report the closed drawer with a rendered false");
+            Assert.AreEqual("app-drawer", component.Find(Drawer).Id, "The drawer must carry the id the menu button names");
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            Assert.AreEqual("true", component.Find(MenuButton).GetAttribute("aria-expanded"), "The menu button must report the open drawer");
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            Assert.AreEqual("false", component.Find(MenuButton).GetAttribute("aria-expanded"), "The menu button must report the closed drawer again");
+        }
+    }
+
+    /// <summary>
+    /// Verify Escape on the open drawer requests the focus once, on the menu button, after the render that closed the drawer and removed inert from the header
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MainLayoutEscapeMovesFocusToMenuButton()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var recorder = testContext.AddFocusRecorder();
+            var component = RenderLayout(testContext);
+
+            recorder.MarkupReader = () => component.Markup;
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            recorder.Clear();
+
+            await FindKeyDownHandlers(component).Single().KeyDownAsync(new KeyboardEventArgs
+                                                                       {
+                                                                           Key = "Escape"
+                                                                       }).ConfigureAwait(false);
+            await component.WaitForAssertionAsync(() => Assert.HasCount(1, recorder.Requests, "Escape must request the focus once"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            var request = recorder.Requests.Single();
+            var atRequest = ParseMarkup(request.Markup);
+
+            Assert.IsNotNull(request.ElementId, "The focus request must name an element");
+            Assert.IsFalse(atRequest.QuerySelector(Drawer)!.ClassList.Contains("mud-drawer--open"), "The drawer must be closed when the focus is requested");
+            Assert.IsFalse(atRequest.QuerySelector("header.app-header")!.HasAttribute(InertAttribute), "The header must no longer be inert when the focus is requested");
+
+            var menuButton = component.FindComponents<MudIconButton>().Single(button => button.Instance.Class == "app-header__menu-button");
+
+            recorder.Clear();
+
+            await component.InvokeAsync(() => menuButton.Instance.FocusAsync().AsTask()).ConfigureAwait(false);
+
+            Assert.AreEqual(request.ElementId, recorder.Requests[^1].ElementId, "The focus must go to the menu button");
+        }
+    }
+
+    /// <summary>
+    /// Verify opening the drawer with the menu button requests the focus once, on the Dashboard link of the drawer, after the render that opened the drawer
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task MainLayoutOpeningDrawerMovesFocusToFirstDrawerEntry()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var recorder = testContext.AddFocusRecorder();
+            var component = RenderLayout(testContext);
+
+            recorder.MarkupReader = () => component.Markup;
+            recorder.Clear();
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+            await component.WaitForAssertionAsync(() => Assert.HasCount(1, recorder.Requests, "Opening must request the focus once"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            testContext.JSInterop.VerifyFocusAsyncInvoke(1, "The framework's focus call must be made once");
+
+            var request = recorder.Requests.Single();
+            var atRequest = ParseMarkup(request.Markup);
+            var drawerClasses = atRequest.QuerySelector(Drawer)!.ClassList;
+
+            Assert.IsNotNull(request.ElementId, "The focus request must name an element");
+            Assert.IsTrue(drawerClasses.Contains("mud-drawer--open"), "The drawer must be open when the focus is requested");
+            Assert.IsFalse(drawerClasses.Contains("mud-drawer--closed"), "The drawer must no longer be closed when the focus is requested");
+
+            var drawerNavigation = component.FindComponent<MudDrawer>().FindComponent<NavMenu>();
+            var headerNavigation = component.FindComponents<NavMenu>().Single(menu => menu.Instance != drawerNavigation.Instance);
+
+            recorder.Clear();
+
+            await component.InvokeAsync(() => drawerNavigation.Instance.FocusFirstEntryAsync().AsTask()).ConfigureAwait(false);
+
+            Assert.AreEqual(request.ElementId, recorder.Requests[^1].ElementId, "The focus must go to the Dashboard link of the drawer");
+
+            recorder.Clear();
+
+            await component.InvokeAsync(() => headerNavigation.Instance.FocusFirstEntryAsync().AsTask()).ConfigureAwait(false);
+
+            Assert.AreNotEqual(request.ElementId, recorder.Requests[^1].ElementId, "The focus must not go to the Dashboard link of the header row");
+        }
+    }
+
+    /// <summary>
+    /// Verify the header and the content are inert only while the drawer is open, whichever way it was closed
+    /// </summary>
+    /// <param name="closePath">How the drawer is closed: MenuButton, Escape, Entry or Wide</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("MenuButton")]
+    [DataRow("Escape")]
+    [DataRow("Entry")]
+    [DataRow("Wide")]
+    public async Task MainLayoutContentIsInertOnlyWhileDrawerIsOpen(string closePath)
+    {
+        var callback = new StrongBox<Action<BrowserViewportEventArgs>?>();
+        var testContext = CreateContext(viewport: CreateViewportService(callback));
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.IsNotNull(callback.Value, "The layout must subscribe to the viewport service"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            AssertInert(component, false, "on load");
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            AssertInert(component, true, "while the drawer is open");
+
+            await CloseDrawerAsync(component, callback, closePath).ConfigureAwait(false);
+
+            AssertInert(component, false, $"after the drawer was closed ({closePath})");
+        }
+    }
+
+    /// <summary>
+    /// Verify a window of the wide layout renders nothing while the drawer is closed
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task MainLayoutWideViewportWithClosedDrawerDoesNotRender()
+    {
+        var callback = new StrongBox<Action<BrowserViewportEventArgs>?>();
+        var testContext = CreateContext(viewport: CreateViewportService(callback));
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.IsNotNull(callback.Value, "The layout must subscribe to the viewport service"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            var renderCount = component.RenderCount;
+
+            await RaiseViewportChangeAsync(component, callback, 1920).ConfigureAwait(false);
+
+            Assert.AreEqual(renderCount, component.RenderCount, "A wide window with the drawer closed must not render the layout again");
+        }
+    }
+
+    /// <summary>
+    /// Verify the brand link has the one accessible name of its label, the mark is hidden and carries no name of its own, and the visible text stays
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task MainLayoutBrandLinkHasOneAccessibleName()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+            var brand = component.Find("header.app-header a.app-brand");
+            var mark = brand.QuerySelector("svg.app-brand__mark");
+
+            Assert.AreEqual("DockerUpdateGuard", brand.GetAttribute("aria-label"), "The link must carry its accessible name");
+            Assert.IsNotNull(mark, "The brand must hold the inline mark");
+            Assert.AreEqual("true", mark.GetAttribute("aria-hidden"), "The mark must be hidden from assistive technology");
+            Assert.IsFalse(mark.HasAttribute("role"), "The mark must carry no role");
+            Assert.IsFalse(mark.HasAttribute("aria-label"), "The mark must carry no name of its own");
+            Assert.IsEmpty(mark.QuerySelectorAll("title"), "The mark must hold no title element");
+            Assert.AreEqual("DockerUpdateGuard", brand.QuerySelector(".app-brand__title")?.TextContent.Trim(), "The visible product name must stay");
+        }
+    }
+
+    /// <summary>
+    /// Verify a click on the overlay of the open drawer closes it and removes inert from the header and the content
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task MainLayoutOverlayClickClosesDrawer()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+
+            Assert.IsTrue(IsDrawerOpen(component), "The drawer must be open before the overlay is clicked");
+            AssertInert(component, true, "while the drawer is open, before the overlay is clicked");
+
+            await component.Find(".mud-drawer-overlay").ClickAsync().ConfigureAwait(false);
+
+            Assert.IsFalse(IsDrawerOpen(component), "A click on the overlay must close the drawer");
+            AssertInert(component, false, "after the overlay was clicked");
         }
     }
 
@@ -1037,6 +1272,74 @@ public class MainLayoutRenderTests
     private static bool IsDrawerClosed(IRenderedComponent<MainLayout> component)
     {
         return component.Find(Drawer).ClassList.Contains("mud-drawer--closed");
+    }
+
+    /// <summary>
+    /// Parse a markup snapshot
+    /// </summary>
+    /// <param name="markup">Markup of the layout</param>
+    /// <returns>Parsed document</returns>
+    private static AngleSharp.Dom.IDocument ParseMarkup(string markup)
+    {
+        return new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
+    }
+
+    /// <summary>
+    /// Assert the header and the content carry inert, or neither does
+    /// </summary>
+    /// <param name="component">Rendered layout</param>
+    /// <param name="expected">Whether both are expected to be inert</param>
+    /// <param name="moment">Description of the moment, for the message</param>
+    private static void AssertInert(IRenderedComponent<MainLayout> component, bool expected, string moment)
+    {
+        Assert.AreEqual(expected, component.Find("header.app-header").HasAttribute(InertAttribute), $"The header must {(expected ? string.Empty : "not ")}be inert {moment}");
+        Assert.AreEqual(expected, component.Find("main.page-container").HasAttribute(InertAttribute), $"The content must {(expected ? string.Empty : "not ")}be inert {moment}");
+    }
+
+    /// <summary>
+    /// Close the open drawer the way a test names
+    /// </summary>
+    /// <param name="component">Rendered layout</param>
+    /// <param name="callback">Callback the layout registered with the viewport service</param>
+    /// <param name="closePath">How the drawer is closed: MenuButton, Escape, Entry or Wide</param>
+    /// <returns>Task</returns>
+    private static async Task CloseDrawerAsync(IRenderedComponent<MainLayout> component, StrongBox<Action<BrowserViewportEventArgs>?> callback, string closePath)
+    {
+        switch (closePath)
+        {
+            case "Escape":
+                {
+                    await FindKeyDownHandlers(component).Single().KeyDownAsync(new KeyboardEventArgs
+                                                                               {
+                                                                                   Key = "Escape"
+                                                                               }).ConfigureAwait(false);
+                }
+                break;
+
+            case "Entry":
+                {
+                    await component.Find($"{DrawerNavigation} a[href=\"vulnerabilities\"]").ClickAsync().ConfigureAwait(false);
+                }
+                break;
+
+            case "Wide":
+                {
+                    await RaiseViewportChangeAsync(component, callback, 1360).ConfigureAwait(false);
+                }
+                break;
+
+            case "MenuButton":
+                {
+                    await component.Find(MenuButton).ClickAsync().ConfigureAwait(false);
+                }
+                break;
+
+            default:
+                {
+                    Assert.Fail($"Unknown way to close the drawer: {closePath}");
+                }
+                break;
+        }
     }
 
     /// <summary>

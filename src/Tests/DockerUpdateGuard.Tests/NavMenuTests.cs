@@ -289,6 +289,30 @@ public class NavMenuTests
     }
 
     /// <summary>
+    /// Verify focusing the first entry requests the focus on the Dashboard link
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task NavMenuFocusFirstEntryFocusesDashboardLink()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var recorder = testContext.AddFocusRecorder();
+
+            var component = RenderNavMenu(testContext, false, false);
+            var link = component.Find("a[href=\"\"]");
+
+            await component.InvokeAsync(() => component.Instance.FocusFirstEntryAsync().AsTask()).ConfigureAwait(false);
+
+            Assert.HasCount(1, recorder.Requests, "The focus must be requested once");
+            Assert.AreEqual(link.GetAttribute("blazor:elementReference"), recorder.Requests.Single().ElementId, "The focus must go to the Dashboard link");
+        }
+    }
+
+    /// <summary>
     /// Render the navigation for the two conditions
     /// </summary>
     /// <param name="testContext">bUnit test context</param>

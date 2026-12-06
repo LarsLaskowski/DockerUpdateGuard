@@ -58,6 +58,16 @@ public class AppStylesheetSharedComponentsTests
     private const string RowIconButton = ".section-table .mud-table-body .mud-icon-button";
 
     /// <summary>
+    /// Selector of the table container of a flush panel
+    /// </summary>
+    private const string FlushContainerSelector = ".dug-panel--flush .section-table .mud-table-container";
+
+    /// <summary>
+    /// Selector of MudBlazor 9.14.0's table container rule, which precedes the stylesheet
+    /// </summary>
+    private const string MudBlazorTableContainer = ".mud-table-container";
+
+    /// <summary>
     /// Selector prefix of the icon buttons that carry the shared class
     /// </summary>
     private const string SharedIconButton = ".dug-icon-button";
@@ -159,6 +169,32 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify each severity swatch of the legend takes the color of its severity token, and the legend item and swatch are laid out as a small square beside the text
+    /// </summary>
+    /// <param name="severity">Severity name</param>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("critical")]
+    [DataRow("high")]
+    [DataRow("medium")]
+    [DataRow("low")]
+    public void AppStylesheetSharedComponentsSeveritySwatchesUseSeverityTokens(string severity)
+    {
+        var swatch = ReadBackground(GetDeclarations($".dug-severity__swatch--{severity}"));
+        var item = GetDeclarations(".dug-severity__legend-item");
+        var square = GetDeclarations(".dug-severity__swatch");
+
+        Assert.AreEqual($"var(--dug-sev-{severity})", swatch.GetValueOrDefault("background"), $"The {severity} swatch must take the {severity} severity token");
+        Assert.AreEqual("inline-flex", item.GetValueOrDefault("display"), "A legend entry must be an inline flex box");
+        Assert.AreEqual("center", item.GetValueOrDefault("align-items"), "A legend entry must center its swatch on the text");
+        Assert.AreEqual("6px", item.GetValueOrDefault("gap"), "A legend entry must keep its swatch 6 px from the text");
+        Assert.AreEqual("8px", square.GetValueOrDefault("width"), "A swatch must be 8 px wide");
+        Assert.AreEqual("8px", square.GetValueOrDefault("height"), "A swatch must be 8 px high");
+        Assert.AreEqual("2px", square.GetValueOrDefault("border-radius"), "A swatch must have 2 px rounded corners");
+        Assert.AreEqual("none", square.GetValueOrDefault("flex"), "A swatch must not shrink");
+    }
+
+    /// <summary>
     /// Verify each status indicator tone draws its dot, weight and text color as issue #452 section 3 says, and the dot is 8 px with an 8 px gap
     /// </summary>
     /// <param name="tone">Tone class suffix</param>
@@ -227,6 +263,23 @@ public class AppStylesheetSharedComponentsTests
                                                                                                                                                                                          .ToList();
 
         AssertNoMismatches(mismatches, "The page header must be plain text with the display font title and a limited description measure");
+    }
+
+    /// <summary>
+    /// Verify the breadcrumb, the title and the description of the page header break a long word anywhere and the title may shrink
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetPageHeaderBreaksLongWordsAnywhere()
+    {
+        var breadcrumb = GetDeclarations(".dug-page-header__breadcrumb");
+        var title = GetDeclarations(".dug-page-header__title");
+        var description = GetDeclarations(".dug-page-header__description");
+
+        Assert.AreEqual("anywhere", breadcrumb.GetValueOrDefault("overflow-wrap"), "The breadcrumb must break a long word anywhere");
+        Assert.AreEqual("anywhere", title.GetValueOrDefault("overflow-wrap"), "The title must break a long word anywhere");
+        Assert.AreEqual("anywhere", description.GetValueOrDefault("overflow-wrap"), "The description must break a long word anywhere");
+        Assert.AreEqual("0", title.GetValueOrDefault("min-width"), "The title must shrink below its longest word");
     }
 
     /// <summary>
@@ -361,13 +414,48 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
-    /// Verify a table inside a flush panel has no frame, radius or background of its own
+    /// Verify the cards of a table in a flush panel stand 20 px in from the panel's border up to 960 px, no other rule overrides that padding and the table stays edge to edge above 960 px
     /// </summary>
     [TestMethod]
-    [TestCategory("AC8")]
-    public void AppStylesheetFlushPanelTableHasNoOwnFrame()
+    [TestCategory("AC1")]
+    public void AppStylesheetFlushPanelCardsAreInsetFromPanelBorder()
     {
-        const string selector = ".dug-panel--flush .section-table .mud-table-container";
+        var cardRules = GetOrderedEntries().Where(rule => rule.Context == RowCardContext && rule.Entry == FlushContainerSelector && StylesheetReader.GetDeclarationList(rule.Body).Any(declaration => declaration.Name == "padding"))
+                                           .ToList();
+
+        Assert.HasCount(1, cardRules, $"Exactly one rule in {RowCardContext} must set the padding of '{FlushContainerSelector}'");
+
+        var card = cardRules[0];
+        var padding = NormalizeLength("padding", ToDeclarationMap(card.Body)["padding"]);
+
+        Assert.AreEqual("0 20 0 20", padding, "The cards must stand 20 px in from the left and right border and no padding above or below");
+
+        List<(string Entry, int Order)> competitors = [
+                                                          .. GetOrderedEntries().Where(rule => rule.Order != card.Order && rule.Entry.EndsWith(".mud-table-container", StringComparison.Ordinal) && SetsContainerPadding(rule.Body))
+                                                                                .Select(rule => (rule.Entry, rule.Order)),
+                                                          (MudBlazorTableContainer, -1)
+                                                      ];
+        var beaten = competitors.Where(competitor => StylesheetReader.Overrides(card.Entry, card.Order, competitor.Entry, competitor.Order) == false)
+                                .Select(competitor => competitor.Entry)
+                                .ToList();
+
+        Assert.IsEmpty(beaten, $"The card inset must override every rule that sets the padding of a table container, but does not override: {string.Join(" | ", beaten)}");
+
+        var wide = GetOrderedEntries().Where(rule => rule.Context != RowCardContext && rule.Entry.EndsWith(".mud-table-container", StringComparison.Ordinal) && SetsHorizontalContainerPadding(rule.Body))
+                                      .Select(rule => rule.Entry)
+                                      .ToList();
+
+        Assert.IsEmpty(wide, $"No rule outside {RowCardContext} may give a table container horizontal padding: {string.Join(" | ", wide)}");
+    }
+
+    /// <summary>
+    /// Verify a table inside any panel has no frame, radius or background of its own
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetPanelTableHasNoOwnFrame()
+    {
+        const string selector = ".dug-panel .section-table .mud-table-container";
 
         var container = GetDeclarations(selector);
 
@@ -375,7 +463,62 @@ public class AppStylesheetSharedComponentsTests
                                                                                         .Concat(FindAnyOfMismatches(selector, container, "background", "none", "transparent"))
                                                                                         .ToList();
 
-        AssertNoMismatches(mismatches, "A table inside a flush panel must not draw its own border, radius or background");
+        AssertNoMismatches(mismatches, "A table inside a panel must not draw its own border, radius or background");
+    }
+
+    /// <summary>
+    /// Verify the frameless panel table rule overrides every rule that sets a border on a table container, and the flush panel has no border rule of its own any more
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetPanelTableFrameRuleOverridesTableFrame()
+    {
+        const string selector = ".dug-panel .section-table .mud-table-container";
+
+        var rules = GetOrderedEntries().Where(rule => rule.Context.Length == 0 && rule.Entry == selector)
+                                       .ToList();
+
+        Assert.HasCount(1, rules, $"Exactly one top-level rule must have the selector '{selector}'");
+
+        var frameless = rules[0];
+        var competitors = GetOrderedEntries().Where(rule => rule.Order != frameless.Order && rule.Entry.EndsWith(".mud-table-container", StringComparison.Ordinal) && SetsBorder(rule.Body))
+                                             .ToList();
+        var beaten = competitors.Where(competitor => StylesheetReader.Overrides(frameless.Entry, frameless.Order, competitor.Entry, competitor.Order) == false)
+                                .Select(competitor => competitor.Entry)
+                                .ToList();
+
+        Assert.IsEmpty(beaten, $"'{selector}' must override every rule that sets a border on a table container, but does not override: {string.Join(" | ", beaten)}");
+
+        var flushBorders = competitors.Where(competitor => competitor.Context.Length == 0 && competitor.Entry == FlushContainerSelector)
+                                      .ToList();
+
+        Assert.IsEmpty(flushBorders, $"No top-level rule '{FlushContainerSelector}' may set a border, the panel rule covers it");
+    }
+
+    /// <summary>
+    /// Verify the content of a flush panel's body other than the table and the pager stands 20 px in from the panel's left and right border and, as the last child, 20 px above its bottom border, at every width
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetFlushPanelNonTableContentIsInset()
+    {
+        const string sideSelector = ".dug-panel--flush .dug-panel__body > :not(.section-table):not(.dug-pager)";
+        const string lastSelector = ".dug-panel--flush .dug-panel__body > :last-child:not(.section-table):not(.dug-pager)";
+
+        var side = GetDeclarations(sideSelector);
+        var last = GetDeclarations(lastSelector);
+        var sideInset = side.GetValueOrDefault("margin-inline") == "20px" || (side.GetValueOrDefault("margin-left") == "20px" && side.GetValueOrDefault("margin-right") == "20px");
+
+        Assert.IsTrue(sideInset, $"'{sideSelector}' must set margin-inline, or margin-left and margin-right, to 20px");
+        Assert.AreEqual("20px", last.GetValueOrDefault("margin-bottom"), $"'{lastSelector}' must set margin-bottom to 20px");
+        Assert.AreEqual((0, 4, 0), StylesheetReader.GetSpecificity(sideSelector), "The side inset rule must count each :not by its argument");
+        Assert.AreEqual((0, 5, 0), StylesheetReader.GetSpecificity(lastSelector), "The bottom inset rule must outrank the side inset rule");
+
+        var queried = GetEntries().Where(rule => rule.Context.Length > 0 && (rule.Entry == sideSelector || rule.Entry == lastSelector))
+                                  .Select(rule => rule.Context)
+                                  .ToList();
+
+        Assert.IsEmpty(queried, $"The inset rules must apply at every width, but sit in: {string.Join(" | ", queried)}");
     }
 
     /// <summary>
@@ -641,6 +784,80 @@ public class AppStylesheetSharedComponentsTests
     private static List<(string Entry, string Body, string Context)> GetEntries()
     {
         return [.. StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath)).SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Select(entry => (entry, rule.Body, rule.Context)))];
+    }
+
+    /// <summary>
+    /// Read every selector of every rule of the stylesheet with the rule's index in file order
+    /// </summary>
+    /// <returns>Selector, rule body, media context and index of the rule</returns>
+    private static List<(string Entry, string Body, string Context, int Order)> GetOrderedEntries()
+    {
+        return [.. StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath)).Select((rule, order) => (rule, order)).SelectMany(item => StylesheetReader.SplitTopLevel(item.rule.Selector, ',').Select(entry => (entry, item.rule.Body, item.rule.Context, item.order)))];
+    }
+
+    /// <summary>
+    /// Tell whether a rule body sets any padding of a table container
+    /// </summary>
+    /// <param name="body">Rule body</param>
+    /// <returns><c>true</c> when a declaration is a padding shorthand or longhand</returns>
+    private static bool SetsContainerPadding(string body)
+    {
+        return StylesheetReader.GetDeclarationList(body)
+                               .Any(declaration => declaration.Name is "padding" or "padding-left" or "padding-right" or "padding-inline" or "padding-inline-start" or "padding-inline-end");
+    }
+
+    /// <summary>
+    /// Tell whether a rule body sets a horizontal padding other than zero
+    /// </summary>
+    /// <param name="body">Rule body</param>
+    /// <returns><c>true</c> when the left or right padding is not zero</returns>
+    private static bool SetsHorizontalContainerPadding(string body)
+    {
+        return StylesheetReader.GetDeclarationList(body)
+                               .Any(declaration => IsHorizontalPadding(declaration.Name) && HasNonZeroHorizontalPart(declaration.Name, declaration.Value));
+    }
+
+    /// <summary>
+    /// Tell whether a padding declaration has a horizontal value other than zero
+    /// </summary>
+    /// <param name="name">Property name</param>
+    /// <param name="value">Declaration value</param>
+    /// <returns><c>true</c> when a horizontal side is not zero</returns>
+    private static bool HasNonZeroHorizontalPart(string name, string value)
+    {
+        var parts = NormalizeLength(name, value).Split(' ');
+
+        if (name == "padding" && parts.Length == 4)
+        {
+            return parts[1] != "0" || parts[3] != "0";
+        }
+
+        return parts.Any(part => part != "0");
+    }
+
+    /// <summary>
+    /// Tell whether a property is a padding that has a horizontal part
+    /// </summary>
+    /// <param name="name">Property name</param>
+    /// <returns><c>true</c> for the shorthand and the horizontal longhands</returns>
+    private static bool IsHorizontalPadding(string name)
+    {
+        return name is "padding" or "padding-left" or "padding-right" or "padding-inline" or "padding-inline-start" or "padding-inline-end";
+    }
+
+    /// <summary>
+    /// Tell whether a rule body sets a border or one side of it, the radius excluded
+    /// </summary>
+    /// <param name="body">Rule body</param>
+    /// <returns><c>true</c> when a declaration is <c>border</c> or a <c>border-*</c> side, width, style or color</returns>
+    private static bool SetsBorder(string body)
+    {
+        return StylesheetReader.GetDeclarationList(body)
+                               .Any(declaration => declaration.Name == "border"
+                                                   || (declaration.Name.StartsWith("border-", StringComparison.Ordinal)
+                                                       && declaration.Name.Contains("radius", StringComparison.Ordinal) == false
+                                                       && declaration.Name.Contains("spacing", StringComparison.Ordinal) == false
+                                                       && declaration.Name.Contains("collapse", StringComparison.Ordinal) == false));
     }
 
     /// <summary>

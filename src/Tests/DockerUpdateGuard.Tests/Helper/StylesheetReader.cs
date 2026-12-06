@@ -289,6 +289,21 @@ internal static partial class StylesheetReader
     }
 
     /// <summary>
+    /// Tell whether one rule wins the cascade over another for a property both set: higher specificity wins, at equal specificity the later rule
+    /// </summary>
+    /// <param name="selector">Complex selector of the rule that should win</param>
+    /// <param name="order">Index of that rule in <see cref="GetRules"/></param>
+    /// <param name="otherSelector">Complex selector of the competing rule</param>
+    /// <param name="otherOrder">Index of the competing rule in <see cref="GetRules"/></param>
+    /// <returns><c>true</c> when the first rule wins</returns>
+    internal static bool Overrides(string selector, int order, string otherSelector, int otherOrder)
+    {
+        var comparison = GetSpecificity(selector).CompareTo(GetSpecificity(otherSelector));
+
+        return comparison > 0 || (comparison == 0 && order > otherOrder);
+    }
+
+    /// <summary>
     /// Throw when a pseudo-class takes an argument the specificity count does not support
     /// </summary>
     /// <param name="match">Pseudo-class match</param>
@@ -332,7 +347,7 @@ internal static partial class StylesheetReader
     /// Collect the rules of a stylesheet text, descending into grouping at-rules
     /// </summary>
     /// <param name="css">Stylesheet text without comments</param>
-    /// <param name="context">Prelude of the enclosing at-rule, empty at the top level</param>
+    /// <param name="context">Preludes of the enclosing at-rules joined by one space, outermost first, empty at the top level</param>
     /// <param name="rules">Collected rules</param>
     private static void CollectRules(string css, string context, List<(string Selector, string Body, string Context)> rules)
     {
@@ -355,7 +370,7 @@ internal static partial class StylesheetReader
 
             if (IsGroupingAtRule(prelude))
             {
-                CollectRules(body, prelude, rules);
+                CollectRules(body, context.Length == 0 ? prelude : $"{context} {prelude}", rules);
             }
             else
             {
@@ -380,11 +395,12 @@ internal static partial class StylesheetReader
     /// Tell whether a prelude opens a block that holds rules
     /// </summary>
     /// <param name="prelude">Collapsed prelude</param>
-    /// <returns><c>true</c> for <c>@media</c>, <c>@supports</c> and <c>@layer</c></returns>
+    /// <returns><c>true</c> for <c>@media</c>, <c>@supports</c>, <c>@container</c> and <c>@layer</c></returns>
     private static bool IsGroupingAtRule(string prelude)
     {
         return prelude.StartsWith("@media", StringComparison.Ordinal)
                || prelude.StartsWith("@supports", StringComparison.Ordinal)
+               || prelude.StartsWith("@container", StringComparison.Ordinal)
                || prelude.StartsWith("@layer", StringComparison.Ordinal);
     }
 

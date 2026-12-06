@@ -113,6 +113,35 @@ public class StylesheetReaderTests
     }
 
     /// <summary>
+    /// Verify rules inside nested at-rules, a container query in a media block, carry the preludes joined by one space, outermost first
+    /// </summary>
+    [TestMethod]
+    public void StylesheetReaderGetRulesReadsNestedContainerRules()
+    {
+        const string css = """
+                           .a { color: red; }
+                           @media (min-width: 960px) {
+                               .a { color: green; }
+                               @container box (min-width: 660px) {
+                                   .a { color: blue; }
+                               }
+                           }
+                           @container box (min-width: 100px) {
+                               .b { color: pink; }
+                           }
+                           """;
+
+        var rules = StylesheetReader.GetRules(css);
+
+        Assert.HasCount(4, rules, "The four rules must be found, the at-rules themselves are not rules");
+        Assert.AreEqual(string.Empty, rules[0].Context, "A top-level rule must have no context");
+        Assert.AreEqual("@media (min-width: 960px)", rules[1].Context, "A rule under one at-rule must keep that prelude as context");
+        Assert.AreEqual("@media (min-width: 960px) @container box (min-width: 660px)", rules[2].Context, "A nested rule must carry both preludes, outermost first");
+        Assert.AreEqual("@container box (min-width: 100px)", rules[3].Context, "A rule in a container query alone must carry its prelude");
+        Assert.AreEqual(".a", rules[2].Selector, "The nested rule must keep its selector");
+    }
+
+    /// <summary>
     /// Verify the declarations of every top-level rule that names the selector are merged, a later one overriding an earlier one
     /// </summary>
     [TestMethod]
@@ -154,6 +183,29 @@ public class StylesheetReaderTests
         var parts = StylesheetReader.SplitTopLevel("a:is(b, c), \"d,e\" ,, f", ',');
 
         Assert.AreSequenceEqual(_expectedSplitParts, parts, "Only separators outside parentheses and quotes may split");
+    }
+
+    /// <summary>
+    /// Verify the cascade comparison: higher specificity wins whatever the order, equal specificity is decided by the later rule, and an equal earlier rule loses
+    /// </summary>
+    /// <param name="selector">Selector of the rule asked about</param>
+    /// <param name="order">Order of that rule</param>
+    /// <param name="otherSelector">Selector of the competing rule</param>
+    /// <param name="otherOrder">Order of the competing rule</param>
+    /// <param name="expected">Expected result</param>
+    [TestMethod]
+    [DataRow(".a .b", 1, ".c", 9, true)]
+    [DataRow(".c", 9, ".a .b", 1, false)]
+    [DataRow(".a .b", 5, ".c .d", 2, true)]
+    [DataRow(".a .b", 2, ".c .d", 5, false)]
+    [DataRow(".a .b", 3, ".c .d", 3, false)]
+    [DataRow(".a:not(.b)", 1, ".c", 0, true)]
+    [DataRow(".b", 7, "td.a", 1, false)]
+    public void StylesheetReaderOverridesComparesSpecificityThenOrder(string selector, int order, string otherSelector, int otherOrder, bool expected)
+    {
+        var actual = StylesheetReader.Overrides(selector, order, otherSelector, otherOrder);
+
+        Assert.AreEqual(expected, actual, $"'{selector}' (order {order}) against '{otherSelector}' (order {otherOrder})");
     }
 
     /// <summary>

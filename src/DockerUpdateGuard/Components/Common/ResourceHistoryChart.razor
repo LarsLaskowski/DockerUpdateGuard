@@ -16,5 +16,12 @@
             }
         </svg>
         <span class="dug-history-chart__range">@_rangeText</span>
+        @if (Kind == ResourceHistoryChartKind.Network)
+        {
+            <span class="dug-history-chart__legend">
+                <span class="dug-history-chart__legend-item"><span class="dug-history-chart__swatch dug-history-chart__swatch--network-rx" aria-hidden="true"></span>↓ received</span>
+                <span class="dug-history-chart__legend-item"><span class="dug-history-chart__swatch dug-history-chart__swatch--network-tx" aria-hidden="true"></span>↑ sent</span>
+            </span>
+        }
     </div>
 }

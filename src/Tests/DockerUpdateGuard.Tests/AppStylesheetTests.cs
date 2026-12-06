@@ -43,7 +43,7 @@ public class AppStylesheetTests
     #region Fields
 
     /// <summary>
-    /// Tokens of issue #451 section 1: name, light value, dark value (null when the table gives none)
+    /// Tokens of issue #451 section 1 with the severity, scan and network values of issue #631: name, light value, dark value (null when the table gives none)
     /// </summary>
     private static readonly (string Name, string Light, string? Dark)[] _tokens = [
                                                                                       ("--dug-bg-page", "#F6F7F9", "#0F1216"),
@@ -63,19 +63,20 @@ public class AppStylesheetTests
                                                                                       ("--dug-danger", "#B42318", "#FF8A80"),
                                                                                       ("--dug-success", "#067647", "#5FD39A"),
                                                                                       ("--dug-info", "#1D4ED8", "#9CC0FF"),
-                                                                                      ("--dug-sev-critical", "#7A1C12", "#FF7B72"),
-                                                                                      ("--dug-sev-high", "#D9480F", "#E0762B"),
-                                                                                      ("--dug-sev-medium", "#E8A33D", "#A67C1F"),
-                                                                                      ("--dug-sev-low", "#C9CED6", "#4A5361"),
-                                                                                      ("--dug-scan-succeeded", "#9FB3C8", "#46566B"),
-                                                                                      ("--dug-scan-partial", "#E8A33D", "#E0A23D"),
-                                                                                      ("--dug-scan-failed", "#7A1C12", "#FF7B72"),
+                                                                                      ("--dug-sev-critical", "#66180F", "#FFC3BE"),
+                                                                                      ("--dug-sev-high", "#94310A", "#E8975E"),
+                                                                                      ("--dug-sev-medium", "#9A6412", "#AC8120"),
+                                                                                      ("--dug-sev-low", "#8692A3", "#5E6A7B"),
+                                                                                      ("--dug-scan-succeeded", "#7B93AD", "#576A84"),
+                                                                                      ("--dug-scan-partial", "#9A6412", "#AC8120"),
+                                                                                      ("--dug-scan-failed", "#66180F", "#FFC3BE"),
+                                                                                      ("--dug-scan-pending", "#5B6471", "#9BA5B3"),
                                                                                       ("--dug-chart-cpu", "#2563EB", "#7AA7FF"),
                                                                                       ("--dug-chart-cpu-fill", "#E8EFFD", "#172A4D"),
                                                                                       ("--dug-chart-memory", "#6D4AC4", "#A98BEB"),
                                                                                       ("--dug-chart-memory-fill", "#EFEAFA", "#2A2145"),
-                                                                                      ("--dug-chart-net-rx", "#0F766E", "#4FD1C5"),
-                                                                                      ("--dug-chart-net-tx", "#B54708", "#F2A54A"),
+                                                                                      ("--dug-chart-net-rx", "#0B554F", "#4FD1C5"),
+                                                                                      ("--dug-chart-net-tx", "#B54708", "#DB7E10"),
                                                                                       ("--dug-radius-lg", "8px", null),
                                                                                       ("--dug-radius-md", "6px", null),
                                                                                       ("--dug-radius-sm", "4px", null),
@@ -385,9 +386,10 @@ public class AppStylesheetTests
     /// </summary>
     [TestMethod]
     [TestCategory("AC2")]
+    [TestCategory("AC4")]
     public void AppStylesheetRootBlockHoldsEveryLightToken()
     {
-        var properties = GetRootTokens();
+        var properties = ThemeTokenReader.ReadLightTokens();
 
         var expected = _tokens.Select(token => (token.Name, token.Light))
                               .Concat(_chips.SelectMany(chip => new[] { ($"--dug-chip-{chip.Chip}-bg", chip.LightBackground), ($"--dug-chip-{chip.Chip}-fg", chip.LightText) }));
@@ -400,9 +402,10 @@ public class AppStylesheetTests
     /// </summary>
     [TestMethod]
     [TestCategory("AC2")]
+    [TestCategory("AC4")]
     public void AppStylesheetDarkBlockHoldsEveryDarkToken()
     {
-        var properties = GetDarkBlockTokens();
+        var properties = ThemeTokenReader.ReadDarkBlockTokens();
 
         var expected = _tokens.Where(token => token.Dark is not null)
                               .Select(token => (token.Name, token.Dark!))
@@ -521,9 +524,9 @@ public class AppStylesheetTests
     [DynamicData(nameof(GetContrastPairs), DynamicDataDisplayName = nameof(GetPairDisplayName))]
     public void AppStylesheetTokenPairsReachMinimumContrast(string theme, string textToken, string groundToken)
     {
-        var tokens = theme == "dark" ? GetEffectiveDarkTokens() : GetRootTokens();
+        var tokens = theme == "dark" ? ThemeTokenReader.ReadDarkTokens() : ThemeTokenReader.ReadLightTokens();
 
-        var ratio = ContrastRatio.Calculate(GetColor(tokens, textToken), GetColor(tokens, groundToken));
+        var ratio = ContrastRatio.Calculate(ThemeTokenReader.GetColor(tokens, textToken), ThemeTokenReader.GetColor(tokens, groundToken));
 
         Assert.IsGreaterThanOrEqualTo(MinimumContrast, ratio, $"{textToken} on {groundToken} in the {theme} theme has a contrast of {ratio:0.00}:1");
     }
@@ -759,6 +762,18 @@ public class AppStylesheetTests
     }
 
     /// <summary>
+    /// Verify the document root keeps a scroll padding the height of the sticky header, so a focused element is scrolled clear of it
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetRootScrollPaddingClearsStickyHeader()
+    {
+        var root = StylesheetReader.GetDeclarations(ReadStylesheet(), "html");
+
+        Assert.AreEqual("61px", root.GetValueOrDefault("scroll-padding-top"), "The html rule must pad the scroll by 61 px: the 60 px of the header row and the 1 px hairline below it");
+    }
+
+    /// <summary>
     /// Verify the content container has the content width, the padding of the issue and the narrower padding below 960 px and 600 px
     /// </summary>
     [TestMethod]
@@ -944,64 +959,6 @@ public class AppStylesheetTests
     private static string ReadStylesheet()
     {
         return StylesheetReader.ReadHostFile(StylesheetPath);
-    }
-
-    /// <summary>
-    /// Read the custom properties of the :root block
-    /// </summary>
-    /// <returns>Custom property name to value</returns>
-    private static Dictionary<string, string> GetRootTokens()
-    {
-        var body = StylesheetReader.GetRuleBody(ReadStylesheet(), ":root");
-
-        Assert.IsNotNull(body, "The stylesheet must have a :root block");
-
-        return StylesheetReader.GetCustomProperties(body);
-    }
-
-    /// <summary>
-    /// Read the custom properties of the dark token block
-    /// </summary>
-    /// <returns>Custom property name to value</returns>
-    private static Dictionary<string, string> GetDarkBlockTokens()
-    {
-        var body = StylesheetReader.GetRuleBody(ReadStylesheet(), DarkBlockSelector);
-
-        Assert.IsNotNull(body, "The stylesheet must have the dark token block");
-
-        return StylesheetReader.GetCustomProperties(body);
-    }
-
-    /// <summary>
-    /// Read the tokens a dark layout resolves: the light tokens overridden by the dark block
-    /// </summary>
-    /// <returns>Custom property name to value</returns>
-    private static Dictionary<string, string> GetEffectiveDarkTokens()
-    {
-        var tokens = GetRootTokens();
-
-        foreach (var (name, value) in GetDarkBlockTokens())
-        {
-            tokens[name] = value;
-        }
-
-        return tokens;
-    }
-
-    /// <summary>
-    /// Read a color token, failing the test when it is missing
-    /// </summary>
-    /// <param name="tokens">Resolved tokens</param>
-    /// <param name="name">Token name</param>
-    /// <returns>Color as #RRGGBB</returns>
-    private static string GetColor(Dictionary<string, string> tokens, string name)
-    {
-        if (tokens.TryGetValue(name, out var value) == false)
-        {
-            Assert.Fail($"The token {name} must be declared");
-        }
-
-        return value;
     }
 
     /// <summary>
