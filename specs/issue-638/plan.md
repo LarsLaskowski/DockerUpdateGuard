@@ -19,7 +19,9 @@ declares as `color:inherit !important` (facts 1, 2), so the link would take the 
 renders `mud-default-text`, for which no rule exists (fact 3): the project class decides.
 
 Related defect (in the issue): `RuntimeContainerCell.razor:12` falls back to `linked image` only for `null`, so an
-empty or white-space name renders `Own image · ` plus nothing.
+empty or white-space name renders `Own image · ` plus nothing. The same name, from the same mapping, is rendered
+without any fallback by the *Observed own image* entry of the Runtime Container detail
+(`RuntimeContainerDetail.razor:77`): a blank name gives a link with no text.
 
 ## Verified facts
 
@@ -46,10 +48,12 @@ empty or white-space name renders `Own image · ` plus nothing.
 - AC2: The own-image link of the runtime container cell (`table-secondary`) renders `mud-default-text` and neither
   `mud-primary-text` nor `mud-inherit-text`, so it is muted (`--dug-text-muted`).
 - AC3: Every `MudLink` start tag in a `.razor` file under the host project's `Components` folder that has a `Class`
-  attribute also has `Color="Color.Default"` (or `Color="@Color.Default"`); the guard checks at least the two tags of
+  attribute (name matched case-insensitively) also has `Color="Color.Default"` (or `Color="@Color.Default"`); the guard checks at least the two tags of
   `RuntimeContainerCell.razor`, so it cannot pass on an empty set.
-- AC4: The own-image link reads `Own image · linked image` when `LinkedObservedImageName` is `null`, empty or white
-  space only (decided by `string.IsNullOrWhiteSpace` on that property), and `Own image · {name}` otherwise.
+- AC4: The own-image link of the runtime container cell reads `Own image · linked image`, and the *Observed own
+  image* link of the Runtime Container detail reads `linked image`, when `LinkedObservedImageName` is `null`, empty or
+  white space only (decided by `string.IsNullOrWhiteSpace` in `OwnImageNameFormatter.Format`); otherwise they read
+  `Own image · {name}` and `{name}`.
 
 ## Tests per criterion
 
@@ -58,17 +62,18 @@ empty or white-space name renders `Own image · ` plus nothing.
 | AC1 | `RuntimeContainerCellLinksUseDefaultLinkColor` (container link), `MyImagesNameLinkUsesDefaultLinkColor`, `ObservedImagesNameLinkUsesDefaultLinkColor`, `DockerInstancesNameLinkUsesDefaultLinkColor`, `SharedBaseImagesContainerLinkUsesDefaultLinkColor` | `RuntimeContainerCellTests.cs`, `MyImagesRenderTests.cs`, `ObservedImagesRenderTests.cs`, `DockerInstancesRenderTests.cs`, `SharedBaseImagesRenderTests.cs` |
 | AC2 | `RuntimeContainerCellLinksUseDefaultLinkColor` (own-image link, same test, both links asserted) | `RuntimeContainerCellTests.cs` |
 | AC3 | `AppStylesheetClassedMudLinksSetDefaultColor` | `AppStylesheetLinkColorTests.cs` |
-| AC4 | `RuntimeContainerCellOwnImageWithBlankNameShowsLinkedImage` (`[DataRow("")]`, `[DataRow("   ")]`); the existing `RuntimeContainerCellOwnImageWithoutNameShowsLinkedImage` (null) and `RuntimeContainerCellWithOwnImageShowsLinkTagAndOwnImage` (named) stay unchanged | `RuntimeContainerCellTests.cs` |
+| AC4 | `RuntimeContainerCellOwnImageWithBlankNameShowsLinkedImage` (`[DataRow("")]`, `[DataRow("   ")]`; the existing null and named cell tests stay unchanged); `RuntimeContainerDetailOwnImageWithBlankNameShowsLinkedImage` (`[DataRow(null)]`, `[DataRow("")]`, `[DataRow("   ")]`: link text `linked image`) | `RuntimeContainerCellTests.cs`, `RuntimeContainerDetailRenderTests.cs` |
 
 All AC1/AC2/AC4 tests and the AC3 guard fail on the current code (primary class present; 19 classed tags without
-`Color`; blank name renders `Own image · `). The AC1/AC2 class assertion (contains `mud-default-text`, contains
+`Color`; blank name renders `Own image · `, and an empty link on the detail page). The AC1/AC2 class assertion (contains `mud-default-text`, contains
 neither `mud-primary-text` nor `mud-inherit-text`, on the element's class list) is used in five test files: it lives
 once in a new test helper `Helper/LinkColorAssert.cs` (Tester).
 
 The AC3 guard reads each file with `StylesheetReader.ReadHostFile` (normalizes `\r\n`; its normalizer is already
 tested), enumerates `Components/**/*.razor` under `HostProjectDirectory.GetPath()`, takes each start tag with a
-regex `<MudLink\b[^>]*>` (timeout set, as the existing tests do), and reports every tag with `Class=` but without the
-color attribute, by file. A tag cut short at a `>` inside an attribute value loses its later attributes and fails
+regex `<MudLink\b[^>]*>` (timeout set, as the existing tests do), and reports every tag with a class attribute
+(`(?i)\bclass\s*=`) but without the color attribute (matched exactly: `Color="Color.Default"` or
+`Color="@Color.Default"`), by file. A tag cut short at a `>` inside an attribute value loses its later attributes and fails
 the guard — fail closed.
 
 ## Approach
@@ -79,12 +84,16 @@ the guard — fail closed.
    `Vulnerabilities.razor:92,130`, `ImageDetailView.razor:11,120`, `RuntimeContainerCell.razor:1,12`,
    `VulnerabilityFindingsTable.razor:43`. The attribute stands directly after `Href` (after `rel` where present).
    The five classless links stay primary (*Out of scope*).
-2. `RuntimeContainerCell.razor.cs`: a private get-only property `OwnImageName` in the `Properties` region (XML doc)
-   returns `"linked image"` when `string.IsNullOrWhiteSpace(Container.LinkedObservedImageName)`, the name otherwise;
-   line 12 renders `@($"Own image · {OwnImageName}")`.
+2. New shared helper `UI/OwnImageNameFormatter.cs` (beside `ListPageMetaFormatter`, internal static, `Methods`
+   region): `Format` returns `"linked image"` when `string.IsNullOrWhiteSpace(name)`, the name otherwise. Both
+   renderings of the name use it: `RuntimeContainerCell.razor:12` renders
+   `@($"Own image · {OwnImageNameFormatter.Format(Container.LinkedObservedImageName)}")`,
+   `RuntimeContainerDetail.razor:77` renders `@OwnImageNameFormatter.Format(_detail.LinkedObservedImageName)` as the
+   link text. `RuntimeContainerCell.razor.cs` is unchanged.
 3. No CSS change; `app.css` keeps `.table-link` and `.table-secondary` as they are.
 
-No new user-visible output: the text `Own image · linked image` exists already.
+New user-visible output only on the detail page: the link text `linked image` in place of an empty link, no layout
+change; the cell's `Own image · linked image` exists already.
 
 Early draft PR: no
 
@@ -106,13 +115,16 @@ Recorded in `docs/decisions/0093-links-styled-by-a-project-class-set-mudblazors-
 | Project | Type / file | Change |
 | ------- | ----------- | ------ |
 | DockerUpdateGuard | the 12 `.razor` files of Approach 1 | `Color="Color.Default"` on classed `MudLink`s |
-| DockerUpdateGuard | `Components/Common/RuntimeContainerCell.razor(.cs)` | private `OwnImageName`, used at line 12 |
+| DockerUpdateGuard | `UI/OwnImageNameFormatter.cs` (new) | blank-name fallback |
+| DockerUpdateGuard | `RuntimeContainerCell.razor:12`, `RuntimeContainerDetail.razor:77` | link text through the formatter |
 | DockerUpdateGuard.Tests | test files of *Test files* | new tests, new helper |
 
 ## Signatures (for the Dev's skeleton)
 
-None: no public or internal member is added or changed. `OwnImageName` is private to the component (Approach 2);
-no skeleton step.
+- `internal static class OwnImageNameFormatter` in `src/DockerUpdateGuard/UI/OwnImageNameFormatter.cs`, namespace
+  `DockerUpdateGuard.UI`, with `public static string Format(string? name)`.
+
+The skeleton holds nothing real: the two razor call sites switch to the formatter in step 6.
 
 ## Test files
 
@@ -121,6 +133,7 @@ no skeleton step.
 - `src/Tests/DockerUpdateGuard.Tests/ObservedImagesRenderTests.cs` (AC1)
 - `src/Tests/DockerUpdateGuard.Tests/DockerInstancesRenderTests.cs` (AC1)
 - `src/Tests/DockerUpdateGuard.Tests/SharedBaseImagesRenderTests.cs` (AC1)
+- `src/Tests/DockerUpdateGuard.Tests/RuntimeContainerDetailRenderTests.cs` (AC4)
 - `src/Tests/DockerUpdateGuard.Tests/AppStylesheetLinkColorTests.cs` (new, class `AppStylesheetLinkColorTests`, AC3)
 - `src/Tests/DockerUpdateGuard.Tests/Helper/LinkColorAssert.cs` (new internal static helper)
 
@@ -133,7 +146,8 @@ Files of the change no unit test can cover: none.
 
 - `docs/areas/web-ui.md` (4823 words, +60 words): *Shared display* gains the link colors; *Related decisions* gains
   0093. Stays under `AREA_MAX_WORDS`.
-- `docs/areas/detail-pages.md` (2326 words, +6 words): the own-image fallback text.
+- `docs/areas/detail-pages.md` (2326 words, +16 words): the own-image fallback text of the container cell and of the
+  *Observed own image* entry.
 
 ## Documentation updates
 
@@ -144,7 +158,8 @@ All by the Dev, once the code is green:
   is a link in the muted text color, and the `Back to …` and `Open own image` links take the theme's primary color.
   *Related decisions*: a line for 0093.
 - `docs/areas/detail-pages.md:140`: `Own image · {name}` gains "(`Own image · linked image` when the image has no
-  name)".
+  name)"; `:46` *Observed own image*: "a link to the own image, named `linked image` when the image has no name, else
+  `No linked own image`".
 - `docs/ARCHITECTURE.md`, *MudBlazor theme* bullet (`:414`): one sentence that a `MudLink` with a project class sets
   MudBlazor's `Default` color so the class decides its color, linking decision 0093.
 - No `README.md`, changelog or `.squad/` change (sweep: no enumeration of links or colors in `README.md`, `INSTALL.md`
@@ -165,10 +180,18 @@ it (*Light and dark mode*).
 
 - `docs/decisions/0093-links-styled-by-a-project-class-set-mudblazors-default-color.md` (Proposed)
 
+## Challenge
+
+1. **Major — `RuntimeContainerDetail.razor:77` has the same blank-name defect.** Accepted: AC4 covers the detail
+   link (`linked image`), the fallback moves into one shared `OwnImageNameFormatter` used by both renderings,
+   `RuntimeContainerDetailRenderTests` gets `RuntimeContainerDetailOwnImageWithBlankNameShowsLinkedImage`, and
+   `detail-pages.md:46` is amended; removed from *Out of scope*.
+2. **Minor — the AC3 guard must match the class attribute case-insensitively.** Accepted: AC3 and the guard match
+   `(?i)\bclass\s*=`; the color attribute stays an exact match, so a differently cased one fails the guard (fail
+   closed).
+
 ## Out of scope / follow-ups
 
 - The five classless links stay MudBlazor primary; no document asks otherwise.
-- `RuntimeContainerDetail.razor:77` renders `LinkedObservedImageName` with no fallback, an empty link text for a blank
-  name; unreachable through registration (fact 10), so not taken into this fix — the Reviewer may propose an issue.
 - A MudBlazor update adding a `mud-default-text` rule would not be caught by the tests (decision 0093,
   *Consequences*).
