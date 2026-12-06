@@ -129,7 +129,13 @@ public static class DashboardTextFormatter
     /// <returns>Suffix text, or null when none is needed</returns>
     public static string? FormatVulnerabilityAdvisorySuffix(DashboardVulnerabilityItemData item)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (string.IsNullOrWhiteSpace(item.AdvisoryId)
+            || string.Equals(FormatVulnerabilityTitle(item), item.AdvisoryId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return $", {item.AdvisoryId}";
     }
 
     /// <summary>

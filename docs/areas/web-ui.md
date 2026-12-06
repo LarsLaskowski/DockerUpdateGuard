@@ -190,16 +190,16 @@ containers.` without the bar, `No runtime warnings.`). The *Own base runtime war
 account is configured and no warning exists. An update row shows the container name, the instance name, and the current
 tag (with the resolved version of an alias such as `latest (1.25.3)`) followed by `→` and the available tag when one is
 known; it opens the container's detail page. A vulnerability row shows the affected packages (the advisory id when it
-names none, which a screen reader announces with the row anyway), the severity chip and `Fixed in {versions}` or `No fix
-available`, then `{n} running containers`; the severity, score, packages and fixed versions come from all active
+names none; with packages, a screen reader hears them followed by `, {advisory id}`), the severity chip and `Fixed in
+{versions}` or `No fix available`, then `{n} running containers`; the severity, score, packages and fixed versions come from all active
 findings of the advisory, as the Vulnerabilities page shows them, and a row opens `/vulnerabilities`. A warning row shows
 the image name and the alert summary and opens the image's detail page. Texts from Docker, registries and scanners are
 shown as text.
 
 With no update, no runtime warning and no vulnerability the three panels give way to one `Nothing to do` panel with
 `No updates available, no own base runtime warnings and no vulnerabilities in running containers.`, followed by *Last 10
-scans*, both over the full width. Otherwise the panels stand in three columns and stack in the order Updates available,
-Vulnerabilities, Own base runtime warnings, Last 10 scans on a narrow screen.
+scans*, both over the full width. Otherwise the panels stand in three equal columns while each is at least 300 px wide and stack below that in the order Updates available,
+Vulnerabilities, Own base runtime warnings, Last 10 scans.
 
 *Last 10 scans* draws one segment per run, colored by status, with the tooltip `{type} · {target} · {status} · {start}`
 (the target and its separator left out when the run has none). The strip is a list named by the counts
@@ -246,7 +246,7 @@ never their values.
   lines differ by at least 1.5:1, and every segment and line reaches 3:1 against the panel surface; the contrast against
   the surface falls from critical over high and medium to low. The running segment is not part of the rule (it keeps the
   primary color, see *Last 10 scans*).
-- Text is set in Inter; page titles, entity names, the figures of the dashboard's inventory strip and the product name
+- Text is set in Inter; page titles, entity names, the figures of the dashboard's inventory strip, its panel counts and the product name
   are set in Space Grotesk. Both fonts and the styles are served by the application itself; the browser loads
   nothing from another host for them and requests each font file once per page load, and until a font has loaded the text shows in a fallback font.
 
