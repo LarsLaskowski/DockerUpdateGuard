@@ -877,11 +877,13 @@ a {
 
 .mud-shrink ~ label.mud-input-label.mud-input-label-inputcontrol,
 .mud-input:focus-within ~ label.mud-input-label.mud-input-label-inputcontrol {
-    font-size: 16px;
+    font-size: calc(13px / 0.75);
+    padding-bottom: 2px;
 }
 
 .mud-input:has(:-webkit-autofill) ~ label.mud-input-label.mud-input-label-inputcontrol {
-    font-size: 16px;
+    font-size: calc(13px / 0.75);
+    padding-bottom: 2px;
 }
 
 .vulnerabilities-count {
@@ -905,11 +907,6 @@ a {
 
 .vulnerabilities-filters .vulnerabilities-filters__severity {
     flex-basis: 150px;
-}
-
-.vulnerabilities-filters .mud-input-control > .mud-input-control-input-container > .mud-input-label {
-    font-size: 13px;
-    font-weight: 500;
 }
 
 @media (max-width: 959.98px) {
@@ -1804,6 +1801,11 @@ a {
     overflow-wrap: anywhere;
 }
 
+.base-images-table__lines .table-secondary {
+    display: inline;
+    margin-left: 0.35rem;
+}
+
 .docker-instances-table .docker-instances-table__rate {
     white-space: nowrap;
 }
@@ -1861,6 +1863,11 @@ a {
     font-size: 13px;
     font-weight: 500;
     line-height: 18px;
+}
+
+.register-image-form__label .table-secondary {
+    display: inline;
+    margin-top: 0;
 }
 
 .register-image-form__hint {

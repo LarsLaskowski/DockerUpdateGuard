@@ -109,6 +109,32 @@ public partial class AppStylesheetListPagesTests
     }
 
     /// <summary>
+    /// Verify the muted optional hint of the registration form stays on the line of its label
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetListPagesOptionalHintStaysOnLabelLine()
+    {
+        var hint = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry == ".register-image-form__label .table-secondary");
+
+        Assert.AreEqual("inline", hint.GetValueOrDefault("display"), "The hint must be inline so the label keeps one line");
+        Assert.AreEqual("0", hint.GetValueOrDefault("margin-top"), "The hint must not push the label to a second line height");
+    }
+
+    /// <summary>
+    /// Verify the instance name of a base image container stands beside the container link
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetListPagesInstanceNameStandsBesideLink()
+    {
+        var instance = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry == ".base-images-table__lines .table-secondary");
+
+        Assert.AreEqual("inline", instance.GetValueOrDefault("display"), "The instance name must be inline so it stands beside the link");
+        Assert.AreEqual("0.35rem", instance.GetValueOrDefault("margin-left"), "The instance name must be separated from the link by 0.35rem");
+    }
+
+    /// <summary>
     /// Verify the fields stack in one column below 960 px
     /// </summary>
     [TestMethod]
