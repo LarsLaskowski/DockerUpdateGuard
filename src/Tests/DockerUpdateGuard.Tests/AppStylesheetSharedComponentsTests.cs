@@ -686,7 +686,9 @@ public class AppStylesheetSharedComponentsTests
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC9")]
+    [TestCategory("AC1")]
     [DataRow(Variant.Text, Color.Default, "text", "default")]
+    [DataRow(Variant.Text, Color.Primary, "text", "primary")]
     [DataRow(Variant.Text, Color.Error, "text", "error")]
     [DataRow(Variant.Filled, Color.Primary, "filled", "primary")]
     [DataRow(Variant.Filled, Color.Default, "filled", "default")]

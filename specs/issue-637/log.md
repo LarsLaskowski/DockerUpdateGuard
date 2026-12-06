@@ -17,3 +17,4 @@ are quoted in full.
 | 2026-12-06 12:39 | 7 Gate stamp | Orchestrator | PASS on 93dec3de6886545056f494abee164afda1288e62 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-06 12:39 | 8 Verbatim fix | Orchestrator | verbatim: [BLOCKING, verbatim] docs/areas/web-ui.md:61; [BLOCKING, verbatim] docs/areas/detail-pages.md:72 — applied in 93dec3de6886, rewrapped |
 | 2026-12-06 12:40 | 8 Decide | Lead | RESULT: DECIDED — fix now, Tester: AC1 category + Text/Primary row on AppStylesheetButtonClassesMatchRenderedButtons (opus/medium · 31,459 tokens · 3 tool uses · 11 s · 4 in · 1,195 out · 27,144 cache read · 30,596 cache write · 91,162 weighted) |
+| 2026-12-06 12:41 | 6 Coverage | Tester | RESULT: DONE — review fix: AC1 category + Text/Primary row; 9/9 pass. Deferred: none (sonnet/medium · 1,949 tokens · 3 tool uses · 45 s · 8 in · 1,035 out · 222,367 cache read · 45,354 cache write · 84,112 weighted · continued) |
