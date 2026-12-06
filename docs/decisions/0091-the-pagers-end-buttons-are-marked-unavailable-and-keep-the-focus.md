@@ -1,6 +1,6 @@
 # 0091: The pager's end buttons are marked unavailable and keep the focus
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Area:** List pages
 - **Source:** Issue #637

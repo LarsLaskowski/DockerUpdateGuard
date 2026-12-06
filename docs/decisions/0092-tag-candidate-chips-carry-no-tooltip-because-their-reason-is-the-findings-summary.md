@@ -1,6 +1,6 @@
 # 0092: Tag candidate chips carry no tooltip, because their reason is the finding's summary
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Area:** Detail pages
 - **Source:** Issue #637
