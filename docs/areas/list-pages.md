@@ -35,7 +35,7 @@ rely on them to see what is running, what was scanned and what needs attention.
 
 - Header `Observed Images`: `Manually tracked images. Register a registry reference to scan it right away.`.
 - The panel `Register image` shows a label above each of the fields `Name`, `Image reference` (placeholder
-  `registry/repository:tag`) and `Description` (with a muted `(optional)`), and the primary button `Register and scan`
+  `registry/repository:tag`) and `Description` (with a muted `(optional)` on the label's line), and the primary button `Register and scan`
   in one row from 960 px, in the proportions 1 : 2 : 2 : auto. Each label is tied to its input. The button is offset by
   the label height, so a validation message under a field lengthens only that field. Below 960 px the fields stack,
   below 600 px the button takes the full width. The formats hint stands muted below the row. Validation, the busy

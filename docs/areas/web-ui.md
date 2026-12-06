@@ -63,7 +63,8 @@ to read the state the other areas compute and to start manual scans; it computes
   MudBlazor's `Default` color, so its project class decides the color. The `Back to …` and `Open own image` links take
   the theme's primary color.
 - Buttons are not uppercase. Every button, field and select, and every dashboard panel footer link, is at least 44 px
-  high in its hit area; other links, such as the `Back to …` link of a detail page's not-found panel, are sized by
+  high in its hit area. Field labels read 13 px at weight 500, resting and raised above a focused or filled field.
+  Other links, such as the `Back to …` link of a detail page's not-found panel, are sized by
   their text. Error and disabled buttons keep MudBlazor's colors. The vulnerability findings table of the
   detail pages keeps MudBlazor's own pager and switches. The per-image rescan button is announced as `Rescan vulnerabilities`.
 
@@ -340,6 +341,8 @@ never their values.
   shadows are switched off in the theme.
 - [0093](../decisions/0093-links-styled-by-a-project-class-set-mudblazors-default-color.md) — Links styled by a
   project class set MudBlazor's default color.
+- [0094](../decisions/0094-raised-field-labels-are-sized-against-mudblazors-scale-to-read-13-px.md) — Raised field
+  labels are sized against MudBlazor's scale to read 13 px.
 
 - [0079](../decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md) — Statuses
   map to tones in one mapping, beside the chip colors of unconverted pages.
