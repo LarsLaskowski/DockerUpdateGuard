@@ -209,3 +209,20 @@ the failed-scan line is muted (mockup `--dug-text`); inventory cells grow from 1
 no `text-wrap: balance`. Proposed follow-up issue: "[UI] Dashboard footer links, failed-scan line and inventory cells
 differ from the mockup" — body: the four differences with their `app.css` rules and mockup lines, asking to fix them or
 record them as deviations.
+
+## Challenge notes
+
+Devil's Advocate, mode plan: issue #641, plan at /home/user/DockerUpdateGuard/specs/issue-641/plan.md
+
+The plan holds up. I checked its claims against the code and found them correct:
+- **Row text:** `Dashboard.razor:169` puts the title and the hidden id next to each other with nothing between them. `FormatVulnerabilityTitle` returns `AdvisoryId` when the advisory names no package (`UI/DashboardTextFormatter.cs:118-123`).
+- **Test data for AC1:** the existing fixture (`DashboardRenderTests.cs:373-381`: openssl and libssl3, Critical, 3.0.1, 2 containers) produces exactly the joined text AC1 asks for. The `Trim()` assertion at :393 only needs the `, ` prefix, as the plan says.
+- **Old values:** every value in `app.css` (1518-1525, 1545-1557, 1563-1567, 1577-1591, 1609-1619, 1668-1672, 1704-1712) and the media query at 1736-1740 is as stated.
+- **Tokens and layout:** `--dug-radius-xs` is 2px (`app.css:63`). The panel body has 20px padding (783-785). The dashboard does not use `Flush` panels, so the -20px list margin is not overridden.
+- **No collisions:** no `.dug-dashboard` rule exists yet. The existing tests in `AppStylesheetDashboardTests.cs` assert none of the old values. Decision 0096 makes only colors, radii and font families tokens, so the new 20px, 860px and 948px values may stay literal. `StylesheetReader.GetRules` returns the `@container` context.
+- **Loading state:** a test for it already exists (`DashboardWhileLoadingRendersDashboardSkeleton`, `DashboardRenderTests.cs:775`), so the loading half of AC4 can be tested.
+- **Docs and scope:** `ARCHITECTURE.md` makes no claim about the dashboard layout. Using a size container follows decision 0089. The word budget of `web-ui.md` holds (4,937 words today).
+
+Objections:
+
+1. **minor:** `docs/areas/web-ui.md:249` lists every text set in Space Grotesk ("page titles, entity names, the figures of the dashboard's inventory strip and the product name"). AC5 moves the panel counts to `var(--dug-font-display)`, which is Space Grotesk (`app.css:65`), so that sentence becomes incomplete. The plan's *Areas* and the documentation sweep both miss it. Why minor: it is a one-line doc fix the Dev can make without changing the plan. Instruction for the Dev: in the same change, add "the dashboard's panel counts" to that list in `web-ui.md:249`, keeping the document under its 5,000-word limit.
