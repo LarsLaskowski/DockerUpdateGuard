@@ -79,5 +79,21 @@ internal static class ThemeTokenReader
         return value;
     }
 
+    /// <summary>
+    /// Read a font stack token as its families, without quotes
+    /// </summary>
+    /// <param name="tokens">Resolved tokens</param>
+    /// <param name="name">Token name</param>
+    /// <returns>Font families in order</returns>
+    internal static string[] GetFontStack(Dictionary<string, string> tokens, string name)
+    {
+        if (tokens.TryGetValue(name, out var value) == false)
+        {
+            Assert.Fail($"The token {name} must be declared");
+        }
+
+        return [.. StylesheetReader.SplitTopLevel(value, ',').Select(family => family.Trim().Trim('"', '\'').Trim())];
+    }
+
     #endregion // Methods
 }

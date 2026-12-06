@@ -20,23 +20,37 @@ public class AppTests
     /// <summary>
     /// Preload line of the Inter font
     /// </summary>
-    private const string InterPreload = "<link rel=\"preload\" href=\"@Assets[\"fonts/InterVariable.woff2\"]\" as=\"font\" type=\"font/woff2\" crossorigin />";
+    private const string InterPreload = "<link rel=\"preload\" href=\"fonts/InterVariable.woff2\" as=\"font\" type=\"font/woff2\" crossorigin />";
 
     /// <summary>
     /// Preload line of the Space Grotesk font
     /// </summary>
-    private const string SpaceGroteskPreload = "<link rel=\"preload\" href=\"@Assets[\"fonts/SpaceGrotesk-Variable-latin.woff2\"]\" as=\"font\" type=\"font/woff2\" crossorigin />";
+    private const string SpaceGroteskPreload = "<link rel=\"preload\" href=\"fonts/SpaceGrotesk-Variable-latin.woff2\" as=\"font\" type=\"font/woff2\" crossorigin />";
 
     #endregion // Constants
 
     #region Fields
 
     /// <summary>
-    /// Asset path of a preload line
+    /// Address of a preload line
     /// </summary>
-    private static readonly Regex _preloadPathPattern = new("<link rel=\"preload\" href=\"@Assets\\[\"(?<path>[^\"]+)\"\\]\"",
+    private static readonly Regex _preloadPathPattern = new("<link rel=\"preload\" href=\"(?<path>[^\"]+)\"",
                                                             RegexOptions.CultureInvariant,
                                                             TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// Address of a font preload line: the href of a link that preloads as a font
+    /// </summary>
+    private static readonly Regex _fontPreloadHrefPattern = new("<link\\s+rel=\"preload\"[^>]*\\sas=\"font\"[^>]*\\shref=\"(?<href>[^\"]+)\"|<link\\s+rel=\"preload\"[^>]*\\shref=\"(?<href>[^\"]+)\"[^>]*\\sas=\"font\"",
+                                                                RegexOptions.CultureInvariant,
+                                                                TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// Address inside the url() of a font source
+    /// </summary>
+    private static readonly Regex _fontUrlPattern = new("url\\(\\s*[\"']?(?<url>[^\"')]+)[\"']?\\s*\\)",
+                                                        RegexOptions.CultureInvariant,
+                                                        TimeSpan.FromSeconds(5));
 
     #endregion // Fields
 
@@ -47,6 +61,7 @@ public class AppTests
     /// </summary>
     [TestMethod]
     [TestCategory("AC3")]
+    [TestCategory("AC1")]
     public void AppPreloadsShippedSpaceGroteskFont()
     {
         var lines = StylesheetReader.ReadHostFile(AppPath)
@@ -67,6 +82,38 @@ public class AppTests
                            .ToList();
 
         Assert.AreEqual(string.Empty, string.Join(", ", missing), "Every preload must point at an existing asset of wwwroot");
+    }
+
+    /// <summary>
+    /// Verify the document preloads each font of an @font-face rule exactly once under the address the stylesheet loads it from, so the browser requests it once
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppPreloadsEveryFontUnderItsFontFaceUrl()
+    {
+        var css = StylesheetReader.ReadHostFile("wwwroot/app.css");
+        var app = StylesheetReader.ReadHostFile(AppPath);
+
+        var fontUrls = StylesheetReader.GetRules(css)
+                                       .Where(rule => rule.Selector == "@font-face")
+                                       .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                       .Where(declaration => declaration.Name == "src")
+                                       .SelectMany(declaration => _fontUrlPattern.Matches(declaration.Value))
+                                       .Select(match => match.Groups["url"].Value)
+                                       .Order(StringComparer.Ordinal)
+                                       .ToList();
+
+        var preloads = app.Split('\n')
+                          .Select(line => _fontPreloadHrefPattern.Match(line.Trim()))
+                          .Where(match => match.Success)
+                          .Select(match => match.Groups["href"].Value)
+                          .Order(StringComparer.Ordinal)
+                          .ToList();
+
+        Assert.IsNotEmpty(fontUrls, "The stylesheet must declare at least one font");
+        Assert.AreEqual(string.Join(", ", fontUrls), string.Join(", ", preloads), "Every font of an @font-face rule must be preloaded exactly once under the url() text of the rule");
+        Assert.Contains("<base href=\"/\" />", app, StringComparison.Ordinal, "The base address must stay, it makes the equal text an equal address");
+        Assert.Contains("<link rel=\"stylesheet\" href=\"@Assets[\"app.css\"]\" />", app, StringComparison.Ordinal, "The stylesheet must be linked from the wwwroot root");
     }
 
     /// <summary>
