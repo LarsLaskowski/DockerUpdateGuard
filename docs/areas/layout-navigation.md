@@ -19,6 +19,8 @@ keyboard and with a screen reader; it shows no page content of its own.
   ([decision 0081](../decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md)).
 - The brand link's accessible name is "DockerUpdateGuard" at every window width; the shield mark beside the visible
   text is hidden from assistive technology and adds nothing to the name.
+- The header shows the 26 px shield and the product name at 16 px, the navigation links 4 px apart and the dark-mode
+  toggle as a 44 px square button with a hairline frame; below 400 px the product name is hidden and the shield stays.
 - Anything that scrolls into view, such as an element that takes the keyboard focus, is placed clear of the sticky
   header: the page keeps a scroll padding at the top equal to the header's height of 61 px.
 
