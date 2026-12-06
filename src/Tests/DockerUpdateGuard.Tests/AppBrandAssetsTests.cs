@@ -5,7 +5,7 @@ using DockerUpdateGuard.Tests.Helper;
 namespace DockerUpdateGuard.Tests;
 
 /// <summary>
-/// Tests for the shipped brand assets <c>wwwroot/favicon.svg</c> and <c>wwwroot/logo-dg-shield.svg</c>
+/// Tests for the shipped brand assets <c>wwwroot/favicon.svg</c>
 /// </summary>
 [TestClass]
 public class AppBrandAssetsTests
@@ -44,7 +44,6 @@ public class AppBrandAssetsTests
     [TestMethod]
     [TestCategory("AC8")]
     [DataRow("wwwroot/favicon.svg", null, null)]
-    [DataRow("wwwroot/logo-dg-shield.svg", "DockerUpdateGuard logo", "Shield icon")]
     public void AppBrandAssetsAreFlatOneColorShield(string path, string? title, string? description)
     {
         var document = XDocument.Parse(StylesheetReader.ReadHostFile(path));

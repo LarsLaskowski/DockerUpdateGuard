@@ -736,6 +736,26 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
+    /// Verify the inline brand shield is 26 px wide and high before the stylesheet applies
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MainLayoutBrandMarkIs26PixelsSquare()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+            var mark = component.Find("header.app-header a.app-brand svg.app-brand__mark");
+
+            Assert.AreEqual("26", mark.GetAttribute("width"), "The mark must be 26 px wide");
+            Assert.AreEqual("26", mark.GetAttribute("height"), "The mark must be 26 px high");
+        }
+    }
+
+    /// <summary>
     /// Verify the menu button reports the state of the drawer it controls and the drawer carries the id it names
     /// </summary>
     /// <returns>Task</returns>
