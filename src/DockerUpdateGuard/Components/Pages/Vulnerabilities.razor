@@ -155,18 +155,18 @@
                                 }
                             </select>
                         </label>
-                        <span class="dug-pager__range">@TablePagingFormatter.FormatRange(_pageIndex, _pageSize, filteredItems.Count)</span>
+                        <span class="dug-pager__range" aria-live="polite" aria-atomic="true">@TablePagingFormatter.FormatRange(_pageIndex, _pageSize, filteredItems.Count)</span>
                         <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft"
                                        Size="Size.Small"
                                        Class="dug-icon-button dug-pager__button"
                                        aria-label="Previous page"
-                                       Disabled="@(_pageIndex == 0)"
+                                       aria-disabled="@(_pageIndex == 0 ? "true" : "false")"
                                        OnClick="ShowPreviousPage" />
                         <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
                                        Size="Size.Small"
                                        Class="dug-icon-button dug-pager__button"
                                        aria-label="Next page"
-                                       Disabled="@TablePagingFormatter.IsLastPage(_pageIndex, _pageSize, filteredItems.Count)"
+                                       aria-disabled="@(TablePagingFormatter.IsLastPage(_pageIndex, _pageSize, filteredItems.Count) ? "true" : "false")"
                                        OnClick="ShowNextPage" />
                     </div>
                 }

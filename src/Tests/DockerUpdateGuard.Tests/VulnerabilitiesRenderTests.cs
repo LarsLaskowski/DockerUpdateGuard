@@ -371,9 +371,116 @@ public class VulnerabilitiesRenderTests
             Assert.AreSequenceEqual(["25", "50", "100"], sizes, "The size select must offer 25, 50 and 100");
             Assert.AreEqual("1–25 of 31", pager.QuerySelector(".dug-pager__range")?.TextContent.Trim(), "The range must show the first page");
             Assert.HasCount(2, pager.QuerySelectorAll("button"), "The pager must have only two buttons");
-            Assert.IsTrue(page.Find(PreviousButton).HasAttribute("disabled"), "The previous button must be disabled on the first page");
-            Assert.IsFalse(page.Find(NextButton).HasAttribute("disabled"), "The next button must be enabled on the first page");
+            Assert.AreEqual("true", page.Find(PreviousButton).GetAttribute("aria-disabled"), "The previous button must be marked unavailable on the first page");
+            Assert.AreEqual("false", page.Find(NextButton).GetAttribute("aria-disabled"), "The next button must be marked available on the first page");
             Assert.HasCount(25, page.FindAll(ExpandButton), "The first page must list 25 rows");
+        }
+    }
+
+    /// <summary>
+    /// Verify the previous button is marked unavailable without the disabled attribute on the first page and the next one is available
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task VulnerabilitiesPagerFirstPageMarksPreviousUnavailable()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = RenderPage(testContext, CreateItems(31));
+
+            var previous = page.Find(PreviousButton);
+            var next = page.Find(NextButton);
+
+            Assert.AreEqual("true", previous.GetAttribute("aria-disabled"), "The previous button must be marked unavailable on the first page");
+            Assert.IsFalse(previous.HasAttribute("disabled"), "The unavailable previous button must not carry the disabled attribute, so it keeps the focus");
+            Assert.AreEqual("false", next.GetAttribute("aria-disabled"), "The next button must be marked available on the first page");
+            Assert.IsFalse(next.HasAttribute("disabled"), "The available next button must not carry the disabled attribute");
+        }
+    }
+
+    /// <summary>
+    /// Verify the next button is marked unavailable without the disabled attribute on the last page and the previous one is available
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task VulnerabilitiesPagerLastPageMarksNextUnavailable()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = RenderPage(testContext, CreateItems(31));
+
+            await page.Find(NextButton).ClickAsync().ConfigureAwait(false);
+
+            var previous = page.Find(PreviousButton);
+            var next = page.Find(NextButton);
+
+            Assert.AreEqual("true", next.GetAttribute("aria-disabled"), "The next button must be marked unavailable on the last page");
+            Assert.IsFalse(next.HasAttribute("disabled"), "The unavailable next button must not carry the disabled attribute, so it keeps the focus");
+            Assert.AreEqual("false", previous.GetAttribute("aria-disabled"), "The previous button must be marked available on the last page");
+            Assert.IsFalse(previous.HasAttribute("disabled"), "The available previous button must not carry the disabled attribute");
+        }
+    }
+
+    /// <summary>
+    /// Verify activating the unavailable button on either end leaves the range text and the rows unchanged
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task VulnerabilitiesPagerUnavailableButtonChangesNothing()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = RenderPage(testContext, CreateItems(31));
+
+            var firstRange = page.Find(".dug-pager__range").TextContent.Trim();
+            var firstIds = GetRowIds(page);
+
+            await page.Find(PreviousButton).ClickAsync().ConfigureAwait(false);
+
+            Assert.AreEqual("true", page.Find(PreviousButton).GetAttribute("aria-disabled"), "The previous button must stay unavailable after it was activated on the first page");
+            Assert.AreEqual(firstRange, page.Find(".dug-pager__range").TextContent.Trim(), "Activating the unavailable previous button must not change the range");
+            Assert.AreSequenceEqual(firstIds, GetRowIds(page), "Activating the unavailable previous button must not change the rows");
+
+            await page.Find(NextButton).ClickAsync().ConfigureAwait(false);
+
+            var lastRange = page.Find(".dug-pager__range").TextContent.Trim();
+            var lastIds = GetRowIds(page);
+
+            await page.Find(NextButton).ClickAsync().ConfigureAwait(false);
+
+            Assert.AreEqual("true", page.Find(NextButton).GetAttribute("aria-disabled"), "The next button must stay unavailable after it was activated on the last page");
+            Assert.AreEqual(lastRange, page.Find(".dug-pager__range").TextContent.Trim(), "Activating the unavailable next button must not change the range");
+            Assert.AreSequenceEqual(lastIds, GetRowIds(page), "Activating the unavailable next button must not change the rows");
+        }
+    }
+
+    /// <summary>
+    /// Verify the range text is a polite, atomic live region
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task VulnerabilitiesPagerRangeIsLiveRegion()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = RenderPage(testContext, CreateItems(31));
+
+            var range = page.Find(".dug-pager__range");
+
+            Assert.AreEqual("polite", range.GetAttribute("aria-live"), "The range must be announced politely when it changes");
+            Assert.AreEqual("true", range.GetAttribute("aria-atomic"), "The range must be announced as a whole");
         }
     }
 
@@ -398,8 +505,8 @@ public class VulnerabilitiesRenderTests
             Assert.HasCount(6, ids, "The second page must list the remaining six rows");
             Assert.AreEqual("CVE-2026-0026", ids[0], "The second page must start after the first 25 rows");
             Assert.AreEqual("26–31 of 31", page.Find(".dug-pager__range").TextContent.Trim(), "The range must show the second page");
-            Assert.IsTrue(page.Find(NextButton).HasAttribute("disabled"), "The next button must be disabled on the last page");
-            Assert.IsFalse(page.Find(PreviousButton).HasAttribute("disabled"), "The previous button must be enabled on the last page");
+            Assert.AreEqual("true", page.Find(NextButton).GetAttribute("aria-disabled"), "The next button must be marked unavailable on the last page");
+            Assert.AreEqual("false", page.Find(PreviousButton).GetAttribute("aria-disabled"), "The previous button must be marked available on the last page");
 
             await page.Find(PreviousButton).ClickAsync().ConfigureAwait(false);
 
