@@ -39,3 +39,5 @@ label's size, so every field label reads 13 px at weight 500 resting and raised
 The divisor is MudBlazor's scale factor: a MudBlazor update that changes `scale(0.75)` changes the visible label size,
 and no unit test reads MudBlazor's stylesheet; a visual check after such an update would catch it. A page that needs
 a different label size must change the shared rule, not override it.
+
+An outlined field with a floating label would also need MudBlazor's hidden border legend, which is fixed at 12 px with the inherited weight, sized to 13 px at weight 500, or else keep a plain label above the field; otherwise the border line crosses the end of the wider label. No field uses that variant today.
