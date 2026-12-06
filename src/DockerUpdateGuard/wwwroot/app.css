@@ -23,7 +23,6 @@
     --dug-border-control: #C9CED6;
     --dug-text: #16191D;
     --dug-text-muted: #5B6471;
-    --dug-text-faint: #5B6471;
     --dug-icon: #3D4551;
     --dug-primary: #2563EB;
     --dug-on-primary: #FFFFFF;
@@ -61,8 +60,10 @@
     --dug-radius-lg: 8px;
     --dug-radius-md: 6px;
     --dug-radius-sm: 4px;
+    --dug-radius-xs: 2px;
     --dug-font-text: Inter, "Segoe UI", Arial, Helvetica, sans-serif;
     --dug-font-display: "Space Grotesk", Inter, "Segoe UI", Arial, sans-serif;
+    --dug-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --dug-transition: 0.18s ease;
     --dug-color-scheme: light;
     color-scheme: var(--dug-color-scheme);
@@ -78,7 +79,6 @@
     --dug-border-control: #3A424E;
     --dug-text: #E7EAEE;
     --dug-text-muted: #9BA5B3;
-    --dug-text-faint: #9BA5B3;
     --dug-icon: #C5CCD6;
     --dug-primary: #7AA7FF;
     --dug-on-primary: #0F1216;
@@ -390,7 +390,7 @@ a {
     margin-top: 0.3rem;
     padding: 0.1rem 0.35rem;
     min-width: 0;
-    color: var(--dug-text-faint);
+    color: var(--dug-text-muted);
     font-size: 0.82rem;
     font-weight: 600;
     text-transform: none;
@@ -620,7 +620,7 @@ a {
     display: flex;
     gap: 2px;
     height: 8px;
-    border-radius: 4px;
+    border-radius: var(--dug-radius-sm);
     overflow: hidden;
 }
 
@@ -666,7 +666,7 @@ a {
 .dug-severity__swatch {
     width: 8px;
     height: 8px;
-    border-radius: 2px;
+    border-radius: var(--dug-radius-xs);
     flex: none;
 }
 
@@ -1162,7 +1162,7 @@ a {
 }
 
 .dug-mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--dug-font-mono);
     overflow-wrap: anywhere;
 }
 
@@ -1437,7 +1437,7 @@ a {
 
     .section-table .mud-table-body .mud-table-cell::before {
         flex-shrink: 0;
-        color: var(--dug-text-faint);
+        color: var(--dug-text-muted);
         font-size: 12px;
         font-weight: 500;
         letter-spacing: normal;
@@ -1770,7 +1770,7 @@ a {
     min-width: 0;
     white-space: normal;
     overflow-wrap: anywhere;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--dug-font-mono);
     font-size: 13px;
 }
 
@@ -1837,13 +1837,13 @@ a {
     margin-top: 0.35rem;
     overflow: hidden;
     background: var(--dug-border-inner);
-    border-radius: 3px;
+    border-radius: var(--dug-radius-sm);
 }
 
 .dug-meter__fill {
     height: 100%;
     background: var(--dug-chart-memory);
-    border-radius: 3px;
+    border-radius: var(--dug-radius-sm);
 }
 
 .register-image-form {
