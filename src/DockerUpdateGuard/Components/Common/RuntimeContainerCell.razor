@@ -1,4 +1,4 @@
-<MudLink Href="@($"/runtime-containers/{Container.DockerInstanceId}/{Container.ContainerId}")" Class="table-link">@Container.ContainerName</MudLink>
+<MudLink Href="@($"/runtime-containers/{Container.DockerInstanceId}/{Container.ContainerId}")" Color="Color.Default" Class="table-link">@Container.ContainerName</MudLink>
 @if (string.IsNullOrWhiteSpace(Container.ResolvedVersionTag))
 {
     <span class="table-secondary">@Container.CurrentTag</span>
@@ -9,5 +9,5 @@ else
 }
 @if (Container.LinkedObservedImageId is Guid observedImageId)
 {
-    <MudLink Href="@($"/observed-images/{observedImageId}")" Class="table-secondary">@($"Own image · {Container.LinkedObservedImageName ?? "linked image"}")</MudLink>
+    <MudLink Href="@($"/observed-images/{observedImageId}")" Color="Color.Default" Class="table-secondary">@($"Own image · {OwnImageNameFormatter.Format(Container.LinkedObservedImageName)}")</MudLink>
 }

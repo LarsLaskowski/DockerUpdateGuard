@@ -100,7 +100,7 @@
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Name" Class="observed-images-table__name dug-list-table__stacked">
-                        <MudLink Href="@($"/observed-images/{context.Id}")" Class="table-link">@context.Name</MudLink>
+                        <MudLink Href="@($"/observed-images/{context.Id}")" Color="Color.Default" Class="table-link">@context.Name</MudLink>
                         @if (string.IsNullOrWhiteSpace(context.Description) == false)
                         {
                             <span class="table-secondary">@context.Description</span>

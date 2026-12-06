@@ -49,7 +49,7 @@
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Name" Class="docker-instances-table__name">
-                        <MudLink Href="@($"/docker-instances/{context.Id}")" Class="table-link">@context.Name</MudLink>
+                        <MudLink Href="@($"/docker-instances/{context.Id}")" Color="Color.Default" Class="table-link">@context.Name</MudLink>
                     </MudTd>
                     <MudTd DataLabel="Endpoint" Class="docker-instances-table__endpoint">@context.EndpointUri</MudTd>
                     <MudTd DataLabel="Connection" Class="docker-instances-table__connection">@context.ConnectionKind</MudTd>

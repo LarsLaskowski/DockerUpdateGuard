@@ -7,7 +7,7 @@
     {
         <PageHeader Title="@_detail.Name" Description="@($"{_detail.EndpointUri} · {_detail.ConnectionKind}")">
             <Breadcrumb>
-                <MudLink Href="/docker-instances" Class="table-link">Docker Instances</MudLink> / @_detail.Name
+                <MudLink Href="/docker-instances" Color="Color.Default" Class="table-link">Docker Instances</MudLink> / @_detail.Name
             </Breadcrumb>
         </PageHeader>
 
@@ -47,7 +47,7 @@
     {
         <PageHeader Title="Docker Instance Detail">
             <Breadcrumb>
-                <MudLink Href="/docker-instances" Class="table-link">Docker Instances</MudLink>
+                <MudLink Href="/docker-instances" Color="Color.Default" Class="table-link">Docker Instances</MudLink>
             </Breadcrumb>
         </PageHeader>
 

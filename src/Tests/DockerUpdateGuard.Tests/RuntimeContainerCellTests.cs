@@ -94,6 +94,57 @@ public class RuntimeContainerCellTests
     }
 
     /// <summary>
+    /// Verify the container link and the own image link render the default color class, so their project classes decide the color
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [TestCategory("AC2")]
+    public async Task RuntimeContainerCellLinksUseDefaultLinkColor()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var container = CreateContainer(Guid.NewGuid(), "latest", "1.2.3");
+
+            container.LinkedObservedImageId = Guid.NewGuid();
+            container.LinkedObservedImageName = "Company API";
+
+            var component = testContext.Render<RuntimeContainerCell>(parameters => parameters.Add(cell => cell.Container, container));
+
+            LinkColorAssert.AssertUsesDefaultColor(component.Find("a.table-link"), "container link");
+            LinkColorAssert.AssertUsesDefaultColor(component.Find("a.table-secondary"), "own image link");
+        }
+    }
+
+    /// <summary>
+    /// Verify the own image link falls back to the fixed name when the linked image name is empty or white space
+    /// </summary>
+    /// <param name="name">Linked image name</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task RuntimeContainerCellOwnImageWithBlankNameShowsLinkedImage(string name)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var container = CreateContainer(Guid.NewGuid(), "8.0", null);
+
+            container.LinkedObservedImageId = Guid.NewGuid();
+            container.LinkedObservedImageName = name;
+
+            var component = testContext.Render<RuntimeContainerCell>(parameters => parameters.Add(cell => cell.Container, container));
+
+            Assert.AreEqual("Own image · linked image", component.Find("a.table-secondary").TextContent.Trim(), "A blank linked image name must show the fallback name");
+        }
+    }
+
+    /// <summary>
     /// Create a runtime container list item
     /// </summary>
     /// <param name="instanceId">Docker instance identifier</param>

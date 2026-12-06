@@ -453,6 +453,24 @@ public class DockerInstancesRenderTests
     }
 
     /// <summary>
+    /// Verify the name link renders the default color class, so the project class decides its color
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task DockerInstancesNameLinkUsesDefaultLinkColor()
+    {
+        var testContext = CreateContext([CreateInstance("one", 1), CreateInstance("two", 1)]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<DockerInstancesPage>();
+
+            LinkColorAssert.AssertUsesDefaultColor(ListPageAssert.FindCell(page, 0, "Name").QuerySelector("a.table-link"), "name link");
+        }
+    }
+
+    /// <summary>
     /// Create a test context with the page's services and a list the view service returns
     /// </summary>
     /// <param name="instances">Listed Docker instances</param>
