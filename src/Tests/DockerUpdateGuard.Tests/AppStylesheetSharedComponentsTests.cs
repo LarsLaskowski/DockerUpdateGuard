@@ -654,7 +654,7 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
-    /// Verify text fields and selects are at least 44 px high, outlined fields have the control border and radius, and labels are 13 px with weight 500, in rules at least as specific as MudBlazor's own, and the shrunk floating label (shrunk, focused, autofilled) is 16 px
+    /// Verify text fields and selects are at least 44 px high, outlined fields have the control border and radius, and labels are 13 px with weight 500, in rules at least as specific as MudBlazor's own
     /// </summary>
     [TestMethod]
     [TestCategory("AC9")]
@@ -670,10 +670,44 @@ public class AppStylesheetSharedComponentsTests
                                                                                                                                                           .Concat(FindExactMismatches(borderSelector, border, [("border-radius", "var(--dug-radius-md)")]))
                                                                                                                                                           .Concat(FindLengthMismatches(labelSelector, label, [("font-size", "13px")]))
                                                                                                                                                           .Concat(FindExactMismatches(labelSelector, label, [("font-weight", "500")]))
-                                                                                                                                                          .Concat(_shrunkLabelSelectors.SelectMany(selector => FindLengthMismatches(selector, GetDeclarations(selector), [("font-size", "16px")])))
                                                                                                                                                           .ToList();
 
         AssertNoMismatches(mismatches, "Fields must be control height with the control border and a medium weight label");
+    }
+
+    /// <summary>
+    /// Verify no rule other than the shared resting and raised label rules sets the font size of a field label
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetOnlySharedLabelRulesSetLabelFontSize()
+    {
+        const string restingSelector = ".mud-input-control > .mud-input-control-input-container > .mud-input-label";
+
+        var offending = GetEntries().Where(rule => IsLabelSelector(rule.Entry) && SetsFontSize(rule.Body))
+                                    .Select(rule => rule.Entry)
+                                    .Where(entry => entry != restingSelector && _shrunkLabelSelectors.Contains(entry) == false)
+                                    .ToList();
+
+        AssertNoMismatches(offending.Select(entry => $"{entry} sets the font size of a field label"), "Only the shared resting and raised label rules may size a field label");
+    }
+
+    /// <summary>
+    /// Verify the raised label is sized against MudBlazor's 0.75 scale so it reads 13 px, and the resting label keeps 13 px at weight 500
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetRaisedLabelsCompensateMudBlazorScale()
+    {
+        const string restingSelector = ".mud-input-control > .mud-input-control-input-container > .mud-input-label";
+
+        var resting = GetDeclarations(restingSelector);
+
+        var mismatches = FindLengthMismatches(restingSelector, resting, [("font-size", "13px")]).Concat(FindExactMismatches(restingSelector, resting, [("font-weight", "500")]))
+                                                                                                .Concat(_shrunkLabelSelectors.SelectMany(selector => FindExactMismatches(selector, GetDeclarations(selector), [("font-size", "calc(13px / 0.75)")])))
+                                                                                                .ToList();
+
+        AssertNoMismatches(mismatches, "A raised label must be sized against MudBlazor's 0.75 scale");
     }
 
     /// <summary>
@@ -829,6 +863,29 @@ public class AppStylesheetSharedComponentsTests
     private static List<(string Entry, string Body, string Context, int Order)> GetOrderedEntries()
     {
         return [.. StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath)).Select((rule, order) => (rule, order)).SelectMany(item => StylesheetReader.SplitTopLevel(item.rule.Selector, ',').Select(entry => (entry, item.rule.Body, item.rule.Context, item.order)))];
+    }
+
+    /// <summary>
+    /// Tell whether the last compound selector of a selector names a field label
+    /// </summary>
+    /// <param name="selector">One selector of a rule's selector list</param>
+    /// <returns><c>true</c> when the last compound contains <c>.mud-input-label</c></returns>
+    private static bool IsLabelSelector(string selector)
+    {
+        var start = selector.LastIndexOfAny([' ', '>', '~', '+']) + 1;
+
+        return selector[start..].Contains(".mud-input-label", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Tell whether a rule body sets a font size
+    /// </summary>
+    /// <param name="body">Rule body</param>
+    /// <returns><c>true</c> when a declaration is <c>font-size</c></returns>
+    private static bool SetsFontSize(string body)
+    {
+        return StylesheetReader.GetDeclarationList(body)
+                               .Any(declaration => declaration.Name == "font-size");
     }
 
     /// <summary>
