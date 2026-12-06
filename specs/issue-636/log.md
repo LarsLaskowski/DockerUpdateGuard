@@ -7,3 +7,5 @@ are quoted in full.
 | ---- | ---- | ------ | ------ |
 | 2026-12-06 08:51 | 1 Intake | Orchestrator | Bug issue #636 (top bar values differ from flat refresh issue/mockup); branch ccr-9182c6aa-861qnf off main 5d92647 |
 | 2026-12-06 08:57 | 2 Plan | Lead | RESULT: DONE, tier standard, plan.md written (opus/medium · 127,482 tokens · 54 tool uses · 347 s · 104 in · 33,235 out · 3,988,347 cache read · 125,774 cache write · 1,045,828 weighted) |
+| 2026-12-06 08:58 | 2 Plan challenge | Devil's Advocate | VERDICT: OBJECTIONS 0 major, 1 minor. Minor: AC4 test must read raw GetDeclarations(css, ".app-nav") since ReadGap maps column-gap to gap (opus/medium · 54,242 tokens · 9 tool uses · 50 s · 16 in · 5,040 out · 280,309 cache read · 47,619 cache write · 197,510 weighted) |
+| 2026-12-06 08:58 | 2 Challenge notes | Orchestrator | minor objections appended verbatim to plan.md |

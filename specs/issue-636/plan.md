@@ -155,3 +155,31 @@ layer's token model (`ARCHITECTURE.md`, *Design tokens*) is used as is.
 
 - The toggle glyph size (18 px in the mockup, 24 px Material icon built): #454 names no glyph size; no follow-up
   proposed unless the Product Manager asks for it.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, for specs/issue-636/plan.md: the plan holds up. I have one minor objection.
+
+**What I checked:**
+- **Code values:** the plan's numbers match the code.
+  - `/home/user/DockerUpdateGuard/src/DockerUpdateGuard/wwwroot/app.css`:
+    - lines 186-191: `.app-brand__mark` is 28 px.
+    - lines 193-202: `.app-brand__title` is 1.125rem with -0.02em.
+    - lines 204-210: `.app-nav` has no gap.
+    - lines 235-243: the toggle has no border or radius.
+    - lines 841-852: `.dug-icon-button:not(:disabled)` sets `color: var(--dug-icon)`. That supports the plan's reason for not adding the class.
+  - `/home/user/DockerUpdateGuard/src/DockerUpdateGuard/Components/Layout/MainLayout.razor` line 20: the SVG is `width="28" height="28"`.
+- **Mockup:** `/home/user/DockerUpdateGuard/docs/ui-concept/flat-refresh/mockups/dashboard.html` lines 19-33 confirm 26 px, 16 px / -0.01em, `column-gap: 4px`, and a toggle with a 1px #E3E6EB border, 6px radius and #16191D color.
+- **The toggle rules will apply:**
+  - `/home/user/DockerUpdateGuard/src/DockerUpdateGuard/Components/App.razor` lines 10-11 load MudBlazor.min.css before app.css.
+  - In MudBlazor 9.14.0, `.mud-icon-button` sets `border-radius:50%` and `.mud-button-root` sets `border:0`. Both are single-class rules, so the new rules in app.css win.
+  - MudBlazor sets `*{box-sizing:border-box}`, so the 1 px border keeps the toggle at 44 px.
+- **Drawer spacing (fact 9):** `.app-drawer .app-nav` (app.css:263-266) is a column flexbox, so `column-gap` leaves the drawer's spacing unchanged.
+- **Unused asset (fact 10):** `git grep logo-dg-shield` outside `specs/` finds only `AppBrandAssetsTests.cs` lines 8 and 47.
+- **Other rules for these classes:** the only other one is the 399.98 px rule that hides `.app-brand__title` (app.css:1489-1493). No other media query sets the brand or nav sizes.
+- **Existing tests:** none pins 28 px, 1.125rem or -0.02em for the brand. `AppStylesheetSetsTextAndDisplayFonts` (AppStylesheetTests.cs:477-479) checks only font-family and weight 700, so it stays green.
+- **Decision 0081** (`/home/user/DockerUpdateGuard/docs/decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md`): it names only the breakpoint as a deviation. After the fix its claim "every value of the issue kept" is true without an edit.
+- **Area document:** the issue says to record deviations in `docs/areas/web-ui.md`. The plan keeps no deviation, and 0081 points to `docs/areas/layout-navigation.md`, so writing there is right.
+
+**Objection:**
+- `minor`: AC4's "neither `gap` nor `row-gap`" cannot be checked through `ReadGap`. That helper (AppStylesheetTests.cs:1104-1115) maps `column-gap` to a `gap` key, so a test built on it cannot tell `column-gap: 4px` from `gap: 4px`. Instruction for the Tester: in `AppStylesheetNavigationRowSpacesLinksFourPixelsApart`, check the raw `StylesheetReader.GetDeclarations(css, ".app-nav")`. Assert that `column-gap` is `4px` and that neither a `gap` nor a `row-gap` key is present. Do not use `ReadGap` for this test. Why minor: the Tester can follow this without any change to the plan.
