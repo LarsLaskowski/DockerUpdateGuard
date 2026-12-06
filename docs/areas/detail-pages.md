@@ -69,7 +69,7 @@ The panels follow in this order, without description lines except where stated:
    {m} active findings` when updating can fix findings; the table `Tag`, `Digest`, `Reason`, `Published` (`—` when
    unknown) and `Action`. A candidate the update assessment recommends carries the chip `Recommended` (success
    tone), the stored preference the chip `Selected` (info tone) and the button `Saved` instead of `Select`.
-4. *Update findings*, as item 2 of the image detail pages.
+4. *Update findings*: the table of item 2 of the image detail pages, without the info chip; without findings `No update findings are currently stored for this container.`
 5. *Vulnerability findings*, meta text `{n} active · checked {date and time}`, or `{n} active` when never checked, with
    the findings table flush in the panel.
 6. *Base image chain* with `Depth`, `Base image`, `Source` and `Vulnerabilities` (status chip, severity chips and

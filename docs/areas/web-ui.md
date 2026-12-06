@@ -58,9 +58,9 @@ to read the state the other areas compute and to start manual scans; it computes
   package name, breaks anywhere instead of widening the page. A table inside a panel draws no frame of its own, only
   the one hairline above and one below its head. In a flush panel, content other than the table (a filter row, an
   empty state) stands 20 px in from the panel's border at every width, and up to 960 px the cards do too.
-- Buttons are not uppercase. Every button, field and select, and every link that stands as a control on its own
-  (the dashboard's panel footers), is at least 44 px high in its hit area; links inside text or a table cell are
-  sized by their text. Error and disabled buttons keep MudBlazor's colors. The vulnerability findings table of the
+- Buttons are not uppercase. Every button, field and select, and every dashboard panel footer link, is at least 44 px
+  high in its hit area; other links, such as the `Back to …` link of a detail page's not-found panel, are sized by
+  their text. Error and disabled buttons keep MudBlazor's colors. The vulnerability findings table of the
   detail pages keeps MudBlazor's own pager and switches. The per-image rescan button is announced as `Rescan vulnerabilities`.
 
 ### Pages and routes
