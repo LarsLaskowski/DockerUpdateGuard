@@ -195,3 +195,22 @@ The Dev runs the *Image build check* (`App.razor` and `app.css` are content and 
 
 - Tokens for font sizes and spacing (0096, option 3): no follow-up issue unless the Product Manager wants a size scale.
 - Deriving the MudBlazor theme from the stylesheet at build time.
+
+## Challenge notes
+
+I checked the plan against the code and found one minor objection and no major ones.
+
+**What the code confirms**
+- **Fonts.** `App.razor:6` has `<base href="/" />`, and lines 8-9 preload through `@Assets[...]`. `app.css:3` and `:11` load plain `url("fonts/…")` paths. With the fix, both resolve to `/fonts/x.woff2` and both are fetched anonymous CORS, so the preload will be reused.
+- **Stylesheet literals.** The list matches a grep of `app.css`: radius `4px` at :623, `2px` at :669, `3px` at :1840 and :1846, the mono stack at :1165 and :1773, and `font: inherit` at :983. `0` (:468) and `50%` (:565) are the only other radius literals.
+- **Removed token.** `--dug-text-faint` is declared at :26 and :81 and used at :393 and :1440. It equals `--dug-text-muted` in both themes.
+- **Fact 8 holds by arithmetic.** On a 6 px high box, a 4 px radius is scaled to at most 3 px, so `var(--dug-radius-sm)` renders the same as `3px` at any width.
+- **Theme mapping.** The *Approach* mapping matches every slot in `MainLayout.razor.cs:55-175` against `app.css:17-121`, including the dark contrast texts equal to dark `--dug-bg-page`.
+- **AC4 rule on hex tokens.** Every hex token in `:root` also appears in the dark block today, so the AC4 guard passes on the current code as the plan claims.
+- **Parser.** `StylesheetReader.GetRules` returns `@font-face` as its own selector and recurses into `@media`. The `:root`/dark/`@font-face` filter already exists at `AppStylesheetTests.cs:397`.
+- **Tests to adapt.** The plan names all of them: `AppTests.cs:23,28,37` (constants and path regex), `AppStylesheetSharedComponentsTests.cs:193,237,544-554`, `AppStylesheetListPagesTests.cs:188`, and `AppStylesheetTests.cs:57,82,106`. The two literal palette tests at `MainLayoutRenderTests.cs:1026-1099` are the only ones holding palette literals. The contrast test at :1110 has none, so AC2's "no literals" clause can be met.
+- **Scope.** The host project has no scoped `.razor.css` files and no inline `style=` with radius or font, so `app.css` is the whole stylesheet.
+
+**Objection**
+
+1. minor. The §9 rewrite must keep the "no blur, gradient or drop shadow" clause. Why: AC3 and *Documentation updates* say §9 should state "exactly the three enforced kinds (colors, radii, font families)". Read literally, that drops the second half of the sentence at `docs/ARCHITECTURE.md:407-408`, which is already enforced by the test at `src/Tests/DockerUpdateGuard.Tests/AppStylesheetTests.cs:246` (no blur, no gradient, no box shadow other than `none` or an inset line). Instruction for the Dev: when replacing "uses tokens only", keep "with no blur, gradient or drop shadow" next to the colors/radii/font-families rule and the note that sizes and spacing are literal.
