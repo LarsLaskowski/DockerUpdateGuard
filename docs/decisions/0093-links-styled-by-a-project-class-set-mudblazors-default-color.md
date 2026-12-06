@@ -1,6 +1,6 @@
 # 0093: Links styled by a project class set MudBlazor's default color
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Area:** Web UI
 - **Source:** Issue #638
