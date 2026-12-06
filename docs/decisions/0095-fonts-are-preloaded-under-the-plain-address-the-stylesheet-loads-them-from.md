@@ -1,6 +1,6 @@
 # 0095: Fonts are preloaded under the plain address the stylesheet loads them from
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Area:** Web UI
 - **Source:** Issue #640

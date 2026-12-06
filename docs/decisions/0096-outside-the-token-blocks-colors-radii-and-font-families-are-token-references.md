@@ -1,6 +1,6 @@
 # 0096: Outside the token blocks, colors, radii and font families are token references
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Area:** Web UI
 - **Source:** Issue #640
