@@ -102,7 +102,7 @@ public class AppStylesheetVulnerabilitiesTests
     {
         var expand = GetDeclarations(entry => entry.Contains("vulnerabilities-table__expand", StringComparison.Ordinal) && entry.Contains(":disabled", StringComparison.Ordinal) == false);
         var select = GetDeclarations(entry => entry.EndsWith("dug-pager__select", StringComparison.Ordinal));
-        var disabled = GetDeclarations(entry => entry.Contains("dug-pager__button:disabled", StringComparison.Ordinal));
+        var disabled = GetDeclarations(entry => entry == ".dug-pager__button[aria-disabled=\"true\"]");
         var buttons = GetDeclarations(entry => entry == ".section-table .mud-table-body .mud-icon-button" || entry == ".dug-icon-button");
 
         Assert.AreEqual("44px", buttons.GetValueOrDefault("width"), "Table and pager icon buttons must be 44 px wide");
@@ -111,8 +111,22 @@ public class AppStylesheetVulnerabilitiesTests
         Assert.IsTrue(expand.GetValueOrDefault("width", "44px") == "44px" && expand.GetValueOrDefault("height", "44px") == "44px", "The expand rule must not shrink the button");
         Assert.AreEqual("none", expand.GetValueOrDefault("border"), "The expand button must have no border");
         Assert.AreEqual("44px", select.GetValueOrDefault("height"), "The page size select must be 44 px high");
-        Assert.AreEqual("var(--dug-text-muted) !important", disabled.GetValueOrDefault("color"), "A disabled pager button must be muted and the override must stay important");
-        Assert.IsTrue(disabled.GetValueOrDefault("border", string.Empty).StartsWith("1px", StringComparison.Ordinal), "A disabled pager button must keep its 1 px border");
+        Assert.AreEqual("var(--dug-text-muted) !important", disabled.GetValueOrDefault("color"), "An unavailable pager button must be muted and the override must stay important");
+        Assert.IsTrue(disabled.GetValueOrDefault("border", string.Empty).StartsWith("1px", StringComparison.Ordinal), "An unavailable pager button must keep its 1 px border");
+        Assert.IsEmpty(GetEntries().Where(rule => rule.Entry.Contains("dug-pager__button:disabled", StringComparison.Ordinal)).ToList(), "No rule may name the disabled pseudo class of the pager button, the buttons are never disabled");
+    }
+
+    /// <summary>
+    /// Verify the page size select shows the shared focus outline
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetVulnerabilitiesPageSelectHasSharedFocusOutline()
+    {
+        var focus = GetDeclarations(entry => entry == ".dug-pager__select:focus-visible");
+
+        Assert.AreEqual("2px solid var(--dug-primary)", focus.GetValueOrDefault("outline"), "The page size select must show the shared 2 px focus outline");
+        Assert.AreEqual("2px", focus.GetValueOrDefault("outline-offset"), "The page size select outline must keep the shared 2 px offset");
     }
 
     /// <summary>

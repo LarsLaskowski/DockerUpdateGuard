@@ -371,6 +371,22 @@ public class AppStylesheetTests
     }
 
     /// <summary>
+    /// Verify the light root declares the light color scheme through a token and the dark token block switches the token to dark
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void AppStylesheetDarkThemeSetsDarkColorScheme()
+    {
+        var css = ReadStylesheet();
+        var root = StylesheetReader.GetDeclarations(css, ":root");
+        var dark = StylesheetReader.GetDeclarations(css, DarkBlockSelector);
+
+        Assert.AreEqual("light", root.GetValueOrDefault("--dug-color-scheme"), ":root must declare the light color scheme token");
+        Assert.AreEqual("var(--dug-color-scheme)", root.GetValueOrDefault("color-scheme"), ":root must apply the color scheme token to the browser");
+        Assert.AreEqual("dark", dark.GetValueOrDefault("--dug-color-scheme"), "The dark token block must switch the color scheme token to dark");
+    }
+
+    /// <summary>
     /// Verify rules outside the two token blocks use no color literal, only token references, inherit, transparent, currentColor or a color-mix of tokens
     /// </summary>
     [TestMethod]

@@ -686,6 +686,8 @@ public class AppStylesheetSharedComponentsTests
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC9")]
+    [DataRow(Variant.Text, Color.Default, "text", "default")]
+    [DataRow(Variant.Text, Color.Error, "text", "error")]
     [DataRow(Variant.Filled, Color.Primary, "filled", "primary")]
     [DataRow(Variant.Filled, Color.Default, "filled", "default")]
     [DataRow(Variant.Filled, Color.Error, "filled", "error")]
@@ -708,11 +710,24 @@ public class AppStylesheetSharedComponentsTests
             var classes = enabledButton.ClassList.ToList();
 
             Assert.Contains("mud-button-root", classes, "The button must carry the root class the uppercase rule targets");
+            Assert.Contains("mud-button", classes, "The button must carry the class the control height rule targets, which icon buttons lack");
             Assert.Contains($"mud-button-{variantName}", classes, "The button must carry its variant class");
             Assert.Contains($"mud-button-{variantName}-{colorName}", classes, "The button must carry its variant and color class");
             Assert.IsFalse(enabledButton.HasAttribute("disabled"), "An enabled button must not carry the disabled attribute");
             Assert.IsTrue(disabled.Find("button").HasAttribute("disabled"), "A disabled button must carry the disabled attribute that :not(:disabled) tests");
         }
+    }
+
+    /// <summary>
+    /// Verify a top-level rule gives every button, whatever its variant, color or state, the control height
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetEveryButtonIsAtLeastControlHeight()
+    {
+        var declarations = GetDeclarations(".mud-button-root.mud-button");
+
+        Assert.AreEqual("44px", declarations.GetValueOrDefault("min-height"), "Every MudBlazor button must be at least 44 px high");
     }
 
     /// <summary>

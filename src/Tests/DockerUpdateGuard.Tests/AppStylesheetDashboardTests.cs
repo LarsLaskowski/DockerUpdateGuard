@@ -140,5 +140,19 @@ public partial class AppStylesheetDashboardTests
         Assert.IsNotEmpty(declarations, $"The stylesheet must hold a rule for {selector}");
     }
 
+    /// <summary>
+    /// Verify the footer links are flex items centered in a control-high hit area
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetDashboardFooterLinksAreControlHeight()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-dashboard__footer-link");
+
+        Assert.AreEqual("inline-flex", declarations.GetValueOrDefault("display"), "The footer link must be an inline flex box");
+        Assert.AreEqual("center", declarations.GetValueOrDefault("align-items"), "The footer link text must be centered in its hit area");
+        Assert.AreEqual("44px", declarations.GetValueOrDefault("min-height"), "The footer link must be at least 44 px high");
+    }
+
     #endregion // Methods
 }

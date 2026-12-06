@@ -99,6 +99,53 @@ public class UpdateFindingsTableTests
     }
 
     /// <summary>
+    /// Verify a candidate's reason is not hidden in a tooltip: the row renders no tooltip, shows the finding's summary as text and each candidate's tag as a chip
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task UpdateFindingsTableShowsReasonAsSummaryWithoutTooltip()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var findings = new List<UpdateFindingViewData>
+                           {
+                               new()
+                               {
+                                   Type = "Image update",
+                                   Summary = "A newer tag exists",
+                                   TagCandidates = [
+                                                       new TagCandidateViewData
+                                                       {
+                                                           Tag = "1.3.0",
+                                                           Reason = "A newer tag exists",
+                                                       },
+                                                       new TagCandidateViewData
+                                                       {
+                                                           Tag = "1.4.0",
+                                                           Reason = "A newer tag exists",
+                                                       },
+                                                   ],
+                               }
+                           };
+
+            var component = testContext.Render<UpdateFindingsTable>(parameters => parameters.Add(table => table.Findings, findings)
+                                                                                            .Add(table => table.EmptyText, "No findings"));
+
+            var chips = component.FindAll("td[data-label='Tag candidates'] .mud-chip")
+                                 .Select(chip => chip.TextContent.Trim())
+                                 .ToList();
+
+            Assert.IsEmpty(component.FindAll(".mud-tooltip-root"), "The table must render no tooltip wrapper");
+            Assert.IsEmpty(component.FindAll("[aria-describedby]"), "No element may point to a tooltip");
+            Assert.Contains("A newer tag exists", component.Find("td[data-label='Summary']").TextContent, "The summary cell must show the finding's summary as text");
+            Assert.AreSequenceEqual(["1.3.0", "1.4.0"], chips, "Each candidate's tag must be a chip");
+        }
+    }
+
+    /// <summary>
     /// Verify the table shows the given empty text instead of a table when there are no findings
     /// </summary>
     /// <param name="emptyText">Empty text</param>
