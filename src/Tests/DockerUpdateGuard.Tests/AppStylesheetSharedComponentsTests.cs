@@ -731,6 +731,25 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify no rule that names the summary card's detail toggle sets a height, so the shared control height rule decides its size
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetDetailToggleSetsNoHeight()
+    {
+        var heightNames = new[] { "height", "max-height", "min-height" };
+        var toggleRules = GetEntries().Where(rule => rule.Entry.Contains(".summary-card__detail-toggle", StringComparison.Ordinal))
+                                      .ToList();
+        var offending = toggleRules.SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body).Select(declaration => (rule.Entry, declaration.Name)))
+                                   .Where(item => heightNames.Contains(item.Name))
+                                   .Select(item => $"{item.Entry} sets {item.Name}")
+                                   .ToList();
+
+        Assert.IsNotEmpty(toggleRules, "The stylesheet must still style the detail toggle, or this check guards nothing");
+        AssertNoMismatches(offending, "No rule of the detail toggle may set a height, which would override the control height rule");
+    }
+
+    /// <summary>
     /// Verify the message panel is centered, at most 560 px wide and 96 px below the header (the container's top padding plus the panel's top margin), with a 28 px display font title and a muted text
     /// </summary>
     [TestMethod]
