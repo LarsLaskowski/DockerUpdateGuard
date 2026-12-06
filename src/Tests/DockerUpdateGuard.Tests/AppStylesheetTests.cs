@@ -54,7 +54,6 @@ public class AppStylesheetTests
                                                                                       ("--dug-border-control", "#C9CED6", "#3A424E"),
                                                                                       ("--dug-text", "#16191D", "#E7EAEE"),
                                                                                       ("--dug-text-muted", "#5B6471", "#9BA5B3"),
-                                                                                      ("--dug-text-faint", "#5B6471", "#9BA5B3"),
                                                                                       ("--dug-icon", "#3D4551", "#C5CCD6"),
                                                                                       ("--dug-primary", "#2563EB", "#7AA7FF"),
                                                                                       ("--dug-on-primary", "#FFFFFF", "#0F1216"),
@@ -79,9 +78,11 @@ public class AppStylesheetTests
                                                                                       ("--dug-chart-net-tx", "#B54708", "#DB7E10"),
                                                                                       ("--dug-radius-lg", "8px", null),
                                                                                       ("--dug-radius-md", "6px", null),
+                                                                                      ("--dug-radius-xs", "2px", null),
                                                                                       ("--dug-radius-sm", "4px", null),
                                                                                       ("--dug-font-text", "Inter, \"Segoe UI\", Arial, Helvetica, sans-serif", null),
                                                                                       ("--dug-font-display", "\"Space Grotesk\", Inter, \"Segoe UI\", Arial, sans-serif", null),
+                                                                                      ("--dug-font-mono", "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", null),
                                                                                       ("--dug-transition", "0.18s ease", null),
                                                                                   ];
 
@@ -103,7 +104,6 @@ public class AppStylesheetTests
     private static readonly string[] _textTokens = [
                                                        "--dug-text",
                                                        "--dug-text-muted",
-                                                       "--dug-text-faint",
                                                        "--dug-icon",
                                                        "--dug-primary",
                                                        "--dug-link",
@@ -159,6 +159,7 @@ public class AppStylesheetTests
                                                           "--dug-blur",
                                                           "--dug-bg-gradient",
                                                           "--dug-surface-solid",
+                                                          "--dug-text-faint",
                                                       ];
 
     /// <summary>
@@ -181,6 +182,20 @@ public class AppStylesheetTests
     private static readonly Regex _namedColorPattern = new("(?<![\\w-])(white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|silver|navy|teal|cyan|magenta|brown|maroon|lime|olive|aqua|gold|indigo|violet|coral|crimson|salmon|tomato)(?![\\w-])",
                                                            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
                                                            TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// Reference to a design token, written as var(--dug-name
+    /// </summary>
+    private static readonly Regex _tokenReferencePattern = new(@"var\(\s*(?<name>--dug-[\w-]+)",
+                                                               RegexOptions.CultureInvariant,
+                                                               TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// Token value that is a hexadecimal color
+    /// </summary>
+    private static readonly Regex _hexColorPattern = new(@"^#[0-9a-fA-F]{3,8}$",
+                                                         RegexOptions.CultureInvariant,
+                                                         TimeSpan.FromSeconds(5));
 
     /// <summary>
     /// Box shadow declaration of a stylesheet
@@ -283,6 +298,7 @@ public class AppStylesheetTests
     /// </summary>
     [TestMethod]
     [TestCategory("AC1")]
+    [TestCategory("AC4")]
     public void AppStylesheetContainsNoRemovedToken()
     {
         var css = StylesheetReader.StripComments(ReadStylesheet());
@@ -393,13 +409,60 @@ public class AppStylesheetTests
     [TestCategory("AC1")]
     public void AppStylesheetRulesOutsideTokenBlocksUseOnlyTokenColors()
     {
-        var rules = StylesheetReader.GetRules(ReadStylesheet())
-                                    .Where(rule => rule.Selector != ":root" && rule.Selector != DarkBlockSelector && rule.Selector != "@font-face")
-                                    .ToList();
-
-        var offenders = rules.SelectMany(FindColorLiterals).ToList();
+        var offenders = GetRulesOutsideTokenBlocks().SelectMany(FindColorLiterals).ToList();
 
         AssertNoMismatches(offenders, "Outside the token blocks every color must be a token reference");
+    }
+
+    /// <summary>
+    /// Verify every radius declaration outside the token blocks is a radius token reference, 0 or 50%
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetRulesOutsideTokenBlocksUseOnlyTokenRadii()
+    {
+        var offenders = GetRulesOutsideTokenBlocks().SelectMany(FindRadiusLiterals).ToList();
+
+        AssertNoMismatches(offenders, "Outside the token blocks every radius must be a radius token reference, 0 or 50%");
+    }
+
+    /// <summary>
+    /// Verify every font-family and font declaration outside the token blocks is a font token reference or inherit
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetRulesOutsideTokenBlocksUseOnlyTokenFonts()
+    {
+        var offenders = GetRulesOutsideTokenBlocks().SelectMany(FindFontLiterals).ToList();
+
+        AssertNoMismatches(offenders, "Outside the token blocks every font family must be a font token reference or inherit");
+    }
+
+    /// <summary>
+    /// Verify every token the stylesheet references is declared in :root, every dark token is declared in :root, and every light color token has a dark value
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetEveryReferencedTokenIsDeclaredForBothThemes()
+    {
+        var light = ThemeTokenReader.ReadLightTokens();
+        var dark = ThemeTokenReader.ReadDarkBlockTokens();
+
+        var referenced = _tokenReferencePattern.Matches(StylesheetReader.StripComments(ReadStylesheet()))
+                                               .Select(match => match.Groups["name"].Value)
+                                               .Distinct()
+                                               .ToList();
+
+        var undeclared = referenced.Where(name => light.ContainsKey(name) == false)
+                                   .Select(name => $"{name} is referenced but not declared in :root");
+
+        var darkOnly = dark.Keys.Where(name => light.ContainsKey(name) == false)
+                                .Select(name => $"{name} is declared in the dark block but not in :root");
+
+        var lightOnly = light.Where(token => _hexColorPattern.IsMatch(token.Value) && dark.ContainsKey(token.Key) == false)
+                             .Select(token => $"{token.Key} is a color of :root without a dark value");
+
+        AssertNoMismatches(undeclared.Concat(darkOnly).Concat(lightOnly), "Every referenced token must be declared, and every color token must exist in both themes");
     }
 
     /// <summary>
@@ -408,6 +471,7 @@ public class AppStylesheetTests
     [TestMethod]
     [TestCategory("AC2")]
     [TestCategory("AC4")]
+    [TestCategory("AC3")]
     public void AppStylesheetRootBlockHoldsEveryLightToken()
     {
         var properties = ThemeTokenReader.ReadLightTokens();
@@ -1110,6 +1174,44 @@ public class AppStylesheetTests
                                        .Where(shadow => shadow != "none" && shadow.StartsWith("inset ", StringComparison.Ordinal) == false)
                                        .Select(shadow => $"box-shadow: {shadow}")
                ];
+    }
+
+    /// <summary>
+    /// Get the rules outside the :root block, the dark token block and @font-face
+    /// </summary>
+    /// <returns>Rules in file order</returns>
+    private static List<(string Selector, string Body, string Context)> GetRulesOutsideTokenBlocks()
+    {
+        return [
+                   .. StylesheetReader.GetRules(ReadStylesheet())
+                                      .Where(rule => rule.Selector != ":root" && rule.Selector != DarkBlockSelector && rule.Selector != "@font-face")
+               ];
+    }
+
+    /// <summary>
+    /// Find the radius declarations of a rule that are neither a radius token reference nor 0 nor 50%
+    /// </summary>
+    /// <param name="rule">Rule</param>
+    /// <returns>One text per offending declaration</returns>
+    private static IEnumerable<string> FindRadiusLiterals((string Selector, string Body, string Context) rule)
+    {
+        return StylesheetReader.GetDeclarationList(rule.Body)
+                               .Where(declaration => declaration.Name.EndsWith("radius", StringComparison.Ordinal))
+                               .Where(declaration => declaration.Value != "0" && declaration.Value != "50%" && declaration.Value.StartsWith("var(--dug-radius-", StringComparison.Ordinal) == false)
+                               .Select(declaration => $"{rule.Selector} {{ {declaration.Name}: {declaration.Value} }}");
+    }
+
+    /// <summary>
+    /// Find the font-family and font declarations of a rule that are neither inherit nor a font token reference
+    /// </summary>
+    /// <param name="rule">Rule</param>
+    /// <returns>One text per offending declaration</returns>
+    private static IEnumerable<string> FindFontLiterals((string Selector, string Body, string Context) rule)
+    {
+        return StylesheetReader.GetDeclarationList(rule.Body)
+                               .Where(declaration => declaration.Name == "font-family" || declaration.Name == "font")
+                               .Where(declaration => declaration.Value != "inherit" && declaration.Value.Contains("var(--dug-font-", StringComparison.Ordinal) == false)
+                               .Select(declaration => $"{rule.Selector} {{ {declaration.Name}: {declaration.Value} }}");
     }
 
     /// <summary>

@@ -174,6 +174,8 @@ public partial class AppStylesheetListPagesTests
         Assert.AreEqual("140px", track.GetValueOrDefault("max-width"), "The meter must be at most 140 px wide");
         Assert.AreEqual("var(--dug-border-inner)", track.GetValueOrDefault("background"), "The track must use the inner border token");
         Assert.AreEqual("var(--dug-chart-memory)", fill.GetValueOrDefault("background"), "The fill must use the memory chart token");
+        Assert.AreEqual("var(--dug-radius-sm)", track.GetValueOrDefault("border-radius"), "The track must use the small radius token");
+        Assert.AreEqual("var(--dug-radius-sm)", fill.GetValueOrDefault("border-radius"), "The fill must use the small radius token");
     }
 
     /// <summary>
@@ -185,7 +187,7 @@ public partial class AppStylesheetListPagesTests
     {
         var endpoint = GetDeclarations(rule => rule.Context.Length == 0 && rule.Entry.EndsWith("docker-instances-table__endpoint", StringComparison.Ordinal));
 
-        Assert.Contains("monospace", endpoint.GetValueOrDefault("font-family") ?? string.Empty, "The endpoint must use a monospace font");
+        Assert.AreEqual("var(--dug-font-mono)", endpoint.GetValueOrDefault("font-family"), "The endpoint must use the monospace font token");
         Assert.AreEqual("13px", endpoint.GetValueOrDefault("font-size"), "The endpoint must be 13 px");
     }
 

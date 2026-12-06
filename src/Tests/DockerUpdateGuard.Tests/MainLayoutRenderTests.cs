@@ -92,16 +92,6 @@ public class MainLayoutRenderTests
     /// </summary>
     private static readonly string[] _brandTargets = [string.Empty, "/"];
 
-    /// <summary>
-    /// Inter stack of the theme
-    /// </summary>
-    private static readonly string[] _interStack = ["Inter", "Segoe UI", "Arial", "Helvetica", "sans-serif"];
-
-    /// <summary>
-    /// Space Grotesk stack of the theme
-    /// </summary>
-    private static readonly string[] _spaceGroteskStack = ["Space Grotesk", "Inter", "Segoe UI", "Arial", "sans-serif"];
-
     #endregion // Fields
 
     #region Methods
@@ -992,24 +982,28 @@ public class MainLayoutRenderTests
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC4")]
+    [TestCategory("AC2")]
     public async Task MainLayoutThemeUsesInterAndSpaceGroteskTypography()
     {
         var typography = (await RenderThemeAsync(false).ConfigureAwait(false)).Typography;
+        var tokens = ThemeTokenReader.ReadLightTokens();
+        var interStack = ThemeTokenReader.GetFontStack(tokens, "--dug-font-text");
+        var spaceGroteskStack = ThemeTokenReader.GetFontStack(tokens, "--dug-font-display");
 
-        var mismatches = FindTypographyMismatches("Default", typography.Default, _interStack, ".875rem", "1.45", "400").Concat(FindTypographyMismatches("Body1", typography.Body1, _interStack, ".875rem", "1.45", "400"))
-                                                                                                                       .Concat(FindTypographyMismatches("H1", typography.H1, _spaceGroteskStack, null, null, null))
-                                                                                                                       .Concat(FindTypographyMismatches("H2", typography.H2, _spaceGroteskStack, null, null, null))
-                                                                                                                       .Concat(FindTypographyMismatches("H3", typography.H3, _spaceGroteskStack, "1.75rem", "1.2", "600"))
-                                                                                                                       .Concat(FindTypographyMismatches("H4", typography.H4, _spaceGroteskStack, "1.25rem", "1.3", "600"))
-                                                                                                                       .Concat(FindTypographyMismatches("H5", typography.H5, null, ".9375rem", "1.4", "600"))
-                                                                                                                       .ToList();
+        var mismatches = FindTypographyMismatches("Default", typography.Default, interStack, ".875rem", "1.45", "400").Concat(FindTypographyMismatches("Body1", typography.Body1, interStack, ".875rem", "1.45", "400"))
+                                                                                                                      .Concat(FindTypographyMismatches("H1", typography.H1, spaceGroteskStack, null, null, null))
+                                                                                                                      .Concat(FindTypographyMismatches("H2", typography.H2, spaceGroteskStack, null, null, null))
+                                                                                                                      .Concat(FindTypographyMismatches("H3", typography.H3, spaceGroteskStack, "1.75rem", "1.2", "600"))
+                                                                                                                      .Concat(FindTypographyMismatches("H4", typography.H4, spaceGroteskStack, "1.25rem", "1.3", "600"))
+                                                                                                                      .Concat(FindTypographyMismatches("H5", typography.H5, null, ".9375rem", "1.4", "600"))
+                                                                                                                      .ToList();
 
         if (typography.H3.LetterSpacing != "-0.02em")
         {
             mismatches.Add($"H3 letter spacing is '{typography.H3.LetterSpacing}'");
         }
 
-        if (typography.H5.FontFamily is { } h5Family && h5Family.SequenceEqual(_interStack) == false)
+        if (typography.H5.FontFamily is { } h5Family && h5Family.SequenceEqual(interStack) == false)
         {
             mismatches.Add($"H5 family is '{string.Join(",", h5Family)}' instead of Inter");
         }
@@ -1018,84 +1012,60 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
-    /// Verify the light theme carries the radius and the palette values of the refresh
+    /// Verify every palette color of the theme equals its design token of the same theme, the dark contrast texts the dark page background, and the default radius the control radius token
     /// </summary>
+    /// <param name="isDarkMode">Whether the dark palette is checked</param>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC5")]
-    public async Task MainLayoutThemeCarriesLightPaletteAndRadius()
+    [TestCategory("AC2")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task MainLayoutThemePaletteAndRadiusMatchTokens(bool isDarkMode)
     {
-        var theme = await RenderThemeAsync(false).ConfigureAwait(false);
-        var palette = theme.PaletteLight;
+        var theme = await RenderThemeAsync(isDarkMode).ConfigureAwait(false);
+        var palette = isDarkMode ? theme.PaletteDark : theme.PaletteLight;
+        var tokens = isDarkMode ? ThemeTokenReader.ReadDarkTokens() : ThemeTokenReader.ReadLightTokens();
 
-        var mismatches = FindPaletteMismatches([
-                                                   ("Primary", palette.Primary, "#2563EB"),
-                                                   ("Secondary", palette.Secondary, "#5B6471"),
-                                                   ("Info", palette.Info, "#1D4ED8"),
-                                                   ("Success", palette.Success, "#067647"),
-                                                   ("Warning", palette.Warning, "#B54708"),
-                                                   ("Error", palette.Error, "#B42318"),
-                                                   ("Background", palette.Background, "#F6F7F9"),
-                                                   ("Surface", palette.Surface, "#FFFFFF"),
-                                                   ("AppbarBackground", palette.AppbarBackground, "#FFFFFF"),
-                                                   ("DrawerBackground", palette.DrawerBackground, "#FFFFFF"),
-                                                   ("DrawerText", palette.DrawerText, "#16191D"),
-                                                   ("TextPrimary", palette.TextPrimary, "#16191D"),
-                                                   ("TextSecondary", palette.TextSecondary, "#5B6471"),
-                                                   ("Divider", palette.Divider, "#E3E6EB"),
-                                                   ("LinesDefault", palette.LinesDefault, "#E3E6EB"),
-                                                   ("TableLines", palette.TableLines, "#EEF0F3"),
-                                                   ("LinesInputs", palette.LinesInputs, "#C9CED6"),
-                                                   ("TableHover", palette.TableHover, "#FAFBFC"),
-                                                   ("PrimaryContrastText", palette.PrimaryContrastText, "#FFFFFF"),
-                                                   ("InfoContrastText", palette.InfoContrastText, "#FFFFFF"),
-                                                   ("ErrorContrastText", palette.ErrorContrastText, "#FFFFFF"),
-                                               ]);
+        var slots = new List<(string Name, MudColor Actual, string Token)>
+                    {
+                        ("Primary", palette.Primary, "--dug-primary"),
+                        ("Secondary", palette.Secondary, "--dug-text-muted"),
+                        ("Info", palette.Info, "--dug-info"),
+                        ("Success", palette.Success, "--dug-success"),
+                        ("Warning", palette.Warning, "--dug-attention"),
+                        ("Error", palette.Error, "--dug-danger"),
+                        ("Background", palette.Background, "--dug-bg-page"),
+                        ("Surface", palette.Surface, "--dug-surface"),
+                        ("AppbarBackground", palette.AppbarBackground, "--dug-surface"),
+                        ("DrawerBackground", palette.DrawerBackground, "--dug-surface"),
+                        ("DrawerText", palette.DrawerText, "--dug-text"),
+                        ("TextPrimary", palette.TextPrimary, "--dug-text"),
+                        ("TextSecondary", palette.TextSecondary, "--dug-text-muted"),
+                        ("Divider", palette.Divider, "--dug-border"),
+                        ("LinesDefault", palette.LinesDefault, "--dug-border"),
+                        ("TableLines", palette.TableLines, "--dug-border-inner"),
+                        ("LinesInputs", palette.LinesInputs, "--dug-border-control"),
+                        ("TableHover", palette.TableHover, "--dug-surface-subtle")
+                    };
 
-        Assert.AreEqual("6px", theme.LayoutProperties.DefaultBorderRadius, "The default radius must be the control radius");
-        Assert.AreEqual(string.Empty, string.Join("; ", mismatches), "The light palette must carry the refresh values");
-    }
+        if (isDarkMode)
+        {
+            slots.AddRange([
+                               ("PrimaryContrastText", palette.PrimaryContrastText, "--dug-bg-page"),
+                               ("SecondaryContrastText", palette.SecondaryContrastText, "--dug-bg-page"),
+                               ("InfoContrastText", palette.InfoContrastText, "--dug-bg-page"),
+                               ("SuccessContrastText", palette.SuccessContrastText, "--dug-bg-page"),
+                               ("WarningContrastText", palette.WarningContrastText, "--dug-bg-page"),
+                               ("ErrorContrastText", palette.ErrorContrastText, "--dug-bg-page"),
+                           ]);
+        }
 
-    /// <summary>
-    /// Verify in dark mode the theme carries the dark palette, the radius and the dark contrast texts of the status colors
-    /// </summary>
-    /// <returns>Task</returns>
-    [TestMethod]
-    [TestCategory("AC5")]
-    public async Task MainLayoutThemeInDarkModeCarriesDarkPaletteAndContrastTexts()
-    {
-        var theme = await RenderThemeAsync(true).ConfigureAwait(false);
-        var palette = theme.PaletteDark;
+        var mismatches = slots.Where(slot => string.Equals(ToHex(slot.Actual), ThemeTokenReader.GetColor(tokens, slot.Token), StringComparison.OrdinalIgnoreCase) == false)
+                              .Select(slot => $"{slot.Name} is {ToHex(slot.Actual)}, token {slot.Token} is {ThemeTokenReader.GetColor(tokens, slot.Token)}")
+                              .ToList();
 
-        var mismatches = FindPaletteMismatches([
-                                                   ("Primary", palette.Primary, "#7AA7FF"),
-                                                   ("Secondary", palette.Secondary, "#9BA5B3"),
-                                                   ("Info", palette.Info, "#9CC0FF"),
-                                                   ("Success", palette.Success, "#5FD39A"),
-                                                   ("Warning", palette.Warning, "#F2A54A"),
-                                                   ("Error", palette.Error, "#FF8A80"),
-                                                   ("Background", palette.Background, "#0F1216"),
-                                                   ("Surface", palette.Surface, "#171B21"),
-                                                   ("AppbarBackground", palette.AppbarBackground, "#171B21"),
-                                                   ("DrawerBackground", palette.DrawerBackground, "#171B21"),
-                                                   ("DrawerText", palette.DrawerText, "#E7EAEE"),
-                                                   ("TextPrimary", palette.TextPrimary, "#E7EAEE"),
-                                                   ("TextSecondary", palette.TextSecondary, "#9BA5B3"),
-                                                   ("Divider", palette.Divider, "#272D36"),
-                                                   ("LinesDefault", palette.LinesDefault, "#272D36"),
-                                                   ("TableLines", palette.TableLines, "#20262E"),
-                                                   ("LinesInputs", palette.LinesInputs, "#3A424E"),
-                                                   ("TableHover", palette.TableHover, "#1B2027"),
-                                                   ("PrimaryContrastText", palette.PrimaryContrastText, "#0F1216"),
-                                                   ("SecondaryContrastText", palette.SecondaryContrastText, "#0F1216"),
-                                                   ("InfoContrastText", palette.InfoContrastText, "#0F1216"),
-                                                   ("SuccessContrastText", palette.SuccessContrastText, "#0F1216"),
-                                                   ("WarningContrastText", palette.WarningContrastText, "#0F1216"),
-                                                   ("ErrorContrastText", palette.ErrorContrastText, "#0F1216"),
-                                               ]);
-
-        Assert.AreEqual("6px", theme.LayoutProperties.DefaultBorderRadius, "The default radius must be the control radius in dark mode");
-        Assert.AreEqual(string.Empty, string.Join("; ", mismatches), "The dark palette must carry the refresh values and contrast texts");
+        Assert.AreEqual(tokens["--dug-radius-md"], theme.LayoutProperties.DefaultBorderRadius, "The default radius must be the control radius token");
+        Assert.AreEqual(string.Empty, string.Join("; ", mismatches), "Every palette color must equal its design token of the same theme");
     }
 
     /// <summary>
@@ -1193,16 +1163,6 @@ public class MainLayoutRenderTests
         {
             yield return $"{name} weight is '{typography.FontWeight}'";
         }
-    }
-
-    /// <summary>
-    /// Compare palette colors with expected hexadecimal values
-    /// </summary>
-    /// <param name="colors">Name, actual color and expected #RRGGBB</param>
-    /// <returns>One text per difference</returns>
-    private static List<string> FindPaletteMismatches((string Name, MudColor Actual, string Expected)[] colors)
-    {
-        return [.. colors.Where(color => string.Equals(ToHex(color.Actual), color.Expected, StringComparison.OrdinalIgnoreCase) == false).Select(color => $"{color.Name} is {ToHex(color.Actual)}, expected {color.Expected}")];
     }
 
     /// <summary>

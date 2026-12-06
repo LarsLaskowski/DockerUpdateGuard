@@ -248,7 +248,7 @@ never their values.
   primary color, see *Last 10 scans*).
 - Text is set in Inter; page titles, entity names, the figures of the dashboard's inventory strip and the product name
   are set in Space Grotesk. Both fonts and the styles are served by the application itself; the browser loads
-  nothing from another host for them, and until a font has loaded the text shows in a fallback font.
+  nothing from another host for them and requests each font file once per page load, and until a font has loaded the text shows in a fallback font.
 
 ### Secrets
 
@@ -343,6 +343,8 @@ never their values.
   project class set MudBlazor's default color.
 - [0094](../decisions/0094-raised-field-labels-are-sized-against-mudblazors-scale-to-read-13-px.md) — Raised field
   labels are sized against MudBlazor's scale to read 13 px.
+- [0095](../decisions/0095-fonts-are-preloaded-under-the-plain-address-the-stylesheet-loads-them-from.md) — Fonts are
+  preloaded under the plain address the stylesheet loads them from.
 
 - [0079](../decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md) — Statuses
   map to tones in one mapping, beside the chip colors of unconverted pages.

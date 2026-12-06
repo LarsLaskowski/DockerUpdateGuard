@@ -190,7 +190,7 @@ public class AppStylesheetSharedComponentsTests
         Assert.AreEqual("6px", item.GetValueOrDefault("gap"), "A legend entry must keep its swatch 6 px from the text");
         Assert.AreEqual("8px", square.GetValueOrDefault("width"), "A swatch must be 8 px wide");
         Assert.AreEqual("8px", square.GetValueOrDefault("height"), "A swatch must be 8 px high");
-        Assert.AreEqual("2px", square.GetValueOrDefault("border-radius"), "A swatch must have 2 px rounded corners");
+        Assert.AreEqual("var(--dug-radius-xs)", square.GetValueOrDefault("border-radius"), "A swatch must have the extra small radius token");
         Assert.AreEqual("none", square.GetValueOrDefault("flex"), "A swatch must not shrink");
     }
 
@@ -234,7 +234,8 @@ public class AppStylesheetSharedComponentsTests
 
         var mismatches = FindLengthMismatches(".dug-severity__segment", segment, [("min-width", "4px")]).Concat(FindAnyOfMismatches(".dug-severity__segment", segment, "flex-basis", "0", "0px", "0%"))
                                                                                                         .Concat(FindExactMismatches(".dug-severity__bar", GetDeclarations(".dug-severity__bar"), [("display", "flex")]))
-                                                                                                        .Concat(FindLengthMismatches(".dug-severity__bar", GetDeclarations(".dug-severity__bar"), [("height", "8px"), ("border-radius", "4px"), ("gap", "2px")]))
+                                                                                                        .Concat(FindLengthMismatches(".dug-severity__bar", GetDeclarations(".dug-severity__bar"), [("height", "8px"), ("gap", "2px")]))
+                                                                                                        .Concat(FindExactMismatches(".dug-severity__bar", GetDeclarations(".dug-severity__bar"), [("border-radius", "var(--dug-radius-sm)")]))
                                                                                                         .Concat(FindLengthMismatches(".dug-severity__legend", GetDeclarations(".dug-severity__legend"), [("font-size", "12.5px")]))
                                                                                                         .Concat(FindExactMismatches(".dug-severity__legend", GetDeclarations(".dug-severity__legend"), [("color", "var(--dug-text-muted)")]))
                                                                                                         .Concat(_severities.SelectMany(FindSeverityColorMismatches))
@@ -537,11 +538,12 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
-    /// Verify the label in front of a value of a row card is 12 px, weight 500, sentence case, without letter spacing and faint
+    /// Verify the label in front of a value of a row card is 12 px, weight 500, sentence case, without letter spacing and muted
     /// </summary>
     [TestMethod]
     [TestCategory("AC8")]
-    public void AppStylesheetRowCardLabelIsSentenceCaseFaint()
+    [TestCategory("AC4")]
+    public void AppStylesheetRowCardLabelIsSentenceCaseMuted()
     {
         const string selector = ".section-table .mud-table-body .mud-table-cell::before";
 
@@ -551,11 +553,11 @@ public class AppStylesheetSharedComponentsTests
 
         Assert.IsNotNull(label, "The row card label rule must stay below 960 px");
 
-        var mismatches = FindExactMismatches(selector, label, [("color", "var(--dug-text-faint)"), ("font-weight", "500"), ("text-transform", "none")]).Concat(FindLengthMismatches(selector, label, [("font-size", "12px")]))
+        var mismatches = FindExactMismatches(selector, label, [("color", "var(--dug-text-muted)"), ("font-weight", "500"), ("text-transform", "none")]).Concat(FindLengthMismatches(selector, label, [("font-size", "12px")]))
                                                                                                                                                        .Concat(FindAnyOfMismatches(selector, label, "letter-spacing", "normal", "0", "0px"))
                                                                                                                                                        .ToList();
 
-        AssertNoMismatches(mismatches, "The row card label must be small, sentence case and faint");
+        AssertNoMismatches(mismatches, "The row card label must be small, sentence case and muted");
     }
 
     /// <summary>

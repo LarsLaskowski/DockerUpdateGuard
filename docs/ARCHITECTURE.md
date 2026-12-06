@@ -398,21 +398,26 @@ Pages, routes and what each page shows or triggers are specified in
 [List pages](areas/list-pages.md) and [Detail pages](areas/detail-pages.md).
 
 - **Design tokens** (`wwwroot\app.css`) are the `--dug-*` custom properties
-  for colors, radii, fonts, the transition and the browser's color scheme. The light values sit in
+  for colors, radii, font stacks (text, display and monospace), the transition and the browser's color scheme. The light values sit in
   `:root`; the dark values sit in one block with the selector
   `:is(.dug-dark, :root:has(.dug-dark))`, which applies while the layout
   carries `dug-dark` and reaches the whole document, so menus, popovers and
   dialogs that MudBlazor renders beside the layout take the dark values too
   ([decision 0077](decisions/0077-the-dark-theme-tokens-apply-to-the-whole-document-while-the-layout-is-dark.md)).
-  Every rule outside the two token blocks uses tokens only, with no blur,
-  gradient or drop shadow.
+  Outside the two token blocks, colors, radii other than `0` and `50%` and
+  font families other than `inherit` are token references, with no blur,
+  gradient or drop shadow; font sizes and spacing are literal
+  ([decision 0096](decisions/0096-outside-the-token-blocks-colors-radii-and-font-families-are-token-references.md)).
 - **Fonts** are self-hosted from `wwwroot\fonts` and declared with
   `@font-face` and `font-display: swap`: Inter for text and Space Grotesk
   (variable latin subset, with its SIL Open Font License text) for page
-  titles, entity names and figures. `App.razor` preloads both files; the
+  titles, entity names and figures. `App.razor` preloads both files under
+  the address the stylesheet loads them from, so each is requested once
+  ([decision 0095](decisions/0095-fonts-are-preloaded-under-the-plain-address-the-stylesheet-loads-them-from.md)); the
   page loads no font or style from another host.
-- **MudBlazor theme** is the private `_theme` of `MainLayout`; it mirrors
-  the tokens: a 6 px default radius, the Inter stack as default font with
+- **MudBlazor theme** is the private `_theme` of `MainLayout`; it repeats
+  the token values, and a test compares each palette color, font stack and
+  the radius with its token: a 6 px default radius, the Inter stack as default font with
   Space Grotesk for headings `h1`–`h4`, 14 px text with a line height of
   1.45, both palettes with the token colors, the page ground color as
   contrast text of the dark status colors, and all 26 elevation shadows set
