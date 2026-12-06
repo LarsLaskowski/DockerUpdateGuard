@@ -34,5 +34,7 @@ document while the layout carries `dug-dark`; the class stays on the layout. The
 ## Consequences
 
 Later sub-issues of #450 may color any surface, also one MudBlazor renders outside the layout, from the tokens. A
-browser without `:has()` shows the dark layout with light menus and dialogs. Moving the theme state off the layout
+browser without `:has()` shows the dark layout with light menus and dialogs. The browser's own color scheme follows
+the same block through a token (#637), so native controls such as a select's option list are dark too while the block
+still holds custom properties only. Moving the theme state off the layout
 element would make this selector obsolete.
