@@ -159,5 +159,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0091](0091-the-pagers-end-buttons-are-marked-unavailable-and-keep-the-focus.md) | The pager's end buttons are marked unavailable and keep the focus | Accepted | 2026-12-06 |
 | [0092](0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md) | Tag candidate chips carry no tooltip, because their reason is the finding's summary | Accepted | 2026-12-06 |
 | [0093](0093-links-styled-by-a-project-class-set-mudblazors-default-color.md) | Links styled by a project class set MudBlazor's default color | Accepted | 2026-12-06 |
-| [0094](0094-raised-field-labels-are-sized-against-mudblazors-scale-to-read-13-px.md) | Raised field labels are sized against MudBlazor's scale to read 13 px | Proposed | 2026-12-06 |
+| [0094](0094-raised-field-labels-are-sized-against-mudblazors-scale-to-read-13-px.md) | Raised field labels are sized against MudBlazor's scale to read 13 px | Accepted | 2026-12-06 |
 <!-- project:end index -->

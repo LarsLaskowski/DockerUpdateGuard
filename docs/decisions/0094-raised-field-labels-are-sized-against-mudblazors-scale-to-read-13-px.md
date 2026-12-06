@@ -1,6 +1,6 @@
 # 0094: Raised field labels are sized against MudBlazor's scale to read 13 px
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Area:** Web UI
 - **Source:** Issue #639
