@@ -878,10 +878,12 @@ a {
 .mud-shrink ~ label.mud-input-label.mud-input-label-inputcontrol,
 .mud-input:focus-within ~ label.mud-input-label.mud-input-label-inputcontrol {
     font-size: calc(13px / 0.75);
+    padding-bottom: 2px;
 }
 
 .mud-input:has(:-webkit-autofill) ~ label.mud-input-label.mud-input-label-inputcontrol {
     font-size: calc(13px / 0.75);
+    padding-bottom: 2px;
 }
 
 .vulnerabilities-count {

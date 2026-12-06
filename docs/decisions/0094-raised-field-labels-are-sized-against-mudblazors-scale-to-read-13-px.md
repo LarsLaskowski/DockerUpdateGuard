@@ -41,3 +41,5 @@ and no unit test reads MudBlazor's stylesheet; a visual check after such an upda
 a different label size must change the shared rule, not override it.
 
 An outlined field with a floating label would also need MudBlazor's hidden border legend, which is fixed at 12 px with the inherited weight, sized to 13 px at weight 500, or else keep a plain label above the field; otherwise the border line crosses the end of the wider label. No field uses that variant today.
+
+The raised label also gets 2 px of bottom padding, so that MudBlazor's `overflow: hidden` on the label does not clip the descender of a letter such as `y` at the larger font size.
