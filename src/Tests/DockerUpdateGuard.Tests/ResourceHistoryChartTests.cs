@@ -222,6 +222,40 @@ public partial class ResourceHistoryChartTests
     }
 
     /// <summary>
+    /// Verify samples of zeros draw every line on the bottom line (72 px chart, padding 2: ordinate 70), both network lines included
+    /// </summary>
+    /// <param name="kind">Chart kind</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(ResourceHistoryChartKind.Cpu)]
+    [DataRow(ResourceHistoryChartKind.Network)]
+    public async Task ResourceHistoryChartZeroValuesDrawLinesOnBottomLine(ResourceHistoryChartKind kind)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var samples = Enumerable.Range(0, 3)
+                                    .Select(minute => CreateSample(minute, 0m, 0L, 0m, 0m))
+                                    .ToList();
+
+            var component = Render(testContext, kind, samples);
+            var lines = component.FindAll(".dug-history-chart svg path").Where(path => ReadPath(path).EndsWith('Z') == false).ToList();
+
+            Assert.HasCount(kind == ResourceHistoryChartKind.Network ? 2 : 1, lines, $"A {kind} chart must draw its lines");
+
+            foreach (var line in lines)
+            {
+                var ordinates = ReadCoordinates(ReadPath(line)).Select(coordinate => coordinate.Y).Distinct().ToList();
+
+                Assert.HasCount(1, ordinates, $"A {kind} line of zeros must be flat");
+                Assert.AreEqual(70d, ordinates[0], $"A {kind} line of zeros must be drawn on the bottom line of the 72 px chart");
+            }
+        }
+    }
+
+    /// <summary>
     /// Verify the chart draws the samples oldest first whatever order they arrive in
     /// </summary>
     /// <returns>Task</returns>

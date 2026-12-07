@@ -58,7 +58,6 @@ public partial class SparklinePathBuilderTests
     /// <param name="value">Repeated value</param>
     [TestMethod]
     [TestCategory("AC6")]
-    [DataRow(0d)]
     [DataRow(7d)]
     public void SparklinePathBuilderEqualValuesDrawMidHeightLine(double value)
     {
@@ -69,6 +68,30 @@ public partial class SparklinePathBuilderTests
         Assert.StartsWith("M 2,13", path, "An equal-values path must start at the left padding at mid-height");
         Assert.IsNotEmpty(coordinates, "The path must hold coordinates");
         Assert.IsTrue(coordinates.All(coordinate => Math.Abs(coordinate.Y - 13d) < 0.001d), $"Every point of the equal-values path must be at mid-height: {path}");
+    }
+
+    /// <summary>
+    /// Verify a series of zeros draws its line on the bottom line (Height 26 minus Padding 2 is 24) and its area from that line along the bottom edge
+    /// </summary>
+    /// <param name="count">Number of zero samples</param>
+    /// <param name="expectedAreaEnd">Expected end of the area path</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(1, " L 100,26 L 0,26 Z")]
+    [DataRow(3, " L 98,26 L 2,26 Z")]
+    public void SparklinePathBuilderZeroValuesDrawBottomLine(int count, string expectedAreaEnd)
+    {
+        var values = Enumerable.Repeat(0d, count).ToArray();
+        var frame = SparklineFrame.ForValues(100, 26, 2, values);
+
+        var line = SparklinePathBuilder.BuildLinePath(values, frame);
+        var area = SparklinePathBuilder.BuildAreaPath(values, frame);
+        var coordinates = ReadCoordinates(line);
+
+        Assert.IsNotEmpty(coordinates, "The path must hold coordinates");
+        Assert.IsTrue(coordinates.All(coordinate => Math.Abs(coordinate.Y - 24d) < 0.001d), $"Every point of the zero path must be on the bottom line: {line}");
+        Assert.StartsWith(line, area, "The area path must start with the line path");
+        Assert.EndsWith(expectedAreaEnd, area, "The area path must close along the bottom edge");
     }
 
     /// <summary>

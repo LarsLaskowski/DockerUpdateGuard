@@ -815,6 +815,22 @@ public class AppStylesheetSharedComponentsTests
         AssertNoMismatches(mismatches, "The message panel must be narrow and its title and text must use the display font and the muted color");
     }
 
+    /// <summary>
+    /// Verify the content of the message panel stands 16 px below the text, which keeps its zero margin
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppStylesheetMessagePanelActionsStand16PxBelowText()
+    {
+        var actions = GetDeclarations(".dug-message-panel__actions");
+        var text = GetDeclarations(".dug-message-panel__text");
+
+        var mismatches = FindLengthMismatches(".dug-message-panel__actions", actions, [("margin-top", "16px")]).Concat(FindLengthMismatches(".dug-message-panel__text", text, [("margin", "0")]))
+                                                                                                               .ToList();
+
+        AssertNoMismatches(mismatches, "The message panel actions must stand 16 px below the text, and the text must keep a zero margin");
+    }
+
     #endregion // Methods
 
     #region Helper methods

@@ -2,6 +2,9 @@
     <div class="dug-panel__body">
         <h1 class="dug-message-panel__title">@Title</h1>
         <p class="dug-message-panel__text">@Text</p>
-        @ChildContent
+        @if (ChildContent is not null)
+        {
+            <div class="dug-message-panel__actions">@ChildContent</div>
+        }
     </div>
 </section>

@@ -153,7 +153,7 @@ of the header and one panel on Docker Instance detail.
 `/error` and `/not-found` show one panel, centered, at most 560 px wide and 96 px below the header, with the title in
 the display font at 28 px (`Unexpected error`, `Page not found`) and the text muted below it (`The current request
 could not be completed.`, `The requested page could not be found.`). The not-found page adds the secondary button
-`Back to dashboard` to `/`. Neither page shows an icon, eyebrow or colored background.
+`Back to dashboard` to `/`, 16 px below the text. Neither page shows an icon, eyebrow or colored background.
 
 ### Resource history charts
 
@@ -161,8 +161,9 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   CPU and memory draw a line over an area fill, network two lines (received, sent) on one scale. Each chart is
   announced as an image named `CPU history, last 24 hours`, `Memory history, last 24 hours` or `Network history, last
   24 hours`.
-- One sample, or samples that are all equal, draw a flat line at mid-height; the same holds for the sparklines of the
-  Runtime Containers list, whose series keep their own scales. The stroke is 1.5 px wide whatever the chart's width, and
+- A series whose samples are all zero draws its line on the bottom line, where a series with a range draws its smallest
+  value. One sample, or samples that are all equal and not zero, draw a flat line at mid-height; the same holds for the
+  sparklines of the Runtime Containers list, whose series keep their own scales. The stroke is 1.5 px wide whatever the chart's width, and
   the colors come from the chart tokens of both themes. The sent line of the network chart and of the list's network
   sparklines is dashed, so the two lines differ by more than their color.
 - Under each chart one muted line gives the range of the period: `Min {cpu} · max {cpu}`, `Min {memory} · max {memory}`
