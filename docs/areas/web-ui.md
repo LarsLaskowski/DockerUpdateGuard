@@ -350,6 +350,8 @@ never their values.
   map to tones in one mapping, beside the chip colors of unconverted pages.
 - [0080](../decisions/0080-the-dashboard-counts-the-containers-advisories-and-own-images-it-lists.md) — The dashboard
   counts the containers, advisories and own images it lists.
+- [0097](../decisions/0097-the-dashboards-advisory-lookup-gets-no-index.md) — The dashboard's advisory lookup gets no
+  index.
 - [0083](../decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md) — Resource
   histories share one path builder.
 - [0087](../decisions/0087-colors-told-apart-differ-in-contrast-and-never-carry-the-meaning-alone.md) — Colors told

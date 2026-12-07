@@ -120,7 +120,9 @@ rely on them to see what is running, what was scanned and what needs attention.
   reference is an absolute `http` or `https` address, with the title below it when there is one; the severity as a
   chip in the tone of the severity, with `CVSS {score}` (one decimal) below it when a score exists; the packages and
   the fixed versions joined with a comma, or `—`; the number of affected images and of running containers. An advisory
-  without a known severity reads `Unknown` in the low tone. Rows carry no colored rail.
+  without a known severity reads `Unknown` in the low tone. One row stands for all active findings whose identifiers
+  differ only in letter case: it shows the identifier of its highest-severity (then highest-score) finding and the
+  values of all of them. Rows carry no colored rail.
 - The expand button shows a downward chevron and is announced as `Show affected images` with `aria-expanded` false.
   Activated, the row and a detail below it take the subtle surface background; the detail, indented to the start of the
   *Advisory* column, shows the label `Affected images` and one image reference per line, linked to the image's detail
