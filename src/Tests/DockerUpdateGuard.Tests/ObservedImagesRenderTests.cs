@@ -79,7 +79,7 @@ public class ObservedImagesRenderTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC1")]
+    [TestCategory("AC2")]
     public async Task ObservedImagesRenderEmptyListShowsEmptyStateWithoutTable()
     {
         var testContext = CreateContext([]);
@@ -89,7 +89,8 @@ public class ObservedImagesRenderTests
             var page = testContext.Render<ObservedImages>();
             var panel = ListPageAssert.FindPanel(page, "Manual images");
 
-            Assert.AreEqual("No manual observed images are registered yet.", panel.QuerySelector(".empty-state-panel")?.TextContent.Trim(), "The empty state must show today's text inside the panel");
+            Assert.AreEqual("No manual observed images are registered yet.", panel.QuerySelector(".dug-panel__body")?.TextContent.Trim(), "The panel body must show the empty text directly");
+            Assert.IsEmpty(panel.QuerySelectorAll(".empty-state-panel, .mud-paper"), "The empty text must not stand in a frame of its own inside the panel");
             Assert.IsEmpty(page.FindAll("table"), "The table must not be shown for an empty list");
             Assert.IsEmpty(page.FindAll(".dug-panel__meta"), "The meta text must not be shown for an empty list");
             Assert.IsNotNull(page.Find("form"), "The registration form must stay");
@@ -224,7 +225,7 @@ public class ObservedImagesRenderTests
 
             Assert.AreEqual("Manual images", page.FindComponent<TableSkeleton>().Instance.Title, "The skeleton must carry the panel title");
             Assert.IsEmpty(page.FindAll("table"), "The table must not be shown while loading");
-            Assert.IsEmpty(page.FindAll(".empty-state-panel"), "The empty state must not be shown while loading");
+            Assert.DoesNotContain("No manual observed images are registered yet.", page.Markup, "The empty text must not be shown while loading");
             Assert.IsNotNull(page.Find("form"), "The registration form must stay");
 
             pending.SetResult([]);
