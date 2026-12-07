@@ -12,3 +12,4 @@ are quoted in full.
 | 2026-12-07 17:58 | 5 Tests first | Tester | RESULT: tests-written; confirmed 7 failing cases on current code (orchestrator run). Deferred: MessagePanelWithoutContentRendersTitleAndTextOnly (AC1: no .dug-message-panel__actions assertion) (sonnet/medium · 100,435 tokens · 10 tool uses · 145 s · 20 in · 7,208 out · 846,300 cache read · 54,267 cache write · 188,524 weighted) |
 | 2026-12-07 18:01 | 6 Implement | Dev | RESULT: PASS — all four items, docs, gates green per Dev (sonnet/medium · 94,757 tokens · 15 tool uses · 149 s · 28 in · 5,811 out · 1,158,056 cache read · 46,284 cache write · 202,744 weighted) |
 | 2026-12-07 18:01 | 6 Coverage | Tester | RESULT: PASS — deferred assertion verified, no tests added (sonnet/medium · 80,101 tokens · 4 tool uses · 36 s · 8 in · 1,568 out · 273,907 cache read · 30,709 cache write · 73,625 weighted) |
+| 2026-12-07 18:01 | 6 Documentation | Orchestrator | written in 6 Implement |
