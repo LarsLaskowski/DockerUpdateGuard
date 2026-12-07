@@ -162,5 +162,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0094](0094-raised-field-labels-are-sized-against-mudblazors-scale-to-read-13-px.md) | Raised field labels are sized against MudBlazor's scale to read 13 px | Accepted | 2026-12-06 |
 | [0095](0095-fonts-are-preloaded-under-the-plain-address-the-stylesheet-loads-them-from.md) | Fonts are preloaded under the plain address the stylesheet loads them from | Accepted | 2026-12-06 |
 | [0096](0096-outside-the-token-blocks-colors-radii-and-font-families-are-token-references.md) | Outside the token blocks, colors, radii and font families are token references | Accepted | 2026-12-06 |
-| [0097](0097-the-dashboards-advisory-lookup-is-served-by-an-index-on-the-lower-cased-advisory-id.md) | The dashboard's advisory lookup is served by an index on the lower-cased advisory id | Proposed | 2026-12-07 |
+| [0097](0097-the-dashboards-advisory-lookup-gets-no-index.md) | The dashboard's advisory lookup gets no index | Proposed | 2026-12-07 |
 <!-- project:end index -->
