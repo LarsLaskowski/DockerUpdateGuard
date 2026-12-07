@@ -275,6 +275,47 @@ public class DashboardTextFormatterTests
     }
 
     /// <summary>
+    /// Verify the advisory suffix of a vulnerability with packages is the separated advisory identifier
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void DashboardTextFormatterFormatVulnerabilityAdvisorySuffixWithPackagesReturnsSeparatedId()
+    {
+        var item = new DashboardVulnerabilityItemData
+                   {
+                       AdvisoryId = "CVE-2026-0001",
+                       AffectedPackages = ["openssl", "libssl3"]
+                   };
+
+        var text = DashboardTextFormatter.FormatVulnerabilityAdvisorySuffix(item);
+
+        Assert.AreEqual(", CVE-2026-0001", text, "The suffix must be the advisory identifier after a comma and a space");
+    }
+
+    /// <summary>
+    /// Verify no advisory suffix is needed when the title is the identifier or the identifier is blank
+    /// </summary>
+    /// <param name="advisoryId">Advisory identifier</param>
+    /// <param name="packages">Affected packages joined with a semicolon</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("CVE-2026-0002", "")]
+    [DataRow("", "openssl")]
+    [DataRow("   ", "openssl;libssl3")]
+    public void DashboardTextFormatterFormatVulnerabilityAdvisorySuffixWhenTitleIsIdOrIdBlankReturnsNull(string advisoryId, string packages)
+    {
+        var item = new DashboardVulnerabilityItemData
+                   {
+                       AdvisoryId = advisoryId,
+                       AffectedPackages = packages.Split(';', StringSplitOptions.RemoveEmptyEntries)
+                   };
+
+        var text = DashboardTextFormatter.FormatVulnerabilityAdvisorySuffix(item);
+
+        Assert.IsNull(text, "No suffix must be returned when the title already is the identifier or the identifier is blank");
+    }
+
+    /// <summary>
     /// Verify the vulnerability detail line for fixes and container counts
     /// </summary>
     /// <param name="fixedVersions">Fixed versions joined with a semicolon</param>

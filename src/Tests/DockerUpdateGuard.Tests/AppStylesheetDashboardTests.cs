@@ -154,5 +154,130 @@ public partial class AppStylesheetDashboardTests
         Assert.AreEqual("44px", declarations.GetValueOrDefault("min-height"), "The footer link must be at least 44 px high");
     }
 
+    /// <summary>
+    /// Verify the headline spacing and width
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetDashboardHeadlineHasIssueSpacingAndWidth()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-dashboard__headline");
+
+        Assert.AreEqual("1.15", declarations.GetValueOrDefault("line-height"), "The headline line height must be 1.15");
+        Assert.AreEqual("-0.025em", declarations.GetValueOrDefault("letter-spacing"), "The headline must be set tighter");
+        Assert.AreEqual("860px", declarations.GetValueOrDefault("max-width"), "The headline width must be limited");
+        Assert.AreEqual("var(--dug-font-display)", declarations.GetValueOrDefault("font-family"), "The headline must keep the display font");
+        Assert.AreEqual("34px", declarations.GetValueOrDefault("font-size"), "The headline must keep its size");
+        Assert.AreEqual("600", declarations.GetValueOrDefault("font-weight"), "The headline must keep its weight");
+    }
+
+    /// <summary>
+    /// Verify the columns share the width of a size container and stand in three columns from 948 px
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetDashboardColumnsShareWidthFromContainerOf948Pixels()
+    {
+        var css = StylesheetReader.ReadHostFile(StylesheetPath);
+        var page = StylesheetReader.GetDeclarations(css, ".dug-dashboard");
+        var columns = StylesheetReader.GetDeclarations(css, ".dug-dashboard__columns");
+        var column = StylesheetReader.GetDeclarations(css, ".dug-dashboard__column");
+        var rules = StylesheetReader.GetRules(css);
+        var wide = rules.Where(rule => rule.Context == "@container dug-dashboard (min-width: 948px)")
+                        .ToList();
+        var columnMedia = rules.Where(rule => rule.Context.StartsWith("@media", StringComparison.Ordinal)
+                                              && rule.Selector.Contains(".dug-dashboard__columns", StringComparison.Ordinal))
+                               .ToList();
+
+        Assert.AreEqual("inline-size", page.GetValueOrDefault("container-type"), "The page must be a size container");
+        Assert.AreEqual("dug-dashboard", page.GetValueOrDefault("container-name"), "The container must be named");
+        Assert.AreEqual("minmax(0, 1fr)", columns.GetValueOrDefault("grid-template-columns"), "The columns must stack by default");
+        Assert.AreEqual("24px", columns.GetValueOrDefault("gap"), "The columns must be 24 px apart");
+        Assert.AreEqual("24px", column.GetValueOrDefault("gap"), "The panels of a column must be 24 px apart");
+        Assert.HasCount(1, wide, "One rule must sit in the 948 px container query");
+        Assert.AreEqual(".dug-dashboard__columns", wide[0].Selector, "The container rule must name the columns");
+        Assert.AreEqual("repeat(3, minmax(0, 1fr))",
+                        StylesheetReader.GetDeclarationList(wide[0].Body).Single(declaration => declaration.Name == "grid-template-columns").Value,
+                        "The columns must share the width in three");
+        Assert.IsEmpty(columnMedia, "No media rule may name the columns");
+    }
+
+    /// <summary>
+    /// Verify the panel counts use the display font at 20 px
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppStylesheetDashboardPanelCountsUseDisplayFontAt20Pixels()
+    {
+        var css = StylesheetReader.ReadHostFile(StylesheetPath);
+        var warning = StylesheetReader.GetDeclarations(css, ".dug-dashboard__count--warning");
+        var danger = StylesheetReader.GetDeclarations(css, ".dug-dashboard__count--danger");
+
+        Assert.AreEqual("var(--dug-font-display)", warning.GetValueOrDefault("font-family"), "The warning count must use the display font");
+        Assert.AreEqual("20px", warning.GetValueOrDefault("font-size"), "The warning count must be 20 px");
+        Assert.AreEqual("600", warning.GetValueOrDefault("font-weight"), "The warning count must be semibold");
+        Assert.AreEqual("var(--dug-font-display)", danger.GetValueOrDefault("font-family"), "The danger count must use the display font");
+        Assert.AreEqual("20px", danger.GetValueOrDefault("font-size"), "The danger count must be 20 px");
+        Assert.AreEqual("600", danger.GetValueOrDefault("font-weight"), "The danger count must be semibold");
+    }
+
+    /// <summary>
+    /// Verify the rows reach the panel edges and are divided only between rows
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void AppStylesheetDashboardRowsReachPanelEdgesWithDividersBetween()
+    {
+        var css = StylesheetReader.ReadHostFile(StylesheetPath);
+        var list = StylesheetReader.GetDeclarations(css, ".dug-dashboard__list");
+        var row = StylesheetReader.GetDeclarations(css, ".dug-dashboard__row");
+        var between = StylesheetReader.GetDeclarations(css, ".dug-dashboard__list > li + li");
+
+        Assert.AreEqual("0 -20px", list.GetValueOrDefault("margin"), "The list must cancel the panel padding");
+        Assert.AreEqual("11px 20px", row.GetValueOrDefault("padding"), "The row must be padded 11 px by 20 px");
+        Assert.IsFalse(row.ContainsKey("border-top"), "The row itself must draw no divider");
+        Assert.AreEqual("1px solid var(--dug-border-inner)", between.GetValueOrDefault("border-top"), "A divider must stand between rows");
+    }
+
+    /// <summary>
+    /// Verify the available tag is medium text and the detail line uses tabular figures
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void AppStylesheetDashboardAvailableTagIsMediumTextAndDetailUsesTabularFigures()
+    {
+        var css = StylesheetReader.ReadHostFile(StylesheetPath);
+        var target = StylesheetReader.GetDeclarations(css, ".dug-dashboard__row-target");
+        var detail = StylesheetReader.GetDeclarations(css, ".dug-dashboard__row-detail");
+
+        Assert.AreEqual("var(--dug-text)", target.GetValueOrDefault("color"), "The available tag must use the text color");
+        Assert.AreEqual("500", target.GetValueOrDefault("font-weight"), "The available tag must be medium");
+        Assert.AreEqual("tabular-nums", detail.GetValueOrDefault("font-variant-numeric"), "The detail line must use tabular figures");
+    }
+
+    /// <summary>
+    /// Verify the scan segments use the extra small radius token
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void AppStylesheetDashboardScanSegmentsUseExtraSmallRadius()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-scan-strip__segment");
+
+        Assert.AreEqual("var(--dug-radius-xs)", declarations.GetValueOrDefault("border-radius"), "The segments must use the extra small radius");
+    }
+
+    /// <summary>
+    /// Verify the inventory cells are separated by hairlines
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void AppStylesheetDashboardInventoryCellsAreSeparatedByHairlines()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-inventory__cell:not(:last-child)");
+
+        Assert.AreEqual("1px solid var(--dug-border)", declarations.GetValueOrDefault("border-right"), "A hairline must separate the inventory cells");
+    }
+
     #endregion // Methods
 }

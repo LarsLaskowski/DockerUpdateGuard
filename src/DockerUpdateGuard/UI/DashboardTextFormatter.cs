@@ -123,6 +123,22 @@ public static class DashboardTextFormatter
     }
 
     /// <summary>
+    /// Formats the advisory id suffix of a vulnerability row title, or null when the title already is the advisory id
+    /// </summary>
+    /// <param name="item">Vulnerability item</param>
+    /// <returns>Suffix text, or null when none is needed</returns>
+    public static string? FormatVulnerabilityAdvisorySuffix(DashboardVulnerabilityItemData item)
+    {
+        if (string.IsNullOrWhiteSpace(item.AdvisoryId)
+            || string.Equals(FormatVulnerabilityTitle(item), item.AdvisoryId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return $", {item.AdvisoryId}";
+    }
+
+    /// <summary>
     /// Formats the detail line of a vulnerability row
     /// </summary>
     /// <param name="item">Vulnerability item</param>

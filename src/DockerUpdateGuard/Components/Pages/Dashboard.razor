@@ -4,7 +4,7 @@
 
 @if (_dashboard is null)
 {
-    <MudStack Spacing="3" Class="page-shell">
+    <MudStack Spacing="3" Class="page-shell dug-dashboard">
         @if (_loadErrorMessage is not null)
         {
             <MudAlert Severity="Severity.Error" Dense="true">@_loadErrorMessage</MudAlert>
@@ -64,7 +64,7 @@ else
     </ChildContent>
 </SectionPanel>;
 
-    <MudStack Spacing="3" Class="page-shell">
+    <MudStack Spacing="3" Class="page-shell dug-dashboard">
         <div>
             <h1 class="dug-dashboard__headline">
                 @foreach (var segment in headlineSegments)
@@ -164,9 +164,11 @@ else
                                 <ul class="dug-dashboard__list">
                                     @foreach (var vulnerability in _dashboard.Vulnerabilities)
                                     {
+                                        var advisorySuffix = DashboardTextFormatter.FormatVulnerabilityAdvisorySuffix(vulnerability);
+
                                         <li>
                                             <a class="dug-dashboard__row" href="/vulnerabilities">
-                                                <span class="dug-dashboard__row-title">@DashboardTextFormatter.FormatVulnerabilityTitle(vulnerability)<span class="dug-visually-hidden">@vulnerability.AdvisoryId</span></span>
+                                                <span class="dug-dashboard__row-title">@DashboardTextFormatter.FormatVulnerabilityTitle(vulnerability)@if (advisorySuffix is not null){<span class="dug-visually-hidden">@advisorySuffix</span>}</span>
                                                 <span class="dug-dashboard__row-aside"><StatusChip Text="@vulnerability.Severity" Tone="StatusToneFormatter.GetSeverityTone(vulnerability.Severity)" /></span>
                                                 <span class="dug-dashboard__row-detail">@DashboardTextFormatter.FormatVulnerabilityDetail(vulnerability)</span>
                                             </a>
