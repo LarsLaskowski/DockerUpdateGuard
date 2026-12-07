@@ -94,7 +94,7 @@ internal static class SparklinePathBuilder
     }
 
     /// <summary>
-    /// Get the vertical position of a value, at mid-height when the frame has no range, on the bottom line when that range is zero
+    /// Get the vertical position of a value; when the frame has no range, on the bottom line if its values are all zero and at mid-height otherwise
     /// </summary>
     /// <param name="value">Value</param>
     /// <param name="frame">Drawing frame</param>
