@@ -32,10 +32,11 @@ the title and reference URL) depends on the database's row order (*Out of scope*
 | 6 | No service test covers two spellings on two image versions; the "cve-4" test has one finding | `ApplicationViewServiceDashboardTests.cs:416` | confirmed |
 | 7 | `CreateDashboardVulnerabilityItem` (`ApplicationViewService.cs:487`) repeats the representative finding and the severity/CVSS maxima of `CreateVulnerabilityOverviewItem` (line 1283) | read | confirmed |
 | 8 | Npgsql EF Core cannot model an expression index, so it is created by `migrationBuilder.Sql` and the model snapshot stays unchanged | to verify: the Dev, step 4, checks Npgsql EF Core 11.0.0 for a modelled expression index (none known; no migration here uses raw SQL yet); one found is reported before use, the Lead decides | unverified |
-| 9 | PostgreSQL uses a partial btree index on `lower("AdvisoryId")` `WHERE "IsActive"` for `v."IsActive" AND lower(v."AdvisoryId") = ANY (@ids)` when the ids select a small share of the active findings | to verify: the Dev, step 6, *Measurement* below (btree supports `= ANY(array)` and partial-index implication) | unverified |
+| 9 | PostgreSQL uses a partial btree index on `lower("AdvisoryId")` `WHERE "IsActive"` for `v."IsActive" AND lower(v."AdvisoryId") = ANY (@ids)` on realistic data, where the running set's ids match most active findings (fact 13) | to verify: the Dev, step 4, before the skeleton, *Measurement* below; refuted, the gate in *Measurement* applies | unverified |
 | 10 | Migrations are excluded from the coverage measure | `COVERAGE_EXCLUDES` in `squad_settings.py`; `sonar.coverage.exclusions` in `ci.yml:81` | confirmed |
 | 11 | The release does not contain PR #594 (0080 is unreleased, but this plan does not edit it) | `git merge-base --is-ancestor 00b46ef v1.3.9` → not an ancestor | confirmed |
 | 12 | The shipped database is PostgreSQL 18 (`docs/docker-compose.*.yml`); the session has PostgreSQL 16 (cluster `16 main`, down) | read; `pg_lsclusters`; the measurement names its version | confirmed |
+| 13 | Active findings sit only on live image versions (running, current version of an observed image, direct base image of either): a full refresh deactivates the others, cleanup deletes them | `VulnerabilityEnrichmentService.DeactivateStaleFindingsAsync` (`VulnerabilityEnrichmentService.cs:480-506`); `ScanCleanupBackgroundService`; `scan-engine.md` *Live images* | confirmed |
 
 ## Acceptance criteria
 
@@ -51,9 +52,11 @@ the title and reference URL) depends on the database's row order (*Out of scope*
   severity, CVSS score, packages, fixed versions and container count from one shared helper; the existing tests of
   both (`ApplicationViewServiceDashboardTests`, `ApplicationViewServiceVulnerabilityOverviewTests`) stay unchanged and
   green.
-- AC4: The query is measured before and after `Update8` on PostgreSQL with a realistic number of findings
-  (*Measurement*), the result in `measurements.md` and summarized in the PR description: on dataset S the after plan
-  reads the findings through the new index with fewer shared buffers; on dataset O both plans are reported as they are.
+- AC4: The query is measured without and with the index on PostgreSQL with realistic data built from the live set
+  (*Measurement*): the result, with the share of active findings the running set's ids match, in `measurements.md`
+  and summarized in the PR description. The index stays only when the planner uses it on that data with fewer shared
+  buffers than without it (the gate in *Measurement*).
+
 
 ## Tests per criterion
 
@@ -62,7 +65,7 @@ the title and reference URL) depends on the database's row order (*Out of scope*
 | AC1 | `ApplicationViewServiceDashboardVulnerabilitiesMergeAdvisorySpellingsAcrossImageVersionsAsync` (passes on today's code: deferred to step 6, written in the Tester's coverage pass) | `src/Tests/DockerUpdateGuard.Tests/ApplicationViewServiceDashboardTests.cs` |
 | AC2 | `DashboardVulnerabilityQueryAdvisoryFindingsQueryComparesTheExpressionOfTheUpdate8Index`; `Update8UpCreatesPartialIndexOnLowerCaseAdvisoryId`; `Update8DownDropsTheIndex` | `src/Tests/DockerUpdateGuard.Tests/DashboardVulnerabilityQueryTests.cs`; `src/Tests/DockerUpdateGuard.Data.Tests/Update8MigrationTests.cs` |
 | AC3 | check: the Reviewer reads both builders in the diff; the existing tests of AC3 run unchanged in step 7 | — |
-| AC4 | manual: the Reviewer checks in its round the measurement the Dev ran in step 6 (*Measurement*), whose reported output the orchestrator writes verbatim to `specs/issue-642/measurements.md` | — |
+| AC4 | manual: the Reviewer checks in its round the measurement the Dev ran in step 4 before the skeleton (*Measurement*), whose reported output the orchestrator writes verbatim to `specs/issue-642/measurements.md` | — |
 
 AC1 data: `CVE-1` Medium, CVSS 5.0, `libA`, fixed `1.0` on version A (1 container); `cve-1` High, 7.5, `libB`, fixed
 `2.0` on version B (2 containers); `Cve-1` Low, 9.0, `libC`, no fix on version C (no container). Expected: item
@@ -76,7 +79,7 @@ is `lower(` + the table alias + `."AdvisoryId")` and that the `Update8` index SQ
 
 ## Approach
 
-1. **Migration `Update8`** (`src/DockerUpdateGuard.Data/Migrations/Update8.cs` and `Update8.Designer.cs`, file names
+1. **Migration `Update8`** (only after the *Gate* below passed) (`src/DockerUpdateGuard.Data/Migrations/Update8.cs` and `Update8.Designer.cs`, file names
    without timestamp, attribute `[Migration("20261207120000_Update8")]`). `Up`:
    `migrationBuilder.Sql("CREATE INDEX \"IX_VulnerabilityFindings_AdvisoryId_Lower\" ON \"VulnerabilityFindings\" (lower(\"AdvisoryId\")) WHERE \"IsActive\";")`;
    `Down`: `DROP INDEX "IX_VulnerabilityFindings_AdvisoryId_Lower";`. Not `CONCURRENTLY` (migrations run in a
@@ -95,16 +98,33 @@ is `lower(` + the table alias + `."AdvisoryId")` and that the `Update8` index SQ
    `LoadDashboardVulnerabilitiesAsync` and `GetVulnerabilityOverviewCoreAsync` stay as they are.
 4. No user-visible output changes.
 
-**Measurement (AC4)**, Dev, step 6, on the session's PostgreSQL 16 (`pg_ctlcluster 16 main start`, or `initdb` as
-user `postgres` into the scratchpad), a scratch database; the schema from the branch's migrations up to `Update7`
-(before), then `Update8` applied (after), e.g. by a scratch program outside the repository calling
-`IMigrator.MigrateAsync`. Data by one SQL script with `generate_series`, fixed seed (`setseed`): 1,000 image versions,
-150 active and 150 inactive findings each (300,000 rows), advisory ids drawn from 20,000 ids, about 2 % stored
-lower-case. Dataset S: 40 running image versions with their own advisory ids (a pool of 1,000 not used elsewhere,
-plus a 10 % overlap with the shared pool). Dataset O: 40 running versions drawing from the shared pool. Per dataset and
-state: `ANALYZE`, then `EXPLAIN (ANALYZE, BUFFERS)` of the SQL `ToQueryString()` prints, with the lower-cased distinct
-ids of the running versions as array, five runs; report the plan's scan node, shared buffers hit/read and the median
-execution time, and the PostgreSQL version. A refuted claim 9 on dataset S goes to the Lead, not into the record.
+**Measurement (AC4)**, Dev, in step 4 **before the skeleton**, so the gate decides before any `Update8` code or test
+exists. On the session's PostgreSQL 16 (`pg_ctlcluster 16 main start`, or `initdb` as user `postgres` into the
+scratchpad), a scratch database with the schema of the migrations up to `Update7` (a scratch program outside the
+repository calling `IMigrator.MigrateAsync`); "with the index" is the `CREATE INDEX` statement of *Approach* 1 run by
+hand. Data from one SQL script with `generate_series` and a fixed seed (`setseed`), modelled on the live set (fact 13):
+
+- 30 repositories; 45 running image versions with 60 containers, about 150 active findings each;
+- 15 direct base images, each the base of about 3 running versions, about 60 active findings each, 90 % of their
+  advisories also on their children;
+- 15 current versions of observed own images that are newer than their running version, 80 % of their advisories
+  shared with it; 10 manual observed images whose current version no container runs, 30 % of their advisories in the
+  shared pool;
+- inactive findings retained within `RetainScanRunsDays`: as many as the active ones, spread over the same versions
+  and image versions that left the fleet;
+- about 2 % of the ids stored lower-case. A second size scales every count by 4.
+
+Per size and state: `ANALYZE`, then `EXPLAIN (ANALYZE, BUFFERS)` of the SQL `ToQueryString()` prints, with the
+lower-cased distinct ids of the running versions as array, five runs. Report the share of active findings these ids
+match, the plan's scan node, shared buffers hit/read, the median execution time and the PostgreSQL version.
+
+**Gate.** The index (*Approach* 1, AC2, its tests and documentation) is built only when the plan with it scans the new
+index and reads fewer shared buffers than without it on both sizes. Otherwise the result goes to the Lead (mode
+`decide`) before step 4 continues, and my decision then is: `Update8`, AC2 and its tests are dropped (amendment), AC1,
+AC3 and AC4 stay, and 0097 is rewritten to record that no index is added because the running set's ids match most
+active findings, with the measured figures; reading those findings is inherent to 0080's rule, so restricting the
+rows further (option 3 of 0097) is escalated to the Product Manager as a product decision only when the measured median
+on the larger size exceeds 100 ms, otherwise named in the record as the way to revisit it.
 
 Early draft PR: no
 
@@ -166,6 +186,10 @@ Files of the change no unit test can cover: none beyond the migrations, already 
 - Sweep: no area document or `ARCHITECTURE.md` lists the findings' indexes; `vulnerabilities.md` *Stored lengths* and
   the data-layer entity table are unaffected. `README.md`: no configuration change. No changelog file exists; the PR
   carries its release-notes label (`CONTRIBUTING.md`).
+- PR description (orchestrator, step 10): it states that the issue's criterion "no `lower()` on the column" is
+  replaced by AC2 (the `lower()` stays and is indexed), because exact matching would drop the findings of another
+  spelling on live image versions no container runs, whose values a row shows (decision 0080), and it gives the
+  measured figures of AC4; after the gate's other outcome it says that no index was added and why.
 
 ## Architecture check
 
@@ -182,6 +206,17 @@ statement. The catalog write path and the other guarantees in `.squad/project.md
 ## Decision records
 
 - `docs/decisions/0097-the-dashboards-advisory-lookup-is-served-by-an-index-on-the-lower-cased-advisory-id.md` (Proposed)
+
+## Challenge
+
+- **Major — the measurement data was unrealistic** (active findings sit only on live versions, so the running set's
+  ids match most of them; dataset S could pass while the index helps no installation). Accepted: fact 13 confirms it
+  (`DeactivateStaleFindingsAsync`, cleanup). The datasets S and O are replaced by data built from the live set, the
+  match share is reported, the measurement moves before the skeleton, and the *Gate* states what happens when the
+  planner does not use the index: `Update8` is dropped and 0097 records why, with option 3 escalated as a product
+  decision only above the stated time.
+- **Minor — the PR description must state the replaced criterion and why.** Accepted: a line under *Documentation
+  updates* (PR description).
 
 ## Out of scope / follow-ups
 

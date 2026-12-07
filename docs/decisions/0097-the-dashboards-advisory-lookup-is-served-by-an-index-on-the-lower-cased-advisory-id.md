@@ -45,8 +45,9 @@ results do not change.
 
 ## Consequences
 
-- Whether PostgreSQL uses the index depends on the share of active findings the running image versions' advisories
-  cover; the measurement before and after on a realistic number of findings is attached to the pull request of #642.
+- Active findings sit only on live image versions, so the running versions' ids match most of them; the index is kept
+  only because PostgreSQL uses it on data built from the live set, measured without and with it for #642. Had it not,
+  no index would have been added and this record would say so.
 - A later EF Core migration does not see the index: a change of the advisory id column or the table has to carry the
   index along by raw SQL, as `Update8` does.
 - Revisiting this means either option 3 (a product decision about 0080) or normalizing the stored advisory ids.
