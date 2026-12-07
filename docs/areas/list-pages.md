@@ -109,7 +109,8 @@ rely on them to see what is running, what was scanned and what needs attention.
 - On the right of the panel header stand the field `Filter` (placeholder `Advisory, title or package`, clearable) and
   the select `Severity` (`All`, `Critical`, `High`, `Medium`, `Low`), each with its label above. The filter field
   matches the advisory identifier, the title and the packages, case-insensitively. The severity select lists an
-  advisory without a known severity only under `All`.
+  advisory under the option the bar counts it in: one without a known severity is listed under `Low`, so each legend
+  count is what its option lists.
 - Without any active advisory the page shows the empty panel `No active vulnerability findings have been recorded
   yet.` with no count and no bar. While loading it shows the table skeleton of the panel; a failed load shows the
   alert of [Web UI](web-ui.md#limits-and-errors).
@@ -178,6 +179,8 @@ rely on them to see what is running, what was scanned and what needs attention.
   — the page keeps the page index and size and draws its own pager.
 - [`decisions/0091-the-pagers-end-buttons-are-marked-unavailable-and-keep-the-focus.md`](../decisions/0091-the-pagers-end-buttons-are-marked-unavailable-and-keep-the-focus.md)
   — the end buttons are marked unavailable instead of disabled, so they keep the focus.
+- [`decisions/0098-the-low-severity-filter-lists-advisories-without-a-known-severity-as-the-bar-counts-them.md`](../decisions/0098-the-low-severity-filter-lists-advisories-without-a-known-severity-as-the-bar-counts-them.md)
+  — the severity select lists an advisory without a known severity under `Low`, as the bar counts it.
 
 ## Not here
 

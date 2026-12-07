@@ -155,7 +155,7 @@ public sealed partial class Vulnerabilities : IDisposable
 
         if (string.Equals(_severityFilter, AllSeveritiesFilterValue, StringComparison.OrdinalIgnoreCase) == false)
         {
-            items = items.Where(entity => string.Equals(entity.Severity, _severityFilter, StringComparison.OrdinalIgnoreCase));
+            items = items.Where(entity => string.Equals(VulnerabilityOverviewFormatter.GetSeverityFilterOption(entity.Severity), _severityFilter, StringComparison.OrdinalIgnoreCase));
         }
 
         if (string.IsNullOrWhiteSpace(_searchText) == false)
