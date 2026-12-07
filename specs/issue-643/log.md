@@ -7,3 +7,5 @@ are quoted in full.
 | ---- | ---- | ------ | ------ |
 | 2026-12-07 17:21 | 1 Intake | Orchestrator | Bug fix (label question, no feature label); branch ccr-19c159fd-0fwpk6 off main a7ac752; reported environment: none (UI behavior, Vulnerabilities page severity bar vs filter) |
 | 2026-12-07 17:26 | 2 Plan | Lead | RESULT: DONE. Tier standard, option 1 (Low filter lists unknown severities as the bar counts them), decision record 0098, no security area (opus/medium · 125,701 tokens · 39 tool uses · 241 s · 70 in · 23,355 out · 2,920,040 cache read · 111,159 cache write · 803,592 weighted) |
+| 2026-12-07 17:27 | 2 Plan challenge | Devil's Advocate | VERDICT: OBJECTIONS 0 major, 1 minor. Minor: the test VulnerabilitiesSeverityFilterListsOnlyThatSeverity is in VulnerabilitiesTests.cs:252 not the render tests; use SelectSeverityAsync (VulnerabilitiesRenderTests.cs:816), leave that test unchanged (opus/medium · 44,759 tokens · 10 tool uses · 48 s · 20 in · 5,220 out · 323,949 cache read · 36,190 cache write · 175,110 weighted) |
+| 2026-12-07 17:27 | 2 Challenge notes | Orchestrator | minor objections appended verbatim to plan.md |

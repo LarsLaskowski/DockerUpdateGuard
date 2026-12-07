@@ -146,3 +146,21 @@ no entity or service change.
 
 - Showing unknown severities separately (option 2) on the bar of both pages: a product decision, not filed by this
   run.
+
+## Challenge notes
+
+Devil's Advocate, mode plan, issue #643 (`/home/user/DockerUpdateGuard/specs/issue-643/plan.md`, `/home/user/DockerUpdateGuard/docs/decisions/0098-the-low-severity-filter-lists-advisories-without-a-known-severity-as-the-bar-counts-them.md`)
+
+The plan holds up. I found no major objections. I checked its claims against the code:
+
+- **Bar.** `SeverityBar.razor.cs` adds `LowCount + OtherCount` into the low segment. `VulnerabilityViewMapper.CreateSeveritySummary` puts every key other than Critical, High, Medium and Low into `OtherCount`. `ParseSeverity` uses `TryParse` plus `IsDefined`, so `NotSet`, `Negligible`, `7` and `""` become NotSet, and `"1"` becomes Low (fact 11 is correct). The enum has no `Unknown` or `Negligible` member (`DockerUpdateGuard.Data/Entities/VulnerabilitySeverity.cs`).
+- **Filter.** The predicate at `Vulnerabilities.razor.cs:158` compares raw text. The options are fixed at line 31. The bar's input is `_items`, not the filtered list (`Vulnerabilities.razor:36`).
+- **Severity text.** `UI/ApplicationViewService.cs:1321` produces the text with `summary.Severity.ToString()`.
+- **Test data.** `GetDefaultSeverity` (`VulnerabilitiesRenderTests.cs:761-772`) gives 9 Low and 4 NotSet, so the legend shows "13 low" while the Low option lists 9. This confirms the defect.
+- **AC1 count text.** The count text is `· {FormatAdvisoryCount}` (`Vulnerabilities.razor:32`). It only reads `{n} of {total}` when the option hides something. With the mixed data AC1 prescribes, no single option lists every advisory, so the asserted form `· {n} of {total}` holds. The 25-per-option cap does avoid paging.
+- **Existing tests.** The only other test that picks `Low` is `VulnerabilitiesSeverityChangeOnLaterPageShowsFirstPage` (`VulnerabilitiesRenderTests.cs:551-558`). Its data is only Medium and Low, so it is unaffected.
+- **Alternatives.** Option 2 (show unknown separately) would change the shared bar and reverse the #457 rule. Leaving it out of scope is reasonable. The record is indexed (`docs/decisions/README.md:166`), and `docs/areas/list-pages.md:111-112` holds the sentence AC3 replaces.
+
+Objections:
+
+1. **minor** — The plan treats `VulnerabilitiesSeverityFilterListsOnlyThatSeverity` as a render-test example ("as `VulnerabilitiesSeverityFilterListsOnlyThatSeverity` does"; "Kept unchanged"). That test is actually in `src/Tests/DockerUpdateGuard.Tests/VulnerabilitiesTests.cs:252`. Instruction for the Tester: in `VulnerabilitiesRenderTests.cs`, use that file's own `SelectSeverityAsync` helper (`VulnerabilitiesRenderTests.cs:816`) to set the select, rather than copying the inline `ValueChanged` call from `VulnerabilitiesTests.cs`. Leave the test in `VulnerabilitiesTests.cs` unchanged. Its data is Critical, High, critical and Low only, so the new predicate gives the same result. Why minor: it is a wrong location reference, and the approach is unaffected.
