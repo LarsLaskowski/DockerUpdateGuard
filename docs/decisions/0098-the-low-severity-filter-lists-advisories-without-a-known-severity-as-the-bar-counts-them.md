@@ -1,6 +1,6 @@
 # 0098: The Low severity filter lists advisories without a known severity, as the bar counts them
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-07
 - **Area:** List pages
 - **Source:** Issue #643
