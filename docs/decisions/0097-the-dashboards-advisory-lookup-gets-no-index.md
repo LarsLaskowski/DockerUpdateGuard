@@ -1,6 +1,6 @@
 # 0097: The dashboard's advisory lookup gets no index
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-07
 - **Area:** Web UI
 - **Source:** Issue #642
