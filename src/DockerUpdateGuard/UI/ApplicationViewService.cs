@@ -487,14 +487,36 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     private static DashboardVulnerabilityItemData CreateDashboardVulnerabilityItem(IGrouping<string, VulnerabilityFinding> advisoryGroup,
                                                                                    Dictionary<Guid, int> containerCountsByImageVersion)
     {
+        var summary = SummarizeAdvisoryFindings(advisoryGroup, containerCountsByImageVersion);
+
+        return new DashboardVulnerabilityItemData
+               {
+                   AdvisoryId = summary.RepresentativeFinding.AdvisoryId,
+                   Severity = summary.Severity.ToString(),
+                   CvssScore = summary.CvssScore,
+                   AffectedPackages = summary.AffectedPackages,
+                   FixedVersions = summary.FixedVersions,
+                   AffectedContainerCount = summary.AffectedContainerCount,
+               };
+    }
+
+    /// <summary>
+    /// Summarize the active findings of one advisory into the values the dashboard and the overview share
+    /// </summary>
+    /// <param name="advisoryGroup">Active findings sharing the same advisory identifier</param>
+    /// <param name="containerCountsByImageVersion">Running container counts by image version identifier</param>
+    /// <returns>Advisory summary</returns>
+    private static AdvisorySummaryData SummarizeAdvisoryFindings(IGrouping<string, VulnerabilityFinding> advisoryGroup,
+                                                                 Dictionary<Guid, int> containerCountsByImageVersion)
+    {
         var representativeFinding = advisoryGroup.OrderByDescending(entity => entity.Severity)
                                                  .ThenByDescending(entity => entity.CvssScore ?? decimal.MinValue)
                                                  .First();
 
-        return new DashboardVulnerabilityItemData
+        return new AdvisorySummaryData
                {
-                   AdvisoryId = representativeFinding.AdvisoryId,
-                   Severity = advisoryGroup.Max(entity => entity.Severity).ToString(),
+                   RepresentativeFinding = representativeFinding,
+                   Severity = advisoryGroup.Max(entity => entity.Severity),
                    CvssScore = advisoryGroup.Max(entity => entity.CvssScore),
                    AffectedPackages = SelectAffectedPackages(advisoryGroup),
                    FixedVersions = SelectFixedVersions(advisoryGroup),
@@ -1283,13 +1305,11 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     private VulnerabilityOverviewItemData CreateVulnerabilityOverviewItem(IGrouping<string, VulnerabilityFinding> advisoryGroup,
                                                                           Dictionary<Guid, int> containerCountsByImageVersion)
     {
-        var representativeFinding = advisoryGroup.OrderByDescending(entity => entity.Severity)
-                                                 .ThenByDescending(entity => entity.CvssScore ?? decimal.MinValue)
-                                                 .First();
+        var summary = SummarizeAdvisoryFindings(advisoryGroup, containerCountsByImageVersion);
+        var representativeFinding = summary.RepresentativeFinding;
         var affectedImageVersions = advisoryGroup.GroupBy(entity => entity.ImageVersionId)
                                                  .Select(imageGroup => CreateAffectedImage(imageGroup.First().ImageVersion))
                                                  .ToList();
-        var affectedContainerCount = CountAffectedContainers(advisoryGroup, containerCountsByImageVersion);
         var affectedImages = affectedImageVersions.GroupBy(entity => ImageReferenceFormatter.GetReference(entity.ImageReference), StringComparer.OrdinalIgnoreCase)
                                                   .Select(referenceGroup => SelectRepresentativeAffectedImage(referenceGroup))
                                                   .OrderBy(entity => entity.ImageReference, StringComparer.OrdinalIgnoreCase)
@@ -1299,13 +1319,13 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                {
                    AdvisoryId = representativeFinding.AdvisoryId,
                    Title = representativeFinding.Title,
-                   Severity = advisoryGroup.Max(entity => entity.Severity).ToString(),
-                   CvssScore = advisoryGroup.Max(entity => entity.CvssScore),
+                   Severity = summary.Severity.ToString(),
+                   CvssScore = summary.CvssScore,
                    ReferenceUrl = VulnerabilityViewMapper.SanitizeHttpUrl(representativeFinding.ReferenceUrl),
-                   AffectedPackages = SelectAffectedPackages(advisoryGroup),
-                   FixedVersions = SelectFixedVersions(advisoryGroup),
+                   AffectedPackages = summary.AffectedPackages,
+                   FixedVersions = summary.FixedVersions,
                    AffectedImages = affectedImages,
-                   AffectedContainerCount = affectedContainerCount,
+                   AffectedContainerCount = summary.AffectedContainerCount,
                };
     }
 

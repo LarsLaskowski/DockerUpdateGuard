@@ -354,6 +354,8 @@ never their values.
   histories share one path builder.
 - [0087](../decisions/0087-colors-told-apart-differ-in-contrast-and-never-carry-the-meaning-alone.md) — Colors told
   apart differ in contrast, and never carry the meaning alone.
+- [0097](../decisions/0097-the-dashboards-advisory-lookup-gets-no-index.md) — The dashboard's advisory lookup gets no
+  index.
 
 ## Not here
 

@@ -495,6 +495,61 @@ public class ApplicationViewServiceDashboardTests
     }
 
     /// <summary>
+    /// Verify an advisory found in three letter-case spellings on three image versions is listed once with all values merged
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ApplicationViewServiceDashboardVulnerabilitiesMergeAdvisorySpellingsAcrossImageVersionsAsync()
+    {
+        var dbContext = new DockerUpdateGuardDbContext(CreateOptions());
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var versionA = await AddImageVersionAsync(dbContext, "company/a", "1.0.0", "sha256:a").ConfigureAwait(false);
+            var versionB = await AddImageVersionAsync(dbContext, "company/b", "1.0.0", "sha256:b").ConfigureAwait(false);
+            var versionC = await AddImageVersionAsync(dbContext, "company/c", "1.0.0", "sha256:c").ConfigureAwait(false);
+            var dockerInstance = AddDockerInstance(dbContext, "alpha");
+
+            AddContainer(dbContext, dockerInstance, versionA, "c1/a", UpdateAssessmentStatus.UpToDate);
+            AddContainer(dbContext, dockerInstance, versionB, "c2/b", UpdateAssessmentStatus.UpToDate);
+            AddContainer(dbContext, dockerInstance, versionB, "c3/b", UpdateAssessmentStatus.UpToDate);
+
+            var findingA = AddVulnerability(dbContext, versionA, "CVE-1", VulnerabilitySeverity.Medium, 5.0m);
+            var findingB = AddVulnerability(dbContext, versionB, "cve-1", VulnerabilitySeverity.High, 7.5m);
+            var findingC = AddVulnerability(dbContext, versionC, "Cve-1", VulnerabilitySeverity.Low, 9.0m);
+
+            findingA.AffectedPackage = "libA";
+            findingA.FixedVersion = "1.0";
+            findingB.AffectedPackage = "libB";
+            findingB.FixedVersion = "2.0";
+            findingC.AffectedPackage = "libC";
+
+            await dbContext.SaveChangesAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            var dashboard = await CreateService(dbContext).GetDashboardAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.HasCount(1, dashboard.Vulnerabilities, "The three spellings must appear as one advisory");
+
+            var entry = dashboard.Vulnerabilities[0];
+
+            Assert.AreEqual(1, dashboard.VulnerabilityCount, "The three spellings must count once");
+            Assert.AreEqual("cve-1", entry.AdvisoryId, "The spelling must be the one of the highest-severity finding");
+            Assert.AreEqual("High", entry.Severity, "The severity must be the highest of all three findings");
+            Assert.AreEqual(9.0m, entry.CvssScore, "The score must be the highest of all three findings, also of the image version without a container");
+            Assert.AreSequenceEqual(["libA", "libB", "libC"],
+                                    entry.AffectedPackages.ToList(),
+                                    "The packages must be the union of all three findings");
+            Assert.AreSequenceEqual(["1.0", "2.0"],
+                                    entry.FixedVersions.ToList(),
+                                    "The fixed versions must be the union of all three findings without the missing one");
+            Assert.AreEqual(3, entry.AffectedContainerCount, "The containers must be the sum of the running image versions");
+            Assert.AreEqual(1, dashboard.VulnerabilityAdvisorySeveritySummary.HighCount, "The severity summary must count the advisory once under its highest severity");
+            Assert.AreEqual(1, dashboard.VulnerabilityAdvisorySeveritySummary.TotalCount, "The severity summary must hold the advisory once");
+        }
+    }
+
+    /// <summary>
     /// Verify an advisory without a score and an unknown severity sort last and the unknown severity counts as other
     /// </summary>
     /// <returns>Task</returns>
