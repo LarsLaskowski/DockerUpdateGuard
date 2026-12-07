@@ -2080,3 +2080,7 @@ a {
     color: var(--dug-text-muted);
     margin: 0;
 }
+
+.dug-message-panel__actions {
+    margin-top: 16px;
+}

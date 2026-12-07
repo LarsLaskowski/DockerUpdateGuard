@@ -43,8 +43,8 @@ rely on them to see what is running, what was scanned and what needs attention.
   [Web UI](web-ui.md#actions).
 - The panel `Manual images` has the meta `{n} images`. Its columns are *Name*, *Image* and *Latest scan* as on My
   Images, *Updates* (the number of active update findings in medium weight, or `—`), *Base runtime* (the hint summary
-  muted, or `—`) and *Vulnerabilities* (shared cell). An empty list or a failed load shows its text or alert inside
-  this panel, and the form stays usable.
+  muted, or `—`) and *Vulnerabilities* (shared cell). An empty list or a failed load shows its text (without a frame of its own)
+  or alert inside this panel, and the form stays usable.
 
 ### Base Images
 

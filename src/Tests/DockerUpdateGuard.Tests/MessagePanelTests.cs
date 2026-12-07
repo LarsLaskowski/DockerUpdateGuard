@@ -88,6 +88,7 @@ public class MessagePanelTests
             Assert.HasCount(1, component.FindAll("h1"), "The panel must render one heading");
             Assert.HasCount(1, component.FindAll("p"), "The panel must render one text");
             Assert.IsEmpty(component.FindAll("a, button, svg, .mud-icon-root"), "The panel must render no link, button or icon without content");
+            Assert.IsEmpty(component.FindAll(".dug-message-panel__actions"), "The panel must render no actions element without content");
         }
     }
 

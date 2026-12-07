@@ -94,7 +94,7 @@ internal static class SparklinePathBuilder
     }
 
     /// <summary>
-    /// Get the vertical position of a value, at mid-height when the frame has no range
+    /// Get the vertical position of a value, at mid-height when the frame has no range, on the bottom line when that range is zero
     /// </summary>
     /// <param name="value">Value</param>
     /// <param name="frame">Drawing frame</param>
@@ -105,6 +105,11 @@ internal static class SparklinePathBuilder
 
         if (range <= 0d)
         {
+            if (frame.Maximum <= 0d)
+            {
+                return frame.Height - frame.Padding;
+            }
+
             return frame.Height / 2d;
         }
 
