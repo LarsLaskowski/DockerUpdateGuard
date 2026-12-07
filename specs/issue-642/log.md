@@ -17,3 +17,4 @@ are quoted in full.
 | 2026-12-07 08:47 | 5 Tests first skipped | Orchestrator | skipped — tier trivial; AC1 passes on today's code (deferred to step 6), AC3 has no new test |
 | 2026-12-07 08:49 | 6 Implement | Dev | RESULT: DONE — AdvisorySummaryData + private SummarizeAdvisoryFindings shared by both builders; list-pages.md and web-ui.md updated; Format, Build, Test green (3286 + 39); coverage gate not yet run. (sonnet/medium · 88,562 tokens · 11 tool uses · 129 s · 18 in · 5,524 out · 682,036 cache read · 40,266 cache write · 146,174 weighted) |
 | 2026-12-07 08:51 | 6 Coverage | Tester | RESULT: DONE — AC1 test written and green; Coverage gate PASS (new/changed 26/26 lines, overall 96.6 %). Deferred: none (sonnet/medium · 87,816 tokens · 7 tool uses · 96 s · 12 in · 3,392 out · 447,414 cache read · 38,813 cache write · 110,230 weighted) |
+| 2026-12-07 08:51 | 6 Documentation | Orchestrator | written in 6 Implement; Test ran green in 6 Coverage |
