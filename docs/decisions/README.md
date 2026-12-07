@@ -163,4 +163,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0095](0095-fonts-are-preloaded-under-the-plain-address-the-stylesheet-loads-them-from.md) | Fonts are preloaded under the plain address the stylesheet loads them from | Accepted | 2026-12-06 |
 | [0096](0096-outside-the-token-blocks-colors-radii-and-font-families-are-token-references.md) | Outside the token blocks, colors, radii and font families are token references | Accepted | 2026-12-06 |
 | [0097](0097-the-dashboards-advisory-lookup-gets-no-index.md) | The dashboard's advisory lookup gets no index | Accepted | 2026-12-07 |
+| [0098](0098-the-low-severity-filter-lists-advisories-without-a-known-severity-as-the-bar-counts-them.md) | The Low severity filter lists advisories without a known severity, as the bar counts them | Proposed | 2026-12-07 |
 <!-- project:end index -->
