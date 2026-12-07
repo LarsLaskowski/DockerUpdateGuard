@@ -171,3 +171,24 @@ change; the shared path builder of decision 0083 stays the one place the rule li
   candidates, `ImageDetailView.razor:105` *Running containers*, `ResourceUsageCells.razor:21` inside the usage panels).
   Proposed issue: "[UI] Detail pages nest bordered empty notes inside their panels" — body: list those sites, expected
   one frame per panel as on Observed Images after #644, with a decision whether a shared rule or each site changes.
+
+## Challenge notes
+
+I found no major objections and one minor one. The plan's factual claims match the code.
+
+**What I checked:**
+- **Sparkline (item 3).** In `/home/user/DockerUpdateGuard/src/DockerUpdateGuard/UI/SparklinePathBuilder.cs:102-115`, `GetY` returns `Height / 2` whenever the range is ≤ 0, and `BuildAreaPath` closes along `frame.Height`.
+  - All three callers build their frame with `SparklineFrame.ForValues`, so a series of all zeros has range 0. The callers are `ResourceHistoryChart.razor.cs:103` and `:126`, and `RuntimeContainers.razor.cs:173`.
+  - The network chart shares one frame for both lines, so it reaches the zero case only when both lines are zero. That matches AC3.
+  - The expected test values are right. The detail chart is 100×72 with padding 2 (`ResourceHistoryChart.razor.cs:17-27`), so its bottom line is at 70. The list sparkline is 100×26 with padding 2 (`RuntimeContainers.razor.cs:25-35`), so its line is at 24 and its area ends `L 98,26 L 2,26 Z`, or `L 100,26 L 0,26 Z` for a single sample.
+  - The `Maximum <= 0` condition is correct because values are never negative.
+- **Message panel (item 1).** `MessagePanel.razor` renders `@ChildContent` bare after the text, and `app.css:2081-2082` sets `margin: 0` on the text.
+  - Wrapping the content in a block only when content is given leaves `Error.razor` unchanged.
+  - `NotFoundTests` and `ErrorTests` query descendants only. `MessagePanelTests.cs:43-44` compares markup order, which the wrapper keeps.
+- **Observed Images (item 2).** `ObservedImages.razor:81-87` matches the plan. Removing the frame here only, and leaving the detail pages' nested empty notes to a follow-up issue, is an acceptable scope for this issue.
+- **Card (item 4).** `VulnerabilityAssessmentCard.razor:3-42` has one local `content` fragment, rendered once.
+- **Docs.** The only doc text stating the mid-height rule is `docs/areas/detail-pages.md:164`, and the plan updates it. Decision 0083 already carries the Lead's edit (lines 28-46).
+
+**Objection 1 (minor) — the reused Observed Images test keeps a stale criterion id.**
+`ObservedImagesRenderEmptyListShowsEmptyStateWithoutTable` already carries `[TestCategory("AC1")]` from an earlier plan (`/home/user/DockerUpdateGuard/src/Tests/DockerUpdateGuard.Tests/ObservedImagesRenderTests.cs:82`). Under the convention in `docs/UNIT_TESTS.md:140-145`, `plan-check.py --matrix` would list it under this plan's AC1, the message panel.
+- Instruction for the Tester: in step 5, replace that `AC1` category with `AC2` instead of adding `AC2` next to it.
