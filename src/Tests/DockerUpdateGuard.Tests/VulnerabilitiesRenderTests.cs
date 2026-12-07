@@ -192,6 +192,34 @@ public class VulnerabilitiesRenderTests
     }
 
     /// <summary>
+    /// Verify each severity option lists as many advisories as its legend entry counts, an unknown severity as low
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task VulnerabilitiesSeverityFilterListsEachLegendCount()
+    {
+        string[] severities = ["Critical", "critical", "High", "HIGH", "Medium", "medium", "Low", "low", "NotSet", "Negligible", "7", string.Empty];
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = RenderPage(testContext, CreateItems(severities.Length, index => severities[index - 1]));
+            var legend = GetLegend(page);
+            var listedTotal = 0;
+
+            Assert.HasCount(4, legend, "The legend must have one entry per option");
+
+            foreach (var entry in legend)
+            {
+                listedTotal += await AssertOptionListsLegendCountAsync(page, entry, severities.Length).ConfigureAwait(false);
+            }
+
+            Assert.AreEqual(severities.Length, listedTotal, "The four options together must list every advisory once");
+        }
+    }
+
+    /// <summary>
     /// Verify every row shows the severity chip in the tone of its severity and the cells of the table
     /// </summary>
     /// <returns>Task</returns>
@@ -818,6 +846,27 @@ public class VulnerabilitiesRenderTests
         var select = page.FindComponent<MudSelect<string>>();
 
         await page.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(severity)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Select the option of a legend entry and assert it lists as many advisories as the entry counts
+    /// </summary>
+    /// <param name="page">Rendered page</param>
+    /// <param name="entry">Legend entry text, the count and the name</param>
+    /// <param name="total">All advisories</param>
+    /// <returns>Listed row count</returns>
+    private static async Task<int> AssertOptionListsLegendCountAsync(IRenderedComponent<VulnerabilitiesPage> page, string entry, int total)
+    {
+        var parts = entry.Split(' ');
+        var count = int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture);
+        var option = char.ToUpperInvariant(parts[1][0]) + parts[1][1..];
+
+        await SelectSeverityAsync(page, option).ConfigureAwait(false);
+
+        Assert.AreEqual($"· {count} of {total}", StylesheetReader.CollapseWhitespace(page.Find(".vulnerabilities-count").TextContent), $"The count text of {option} must match its legend entry");
+        Assert.HasCount(count, page.FindAll(ExpandButton), $"The {option} option must list as many advisories as '{entry}' counts");
+
+        return page.FindAll(ExpandButton).Count;
     }
 
     /// <summary>
