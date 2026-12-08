@@ -1684,6 +1684,7 @@ public class RuntimeContainerDetailTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC1")]
     [TestCategory("AC4")]
     public async Task RuntimeContainerDetailRescanRefreshesImageVersionAndReloadsAsync()
     {
@@ -1691,7 +1692,8 @@ public class RuntimeContainerDetailTests
         var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
         var gate = new TaskCompletionSource();
         var imageVersionId = Guid.NewGuid();
-        var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>(), enrichmentService);
+        var controlLogger = new TestLogger<VulnerabilityRescanControl>();
+        var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>(), enrichmentService, controlLogger);
 
         await using (testContext)
         {
@@ -1721,6 +1723,8 @@ public class RuntimeContainerDetailTests
             await page.WaitForAssertionAsync(() => Assert.Contains("No findings", FindVulnerabilitiesEntry(page).TextContent, "The entry must show the reloaded assessment"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
             await viewService.Received(2).GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
             Assert.IsFalse(FindButton(page, "Rescan").HasAttribute("disabled"), "The button must be enabled again afterwards");
+            Assert.DoesNotContain("Vulnerability rescan failed", page.Markup, "A successful rescan must not show the failure text");
+            Assert.IsEmpty(controlLogger.Entries, "A successful rescan must not log anything");
         }
     }
 

@@ -159,7 +159,11 @@ public class RuntimeContainersRenderTests
             Assert.DoesNotContain("2026-11-23", cell.TextContent, "The snapshot time must no longer be shown");
             Assert.IsEmpty(cell.QuerySelectorAll("a[href^='/observed-images/']"), "There must be no link to an observed image");
             Assert.IsEmpty(cell.QuerySelectorAll("svg"), "There must be no icon link");
-            Assert.Contains("16", cell.TextContent, "The tag must be shown");
+
+            var tags = cell.QuerySelectorAll("span.table-secondary");
+
+            Assert.HasCount(1, tags, "The cell must hold exactly one tag element");
+            Assert.AreEqual("16", tags[0].TextContent, "The tag must be shown exactly");
         }
     }
 
@@ -540,10 +544,6 @@ public class RuntimeContainersRenderTests
         }
     }
 
-    #endregion // Methods
-
-    #region Helper methods
-
     /// <summary>
     /// Verify a whitespace-only resolved version is not shown in parentheses
     /// </summary>
@@ -708,6 +708,10 @@ public class RuntimeContainersRenderTests
             Assert.IsEmpty(page.FindAll(".runtime-containers-table__chips"), "The old inline chip class must be gone");
         }
     }
+
+    #endregion // Methods
+
+    #region Helper methods
 
     /// <summary>
     /// Create a test context with the page's services and a list the view service returns
