@@ -9,6 +9,15 @@ namespace DockerUpdateGuard.Components.Common;
 /// </summary>
 public partial class SeverityBar
 {
+    #region Fields
+
+    /// <summary>
+    /// Segments of the severities with at least one finding, in the order critical, high, medium, low
+    /// </summary>
+    private List<(string Name, int Count)> _segments = [];
+
+    #endregion // Fields
+
     #region Properties
 
     /// <summary>
@@ -18,36 +27,35 @@ public partial class SeverityBar
     public VulnerabilitySeveritySummaryViewData? Summary { get; set; }
 
     /// <summary>
-    /// Segments of the severities with at least one finding, in the order critical, high, medium, low
-    /// </summary>
-    private List<(string Name, int Count)> Segments
-    {
-        get
-        {
-            var segments = new List<(string Name, int Count)>();
-
-            if (Summary is null)
-            {
-                return segments;
-            }
-
-            AddSegment(segments, "critical", Summary.CriticalCount);
-            AddSegment(segments, "high", Summary.HighCount);
-            AddSegment(segments, "medium", Summary.MediumCount);
-            AddSegment(segments, "low", Summary.LowCount + Summary.OtherCount);
-
-            return segments;
-        }
-    }
-
-    /// <summary>
     /// Spoken label of the severity distribution
     /// </summary>
-    private string Label => $"Severity distribution: {string.Join(", ", Segments.Select(segment => $"{segment.Count} {segment.Name}"))}";
+    private string Label => $"Severity distribution: {string.Join(", ", _segments.Select(segment => $"{segment.Count} {segment.Name}"))}";
 
     #endregion // Properties
 
     #region Static methods
+
+    /// <summary>
+    /// Create the segments of the severities with at least one finding
+    /// </summary>
+    /// <param name="summary">Severity summary</param>
+    /// <returns>Segments in the order critical, high, medium, low</returns>
+    private static List<(string Name, int Count)> CreateSegments(VulnerabilitySeveritySummaryViewData? summary)
+    {
+        var segments = new List<(string Name, int Count)>();
+
+        if (summary is null)
+        {
+            return segments;
+        }
+
+        AddSegment(segments, "critical", summary.CriticalCount);
+        AddSegment(segments, "high", summary.HighCount);
+        AddSegment(segments, "medium", summary.MediumCount);
+        AddSegment(segments, "low", summary.LowCount + summary.OtherCount);
+
+        return segments;
+    }
 
     /// <summary>
     /// Add a segment when its count is above zero
@@ -64,4 +72,14 @@ public partial class SeverityBar
     }
 
     #endregion // Static methods
+
+    #region ComponentBase
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        _segments = CreateSegments(Summary);
+    }
+
+    #endregion // ComponentBase
 }

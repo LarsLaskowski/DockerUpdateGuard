@@ -1,3 +1,5 @@
+using DockerUpdateGuard.Data.Entities;
+
 namespace DockerUpdateGuard.UI;
 
 /// <summary>
@@ -10,7 +12,7 @@ public static class DashboardScanStripFormatter
     /// <summary>
     /// Name of the pending status, also the CSS name of every unknown status
     /// </summary>
-    private const string PendingStatus = "Pending";
+    private const string PendingStatus = nameof(ScanRunStatus.Pending);
 
     #endregion // Constants
 
@@ -19,11 +21,11 @@ public static class DashboardScanStripFormatter
     /// <summary>
     /// Scan statuses in display order
     /// </summary>
-    private static readonly string[] _statusOrder = ["Succeeded", "Running", PendingStatus, "Partial", "Failed"];
+    private static readonly string[] _statusOrder = [nameof(ScanRunStatus.Succeeded), nameof(ScanRunStatus.Running), PendingStatus, nameof(ScanRunStatus.Partial), nameof(ScanRunStatus.Failed)];
 
     #endregion // Fields
 
-    #region Methods
+    #region Static methods
 
     /// <summary>
     /// Counts the scans per status in display order
@@ -93,7 +95,7 @@ public static class DashboardScanStripFormatter
     /// <returns>Scan or null</returns>
     public static ScanHistoryItemData? FindLatestProblemScan(IReadOnlyList<ScanHistoryItemData> scans)
     {
-        return scans.FirstOrDefault(scan => (scan.Status == "Failed" || scan.Status == "Partial")
+        return scans.FirstOrDefault(scan => (scan.Status == nameof(ScanRunStatus.Failed) || scan.Status == nameof(ScanRunStatus.Partial))
                                             && string.IsNullOrEmpty(scan.ErrorMessage) == false);
     }
 
@@ -109,5 +111,5 @@ public static class DashboardScanStripFormatter
         return $"{subject}{scan.ErrorMessage}";
     }
 
-    #endregion // Methods
+    #endregion // Static methods
 }

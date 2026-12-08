@@ -5,7 +5,7 @@ namespace DockerUpdateGuard.UI;
 /// </summary>
 public static class DashboardTextFormatter
 {
-    #region Methods
+    #region Static methods
 
     /// <summary>
     /// Builds the coloured parts of the headline
@@ -151,10 +151,6 @@ public static class DashboardTextFormatter
 
         return $"{fix} · {FormatCount(item.AffectedContainerCount, "running container", "running containers")}";
     }
-
-    #endregion // Methods
-
-    #region Static methods
 
     /// <summary>
     /// Creates a headline segment

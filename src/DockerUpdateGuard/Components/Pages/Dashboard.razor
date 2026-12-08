@@ -1,5 +1,7 @@
 @page "/"
 
+@using DockerUpdateGuard.Data.Entities
+
 <PageTitle>Dashboard</PageTitle>
 
 @if (_dashboard is null)
@@ -45,7 +47,7 @@ else
                         <text> · </text>
                     }
 
-                    @if (scanCounts[index].Status == "Failed")
+                    @if (scanCounts[index].Status == nameof(ScanRunStatus.Failed))
                     {
                         <strong class="dug-dashboard__scan-failed">@DashboardScanStripFormatter.FormatCountText(scanCounts[index])</strong>
                     }

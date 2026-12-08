@@ -5,15 +5,6 @@ namespace DockerUpdateGuard.UI;
 /// </summary>
 internal static class StatusToneFormatter
 {
-    #region Constants
-
-    /// <summary>
-    /// Status text of detected findings, whose tone follows the severity summary
-    /// </summary>
-    private const string FindingsDetected = "Findings detected";
-
-    #endregion // Constants
-
     #region Fields
 
     /// <summary>
@@ -72,7 +63,7 @@ internal static class StatusToneFormatter
             return StatusTone.Neutral;
         }
 
-        if (string.Equals(status, FindingsDetected, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(status, VulnerabilityViewMapper.FindingsDetectedStatus, StringComparison.OrdinalIgnoreCase))
         {
             return GetHighestSeverityTone(severitySummary);
         }
