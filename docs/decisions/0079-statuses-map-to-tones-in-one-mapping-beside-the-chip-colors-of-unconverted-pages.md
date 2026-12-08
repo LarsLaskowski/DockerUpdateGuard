@@ -1,4 +1,4 @@
-# 0079: Statuses map to tones in one mapping, beside the chip colors of unconverted pages
+# 0079: Statuses map to tones in one mapping
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
