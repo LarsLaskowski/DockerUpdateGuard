@@ -52,7 +52,7 @@ Items 2–7: see *Approach*.
   `DashboardTests` speaks of inventory cells, and the route test carries `[TestCategory("AC7")]`.
 - AC3: `"Findings detected"` occurs once in `src/DockerUpdateGuard`, as `VulnerabilityViewMapper.FindingsDetectedStatus`;
   every site of fact 7 uses it; behavior unchanged.
-- AC4: `Dashboard.razor` and `DashboardScanStripFormatter` contain no scan-status string literal; they use
+- AC4: `Dashboard.razor`, `DashboardScanStripFormatter` and `ScanHistory.razor.cs` (`GetErrorClass`) contain no scan-status string literal; they use
   `nameof(ScanRunStatus.X)`; behavior unchanged.
 - AC5: `DashboardTextFormatter`, `DashboardScanStripFormatter` and `DashboardVulnerabilityQuery` hold their members in
   one `#region Static methods` (public before private); no `#region Methods` remains in them.
@@ -67,7 +67,7 @@ Items 2–7: see *Approach*.
 | AC1 | `RuntimeContainerDetailRescanRefreshesImageVersionAndReloadsAsync` extended (step 5, must fail on the unfixed head): passes a `TestLogger<VulnerabilityRescanControl>` to `CreateLoadContext`, then `Assert.DoesNotContain("Vulnerability rescan failed", page.Markup, …)` and `Assert.IsEmpty(controlLogger.Entries, …)`, category `AC1` added beside `AC4`; kept unchanged and green: `RuntimeContainerDetailRescanReloadFailureShowsRescanPrefixAsync`, `RuntimeContainerDetailRescanReloadWithoutDetailShowsNotFoundPanelAsync`, `RuntimeContainerDetailFailedRescanShowsFixedReasonAndLogsAsync` | `src/Tests/DockerUpdateGuard.Tests/RuntimeContainerDetailTests.cs` |
 | AC2 | check: Reviewer reads the region layout, the exact assertion and the wording; tests green | `RuntimeContainersRenderTests.cs`, `DashboardTests.cs` |
 | AC3 | check: `grep -rn "Findings detected" src/DockerUpdateGuard` yields only the constant; existing `StatusToneFormatterTests`, `VulnerabilityCellFormatterTests`, `VulnerabilityAssessmentCard` and `VulnerabilityViewMapper` tests green | existing |
-| AC4 | check: grep of `"Failed"`, `"Partial"`, `"Succeeded"`, `"Running"`, `"Pending"` in both files yields none; existing `DashboardScanStripFormatterTests` and `DashboardRenderTests` green | existing |
+| AC4 | check: grep of `"Failed"`, `"Partial"`, `"Succeeded"`, `"Running"`, `"Pending"` in these three files yields none; existing `DashboardScanStripFormatterTests` and `DashboardRenderTests` green | existing |
 | AC5 | check: Reviewer reads the regions; *Analyzer gate* | — |
 | AC6 | `SeverityBarChangedSummaryRendersNewSegmentsAndLabel` (renders a summary, then `component.Render(parameters => parameters.Add(bar => bar.Summary, other))`, asserts the new segment weights, legend and `aria-label`; deferred to step 6: it passes on the current code); existing `SeverityBarTests` green | `src/Tests/DockerUpdateGuard.Tests/SeverityBarTests.cs` |
 | AC7 | CI: step 7 `gate-stamp.py` (*Format check*, *Analyzer gate*, *Coverage gate*) | — |
@@ -177,3 +177,24 @@ Proposed linked issues for the orchestrator:
   marshals (this PR); remove `RescannedCallback`/`ForwardRescannedAsync` and bind `OnRescanned` directly.
 - `StatusToneFormatter._statusTones` keys mix scan-status names with other status texts; not named by the issue,
   left as is.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, issue #646 (`/home/user/DockerUpdateGuard/specs/issue-646/plan.md`)
+
+The plan holds up. I found one minor objection and no major ones.
+
+**Fact 3 (the plan marked it unverified) is confirmed.** I tested it in a throwaway copy of the repository at `/tmp/claude-0/s/364051166396/scratchpad/repo` and left the working tree untouched.
+- **Before the fix:** I added `Assert.DoesNotContain("Vulnerability rescan failed", page.Markup, …)` to `RuntimeContainerDetailRescanRefreshesImageVersionAndReloadsAsync`, and the test fails on the current head. The markup shows `<span class="table-secondary">Vulnerability rescan failed: unexpected error</span>` right next to the reloaded "No findings" chip.
+- **Why the old test still passed:** the page's `LeadingContent` fragment reads `_detail` again when the control's `finally` re-renders it, so the reload shows up even though the call failed.
+- **After the fix:** I applied the change from *Approach* step 1 (`await InvokeAsync(() => OnRescanned.InvokeAsync()).ConfigureAwait(false);` in `src/DockerUpdateGuard/Components/Common/VulnerabilityRescanControl.razor.cs:119`). All 35 tests matching `Rescan` pass, including the extended test, `RuntimeContainerDetailRescanReloadFailureShowsRescanPrefixAsync` and `RuntimeContainerDetailRescanReloadWithoutDetailShowsNotFoundPanelAsync`.
+- **What this settles:** the reload failure still reaches the catch through the dispatcher's `InvokeAsync`, and the AC1 test will fail before the fix as step 5 requires.
+
+The other facts I spot-checked hold:
+- **Fact 6:** `RuntimeContainerCell.razor:2-5` renders a single `span.table-secondary` holding `@Container.CurrentTag`. The fixture has no own-image link, so exactly one such span is in the cell.
+- **Fact 7:** "Findings detected" appears at the six sites listed.
+- **Facts 10 and 11:** the region layout and the `DashboardTests` wording and missing category are as the plan describes.
+
+**Objection 1, minor (scope too narrow on item 4).** `src/DockerUpdateGuard/Components/Pages/ScanHistory.razor.cs:119` (`GetErrorClass`) compares the scan-run status with the literal `"Failed"`. The value is `ScanHistoryItemData.Status`, which `ScanHistory.razor:83` passes as `context.Status`. That is the same kind of scan-status literal item 4 is about, and the plan does not list it.
+Instruction for the Dev: in step 5, also replace that literal with `nameof(ScanRunStatus.Failed)` (add `using DockerUpdateGuard.Data.Entities;`), and extend the AC4 grep check to `ScanHistory.razor.cs`. Behavior does not change.
+It is minor because it is the same one-token refactor and needs no plan change. `StatusToneFormatter`'s keys are already listed as out of scope.
