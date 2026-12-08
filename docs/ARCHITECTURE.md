@@ -447,6 +447,9 @@ Pages, routes and what each page shows or triggers are specified in
 - **`Components\Common`** holds cross-page building blocks: loading
   skeletons (the detail page skeleton among them), the vulnerability
   widgets shared between the image and container detail pages,
+  the vulnerability list cell shared by the My Images, Observed Images and
+  Runtime Containers lists and its status chips, which the Base Images list
+  and the image detail pages show too,
   `ImageDetailView`, which renders the loaded state of both image pages
   (`MyImageDetail` and `ObservedImageDetail` stay thin pages with their own
   route, loading, persisted state and failure handling,
@@ -459,9 +462,8 @@ Pages, routes and what each page shows or triggers are specified in
   `ContainerActionConfirmation` dialog, the resource history chart (SVG paths
   from one path builder shared with the Runtime Containers list,
   [decision 0083](decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md)),
-  and the status chip, scan status
-  indicator, severity bar, page header and section panel, which take their
-  tone from `UI\StatusToneFormatter`
+  the severity bar, page header and section panel, and the status chip and
+  scan status indicator, which take their tone from `UI\StatusToneFormatter`
   ([decision 0079](decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md)),
   which is the only status mapping since the last page conversion.
 - **`IContainerActionService` (`Portainer\ContainerActionService`)** backs

@@ -23,8 +23,7 @@ to read the state the other areas compute and to start manual scans; it computes
   succeeds. A page whose load needs two answers (Docker Instances, Scan History) shows no part of its data when
   either fails. A reload that fails after a successful load keeps what is shown.
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
-  culture of the server process. The resource chart labels are UTC too: the first and the last label read
-  `MM-dd HH:mm UTC`, the visible labels between them `HH:mm`.
+  culture of the server process.
 - While a page loads its data it shows placeholder skeletons; a list without data shows an explanatory empty state. A
   detail page (Docker instance, own image, observed image, runtime container) whose record does not exist shows a
   not-found note with a link back to its list instead, and keeps its route. When the page gets another route
@@ -345,9 +344,8 @@ never their values.
   labels are sized against MudBlazor's scale to read 13 px.
 - [0095](../decisions/0095-fonts-are-preloaded-under-the-plain-address-the-stylesheet-loads-them-from.md) — Fonts are
   preloaded under the plain address the stylesheet loads them from.
-
 - [0079](../decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md) — Statuses
-  map to tones in one mapping, beside the chip colors of unconverted pages.
+  map to tones in one mapping.
 - [0080](../decisions/0080-the-dashboard-counts-the-containers-advisories-and-own-images-it-lists.md) — The dashboard
   counts the containers, advisories and own images it lists.
 - [0083](../decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md) — Resource
