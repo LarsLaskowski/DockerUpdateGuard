@@ -17,14 +17,14 @@ public class DashboardTests
     /// </summary>
     private static readonly MethodInfo _getMetricNavigationTargetMethod = typeof(Dashboard).GetMethod("GetMetricNavigationTarget",
                                                                                                       BindingFlags.NonPublic | BindingFlags.Static)
-                                                                              ?? throw new InvalidOperationException("The dashboard page must expose the non-public GetMetricNavigationTarget method for metric-card navigation");
+                                                                              ?? throw new InvalidOperationException("The dashboard page must expose the non-public GetMetricNavigationTarget method for inventory-cell navigation");
 
     #endregion // Fields
 
     #region Methods
 
     /// <summary>
-    /// Verify dashboard metric cards point to the expected overview routes
+    /// Verify dashboard inventory cells point to the expected overview routes
     /// </summary>
     /// <param name="metricLabel">Metric label</param>
     /// <param name="expectedRoute">Expected route</param>
@@ -34,13 +34,14 @@ public class DashboardTests
     [DataRow("Docker Instances", "/docker-instances")]
     [DataRow("Runtime Containers", "/runtime-containers")]
     [DataRow("Base Images", "/base-images")]
+    [TestCategory("AC7")]
     public void DashboardGetMetricNavigationTargetKnownMetricReturnsExpectedRoute(string metricLabel, string expectedRoute)
     {
         var route = _getMetricNavigationTargetMethod.Invoke(null, [metricLabel]) as string;
 
         Assert.AreEqual(expectedRoute,
                         route,
-                        $"The dashboard metric card '{metricLabel}' must navigate to '{expectedRoute}'");
+                        $"The dashboard inventory cell '{metricLabel}' must navigate to '{expectedRoute}'");
     }
 
     /// <summary>

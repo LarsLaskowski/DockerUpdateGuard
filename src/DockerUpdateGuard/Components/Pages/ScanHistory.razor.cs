@@ -116,7 +116,7 @@ public sealed partial class ScanHistory : IDisposable
     /// <returns>CSS classes</returns>
     private static string GetErrorClass(string status)
     {
-        return string.Equals(status, "Failed", StringComparison.Ordinal)
+        return string.Equals(status, nameof(ScanRunStatus.Failed), StringComparison.Ordinal)
                    ? "scan-history-table__error--failed"
                    : "table-secondary";
     }
