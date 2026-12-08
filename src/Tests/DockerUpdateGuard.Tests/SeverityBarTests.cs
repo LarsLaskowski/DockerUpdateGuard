@@ -162,6 +162,34 @@ public class SeverityBarTests
         }
     }
 
+    /// <summary>
+    /// Verify a changed summary parameter renders the new segments, legend and spoken label
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task SeverityBarChangedSummaryRendersNewSegmentsAndLabel()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = testContext.Render<SeverityBar>(parameters => parameters.Add(bar => bar.Summary, CreateSummary(2, 0, 0, 1, 0)));
+            var initialWeights = string.Join('|', GetWeights(component.FindAll(".dug-severity__segment")));
+
+            component.Render(parameters => parameters.Add(bar => bar.Summary, CreateSummary(0, 5, 7, 0, 3)));
+
+            var segments = component.FindAll(".dug-severity__segment");
+            var legend = component.FindAll(".dug-severity__legend-item");
+
+            Assert.AreEqual("2|1", initialWeights, "The first summary must render its own weights");
+            Assert.AreEqual("dug-severity__segment dug-severity__segment--high|dug-severity__segment dug-severity__segment--medium|dug-severity__segment dug-severity__segment--low", string.Join('|', segments.Select(segment => segment.GetAttribute("class"))), "The segments must follow the new summary");
+            Assert.AreEqual("5|7|3", string.Join('|', GetWeights(segments)), "The weights must follow the new summary");
+            Assert.AreEqual("5 high|7 medium|3 low", string.Join('|', legend.Select(item => item.TextContent)), "The legend must follow the new summary");
+            Assert.AreEqual("Severity distribution: 5 high, 7 medium, 3 low", component.Find(".dug-severity__bar").GetAttribute("aria-label"), "The label must follow the new summary");
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods
