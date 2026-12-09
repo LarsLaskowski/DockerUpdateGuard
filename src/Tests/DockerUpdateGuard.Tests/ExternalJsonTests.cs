@@ -61,7 +61,7 @@ public class ExternalJsonTests
     {
         yield return ["forged log line", "{\"a\":nul" + "\r\n" + "FAKE LOG LINE}", "\r\n" + "FAKE LOG LINE", "Remote JSON is not valid at line 0, byte 8 (counted from 0)", 0L, 8L];
         yield return ["long literal remainder", "{\"a\":tru" + new string('A', LongRemainderLength), new string('A', LongRemainderLength), "Remote JSON is not valid at line 0, byte 8 (counted from 0)", 0L, 8L];
-        yield return ["escape sequence", "{\"a\":fals" + JsonParseFailureAssert.CreateEscape() + "[31mRED}", JsonParseFailureAssert.CreateEscape() + "[31m", "Remote JSON is not valid at line 0, byte 9 (counted from 0)", 0L, 9L];
+        yield return ["escape sequence", $"{{\"a\":fals{JsonParseFailureAssert.CreateEscape()}[31mRED}}", JsonParseFailureAssert.CreateEscape() + "[31m", "Remote JSON is not valid at line 0, byte 9 (counted from 0)", 0L, 9L];
     }
 
     /// <summary>
