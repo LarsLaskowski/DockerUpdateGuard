@@ -19,3 +19,5 @@ are quoted in full.
 | 2026-12-09 16:49 | 8 Review | Reviewer | VERDICT: BLOCKING 0 \| NON-BLOCKING 2 on c2c00d48b6bab96c571e2ddf00e9ad08c3d4b727; both verbatim doc fixes in detail-pages.md (switch conditions wording, stray blank line) (opus/medium · 70,413 tokens · 10 tool uses · 56 s · 20 in · 5,968 out · 472,529 cache read · 68,955 cache write · 279,360 weighted) |
 | 2026-12-09 16:49 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/areas/detail-pages.md:160-161; [NON-BLOCKING, verbatim] docs/areas/detail-pages.md:203 |
 | 2026-12-09 16:50 | 7 Gate stamp | Orchestrator | PASS on 6f360f96bb6265e7e1ad5eb613dc96a422449782 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-09 16:50 | 7 Gate stamp | Orchestrator | PASS on 8fee294bc1045bbd9b022c9a675cd6162fe164ec (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-09 16:50 | 9 PR approval | Orchestrator | approved by checklist |
