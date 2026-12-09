@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "reihitsu.cli": {
-      "version": "1.6.0",
+      "version": "1.7.0",
       "commands": [
         "reihitsu-format"
       ],
