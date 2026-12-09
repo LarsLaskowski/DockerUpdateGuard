@@ -158,8 +158,9 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
 ### Vulnerability findings table
 
 - The table above the *Base image chain* of both detail pages has a filter field (`Filter by advisory, package, or
-  title`) and, only when the findings include a resolved one or an active one with a fixed version, the switches
-  `Show resolved` and `Fix available`; each switch is at least 44 px high in its hit area. It lists the active
+  title`), the switch `Show resolved` only when the findings include a resolved one and the switch
+  `Fix available` only when they include an active one with a fixed version; each switch is at least 44 px high in
+  its hit area. It lists the active
   findings, without a match it says `No vulnerability findings match the current filter.`
 - Above 25 matching findings it pages with the pager of [List pages](list-pages.md#paging). A change of the filter
   text, of a switch or of the rows per page shows the first page, and so does any reload of the detail page's data (a
@@ -200,7 +201,6 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   — the usage cells stand in one row only when the wide layout gives them room for all three.
 - [`decisions/0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md`](../decisions/0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md)
   — a candidate chip carries no tooltip, its reason being the finding's summary.
-
 - [`decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md`](../decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md)
   — the findings table pages with the same pager as the Vulnerabilities page.
 

@@ -16,3 +16,5 @@ are quoted in full.
 | 2026-12-09 16:45 | 6 Documentation | Orchestrator | written in 6 Implement |
 | 2026-12-09 16:46 | 6 Decision wording | Lead | RESULT: DONE, 0099 first-page wording widened to any detail reload (opus/medium · 3,384 tokens · 1 tool uses · 4 s · 4 in · 436 out · 147,110 cache read · 603 cache write · 20,586 weighted · continued) |
 | 2026-12-09 16:48 | 7 Gate stamp | Orchestrator | PASS on c2c00d48b6bab96c571e2ddf00e9ad08c3d4b727 (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 20 hit(s) |
+| 2026-12-09 16:49 | 8 Review | Reviewer | VERDICT: BLOCKING 0 \| NON-BLOCKING 2 on c2c00d48b6bab96c571e2ddf00e9ad08c3d4b727; both verbatim doc fixes in detail-pages.md (switch conditions wording, stray blank line) (opus/medium · 70,413 tokens · 10 tool uses · 56 s · 20 in · 5,968 out · 472,529 cache read · 68,955 cache write · 279,360 weighted) |
+| 2026-12-09 16:49 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/areas/detail-pages.md:160-161; [NON-BLOCKING, verbatim] docs/areas/detail-pages.md:203 |
