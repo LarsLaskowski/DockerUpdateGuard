@@ -14,3 +14,4 @@ are quoted in full.
 | 2026-12-09 16:41 | 6 Implement | Dev | Implemented per plan; build 0 warnings, tests 3318+39 green, coverage gate PASS (98.0% new), analyzer PASS; 0099 consequence wording needs Lead edit (sonnet/medium · 120,398 tokens · 16 tool uses · 222 s · 31 in · 11,017 out · 1,583,474 cache read · 67,234 cache write · 297,506 weighted) |
 | 2026-12-09 16:45 | 6 Coverage | Tester | Deferred AC5 markup pin, GetPageItems/PageSizeOptions and null page-size tests added; 3325 tests pass (sonnet/medium · 98,819 tokens · 15 tool uses · 231 s · 27 in · 7,213 out · 1,215,275 cache read · 45,740 cache write · 214,794 weighted) |
 | 2026-12-09 16:45 | 6 Documentation | Orchestrator | written in 6 Implement |
+| 2026-12-09 16:46 | 6 Decision wording | Lead | RESULT: DONE, 0099 first-page wording widened to any detail reload (opus/medium · 3,384 tokens · 1 tool uses · 4 s · 4 in · 436 out · 147,110 cache read · 603 cache write · 20,586 weighted · continued) |
