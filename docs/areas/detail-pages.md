@@ -155,6 +155,17 @@ the display font at 28 px (`Unexpected error`, `Page not found`) and the text mu
 could not be completed.`, `The requested page could not be found.`). The not-found page adds the secondary button
 `Back to dashboard` to `/`, 16 px below the text. Neither page shows an icon, eyebrow or colored background.
 
+### Vulnerability findings table
+
+- The table above the *Base image chain* of both detail pages has a filter field (`Filter by advisory, package, or
+  title`) and, only when the findings include a resolved one or an active one with a fixed version, the switches
+  `Show resolved` and `Fix available`; each switch is at least 44 px high in its hit area. It lists the active
+  findings, without a match it says `No vulnerability findings match the current filter.`
+- Above 25 matching findings it pages with the pager of [List pages](list-pages.md#paging). A change of the filter
+  text, of a switch or of the rows per page shows the first page, and so does any reload of the detail page's data (a
+  rescan, a tag selection or a container action); a re-render that leaves the findings as they are keeps the shown
+  page.
+
 ### Resource history charts
 
 - A chart shows the stored samples of the last 24 hours, at most 48, oldest at the left, 72 px high and without axes.
@@ -189,6 +200,9 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   — the usage cells stand in one row only when the wide layout gives them room for all three.
 - [`decisions/0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md`](../decisions/0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md)
   — a candidate chip carries no tooltip, its reason being the finding's summary.
+
+- [`decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md`](../decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md)
+  — the findings table pages with the same pager as the Vulnerabilities page.
 
 ## Not here
 

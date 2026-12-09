@@ -61,11 +61,10 @@ to read the state the other areas compute and to start manual scans; it computes
   (`--dug-link`); the `Own image · …` line under a container is a link in the muted text color. Each such link sets
   MudBlazor's `Default` color, so its project class decides the color. The `Back to …` and `Open own image` links take
   the theme's primary color.
-- Buttons are not uppercase. Every button, field and select, and every dashboard panel footer link, is at least 44 px
-  high in its hit area. Field labels read 13 px at weight 500, resting and raised above a focused or filled field.
+- Buttons are not uppercase. Every button, field, select and switch, and every dashboard panel footer link, is at least
+  44 px high in its hit area. Field labels read 13 px at weight 500, resting and raised above a focused or filled field.
   Other links, such as the `Back to …` link of a detail page's not-found panel, are sized by
-  their text. Error and disabled buttons keep MudBlazor's colors. The vulnerability findings table of the
-  detail pages keeps MudBlazor's own pager and switches. The per-image rescan button is announced as `Rescan vulnerabilities`.
+  their text. Error and disabled buttons keep MudBlazor's colors. The per-image rescan button is announced as `Rescan vulnerabilities`.
 
 ### Pages and routes
 

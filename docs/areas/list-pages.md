@@ -141,6 +141,8 @@ rely on them to see what is running, what was scanned and what needs attention.
   range is announced politely when it changes, and the select shows the shared focus outline.
 - A change of the filter text, the severity or the rows per page shows the first page. A page size the client sends
   that is not 25, 50 or 100 is ignored. The chosen size stays when the pager hides and returns.
+- The vulnerability findings table of the [detail pages](detail-pages.md#vulnerability-findings-table) uses the same
+  pager.
 
 ### Layout
 
@@ -179,6 +181,8 @@ rely on them to see what is running, what was scanned and what needs attention.
   — the page keeps the page index and size and draws its own pager.
 - [`decisions/0091-the-pagers-end-buttons-are-marked-unavailable-and-keep-the-focus.md`](../decisions/0091-the-pagers-end-buttons-are-marked-unavailable-and-keep-the-focus.md)
   — the end buttons are marked unavailable instead of disabled, so they keep the focus.
+- [`decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md`](../decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md)
+  — the detail pages' findings table uses this pager.
 - [`decisions/0098-the-low-severity-filter-lists-advisories-without-a-known-severity-as-the-bar-counts-them.md`](../decisions/0098-the-low-severity-filter-lists-advisories-without-a-known-severity-as-the-bar-counts-them.md)
   — the severity select lists an advisory without a known severity under `Low`, as the bar counts it.
 
