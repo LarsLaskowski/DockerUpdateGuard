@@ -678,6 +678,18 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify the switch, whose label is the hit area, is at least 44 px high
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppStylesheetSwitchIsAtLeastControlHeight()
+    {
+        var mismatches = FindLengthMismatches(".mud-switch", GetDeclarations(".mud-switch"), [("min-height", "44px")]);
+
+        AssertNoMismatches(mismatches, "The switch must be control height");
+    }
+
+    /// <summary>
     /// Verify no rule other than the shared resting and raised label rules sets the font size of a field label
     /// </summary>
     [TestMethod]
