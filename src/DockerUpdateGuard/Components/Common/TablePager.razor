@@ -1,0 +1,27 @@
+@if (ItemCount > TablePagingFormatter.PageSizeOptions[0])
+{
+    <div class="dug-pager">
+        <label class="dug-pager__size">
+            Rows per page
+            <select class="dug-pager__select" @onchange="ChangePageSizeAsync">
+                @foreach (var size in TablePagingFormatter.PageSizeOptions)
+                {
+                    <option value="@size" selected="@(size == PageSize)">@size</option>
+                }
+            </select>
+        </label>
+        <span class="dug-pager__range" aria-live="polite" aria-atomic="true">@TablePagingFormatter.FormatRange(PageIndex, PageSize, ItemCount)</span>
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft"
+                       Size="Size.Small"
+                       Class="dug-icon-button dug-pager__button"
+                       aria-label="Previous page"
+                       aria-disabled="@(PageIndex == 0 ? "true" : "false")"
+                       OnClick="ShowPreviousPageAsync" />
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
+                       Size="Size.Small"
+                       Class="dug-icon-button dug-pager__button"
+                       aria-label="Next page"
+                       aria-disabled="@(TablePagingFormatter.IsLastPage(PageIndex, PageSize, ItemCount) ? "true" : "false")"
+                       OnClick="ShowNextPageAsync" />
+    </div>
+}

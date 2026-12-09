@@ -164,4 +164,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0096](0096-outside-the-token-blocks-colors-radii-and-font-families-are-token-references.md) | Outside the token blocks, colors, radii and font families are token references | Accepted | 2026-12-06 |
 | [0097](0097-the-dashboards-advisory-lookup-gets-no-index.md) | The dashboard's advisory lookup gets no index | Accepted | 2026-12-07 |
 | [0098](0098-the-low-severity-filter-lists-advisories-without-a-known-severity-as-the-bar-counts-them.md) | The Low severity filter lists advisories without a known severity, as the bar counts them | Accepted | 2026-12-07 |
+| [0099](0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md) | The vulnerability findings table pages with the Vulnerabilities page's pager | Accepted | 2026-12-09 |
 <!-- project:end index -->

@@ -462,6 +462,8 @@ Pages, routes and what each page shows or triggers are specified in
   `ContainerActionConfirmation` dialog, the resource history chart (SVG paths
   from one path builder shared with the Runtime Containers list,
   [decision 0083](decisions/0083-resource-histories-are-drawn-as-svg-sparklines-from-one-shared-path-builder.md)),
+  the table pager shared by the Vulnerabilities page and the vulnerability findings table
+  ([decision 0099](decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md)),
   the severity bar, page header and section panel, and the status chip and
   scan status indicator, which take their tone from `UI\StatusToneFormatter`
   ([decision 0079](decisions/0079-statuses-map-to-tones-in-one-mapping-beside-the-chip-colors-of-unconverted-pages.md)),

@@ -5,6 +5,15 @@ namespace DockerUpdateGuard.UI;
 /// </summary>
 internal static class TablePagingFormatter
 {
+    #region Properties
+
+    /// <summary>
+    /// Offered page sizes, the first one is the default
+    /// </summary>
+    public static IReadOnlyList<int> PageSizeOptions { get; } = [25, 50, 100];
+
+    #endregion // Properties
+
     #region Methods
 
     /// <summary>
@@ -32,6 +41,19 @@ internal static class TablePagingFormatter
     public static bool IsLastPage(int pageIndex, int pageSize, int totalCount)
     {
         return (pageIndex + 1) * pageSize >= totalCount;
+    }
+
+    /// <summary>
+    /// Selects the items of one page
+    /// </summary>
+    /// <typeparam name="T">Item type</typeparam>
+    /// <param name="items">All items</param>
+    /// <param name="pageIndex">Zero-based page index</param>
+    /// <param name="pageSize">Rows per page</param>
+    /// <returns>Items of the page</returns>
+    public static List<T> GetPageItems<T>(IReadOnlyList<T> items, int pageIndex, int pageSize)
+    {
+        return [.. items.Skip(pageIndex * pageSize).Take(pageSize)];
     }
 
     #endregion // Methods

@@ -31,11 +31,6 @@ public sealed partial class Vulnerabilities : IDisposable
     private static readonly string[] _severityFilterOptions = [AllSeveritiesFilterValue, "Critical", "High", "Medium", "Low"];
 
     /// <summary>
-    /// Available table page sizes
-    /// </summary>
-    private static readonly int[] _pageSizeOptions = [25, 50, 100];
-
-    /// <summary>
     /// Advisory identifiers whose affected-images row is currently expanded
     /// </summary>
     private readonly HashSet<string> _expandedAdvisoryIds = [with(StringComparer.OrdinalIgnoreCase)];
@@ -68,7 +63,7 @@ public sealed partial class Vulnerabilities : IDisposable
     /// <summary>
     /// Number of rows per page
     /// </summary>
-    private int _pageSize = _pageSizeOptions[0];
+    private int _pageSize = TablePagingFormatter.PageSizeOptions[0];
 
     /// <summary>
     /// Message of the last failed load, null when the last load completed
@@ -201,56 +196,11 @@ public sealed partial class Vulnerabilities : IDisposable
     }
 
     /// <summary>
-    /// Resolve the items of the shown page
-    /// </summary>
-    /// <param name="filteredItems">Items matching the filter</param>
-    /// <returns>Items of the shown page</returns>
-    private List<VulnerabilityOverviewItemData> GetPageItems(List<VulnerabilityOverviewItemData> filteredItems)
-    {
-        return [.. filteredItems.Skip(_pageIndex * _pageSize).Take(_pageSize)];
-    }
-
-    /// <summary>
     /// Show the first page
     /// </summary>
     private void ShowFirstPage()
     {
         _pageIndex = 0;
-    }
-
-    /// <summary>
-    /// Show the previous page
-    /// </summary>
-    private void ShowPreviousPage()
-    {
-        if (_pageIndex > 0)
-        {
-            _pageIndex--;
-        }
-    }
-
-    /// <summary>
-    /// Show the next page
-    /// </summary>
-    private void ShowNextPage()
-    {
-        if (TablePagingFormatter.IsLastPage(_pageIndex, _pageSize, GetFilteredItems().Count) == false)
-        {
-            _pageIndex++;
-        }
-    }
-
-    /// <summary>
-    /// Change the page size when the client sent one of the offered sizes and show the first page
-    /// </summary>
-    /// <param name="args">Change event data</param>
-    private void ChangePageSize(ChangeEventArgs args)
-    {
-        if (int.TryParse(args.Value?.ToString(), out var size) && _pageSizeOptions.Contains(size))
-        {
-            _pageSize = size;
-            ShowFirstPage();
-        }
     }
 
     /// <summary>

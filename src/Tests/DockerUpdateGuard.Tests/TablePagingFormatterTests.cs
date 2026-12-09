@@ -55,5 +55,36 @@ public class TablePagingFormatterTests
         Assert.AreEqual(expected, isLast, $"Page {pageIndex} of size {pageSize} over {totalCount} rows must give {expected}");
     }
 
+    /// <summary>
+    /// Verify the offered page sizes
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void TablePagingFormatterPageSizeOptionsListsTheOfferedSizes()
+    {
+        Assert.AreEqual("25,50,100", string.Join(',', TablePagingFormatter.PageSizeOptions), "The offered sizes must be 25, 50 and 100");
+    }
+
+    /// <summary>
+    /// Verify the page slice
+    /// </summary>
+    /// <param name="pageIndex">Zero-based page index</param>
+    /// <param name="pageSize">Rows per page</param>
+    /// <param name="expected">Expected items joined by comma</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(0, 3, "1,2,3")]
+    [DataRow(1, 3, "4,5,6")]
+    [DataRow(2, 3, "7")]
+    [DataRow(5, 3, "")]
+    public void TablePagingFormatterGetPageItemsReturnsOnlyTheRowsOfThePage(int pageIndex, int pageSize, string expected)
+    {
+        IReadOnlyList<int> items = [1, 2, 3, 4, 5, 6, 7];
+
+        var page = TablePagingFormatter.GetPageItems(items, pageIndex, pageSize);
+
+        Assert.AreEqual(expected, string.Join(',', page), $"Page {pageIndex} of size {pageSize} must hold '{expected}'");
+    }
+
     #endregion // Methods
 }
