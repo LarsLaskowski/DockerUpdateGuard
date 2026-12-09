@@ -208,3 +208,23 @@ as named in *Documentation updates*.
 ## Out of scope / follow-ups
 
 None.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, issue #660 (`specs/issue-660/plan.md`, `docs/decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md`)
+
+The plan holds up apart from one minor wording gap. I checked these claims against the code:
+
+- **Facts 1 and 5.** `VulnerabilityFindingsTable.razor` has `MudSwitch` at lines 23 and 27 and `MudTablePager` at line 88. This is the only `MudTablePager`, `RowsPerPage` or `PagerContent` left in `src/DockerUpdateGuard`, so the first consequence of 0099 ("No table … uses `MudTablePager` any more") will be true once the plan is built.
+- **Fact 4 (38 px switch).** The MudBlazor 9.14.0 `MudBlazor.min.css` in the NuGet cache gives a medium `.mud-switch-span` 38 px height and makes `.mud-switch` `inline-flex; align-items:center`. Nothing in `app.css` sizes `.mud-switch` (only the thumb rule at lines 363–365). So `.mud-switch { min-height: 44px }` is the right element, and the findings table's two switches are the only `MudSwitch` controls in the app, so the global rule reaches nothing else.
+- **Facts 7 and 8 (pager to move).** `Vulnerabilities.razor` lines 146–172 and `Vulnerabilities.razor.cs` lines 203–255 match the plan. Step 1's handler rules reproduce today's `ShowPreviousPage`, `ShowNextPage` and `ChangePageSize`. `ShowNextPage` recounts with `GetFilteredItems().Count`, while `TablePager` would use `ItemCount` from the last render, which gives the same result. `ShowFirstPage` exists at line 216 for `@bind-PageSize:after`.
+- **Existing tests.** No test under `src/Tests` refers to `GetPageItems`, `_pageSizeOptions`, `ShowNextPage`, `ChangePageSize`, `_pageIndex` or the MudTablePager markup, so the "no changed signature" claim holds.
+- **Fact 9.** `.dug-panel--flush` excludes `.dug-pager` (`app.css` lines 795 and 799). A component adds no wrapper element, so the `div.dug-pager` sits directly in the panel body as it does on the Vulnerabilities page.
+- **AC4 (reset only on a new list).** `RuntimeContainerDetail.razor` line 301 passes `_detail.VulnerabilityFindings` and `ImageDetailView.razor` line 145 passes `Detail.VulnerabilityFindings`. Both are stable references, so an ordinary `StateHasChanged` keeps the shown page.
+- **Need.** The issue's expected result names moving to the page's own pager, and the plan picks the option that also brings in decision 0091's end-button behaviour, which matches the issue.
+
+**Objection 1 (minor): the reset trigger is described too narrowly.** The plan (fact 10, AC4, the *Areas* text "first page after a filter change or a rescan") and the second consequence of 0099 name only a rescan as handing the table a new list. But on the container detail page every `LoadAsync()` assigns a fresh detail object:
+- `DetailLoadState.Found` (`Components/DetailLoadState.cs` lines 65–76) returns the newly loaded detail.
+- `RuntimeContainerDetail.razor.cs` calls `LoadAsync` after saving a tag selection (line 263), clearing it (line 302) and running a container action (line 491).
+
+So with `ReferenceEquals`, each of these also sends the findings table back to the first page. The page reset is acceptable behaviour, but the record and the area document would state it wrongly. What to do: the Dev writes in `docs/areas/detail-pages.md`, and the Lead in 0099's consequence, "any reload of the detail page's data (a rescan, a tag selection or a container action)", not "a rescan" alone. The filter text and switches keep their values. Rank: minor, because only the documentation wording changes and the code and tests stay as planned.

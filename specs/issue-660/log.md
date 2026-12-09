@@ -7,3 +7,5 @@ are quoted in full.
 | ---- | ---- | ------ | ------ |
 | 2026-12-09 16:22 | 1 Intake | Orchestrator | Bug #660 (findings table controls below 44 px), branch claude/blissful-gates-77g53j merged with main 8cb457f |
 | 2026-12-09 16:30 | 2 Plan | Lead | RESULT: DONE, tier standard, plan.md and decision 0099 written (opus/medium · 144,769 tokens · 51 tool uses · 438 s · 96 in · 39,856 out · 4,439,034 cache read · 137,394 cache write · 1,186,140 weighted) |
+| 2026-12-09 16:31 | 2 Plan challenge | Devil's Advocate | VERDICT: OBJECTIONS 0 major, 1 minor. Minor: reset trigger wording; any reload of detail data (rescan, tag selection, container action) hands the table a new list, not only a rescan (opus/medium · 54,127 tokens · 17 tool uses · 82 s · 32 in · 8,730 out · 637,254 cache read · 52,153 cache write · 281,472 weighted) |
+| 2026-12-09 16:31 | 2 Challenge notes | Orchestrator | minor objections appended verbatim to plan.md |
