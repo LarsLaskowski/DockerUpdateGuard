@@ -34,7 +34,7 @@ and renders its own pager below the table; the range text and the last-page test
 
 ## Consequences
 
-- The page's pager no longer follows MudBlazor's pager; other tables still use `MudTablePager` until their refresh
-  issue moves them.
+- The page's pager no longer follows MudBlazor's pager; the vulnerability findings table of the detail pages uses it
+  too ([0099](0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md)).
 - MudTable gets no `PagerContent` and renders every row it is given, as the Runtime Containers table already does.
 - A page size the client sends that is not one of 25, 50 and 100 is ignored.
