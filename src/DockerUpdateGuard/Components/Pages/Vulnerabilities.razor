@@ -25,7 +25,7 @@
     else
     {
         var filteredItems = GetFilteredItems();
-        var pageItems = GetPageItems(filteredItems);
+        var pageItems = TablePagingFormatter.GetPageItems(filteredItems, _pageIndex, _pageSize);
 
         <SectionPanel Title="Active advisories" Flush="true">
             <TitleContent>
@@ -143,33 +143,10 @@
                         <MudText>No advisories match the current filter.</MudText>
                     </NoRecordsContent>
                 </MudTable>
-                @if (filteredItems.Count > _pageSizeOptions[0])
-                {
-                    <div class="dug-pager">
-                        <label class="dug-pager__size">
-                            Rows per page
-                            <select class="dug-pager__select" @onchange="ChangePageSize">
-                                @foreach (var size in _pageSizeOptions)
-                                {
-                                    <option value="@size" selected="@(size == _pageSize)">@size</option>
-                                }
-                            </select>
-                        </label>
-                        <span class="dug-pager__range" aria-live="polite" aria-atomic="true">@TablePagingFormatter.FormatRange(_pageIndex, _pageSize, filteredItems.Count)</span>
-                        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft"
-                                       Size="Size.Small"
-                                       Class="dug-icon-button dug-pager__button"
-                                       aria-label="Previous page"
-                                       aria-disabled="@(_pageIndex == 0 ? "true" : "false")"
-                                       OnClick="ShowPreviousPage" />
-                        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
-                                       Size="Size.Small"
-                                       Class="dug-icon-button dug-pager__button"
-                                       aria-label="Next page"
-                                       aria-disabled="@(TablePagingFormatter.IsLastPage(_pageIndex, _pageSize, filteredItems.Count) ? "true" : "false")"
-                                       OnClick="ShowNextPage" />
-                    </div>
-                }
+                <TablePager ItemCount="filteredItems.Count"
+                            @bind-PageIndex="_pageIndex"
+                            @bind-PageSize="_pageSize"
+                            @bind-PageSize:after="ShowFirstPage" />
             </ChildContent>
         </SectionPanel>
     }

@@ -360,6 +360,10 @@ a {
     box-shadow: none;
 }
 
+.mud-switch {
+    min-height: 44px;
+}
+
 .mud-switch-button .mud-switch-thumb-small,
 .mud-switch-button .mud-switch-thumb-medium,
 .mud-switch-button .mud-switch-thumb-large {

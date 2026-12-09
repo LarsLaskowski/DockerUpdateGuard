@@ -53,7 +53,7 @@ internal static class TablePagingFormatter
     /// <returns>Items of the page</returns>
     public static List<T> GetPageItems<T>(IReadOnlyList<T> items, int pageIndex, int pageSize)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return [.. items.Skip(pageIndex * pageSize).Take(pageSize)];
     }
 
     #endregion // Methods

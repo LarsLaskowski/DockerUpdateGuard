@@ -1,3 +1,5 @@
+using DockerUpdateGuard.UI;
+
 using Microsoft.AspNetCore.Components;
 
 namespace DockerUpdateGuard.Components.Common;
@@ -43,36 +45,48 @@ public partial class TablePager
 
     #region Methods
 
-    // Skeleton: removed with the implementation
-#pragma warning disable S1144, S1172, S2325, CA1822
     /// <summary>
-    /// Show the previous page
+    /// Show the previous page unless the first page is shown
     /// </summary>
     /// <returns>Task</returns>
     private Task ShowPreviousPageAsync()
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (PageIndex > 0)
+        {
+            return PageIndexChanged.InvokeAsync(PageIndex - 1);
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>
-    /// Show the next page
+    /// Show the next page unless the last page is shown
     /// </summary>
     /// <returns>Task</returns>
     private Task ShowNextPageAsync()
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (TablePagingFormatter.IsLastPage(PageIndex, PageSize, ItemCount) == false)
+        {
+            return PageIndexChanged.InvokeAsync(PageIndex + 1);
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>
-    /// Change the page size
+    /// Change the page size when the client sent one of the offered sizes
     /// </summary>
     /// <param name="args">Change event of the page size select</param>
     /// <returns>Task</returns>
     private Task ChangePageSizeAsync(ChangeEventArgs args)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (int.TryParse(args.Value?.ToString(), out var size) && TablePagingFormatter.PageSizeOptions.Contains(size))
+        {
+            return PageSizeChanged.InvokeAsync(size);
+        }
+
+        return Task.CompletedTask;
     }
-#pragma warning restore S1144, S1172, S2325, CA1822
 
     #endregion // Methods
 }
