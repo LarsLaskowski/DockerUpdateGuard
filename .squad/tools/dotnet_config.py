@@ -14,7 +14,8 @@
   silently, so the image would build `.razor` code without the switched-off rules, or without the pending ones);
 - **rules**: no rule set (`*.ruleset`, `CodeAnalysisRuleSet`), no `.globalconfig`, no `NoWarn` or
   `WarningsNotAsErrors` that names a rule, no assembly-wide `SuppressMessage` (one without a `Target`); the blocks of
-  `dotnet-rules.py` and its pending global config are current; and outside the blocks, a section of every C# file sets
+  `dotnet-rules.py` and its pending global config are current, also in the line ending Git stores the repository's
+  text files with; and outside the blocks, a section of every C# file sets
   no rule or code-style option, and no other setting of the baseline with another value. A pending entry for a rule
   the baseline switches off (S1125) is refused.
 
@@ -262,13 +263,27 @@ def blocks_findings(rules):
     if refused:
         return refused
     general, paths, _ = rules.wanted(baseline, rules.PENDING)
-    found = [] if rules.render(text, general, paths) == text else [
-        f"{EDITORCONFIG}: the dotnet-rules blocks are missing or out of date; run python3 .squad/tools/dotnet-rules.py"]
+    wanted_text = rules.editorconfig_text(text, general, paths)
+    found = [] if wanted_text == text else [line_ending_finding(EDITORCONFIG, text, wanted_text) or
+                                            f"{EDITORCONFIG}: the dotnet-rules blocks are missing or out of date; run "
+                                            "python3 .squad/tools/dotnet-rules.py"]
     current = rules.read_file(rules.PENDING_CONFIG)
-    if rules.pending_global(rules.read_file(rules.GLOBAL_BASELINE), rules.PENDING,
-                            rules.line_ending(current, text)) != current:
-        found.append(f"{rules.PENDING_CONFIG}: missing or out of date; run python3 .squad/tools/dotnet-rules.py")
+    wanted_pending = rules.pending_global(rules.read_file(rules.GLOBAL_BASELINE), rules.PENDING,
+                                          rules.line_ending(current, text))
+    if wanted_pending != current:
+        found.append(line_ending_finding(rules.PENDING_CONFIG, current, wanted_pending)
+                     or f"{rules.PENDING_CONFIG}: missing or out of date; run python3 .squad/tools/dotnet-rules.py")
     return found
+
+
+def line_ending_finding(path, current, wanted_text):
+    """The finding for a file that differs from what `dotnet-rules.py` writes only in its line endings, else None."""
+    if current.replace("\r\n", "\n") != wanted_text.replace("\r\n", "\n"):
+        return None
+    has, wants = ("CRLF", "LF") if "\r\n" in current else ("LF", "CRLF")
+    return (f"{path}: written with {has}, but Git stores the repository's text files with {wants}; run python3 "
+            f".squad/tools/dotnet-rules.py, which rewrites it with {wants}, and commit it (a carriage return Git "
+            "stores ends every line `git diff --check` reports)")
 
 
 # COPY or ADD of the whole context (`.`, `./`) or of `.squad/`, not from another stage

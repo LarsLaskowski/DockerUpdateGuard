@@ -44,7 +44,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from analyzer_common import settings  # noqa: E402  (shared helpers next to this script)
+from analyzer_common import settings, stored_newline  # noqa: E402  (shared helpers next to this script)
 
 CURRENT, OUTDATED, NOT_CHECKED, USAGE = 0, 1, 2, 4
 EDITORCONFIG = ".editorconfig"
@@ -241,12 +241,12 @@ def with_block(lines, body):
     return lines[:at] + ([""] if at and lines[at - 1].strip() else []) + body + lines[at:]
 
 
-def render(text, rules):
-    """The file's text with the block holding `rules`."""
+def render(text, rules, newline=None):
+    """The file's text with the block holding `rules`, its lines ended with `newline` (default: the one `text` has)."""
     before, block, after = split_block(text)
     body = [HEADER, *rules, END]
     lines = before + body + after if block is not None else with_block(before, body)
-    newline = "\r\n" if "\r\n" in text else "\n"
+    newline = newline or ("\r\n" if "\r\n" in text else "\n")
     final = text.endswith(("\n", "\r")) or not text
     return newline.join(lines) + (newline if final else "")
 
@@ -303,7 +303,8 @@ def main(argv=None):
     own = own_rules(before + after)
     added, removed = project_rules - core_rules, core_rules - project_rules
     report(own_profile, added, removed, own, overridden_ahead(ahead_of_block(text)))
-    updated = render(text, wanted_lines(added, removed, own))
+    # The line ending Git stores the repository's text files with, as dotnet-rules.py writes the same file.
+    updated = render(text, wanted_lines(added, removed, own), stored_newline(EDITORCONFIG, text))
     if updated == text:
         print(f"{EDITORCONFIG}: the sonar-rules block is current")
         return CURRENT

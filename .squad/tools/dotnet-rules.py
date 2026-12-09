@@ -39,6 +39,10 @@ written on every run, without rules when nothing of the global config is pending
 The project's own sections of paths (generated code, migrations) go after the blocks; a setting for every C# file
 outside them is the baseline's to make, not the project's.
 
+Both files are written with the line ending Git stores the repository's text files with (`stored_newline` of
+`analyzer_common.py`): a file that Git does not normalize is committed as written, and one written with CRLF in a
+repository of LF files would put a carriage return on every line `git diff --check` reports.
+
 `adopt-template` runs it on adoption and on every refresh; `--check` reports blocks or a pending global config that no
 longer match the baseline or the pending list.
 
@@ -56,7 +60,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from analyzer_common import settings  # noqa: E402  (shared helpers next to this script)
+from analyzer_common import settings, stored_newline  # noqa: E402  (shared helpers next to this script)
 
 CURRENT, REFUSED, USAGE = 0, 1, 4
 EDITORCONFIG = ".editorconfig"
@@ -231,15 +235,15 @@ def put_block(lines, markers, body, position):
     return head + body + ([""] if tail and tail[0].strip() else []) + tail
 
 
-def render(text, general, paths):
-    """The file's text with both blocks."""
+def render(text, general, paths, newline=None):
+    """The file's text with both blocks, its lines ended with `newline` (default: the one `text` has)."""
     lines = text.splitlines()
     if find(lines, BEGIN, END) is None and SECTIONS.insert_at(lines) is None:
         lines = lines + ([""] if lines and lines[-1].strip() else []) + ["[*.cs]"]
     lines = put_block(lines, (BEGIN, END), [BEGIN + NOTE, *general, END], block_position)
     path_lines = [line for glob, body in paths for line in ["", f"[{glob}]", *body]]
     lines = put_block(lines, (PATHS_BEGIN, PATHS_END), [PATHS_BEGIN + NOTE, *path_lines, PATHS_END], lambda _: None)
-    newline = "\r\n" if "\r\n" in text else "\n"
+    newline = newline or ("\r\n" if "\r\n" in text else "\n")
     final = text.endswith(("\n", "\r")) or not text
     return newline.join(lines) + (newline if final else "")
 
@@ -298,10 +302,15 @@ def pending_global(global_baseline, pending, newline="\n"):
 
 
 def line_ending(current, editorconfig):
-    """The line ending of the pending global config: the one its checkout has (a CRLF repository checks it out with
-    CRLF), else `.editorconfig`'s."""
-    text = current or editorconfig
-    return "\r\n" if "\r\n" in text else "\n"
+    """The line ending of the pending global config: the one Git stores the repository's text files with, judged by
+    its checkout (a CRLF repository checks it out with CRLF), else by `.editorconfig`'s."""
+    return stored_newline(PENDING_CONFIG, current or editorconfig)
+
+
+def editorconfig_text(text, general, paths):
+    """`.editorconfig` as this script writes it: both blocks, the line ending the one Git stores the repository's
+    text files with."""
+    return render(text, general, paths, stored_newline(EDITORCONFIG, text))
 
 
 def rule_of(key):
@@ -337,7 +346,7 @@ def main(argv=None):
     for name in sorted(PENDING):
         print(f"Pending: {name} at {PENDING_SEVERITY} until {PENDING[name].strip()}"
               + (" (no such option in the baseline: nothing to lower)" if name in unused else ""))
-    files = ((EDITORCONFIG, "the dotnet-rules blocks", text, render(text, general, paths)),
+    files = ((EDITORCONFIG, "the dotnet-rules blocks", text, editorconfig_text(text, general, paths)),
              (PENDING_CONFIG, "the pending global config", read_file(PENDING_CONFIG),
               pending_global(read_file(GLOBAL_BASELINE), PENDING, line_ending(read_file(PENDING_CONFIG), text))))
     return update(files, options.check)
