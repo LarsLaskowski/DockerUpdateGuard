@@ -21,3 +21,4 @@ are quoted in full.
 | 2026-12-09 16:50 | 7 Gate stamp | Orchestrator | PASS on 6f360f96bb6265e7e1ad5eb613dc96a422449782 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-09 16:50 | 7 Gate stamp | Orchestrator | PASS on 8fee294bc1045bbd9b022c9a675cd6162fe164ec (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-09 16:50 | 9 PR approval | Orchestrator | approved by checklist |
+| 2026-12-09 16:51 | 10 Triage skipped | Orchestrator | no follow-up issues |
