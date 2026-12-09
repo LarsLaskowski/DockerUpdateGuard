@@ -9,9 +9,12 @@ S####, MSTEST####, CA####, ...) located in a file changed since the merge base w
 (working tree and untracked files included); a diagnostic without a location (an assembly-level rule such as
 MSTEST0001) counts for its project, reported with the project folder, when a file of that project changed. Every
 run deletes the SARIF logs (`obj/roslyn.sarif`) before its build: one read by hand is current only right after a
-run of this script. Before it, `dotnet_major.py` checks that every project, `global.json`
-and every .NET image name the same .NET major, and `dotnet_config.py` the build structure and the template's rules
-(the dotnet-rules blocks current, no rule switched off outside them), also with `--lint-only`.
+run of this script. It also names, without gating, every rule with a diagnostic anywhere and no `DOTNET_RULES_PENDING`
+entry: a rule the code does not meet, also one the baseline sets to `suggestion` and *Build* passes with, gets an issue
+and a pending entry on adoption and refresh (`adopt-template`, step 5). Before it, `dotnet_major.py` checks that
+every project, `global.json` and every .NET image name the same .NET major, and `dotnet_config.py` the build
+structure and the template's rules (the dotnet-rules blocks current, no rule switched off outside them), also with
+`--lint-only`.
 
 The build command (solution from `.squad/tools/squad_settings.py`), the base (origin/main) and the log
 location are fixed on purpose: the script accepts one flag, `--lint-only` (the lint pass over changed shell
@@ -93,6 +96,16 @@ def in_changed_file(path, changed):
     return path in changed
 
 
+def unpending_rules(found, pending):
+    """[(rule, diagnostics)] of every rule with a diagnostic and no DOTNET_RULES_PENDING entry, most diagnostics
+    first."""
+    counts = {}
+    for _, _, rule, _, _ in found:
+        if rule not in pending:
+            counts[rule] = counts.get(rule, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
 def project_dirs():
     return sorted(os.path.dirname(project) for project in glob.glob(os.path.join("**", "*.csproj"), recursive=True)
                   if os.sep + "bin" + os.sep not in project and os.sep + "obj" + os.sep not in project)
@@ -136,6 +149,10 @@ def run_check():
         print(f"{path}({line}): {level} {rule}: {message}")
     print(f"\nDiagnostics in changed files: {len(in_changed)}")
     print(f"Diagnostics in unchanged files (not gating): {elsewhere}")
+    unpending = unpending_rules(found, getattr(settings, "DOTNET_RULES_PENDING", {}))
+    if unpending:
+        print("Rules the code breaks without a DOTNET_RULES_PENDING entry (not gating; on adoption and refresh each gets "
+              "an issue and an entry): " + ", ".join(f"{rule} ({count})" for rule, count in unpending))
     ok = dotnet_major.check()
     ok = dotnet_config.check() and ok
     ok = lint_check() and not in_changed and ok
