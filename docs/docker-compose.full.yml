@@ -35,7 +35,7 @@ services:
       - dockerupdateguard-trivy-cache:/root/.cache
 
   otel-lgtm:
-    image: grafana/otel-lgtm:0.41.2
+    image: grafana/otel-lgtm:0.42.0
     container_name: dockerupdateguard-otel-lgtm
     restart: unless-stopped
     ports:
