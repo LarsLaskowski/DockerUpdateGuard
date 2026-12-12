@@ -99,7 +99,7 @@ jobs:
           ${{ runner.temp }}/scanner/dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
       - name: Publish test report
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
         # Creating check runs needs a writable token, which Dependabot and
         # fork-triggered runs do not get. Skip there; the test step itself
         # still fails the job on a failing test.
