@@ -65,6 +65,9 @@ to read the state the other areas compute and to start manual scans; it computes
   44 px high in its hit area. Field labels read 13 px at weight 500, resting and raised above a focused or filled field.
   Other links, such as the `Back to …` link of a detail page's not-found panel, are sized by
   their text. Error and disabled buttons keep MudBlazor's colors. The per-image rescan button is announced as `Rescan vulnerabilities`.
+- On keyboard focus the header links, buttons, the pager's page size select and the dashboard's rows, panel footer
+  links and inventory cells draw a 2 px outline in the primary color, 2 px off the element; the dashboard elements
+  also keep their background or underline.
 
 ### Pages and routes
 
