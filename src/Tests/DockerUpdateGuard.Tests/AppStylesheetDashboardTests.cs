@@ -279,5 +279,22 @@ public partial class AppStylesheetDashboardTests
         Assert.AreEqual("1px solid var(--dug-border)", declarations.GetValueOrDefault("border-right"), "A hairline must separate the inventory cells");
     }
 
+    /// <summary>
+    /// Verify the focusable dashboard elements draw the shared focus outline
+    /// </summary>
+    /// <param name="selector">Focus selector of the element</param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow(".dug-dashboard__row:focus-visible")]
+    [DataRow(".dug-dashboard__footer-link:focus-visible")]
+    [DataRow(".dug-inventory__cell:focus-visible")]
+    public void AppStylesheetDashboardFocusableElementsHaveSharedFocusOutline(string selector)
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), selector);
+
+        Assert.AreEqual("2px solid var(--dug-primary)", declarations.GetValueOrDefault("outline"), $"{selector} must draw the shared 2 px primary outline");
+        Assert.AreEqual("2px", declarations.GetValueOrDefault("outline-offset"), $"{selector} must keep the shared 2 px outline offset");
+    }
+
     #endregion // Methods
 }

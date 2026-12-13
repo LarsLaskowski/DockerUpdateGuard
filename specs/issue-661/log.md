@@ -7,3 +7,4 @@ are quoted in full.
 | ---- | ---- | ------ | ------ |
 | 2026-12-13 15:55 | 1 Intake | Orchestrator | Bug issue 661 (dashboard focus outline), branch claude/peaceful-heisenberg-f7xxs2 off main a3afb1a |
 | 2026-12-13 15:58 | 2 Plan | Lead | RESULT: DONE, tier patch (opus/medium · 79,569 tokens · 22 tool uses · 153 s · 42 in · 14,997 out · 1,092,532 cache read · 75,100 cache write · 447,057 weighted) |
+| 2026-12-13 16:00 | 2 Patch test | Tester | RESULT: DONE, new test fails on unfixed head (3/3, outline null) (sonnet/medium · 83,651 tokens · 6 tool uses · 130 s · 10 in · 1,958 out · 310,825 cache read · 83,035 cache write · 144,676 weighted) |
