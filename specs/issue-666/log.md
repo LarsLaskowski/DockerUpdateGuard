@@ -13,3 +13,5 @@ are quoted in full.
 | 2026-12-13 16:21 | 6 Coverage | Tester | RESULT: PASS, final report after hand-back (no further changes) (sonnet/medium · 810 tokens · 1 tool uses · 4 s · 4 in · 758 out · 87,797 cache read · 979 cache write · 13,797 weighted · continued) |
 | 2026-12-13 16:23 | 7 Gate stamp | Orchestrator | PASS on 20b942201b4c9c2d903543559f35546b457b4280 (tier trivial): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; scope-check.py pass · figure-check.py 14 hit(s) |
 | 2026-12-13 16:28 | 8 Review | Reviewer | VERDICT: APPROVE on 20b942201b4c9c2d903543559f35546b457b4280; AC6 screenshots taken (4 files in scratchpad issue-666-shots) (opus/medium · 70,030 tokens · 34 tool uses · 281 s · 66 in · 12,997 out · 1,582,016 cache read · 62,922 cache write · 445,609 weighted) |
+| 2026-12-13 16:28 | 9 PR approval | Orchestrator | approved by checklist |
+| 2026-12-13 16:28 | 7 Manual test | Product Manager | AC6 PASS: stand-in named by the plan (Reviewer) took before/after screenshots at 1360 px, light and dark; computed styles match the mockup |
