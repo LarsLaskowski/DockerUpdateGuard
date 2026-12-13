@@ -137,16 +137,17 @@ issue of its milestone has been closed, not earlier and not later. The current r
 | M2 – Scan resilience                       | #281, #272, #271, #270, #287, #288, #292, #267, #265, #6, #25, #19 | **1.3.9**   | Scans and startup survive bad config, slow containers and registry errors          |
 | M3 – Image identity and catalog            | #275, #284, #286, #266, #268, #293, #9, #4, #10                    | **1.3.10**  | One identity per image, correct manual registration and shared base images         |
 | M4 – Update detection and UI correctness   | #277, #289, #290, #294, #278, #274, #82, #15, #40, #36             | **1.3.11**  | Correct publication times, retention, gauges, texts and status chips               |
-| M5 – Catalog control and hosting           | #282, #291, #283, #171, #24                                        | **1.4.0**   | Disable/delete images, pin update targets, reverse-proxy headers, private registries for Trivy |
-| M6 – Data integrity and performance        | #14, #3, #21, #22, #27, #80, #81, #28                              | **1.5.0**   | Unique findings, scoped DbContext, no N+1 loads, tests against PostgreSQL          |
-| M7 – Portainer actions and telemetry       | #280, #83, #84, #86, #87                                           | **1.6.0**   | Portainer container actions from the UI, trace spans, telemetry cleanup            |
-| M8 – Notifications                         | #220–#224                                                          | **1.7.0**   | Webhook notifications for updates and critical CVEs with reliable delivery         |
-| M9 – Notification history (optional)       | #225                                                               | **1.8.0**   | Read-only notification history page                                                |
+| M5 – Redesign                              | #450–#459, #602, #605, #606, #610, #619, #623, #626, #631–#646, #660, #661, #666, #14, #280, #462 | **1.4.0**   | Flat refreshed UI: design tokens, typography, theme and updated pages; Portainer container actions |
+| M6 – Catalog control and hosting           | #282, #291, #283, #171, #24, #569                                  | **1.5.0**   | Disable/delete images, pin update targets, reverse-proxy headers, private registries for Trivy |
+| M7 – Data integrity and performance        | #3, #21, #22, #27, #80, #81, #28, #437, #617, #668                 | **1.6.0**   | Unique findings, scoped DbContext, no N+1 loads, tests against PostgreSQL          |
+| M8 – Portainer actions and telemetry       | #83, #84, #86, #87, #474, #475, #673                               | **1.7.0**   | Portainer stack and Swarm service redeploys from the UI, trace spans, telemetry cleanup |
+| M9 – Code and UI cleanup                   | #676, #677, #685                                                   | **1.7.1**   | Code and UI cleanup without new features                                           |
+| M10 – Notifications                        | #220–#224                                                          | **1.8.0**   | Webhook notifications for updates and critical CVEs with reliable delivery         |
+| M11 – Notification history (optional)      | #225                                                               | **1.8.1**   | Read-only notification history page                                                |
 
-- M1–M4 are patch releases without new features; M5–M9 are minor releases, each adding one capability.
-- M5 comes before M7 because the Portainer action uses the pinned update target (#291); M1 comes first because
-  it fixes the retry of non-idempotent POSTs (#273), the ambiguous endpoint (#279) and the missing warning (#276)
-  the action depends on.
+- M1–M4 and M9 are patch releases without new features; M5–M8 and M10 add one capability each, and M11 adds the optional history page to 1.8 as a patch release.
+- M1 came first because it fixes the retry of non-idempotent POSTs (#273), the ambiguous endpoint (#279) and the
+  missing warning (#276) the Portainer container action (#280, released with 1.4.0) depends on.
 - #4 and #9 are covered by #284 and #293; they close with those issues.
 - An issue opened later gets the milestone of the earliest release that has not been tagged yet, unless the
   maintainer assigns a later one.
