@@ -91,7 +91,7 @@ public class AppStylesheetRescanControlTests
     }
 
     /// <summary>
-    /// Read the declarations of every rule whose selector list contains exactly one selector
+    /// Read the declarations of every rule whose selector list contains the given selector as one of its entries
     /// </summary>
     /// <param name="selector">Selector to look up</param>
     /// <returns>Declaration values by name</returns>
