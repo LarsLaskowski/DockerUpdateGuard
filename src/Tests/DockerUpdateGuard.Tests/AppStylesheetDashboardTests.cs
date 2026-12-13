@@ -141,24 +141,67 @@ public partial class AppStylesheetDashboardTests
     }
 
     /// <summary>
-    /// Verify the footer links are flex items centered in a control-high hit area
+    /// Verify the footer links span their panel below a divider
     /// </summary>
     [TestMethod]
-    [TestCategory("AC2")]
-    public void AppStylesheetDashboardFooterLinksAreControlHeight()
+    [TestCategory("AC1")]
+    public void AppStylesheetDashboardFooterLinksSpanPanelBelowDivider()
     {
         var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-dashboard__footer-link");
 
-        Assert.AreEqual("inline-flex", declarations.GetValueOrDefault("display"), "The footer link must be an inline flex box");
+        Assert.AreEqual("flex", declarations.GetValueOrDefault("display"), "The footer link must be a block-level flex box");
         Assert.AreEqual("center", declarations.GetValueOrDefault("align-items"), "The footer link text must be centered in its hit area");
-        Assert.AreEqual("44px", declarations.GetValueOrDefault("min-height"), "The footer link must be at least 44 px high");
+        Assert.AreEqual("46px", declarations.GetValueOrDefault("min-height"), "The footer link must be at least 46 px high");
+        Assert.AreEqual("16px -20px -20px", declarations.GetValueOrDefault("margin"), "The footer link must cancel the panel body padding");
+        Assert.AreEqual("0 20px", declarations.GetValueOrDefault("padding"), "The footer link must be padded 20 px at the sides");
+        Assert.AreEqual("1px solid var(--dug-border)", declarations.GetValueOrDefault("border-top"), "The footer link must draw a divider above");
+        Assert.AreEqual("500", declarations.GetValueOrDefault("font-weight"), "The footer link must be medium");
+        Assert.AreEqual("var(--dug-link)", declarations.GetValueOrDefault("color"), "The footer link must keep the link color");
+        Assert.AreEqual("13px", declarations.GetValueOrDefault("font-size"), "The footer link must keep its size");
+    }
+
+    /// <summary>
+    /// Verify a footer link directly after a list has no top margin
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppStylesheetDashboardFooterLinkFollowsListWithoutGap()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-dashboard__list + .dug-dashboard__footer-link");
+
+        Assert.AreEqual("0", declarations.GetValueOrDefault("margin-top"), "The divider must follow the last row directly");
+    }
+
+    /// <summary>
+    /// Verify the failed-scan line uses the text color and stands 12 px below the counts
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void AppStylesheetDashboardScanProblemLineUsesTextColor()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-dashboard__scan-problem");
+
+        Assert.AreEqual("var(--dug-text)", declarations.GetValueOrDefault("color"), "The problem line must use the text color");
+        Assert.AreEqual("12px 0 0", declarations.GetValueOrDefault("margin"), "The problem line must stand 12 px below the counts");
+    }
+
+    /// <summary>
+    /// Verify the inventory cells grow from 180 px
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetDashboardInventoryCellsGrowFrom180Pixels()
+    {
+        var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-inventory__cell");
+
+        Assert.AreEqual("1 1 180px", declarations.GetValueOrDefault("flex"), "The inventory cells must grow from 180 px");
     }
 
     /// <summary>
     /// Verify the headline spacing and width
     /// </summary>
     [TestMethod]
-    [TestCategory("AC3")]
+    [TestCategory("AC5")]
     public void AppStylesheetDashboardHeadlineHasIssueSpacingAndWidth()
     {
         var declarations = StylesheetReader.GetDeclarations(StylesheetReader.ReadHostFile(StylesheetPath), ".dug-dashboard__headline");
@@ -169,6 +212,7 @@ public partial class AppStylesheetDashboardTests
         Assert.AreEqual("var(--dug-font-display)", declarations.GetValueOrDefault("font-family"), "The headline must keep the display font");
         Assert.AreEqual("34px", declarations.GetValueOrDefault("font-size"), "The headline must keep its size");
         Assert.AreEqual("600", declarations.GetValueOrDefault("font-weight"), "The headline must keep its weight");
+        Assert.AreEqual("balance", declarations.GetValueOrDefault("text-wrap"), "The headline must balance its lines");
     }
 
     /// <summary>
