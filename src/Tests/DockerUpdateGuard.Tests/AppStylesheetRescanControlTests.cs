@@ -47,6 +47,33 @@ public class AppStylesheetRescanControlTests
         Assert.IsTrue(blockRules.Count > 0 || inlineScopedAway, "The table-secondary lines inside the split layout's details part must be display: block, or the inline rule must exclude the split layout");
     }
 
+    /// <summary>
+    /// Verify the embedded assessment and its text lines wrap unbreakable text such as a scanner error with a registry URL instead of widening the details column
+    /// </summary>
+    [TestMethod]
+    public void AppStylesheetEmbeddedAssessmentWrapsUnbreakableTextWithinItsColumn()
+    {
+        var container = GetDeclarations(".dug-assessment-embedded");
+        var text = GetDeclarations(".dug-assessment-embedded .table-secondary");
+        var remediation = GetDeclarations(".dug-assessment-embedded .summary-remediation");
+
+        Assert.AreEqual("0", container.GetValueOrDefault("min-width"), "The embedded assessment must be allowed to shrink below its content");
+        Assert.AreEqual("100%", container.GetValueOrDefault("max-width"), "The embedded assessment must not grow wider than its column");
+        Assert.AreEqual("anywhere", text.GetValueOrDefault("overflow-wrap"), "Secondary lines of the embedded assessment must wrap anywhere");
+        Assert.AreEqual("anywhere", remediation.GetValueOrDefault("overflow-wrap"), "The remediation line of the embedded assessment must wrap anywhere");
+    }
+
+    /// <summary>
+    /// Verify the secondary lines of the split layout's details part, such as a rescan error, wrap anywhere
+    /// </summary>
+    [TestMethod]
+    public void AppStylesheetRescanControlSplitDetailsLinesWrapAnywhere()
+    {
+        var declarations = GetDeclarations($".{SplitClass} .vulnerability-rescan-control__details .table-secondary");
+
+        Assert.AreEqual("anywhere", declarations.GetValueOrDefault("overflow-wrap"), "The secondary lines of the split layout's details part must wrap anywhere");
+    }
+
     #endregion // Methods
 
     #region Helper methods
@@ -61,6 +88,20 @@ public class AppStylesheetRescanControlTests
     {
         return StylesheetReader.GetDeclarationList(body)
                                .Any(declaration => declaration.Name == "display" && declaration.Value == value);
+    }
+
+    /// <summary>
+    /// Read the declarations of every rule whose selector list contains the given selector as one of its entries
+    /// </summary>
+    /// <param name="selector">Selector to look up</param>
+    /// <returns>Declaration values by name</returns>
+    private static Dictionary<string, string> GetDeclarations(string selector)
+    {
+        return StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath))
+                               .Where(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Any(entry => entry.Trim() == selector))
+                               .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                               .GroupBy(declaration => declaration.Name)
+                               .ToDictionary(group => group.Key, group => group.Last().Value);
     }
 
     #endregion // Helper methods
