@@ -458,6 +458,7 @@ a {
 .vulnerability-rescan-control--split .vulnerability-rescan-control__details .table-secondary {
     display: block;
     margin-top: 0;
+    overflow-wrap: anywhere;
 }
 
 .section-table {
@@ -1330,6 +1331,15 @@ a {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.5rem;
+
+    min-width: 0;
+    max-width: 100%;
+}
+
+.dug-assessment-embedded .table-secondary,
+.dug-assessment-embedded .summary-remediation {
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .mud-input-control {

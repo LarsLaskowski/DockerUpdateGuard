@@ -47,6 +47,23 @@ public class AppStylesheetRescanControlTests
         Assert.IsTrue(blockRules.Count > 0 || inlineScopedAway, "The table-secondary lines inside the split layout's details part must be display: block, or the inline rule must exclude the split layout");
     }
 
+    /// <summary>
+    /// Verify the embedded assessment wraps unbreakable text such as a scanner error with a registry URL instead of widening the details column
+    /// </summary>
+    [TestMethod]
+    public void AppStylesheetEmbeddedAssessmentWrapsUnbreakableTextWithinItsColumn()
+    {
+        var declarations = StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath))
+                                           .SelectMany(rule => StylesheetReader.SplitTopLevel(rule.Selector, ',').Select(entry => (Entry: entry.Trim(), rule.Body)))
+                                           .Where(rule => rule.Entry.StartsWith(".dug-assessment-embedded", StringComparison.Ordinal))
+                                           .SelectMany(rule => StylesheetReader.GetDeclarationList(rule.Body))
+                                           .Select(declaration => $"{declaration.Name}: {declaration.Value}")
+                                           .ToList();
+
+        Assert.Contains("overflow-wrap: anywhere", declarations, "Text inside the embedded assessment must wrap anywhere");
+        Assert.Contains("max-width: 100%", declarations, "The embedded assessment must not grow wider than its column");
+    }
+
     #endregion // Methods
 
     #region Helper methods
