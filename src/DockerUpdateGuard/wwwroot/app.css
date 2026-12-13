@@ -348,6 +348,9 @@ a {
 .app-nav__link:focus-visible,
 .app-brand:focus-visible,
 .dug-pager__select:focus-visible,
+.dug-dashboard__row:focus-visible,
+.dug-dashboard__footer-link:focus-visible,
+.dug-inventory__cell:focus-visible,
 .mud-button-root:focus-visible {
     outline: 2px solid var(--dug-primary);
     outline-offset: 2px;
