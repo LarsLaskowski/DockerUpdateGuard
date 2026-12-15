@@ -15,3 +15,4 @@ are quoted in full.
 | 2026-12-15 18:37 | 8 Verbatim fix | Orchestrator | verbatim: [BLOCKING, verbatim] docs/UNIT_TESTS.md:131 |
 | 2026-12-15 18:38 | 8 Decide | Lead | RESULT: DECIDED — fix now in this change; FIX: Tester — add [TestCategory("AC6")] to the three AC6 tests (opus/medium · 35,900 tokens · 7 tool uses · 21 s · 12 in · 2,204 out · 158,298 cache read · 34,884 cache write · 125,104 weighted) |
 | 2026-12-15 18:39 | 8 Fix | Tester | RESULT: DONE, AC6 categories added, format/build/tests green (sonnet/medium · 80,572 tokens · 7 tool uses · 92 s · 12 in · 1,872 out · 438,969 cache read · 29,204 cache write · 89,774 weighted) |
+| 2026-12-15 18:41 | 7 Gate stamp | Orchestrator | PASS on 4e47986ab7b9e3a22d318663879370b173818ac3 (tier tests): Format check pass; Analyzer gate pass; Test (project) pass; scope-check.py --tier tests pass |
