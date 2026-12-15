@@ -14,3 +14,4 @@ are quoted in full.
 | 2026-12-15 18:37 | 8 Review | Reviewer | VERDICT: BLOCKING 1 \| NON-BLOCKING 1 on 696055d48e4bb6548070076a867d1f88c131c309; UNIT_TESTS.md:131 stale example (verbatim fix), AC6 test categories missing (opus/medium · 68,155 tokens · 12 tool uses · 59 s · 24 in · 6,179 out · 588,615 cache read · 61,153 cache write · 273,582 weighted) |
 | 2026-12-15 18:37 | 8 Verbatim fix | Orchestrator | verbatim: [BLOCKING, verbatim] docs/UNIT_TESTS.md:131 |
 | 2026-12-15 18:38 | 8 Decide | Lead | RESULT: DECIDED — fix now in this change; FIX: Tester — add [TestCategory("AC6")] to the three AC6 tests (opus/medium · 35,900 tokens · 7 tool uses · 21 s · 12 in · 2,204 out · 158,298 cache read · 34,884 cache write · 125,104 weighted) |
+| 2026-12-15 18:39 | 8 Fix | Tester | RESULT: DONE, AC6 categories added, format/build/tests green (sonnet/medium · 80,572 tokens · 7 tool uses · 92 s · 12 in · 1,872 out · 438,969 cache read · 29,204 cache write · 89,774 weighted) |
