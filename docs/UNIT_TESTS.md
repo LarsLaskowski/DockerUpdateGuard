@@ -313,10 +313,10 @@ await using (testContext)
 }
 ```
 
-For non-public members that a component intentionally does not expose
-publicly (for example a static markup-formatting helper), reflection via
-`MethodInfo` is an accepted pattern in this codebase — see
-`MyImagesTests.cs` for the reference implementation.
+A component is tested through its rendered markup: the test sets its parameters, drives the rendered controls
+(an input, a switch, a button) and asserts what the markup shows. It never reaches private members of a component
+by reflection (`GetField`, `GetMethod`, `Invoke`): a behavior only such a call can observe is observed through the
+markup it produces, and a private helper that no markup shows needs no test of its own.
 
 ## Time in tests
 

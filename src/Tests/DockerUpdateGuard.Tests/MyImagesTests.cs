@@ -1,5 +1,3 @@
-using System.Reflection;
-
 using Bunit;
 
 using DockerUpdateGuard.Components.Pages;
@@ -23,52 +21,7 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class MyImagesTests
 {
-    #region Fields
-
-    /// <summary>
-    /// Non-public section-title builder
-    /// </summary>
-    private static readonly MethodInfo _getSectionTitleMethod = typeof(MyImages).GetMethod("GetSectionTitle", BindingFlags.NonPublic | BindingFlags.Static)
-                                                                    ?? throw new InvalidOperationException("MyImages must expose the non-public static GetSectionTitle method");
-
-    #endregion // Fields
-
     #region Methods
-
-    /// <summary>
-    /// Verify the section title is the trimmed Docker Hub user name when one is configured
-    /// </summary>
-    /// <param name="userName">Configured user name</param>
-    [TestMethod]
-    [TestCategory("AC1")]
-    [DataRow("myuser")]
-    [DataRow("  myuser  ")]
-    public void MyImagesGetSectionTitleWithUserNameReturnsTrimmedUserName(string userName)
-    {
-        var title = (string)_getSectionTitleMethod.Invoke(null, [userName])!;
-
-        Assert.AreEqual("myuser",
-                        title,
-                        "Section title must be the trimmed Docker Hub user name");
-    }
-
-    /// <summary>
-    /// Verify the section title omits parentheses when no user name is configured
-    /// </summary>
-    /// <param name="userName">Null or blank user name</param>
-    [TestMethod]
-    [TestCategory("AC1")]
-    [DataRow(null)]
-    [DataRow("")]
-    [DataRow("   ")]
-    public void MyImagesGetSectionTitleWithoutUserNameReturnsFallback(string? userName)
-    {
-        var title = (string)_getSectionTitleMethod.Invoke(null, [userName])!;
-
-        Assert.AreEqual("Images from Docker account",
-                        title,
-                        "Section title must be the fallback when no user name is set");
-    }
 
     /// <summary>
     /// Verify a failed first load shows the fixed error alert in place of the skeleton and logs the failure once

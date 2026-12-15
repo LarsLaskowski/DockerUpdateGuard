@@ -854,6 +854,38 @@ public class DashboardRenderTests
     }
 
     /// <summary>
+    /// Verify every inventory cell links to its overview route
+    /// </summary>
+    /// <param name="label">Cell label</param>
+    /// <param name="expectedRoute">Expected route</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("My Images", "/my-images")]
+    [DataRow("Observed Images", "/observed-images")]
+    [DataRow("Docker Instances", "/docker-instances")]
+    [DataRow("Runtime Containers", "/runtime-containers")]
+    [DataRow("Base Images", "/base-images")]
+    public async Task DashboardInventoryCellLinksToItsOverviewRoute(string label, string expectedRoute)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var dashboard = CreateDashboard();
+
+            dashboard.BaseImageCount = 2;
+
+            var component = RenderDashboard(testContext, dashboard, true);
+
+            var cell = component.FindAll("section.dug-inventory a.dug-inventory__cell")
+                                .Single(candidate => candidate.QuerySelector(".dug-inventory__label")!.TextContent.Trim() == label);
+
+            Assert.AreEqual(expectedRoute, cell.GetAttribute("href"), $"The '{label}' cell must link to its overview route");
+        }
+    }
+
+    /// <summary>
     /// Verify the all-clear state replaces the list panels by the nothing-to-do panel
     /// </summary>
     /// <returns>Task</returns>
