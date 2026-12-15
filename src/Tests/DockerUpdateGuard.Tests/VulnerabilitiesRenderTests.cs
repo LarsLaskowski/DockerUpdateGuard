@@ -59,6 +59,82 @@ public class VulnerabilitiesRenderTests
     #region Methods
 
     /// <summary>
+    /// Verify a stored hostile reference URL renders the advisory id as plain text, never as an anchor
+    /// </summary>
+    /// <param name="referenceUrl">Reference URL stored on the finding</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("javascript:alert(1)")]
+    [DataRow("JavaScript:alert(1)")]
+    [DataRow(" javascript:alert(1)")]
+    [DataRow("java\tscript:alert(1)")]
+    [DataRow("data:text/html,<script>alert(1)</script>")]
+    [DataRow("vbscript:msgbox(1)")]
+    [DataRow("//evil.example/x")]
+    [DataRow("/relative/path")]
+    [DataRow("file:///etc/passwd")]
+    public async Task VulnerabilitiesRenderUnsafeReferenceUrlShowsPlainIdentifier(string referenceUrl)
+    {
+        AdvisoryReferenceTestData.AssertTabFormIntact(referenceUrl);
+
+        var dbContext = AdvisoryReferenceTestData.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            await AdvisoryReferenceTestData.SeedAsync(dbContext, referenceUrl).ConfigureAwait(false);
+
+            var testContext = BlazorTestContextFactory.Create();
+
+            await using (testContext)
+            {
+                testContext.Services.AddSingleton<IApplicationViewService>(AdvisoryReferenceTestData.CreateService(dbContext));
+
+                var page = testContext.Render<VulnerabilitiesPage>();
+
+                await page.WaitForAssertionAsync(() => Assert.HasCount(1, page.FindAll("td[data-label='Advisory']"), "The stored advisory must be listed"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+                var cell = page.Find("td[data-label='Advisory']");
+
+                Assert.IsEmpty(cell.QuerySelectorAll("a"), $"The reference URL '{referenceUrl}' must not render an anchor");
+                Assert.Contains(AdvisoryReferenceTestData.AdvisoryId, cell.TextContent, "The advisory id must stay visible as plain text");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify a stored https reference URL renders the advisory id as a link to it
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task VulnerabilitiesRenderHttpsReferenceUrlShowsLink()
+    {
+        var dbContext = AdvisoryReferenceTestData.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            await AdvisoryReferenceTestData.SeedAsync(dbContext, AdvisoryReferenceTestData.SafeReferenceUrl).ConfigureAwait(false);
+
+            var testContext = BlazorTestContextFactory.Create();
+
+            await using (testContext)
+            {
+                testContext.Services.AddSingleton<IApplicationViewService>(AdvisoryReferenceTestData.CreateService(dbContext));
+
+                var page = testContext.Render<VulnerabilitiesPage>();
+
+                await page.WaitForAssertionAsync(() => Assert.HasCount(1, page.FindAll("td[data-label='Advisory'] a"), "The advisory id must render as a link"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+                var link = page.Find("td[data-label='Advisory'] a");
+
+                Assert.AreEqual(AdvisoryReferenceTestData.SafeReferenceUrl, link.GetAttribute("href"), "The link must point to the stored https URL");
+                Assert.AreEqual(AdvisoryReferenceTestData.AdvisoryId, link.TextContent.Trim(), "The link text must be the advisory id");
+            }
+        }
+    }
+
+    /// <summary>
     /// Verify the page shows the page header without eyebrow, one panel and the labelled filters in the panel header
     /// </summary>
     /// <returns>Task</returns>

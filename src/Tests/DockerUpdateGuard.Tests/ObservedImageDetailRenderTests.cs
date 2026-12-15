@@ -8,6 +8,8 @@ using DockerUpdateGuard.Tests.Data;
 using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
 
+using Microsoft.Extensions.DependencyInjection;
+
 using NSubstitute;
 
 namespace DockerUpdateGuard.Tests;
@@ -51,6 +53,82 @@ public class ObservedImageDetailRenderTests
             Assert.AreEqual($"{sourceText}:neutral,Critical:critical", ImageDetailPageHelper.DescribeChips(page.Find(".dug-page-header__title-row")), "The neutral source chip must precede the vulnerability chips");
             Assert.AreEqual("docker.io/company/api:1.0.0 · Succeeded 2026-03-05 12:00 UTC", ImageDetailPageHelper.Normalize(page.Find("p.dug-page-header__description").TextContent), "The line must show the reference, the scan status and the scan start");
             Assert.IsEmpty(page.FindAll(".mud-chip"), "The source must not be a MudBlazor chip");
+        }
+    }
+
+    /// <summary>
+    /// Verify a stored hostile reference URL renders the advisory id as plain text, never as an anchor, in the findings table
+    /// </summary>
+    /// <param name="referenceUrl">Reference URL stored on the finding</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("javascript:alert(1)")]
+    [DataRow("JavaScript:alert(1)")]
+    [DataRow(" javascript:alert(1)")]
+    [DataRow("java\tscript:alert(1)")]
+    [DataRow("data:text/html,<script>alert(1)</script>")]
+    [DataRow("vbscript:msgbox(1)")]
+    [DataRow("//evil.example/x")]
+    [DataRow("/relative/path")]
+    [DataRow("file:///etc/passwd")]
+    public async Task ObservedImageDetailRenderUnsafeReferenceUrlShowsPlainIdentifier(string referenceUrl)
+    {
+        AdvisoryReferenceTestData.AssertTabFormIntact(referenceUrl);
+
+        var dbContext = AdvisoryReferenceTestData.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var observedImageId = await AdvisoryReferenceTestData.SeedAsync(dbContext, referenceUrl).ConfigureAwait(false);
+
+            var testContext = BlazorTestContextFactory.Create();
+
+            await using (testContext)
+            {
+                testContext.Services.AddSingleton<IApplicationViewService>(AdvisoryReferenceTestData.CreateService(dbContext));
+
+                var page = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(detail => detail.ObservedImageId, observedImageId));
+
+                await page.WaitForAssertionAsync(() => Assert.HasCount(1, page.FindAll("td[data-label='Advisory']"), "The stored advisory must be listed"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+                var cell = page.Find("td[data-label='Advisory']");
+
+                Assert.IsEmpty(cell.QuerySelectorAll("a"), $"The reference URL '{referenceUrl}' must not render an anchor");
+                Assert.Contains(AdvisoryReferenceTestData.AdvisoryId, cell.TextContent, "The advisory id must stay visible as plain text");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify a stored https reference URL renders the advisory id as a link to it
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task ObservedImageDetailRenderHttpsReferenceUrlShowsLink()
+    {
+        var dbContext = AdvisoryReferenceTestData.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var observedImageId = await AdvisoryReferenceTestData.SeedAsync(dbContext, AdvisoryReferenceTestData.SafeReferenceUrl).ConfigureAwait(false);
+
+            var testContext = BlazorTestContextFactory.Create();
+
+            await using (testContext)
+            {
+                testContext.Services.AddSingleton<IApplicationViewService>(AdvisoryReferenceTestData.CreateService(dbContext));
+
+                var page = testContext.Render<ObservedImageDetail>(parameters => parameters.Add(detail => detail.ObservedImageId, observedImageId));
+
+                await page.WaitForAssertionAsync(() => Assert.HasCount(1, page.FindAll("td[data-label='Advisory'] a"), "The advisory id must render as a link"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+                var link = page.Find("td[data-label='Advisory'] a");
+
+                Assert.AreEqual(AdvisoryReferenceTestData.SafeReferenceUrl, link.GetAttribute("href"), "The link must point to the stored https URL");
+                Assert.AreEqual(AdvisoryReferenceTestData.AdvisoryId, link.TextContent.Trim(), "The link text must be the advisory id");
+            }
         }
     }
 

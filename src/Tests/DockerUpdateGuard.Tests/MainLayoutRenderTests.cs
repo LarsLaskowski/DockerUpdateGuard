@@ -182,6 +182,45 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
+    /// Verify the My Images entry is shown only when both the Docker Hub user name and the token are not blank
+    /// </summary>
+    /// <param name="userName">Docker Hub user name</param>
+    /// <param name="pat">Personal access token</param>
+    /// <param name="expectedShown">Whether the entry must be shown</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("alice", "my-pat", true)]
+    [DataRow("bob", "another-token", true)]
+    [DataRow("  user  ", "  token  ", true)]
+    [DataRow(null, "valid-token", false)]
+    [DataRow("", "valid-token", false)]
+    [DataRow("   ", "valid-token", false)]
+    [DataRow("alice", null, false)]
+    [DataRow("alice", "", false)]
+    [DataRow("alice", "   ", false)]
+    [DataRow(null, null, false)]
+    public async Task MainLayoutShowsMyImagesOnlyWithBothCredentials(string? userName, string? pat, bool expectedShown)
+    {
+        var testContext = CreateContext(dockerHub: new DockerHubOptions
+                                                   {
+                                                       UserName = userName,
+                                                       Pat = pat
+                                                   });
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.Contains("Observed Images|observed-images", ReadEntries(component, HeaderNavigation), "The navigation must be rendered before the My Images entry is judged"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            var shown = ReadEntries(component, HeaderNavigation).Contains("My Images|my-images", StringComparison.Ordinal);
+
+            Assert.AreEqual(expectedShown, shown, $"The My Images entry must follow both credentials being set (user name '{userName}', token '{pat}')");
+        }
+    }
+
+    /// <summary>
     /// Verify the base-image check runs once although the navigation is rendered twice
     /// </summary>
     /// <returns>Task</returns>
