@@ -12,3 +12,4 @@ are quoted in full.
 | 2026-12-15 18:35 | 6 Documentation | Orchestrator | written in 6 Coverage (UNIT_TESTS.md by the Tester) |
 | 2026-12-15 18:36 | 7 Gate stamp | Orchestrator | PASS on 696055d48e4bb6548070076a867d1f88c131c309 (tier tests): Format check pass; Analyzer gate pass; Test (project) pass; scope-check.py --tier tests pass |
 | 2026-12-15 18:37 | 8 Review | Reviewer | VERDICT: BLOCKING 1 \| NON-BLOCKING 1 on 696055d48e4bb6548070076a867d1f88c131c309; UNIT_TESTS.md:131 stale example (verbatim fix), AC6 test categories missing (opus/medium · 68,155 tokens · 12 tool uses · 59 s · 24 in · 6,179 out · 588,615 cache read · 61,153 cache write · 273,582 weighted) |
+| 2026-12-15 18:37 | 8 Verbatim fix | Orchestrator | verbatim: [BLOCKING, verbatim] docs/UNIT_TESTS.md:131 |

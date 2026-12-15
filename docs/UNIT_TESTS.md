@@ -128,7 +128,7 @@ failing test list, without opening the file.
 ```csharp
 public void ImageReferenceParserParseWrappedMicrosoftRegistryReferenceNormalizesRegistry()
 public void UpdateDetectionServiceDigestChangeReturnsCurrentTagUpdate()
-public void MyImagesGetSectionTitleWithUserNameIncludesUserName()
+public async Task MyImagesRenderPanelTitleIsUserNameOrFallback()
 public async Task VulnerabilityEnrichmentServiceRefreshAsyncProviderExceptionMarksRunFailedAsync()
 ```
 
