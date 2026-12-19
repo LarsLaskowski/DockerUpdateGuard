@@ -3200,6 +3200,61 @@ public partial class OciRegistryClientTests
         Assert.DoesNotContain(entry => entry.LogLevel == LogLevel.Warning, logger.Entries, "A skipped entry must not be logged as a failure");
     }
 
+    /// <summary>
+    /// Verify a version line minimum skips lower line names of its family so a newer line behind them is still read
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public async Task OciRegistryClientGetTagsAsyncVersionLineMinimumReadsNewerLineBeyondLowerNamesAsync()
+    {
+        var lowerNames = Enumerable.Range(0, 300)
+                                   .Select(index => $"10.{index}-trixie")
+                                   .ToList();
+        var listedNames = lowerNames.Concat(["19.0-trixie", "19.1-trixie"])
+                                    .ToList();
+        var tagListJson = $$"""{ "name": "library/postgres", "tags": [ {{string.Join(", ", listedNames.Select(name => $"\"{name}\""))}} ] }""";
+        var manifestRequests = new List<string>();
+        using var handler = new DelegateHttpMessageHandler(request =>
+                                                           {
+                                                               var path = request.RequestUri!.AbsolutePath;
+
+                                                               if (path.EndsWith("/tags/list", StringComparison.Ordinal))
+                                                               {
+                                                                   return CreateTagListResponse(tagListJson, null);
+                                                               }
+
+                                                               var tag = path[(path.LastIndexOf('/') + 1)..];
+
+                                                               manifestRequests.Add(tag);
+
+                                                               return CreateManifestResponse($"sha256:{tag}", """{ "schemaVersion": 2, "config": { "digest": "sha256:config" } }""");
+                                                           });
+        using var httpClient = new HttpClient(handler);
+
+        var client = new OciRegistryClient(httpClient, new TestLogger<OciRegistryClient>());
+        var result = await client.GetTagsAsync("registry.example.com",
+                                               "library/postgres",
+                                               queryOptions: new RegistryTagQueryOptions
+                                                             {
+                                                                 CurrentTag = "19.0-trixie",
+                                                                 MinimumVersionTag = "19.0-trixie",
+                                                             },
+                                               cancellationToken: CancellationToken.None)
+                                 .ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Succeeded,
+                        result.Status,
+                        "The bounded listing must succeed");
+        Assert.IsNotNull(result.Data, "The bounded listing must return tag data");
+        Assert.AreSequenceEqual(["19.0-trixie", "19.1-trixie"],
+                                [.. result.Data.Select(entity => entity.Tag)],
+                                "The newer line behind 300 lower names must be read and the lower lines must not be kept");
+        Assert.DoesNotContain(tag => tag.StartsWith("10.", StringComparison.Ordinal),
+                              manifestRequests,
+                              "No manifest of a lower version line of the family may be requested");
+    }
+
     #endregion // Methods
 
     #region Static methods

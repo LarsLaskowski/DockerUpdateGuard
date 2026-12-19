@@ -165,4 +165,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0097](0097-the-dashboards-advisory-lookup-gets-no-index.md) | The dashboard's advisory lookup gets no index | Accepted | 2026-12-07 |
 | [0098](0098-the-low-severity-filter-lists-advisories-without-a-known-severity-as-the-bar-counts-them.md) | The Low severity filter lists advisories without a known severity, as the bar counts them | Accepted | 2026-12-07 |
 | [0099](0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md) | The vulnerability findings table pages with the Vulnerabilities page's pager | Accepted | 2026-12-09 |
+| [0100](0100-a-version-line-tag-without-a-patch-tag-is-compared-with-the-version-line-tags-of-its-family.md) | A version line tag without a patch tag is compared with the version line tags of its family | Accepted | 2026-12-19 |
+| [0101](0101-a-version-line-comparison-never-recommends-a-higher-major.md) | A version line comparison never recommends a higher major | Accepted | 2026-12-19 |
 <!-- project:end index -->

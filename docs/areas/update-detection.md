@@ -16,7 +16,9 @@ inventory metrics rely on the stored assessments and findings.
   `1.27.3`, `v2.0.0-alpine`, `8.0.11-bookworm-slim`. A component too large for a 32-bit integer makes the tag
   non-semantic.
 - A **version line tag** has the form `[v|V]<major>.<minor>[-<suffix>]`, e.g. `8.0` or `1.27-alpine`. It is treated as
-  an alias of the newest patch of that line, never as a version itself.
+  an alias of the newest patch of that line. It is never a version itself, except that it is compared with the version
+  line tags of its family (rule 7) when no semantic tag of its line in the tags read carries the running digest. A
+  tag with a single numeric component (`19-trixie`) or a three-part one is no version line tag.
 - A **year-prefixed tag** has the form `<four digits>-<suffix>`, e.g. `2022-CU12-ubuntu-22.04`.
 - Every other tag (`latest`, `stable`, `alpine`, ...) is an **alias tag**.
 - Tag names are compared case-insensitively throughout. When the registry reports the same tag name twice, only the
@@ -41,6 +43,11 @@ inventory metrics rely on the stored assessments and findings.
   (segments that start with letters and contain a digit, such as `CU12`), lower-cased; it is empty when that rest
   contains no letter. Within a family, tags order by the natural order of the suffix. A tag with a letter in its
   suffix (`2019-CU32-ubuntu-20.04`, `2024-12-15-alpine`) names a product line and never compares with another year.
+
+- **Version line tags** order by major, then minor, then a release above a pre-release of the same line, then
+  pre-release segments in natural order. Only version line tags of the same variant family compare (`19.1-trixie`
+  with `19.0-trixie`, never with `19.1-alpine` or `19.1`). Variant segments do not order, so tags of one line
+  (`19.0-alpine`, `19.0-alpine3.24`) never succeed each other ([decision 0100](../decisions/0100-a-version-line-tag-without-a-patch-tag-is-compared-with-the-version-line-tags-of-its-family.md)).
 
 ### Alias resolution
 
@@ -70,8 +77,11 @@ inventory metrics rely on the stored assessments and findings.
   operating system and architecture ([Registries](registries.md)). Registry tags reach an evaluation only with names
   that are valid under the tag grammar ([Registries](registries.md#what-can-be-read)).
 - Before evaluation, tags are dropped that were published before the current tag or that order below the current
-  version (or, for `latest`, below the version `latest` resolves to), unless they carry the running digest. The
-  current tag itself is always kept, with the metadata of the direct lookup of the current tag when that succeeded.
+  version (or, for `latest`, below the version `latest` resolves to), unless they carry the running digest. For a
+  version line current tag the bound is the tag itself: a tag of its variant family whose line orders below it is
+  not kept (and, where tags are inspected by name, not inspected), other forms and families are unaffected
+  ([Registries](registries.md#bounded-tag-listings)). The current tag itself is always kept, with the metadata of the
+  direct lookup of the current tag when that succeeded.
 
 ### Evaluation rules
 
@@ -98,9 +108,26 @@ details, an optional recommended tag and digest, and at most **50** candidates. 
 6. **Version line alias** — the running digest matches a semantic tag of the line: that tag is the current version and
    rule 3 is applied to it. The resolved current version is added to the candidates. Without a successor the result is
    *up to date*, "The running digest matches version tag '…'".
-7. **Anything else** — every other tag that has a digest and was published after the current tag (when both
+7. **Version line without patch tag** — the current tag is a version line tag, its registry digest equals the running
+   digest, and no semantic tag of its line in the tags read carries that digest (so also when the line's patch tag
+   fell outside the tags read). Candidates are the version line tags of the same variant family that order above the
+   current tag, are not pre-releases (unless the current tag is one), do not carry the running digest and, when the
+   current tag's publication time is known, were published after it (a candidate without a time is dropped). They
+   are ordered by line, highest first, then the tag with the current tag's own suffix first, then newest publication,
+   then name. Candidates of the current major are the in-line successors; the others are higher majors.
+   - With a known publication time of the current tag and in-line successors: *update available* recommending the
+     first of them, "Newer tag '…' is available", candidates the in-line successors followed by the higher majors
+     (at most 50).
+   - With in-line successors and an unknown publication time of the current tag (Docker Hub tags carry none today):
+     *needs review*, "Newer version line tags are available and require manual review", details "Publication times
+     are unknown, so a newer version line cannot be recommended", the same candidates, nothing recommended.
+   - Otherwise *up to date*, "No newer version was found in the `<major>.x` version line". When higher majors exist,
+     the details are "Tag '…' introduces a new major version and is not recommended yet", naming the first tag of the
+     lowest higher major; there is no recommended tag and no candidate.
+8. **Anything else** — every other tag that has a digest, does not carry the running digest (compared
+   case-insensitively; an unknown running digest drops nothing) and was published after the current tag (when both
    timestamps are known; newest first, at most 50) is a candidate for *needs review*, "Alternative tags are
-   available and require manual review". With no such tag the result is *up to date*.
+   available and require manual review". With no such tag the result is *up to date*, "No newer tags were identified".
 
 ### Major-upgrade policy
 
@@ -116,6 +143,8 @@ details, an optional recommended tag and digest, and at most **50** candidates. 
     - that first release was published at least the configured number of days ago;
     - the most recent release of the current major line is known, at least that many days old, and not later than the
       first release of the next major (the current line is dormant, not maintained next to the new one).
+- The policy applies to rules 3 and 6. Rule 7 never recommends a higher major and ignores the policy settings
+  ([decision 0101](../decisions/0101-a-version-line-comparison-never-recommends-a-higher-major.md)).
 - A recommended major upgrade carries the details "No newer version is available in the `<major>.x` version line".
 - A deferred major upgrade yields *up to date*, "No newer version was found in the `<major>.x` version line", with the
   details "Tag '…' introduces a new major version and is not recommended yet". A republished current tag (rule 3)
@@ -196,6 +225,10 @@ scan run *partial*, with the message added to the run ([Scan engine](scan-engine
   a runtime container whose processing fails takes what it could not determine from its latest earlier snapshot.
 - [0061](../decisions/0061-calendar-year-prefixed-tags-are-compared-across-years.md): calendar year-prefixed tags are
   compared across years.
+- [0100](../decisions/0100-a-version-line-tag-without-a-patch-tag-is-compared-with-the-version-line-tags-of-its-family.md):
+  a version line tag without a patch tag is compared with the version line tags of its family.
+- [0101](../decisions/0101-a-version-line-comparison-never-recommends-a-higher-major.md): a version line comparison
+  never recommends a higher major.
 
 ## Not here
 

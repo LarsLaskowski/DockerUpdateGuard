@@ -265,6 +265,108 @@ public static partial class VersionTagResolutionHelper
     }
 
     /// <summary>
+    /// Attempt to parse a numeric version line tag such as 19.0-trixie into its version and raw suffix
+    /// </summary>
+    /// <param name="value">Candidate tag value</param>
+    /// <param name="version">Parsed major and minor version</param>
+    /// <param name="suffix">Raw suffix without its leading dash, empty when the tag has none</param>
+    /// <returns>True when the value is a version line tag</returns>
+    public static bool TryParseVersionLineTag(string value, out Version version, out string suffix)
+    {
+        version = new Version();
+        suffix = string.Empty;
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+
+        var match = NumericVersionLineTagExpression().Match(value.Trim());
+
+        if (match.Success == false
+            || int.TryParse(match.Groups["major"].Value, out var major) == false
+            || int.TryParse(match.Groups["minor"].Value, out var minor) == false)
+        {
+            return false;
+        }
+
+        version = new Version(major, minor);
+        suffix = match.Groups[SuffixGroupName].Value.TrimStart('-');
+
+        return true;
+    }
+
+    /// <summary>
+    /// Compare two version line tags of the same variant family by major, minor and pre-release state
+    /// </summary>
+    /// <param name="left">Left version line tag</param>
+    /// <param name="right">Right version line tag</param>
+    /// <param name="comparison">Comparison result</param>
+    /// <returns>True when both tags are version line tags of the same variant family</returns>
+    public static bool TryCompareVersionLineTags(string left, string right, out int comparison)
+    {
+        comparison = 0;
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(left);
+        ArgumentException.ThrowIfNullOrWhiteSpace(right);
+
+        if (TryParseVersionLineTag(left, out _, out _, out var leftVariantFamilyKey) == false
+            || TryParseVersionLineTag(right, out _, out _, out var rightVariantFamilyKey) == false
+            || string.Equals(leftVariantFamilyKey,
+                             rightVariantFamilyKey,
+                             StringComparison.OrdinalIgnoreCase) == false
+            || TryParseVersionLineTag(left, out var leftVersion, out var leftSuffix) == false
+            || TryParseVersionLineTag(right, out var rightVersion, out var rightSuffix) == false)
+        {
+            return false;
+        }
+
+        comparison = leftVersion.CompareTo(rightVersion);
+
+        if (comparison != 0)
+        {
+            return true;
+        }
+
+        ParseSuffixOrdering(leftSuffix,
+                            out _,
+                            out var leftHasPreRelease,
+                            out var leftPreReleaseOrdering);
+        ParseSuffixOrdering(rightSuffix,
+                            out _,
+                            out var rightHasPreRelease,
+                            out var rightPreReleaseOrdering);
+
+        if (leftHasPreRelease != rightHasPreRelease)
+        {
+            comparison = leftHasPreRelease ? -1 : 1;
+
+            return true;
+        }
+
+        comparison = CompareNaturalSortStrings(leftPreReleaseOrdering, rightPreReleaseOrdering);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Determine whether a tag is a version line tag with a pre-release segment
+    /// </summary>
+    /// <param name="value">Candidate tag value</param>
+    /// <returns>True when the tag is a pre-release version line tag</returns>
+    public static bool IsPreReleaseVersionLineTag(string value)
+    {
+        if (TryParseVersionLineTag(value, out _, out var suffix) == false)
+        {
+            return false;
+        }
+
+        ParseSuffixOrdering(suffix,
+                            out _,
+                            out var hasPreRelease,
+                            out _);
+
+        return hasPreRelease;
+    }
+
+    /// <summary>
     /// Compare two supported display-version tags
     /// </summary>
     /// <param name="left">Left display tag</param>

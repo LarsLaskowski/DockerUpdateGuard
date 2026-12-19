@@ -394,5 +394,146 @@ public class VersionTagResolutionHelperTests
                        "A tag that is not year-prefixed must never match");
     }
 
+    /// <summary>
+    /// Verify version line tags of one family are ordered by major and then numerically by minor
+    /// </summary>
+    /// <param name="left">Left tag</param>
+    /// <param name="right">Right tag</param>
+    /// <param name="expectedSign">Expected sign of the comparison</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("19.0-trixie", "19.1-trixie", -1)]
+    [DataRow("20.0-trixie", "19.9-trixie", 1)]
+    [DataRow("19.10-trixie", "19.2-trixie", 1)]
+    [DataRow("19.1-trixie", "19.1-trixie", 0)]
+    [DataRow("19.1-alpine3.25", "19.1-alpine", 0)]
+    [DataRow("19.1", "19.0", 1)]
+    public void VersionTagResolutionHelperTryCompareVersionLineTagsOrdersByMajorThenMinor(string left, string right, int expectedSign)
+    {
+        var isComparable = VersionTagResolutionHelper.TryCompareVersionLineTags(left, right, out var comparison);
+
+        Assert.IsTrue(isComparable,
+                      $"'{left}' and '{right}' are version line tags of one family and must be comparable");
+        Assert.AreEqual(expectedSign,
+                        Math.Sign(comparison),
+                        $"'{left}' compared with '{right}' must order by major, then minor, never by variant segments");
+    }
+
+    /// <summary>
+    /// Verify a version line tag is parsed into its version and raw suffix
+    /// </summary>
+    /// <param name="tag">Tag</param>
+    /// <param name="major">Expected major</param>
+    /// <param name="minor">Expected minor</param>
+    /// <param name="expectedSuffix">Expected raw suffix without its leading dash</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("19.0-trixie", 19, 0, "trixie")]
+    [DataRow("19.1-alpine3.25", 19, 1, "alpine3.25")]
+    [DataRow("19.1-rc1-trixie", 19, 1, "rc1-trixie")]
+    [DataRow("1.27", 1, 27, "")]
+    [DataRow("v1.27-alpine", 1, 27, "alpine")]
+    public void VersionTagResolutionHelperTryParseVersionLineTagReturnsVersionAndSuffix(string tag, int major, int minor, string expectedSuffix)
+    {
+        var isParsed = VersionTagResolutionHelper.TryParseVersionLineTag(tag, out var version, out var suffix);
+
+        Assert.IsTrue(isParsed,
+                      $"'{tag}' is a version line tag");
+        Assert.AreEqual(new Version(major, minor),
+                        version,
+                        $"The version of '{tag}' must hold its major and minor");
+        Assert.AreEqual(expectedSuffix,
+                        suffix,
+                        $"The suffix of '{tag}' must be the raw text without its leading dash");
+    }
+
+    /// <summary>
+    /// Verify tags of another form are not parsed as version line tags
+    /// </summary>
+    /// <param name="tag">Tag</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("19-trixie")]
+    [DataRow("19.0.1")]
+    [DataRow("19.1.0-trixie")]
+    [DataRow("19rc2-trixie")]
+    [DataRow("latest")]
+    [DataRow("trixie")]
+    [DataRow("99999999999.1-trixie")]
+    [DataRow("19.99999999999-trixie")]
+    public void VersionTagResolutionHelperTryParseVersionLineTagRejectsOtherTagForms(string tag)
+    {
+        var isParsed = VersionTagResolutionHelper.TryParseVersionLineTag(tag, out _, out _);
+
+        Assert.IsFalse(isParsed,
+                       $"'{tag}' is no version line tag");
+    }
+
+    /// <summary>
+    /// Verify tags of different variant families or of other forms are not comparable
+    /// </summary>
+    /// <param name="left">Left tag</param>
+    /// <param name="right">Right tag</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("19.1-alpine", "19.0-trixie")]
+    [DataRow("19.1", "19.0-trixie")]
+    [DataRow("19.1-trixie", "19-trixie")]
+    [DataRow("19.1-trixie", "19.1.0-trixie")]
+    [DataRow("latest", "19.0-trixie")]
+    public void VersionTagResolutionHelperTryCompareVersionLineTagsRejectsOtherVariantFamily(string left, string right)
+    {
+        var isComparable = VersionTagResolutionHelper.TryCompareVersionLineTags(left, right, out _);
+
+        Assert.IsFalse(isComparable,
+                       $"'{left}' and '{right}' must not be comparable");
+    }
+
+    /// <summary>
+    /// Verify a release ranks above a pre-release of its line and pre-releases order naturally
+    /// </summary>
+    /// <param name="left">Left tag</param>
+    /// <param name="right">Right tag</param>
+    /// <param name="expectedSign">Expected sign of the comparison</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("19.1-trixie", "19.1-rc1-trixie", 1)]
+    [DataRow("19.1-rc2-trixie", "19.1-rc1-trixie", 1)]
+    [DataRow("19.1-rc10-trixie", "19.1-rc2-trixie", 1)]
+    [DataRow("19.0-trixie", "19.1-rc1-trixie", -1)]
+    public void VersionTagResolutionHelperTryCompareVersionLineTagsRanksReleaseAbovePreRelease(string left, string right, int expectedSign)
+    {
+        var isComparable = VersionTagResolutionHelper.TryCompareVersionLineTags(left, right, out var comparison);
+
+        Assert.IsTrue(isComparable,
+                      $"'{left}' and '{right}' share a variant family and must be comparable");
+        Assert.AreEqual(expectedSign,
+                        Math.Sign(comparison),
+                        $"'{left}' compared with '{right}' must rank the release above the pre-release");
+    }
+
+    /// <summary>
+    /// Verify only a version line tag with a pre-release segment counts as a pre-release
+    /// </summary>
+    /// <param name="tag">Tag</param>
+    /// <param name="expected">Expected result</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("19.1-rc1-trixie", true)]
+    [DataRow("19.1-beta-alpine", true)]
+    [DataRow("19.1-trixie", false)]
+    [DataRow("19.1-alpine3.25", false)]
+    [DataRow("19.1", false)]
+    [DataRow("19-trixie", false)]
+    [DataRow("latest", false)]
+    public void VersionTagResolutionHelperIsPreReleaseVersionLineTagDetectsPreReleaseSegment(string tag, bool expected)
+    {
+        var isPreRelease = VersionTagResolutionHelper.IsPreReleaseVersionLineTag(tag);
+
+        Assert.AreEqual(expected,
+                        isPreRelease,
+                        $"'{tag}' must be classified as {(expected ? "a pre-release" : "no pre-release")} version line tag");
+    }
+
     #endregion // Methods
 }
