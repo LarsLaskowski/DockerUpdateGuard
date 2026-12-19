@@ -1029,15 +1029,29 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     /// <param name="containerId">ID of the container</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Check history entries</returns>
-#pragma warning disable CA1822, S2325, S1172 // Skeleton: removed with the implementation
-    private Task<IReadOnlyList<ContainerCheckViewData>> GetRuntimeContainerCheckHistoryAsync(Guid dockerInstanceId,
-                                                                                             string containerId,
-                                                                                             CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ContainerCheckViewData>> GetRuntimeContainerCheckHistoryAsync(Guid dockerInstanceId,
+                                                                                                   string containerId,
+                                                                                                   CancellationToken cancellationToken)
     {
-        // Skeleton: zero-value stub keeps the existing detail tests green; the new tests fail on it
-        return Task.FromResult<IReadOnlyList<ContainerCheckViewData>>([]);
+        var snapshots = await _dbContext.ContainerSnapshots.Include(entity => entity.ScanRun)
+                                                           .Where(entity => entity.DockerInstanceId == dockerInstanceId
+                                                                            && entity.ContainerId == containerId)
+                                                           .OrderByDescending(entity => entity.RecordedAtUtc)
+                                                           .Take(20)
+                                                           .AsNoTracking()
+                                                           .ToListAsync(cancellationToken)
+                                                           .ConfigureAwait(false);
+
+        return [
+                   .. snapshots.Select(entity => new ContainerCheckViewData
+                                                 {
+                                                     RecordedAtUtc = entity.RecordedAtUtc,
+                                                     UpdateStatus = FormatUpdateAssessmentStatus(entity.UpdateAssessmentStatus),
+                                                     UpdateMessage = entity.UpdateAssessmentMessage,
+                                                     TriggerSource = entity.ScanRun?.TriggerSource.ToString()
+                                                 })
+               ];
     }
-#pragma warning restore CA1822, S2325, S1172 // Skeleton: removed with the implementation
 
     /// <summary>
     /// Read runtime-container resource history

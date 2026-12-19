@@ -74,7 +74,10 @@ The panels follow in this order, without description lines except where stated:
    the findings table flush in the panel.
 6. *Base image chain* with `Depth`, `Base image`, `Source` and `Vulnerabilities` (status chip, severity chips and
    `{n} active · {source}`).
-7. *Scan history*, the scans of the 20 most recent snapshots, the status as the scan status indicator.
+7. *Check history*, the 20 most recent snapshots of the container on its Docker instance, newest first, with `Recorded`,
+   `Update status` (status chip of the snapshot's own update assessment), `Trigger` (name of the trigger source of the
+   snapshot's scan run, `—` without a stored run) and `Message` (the snapshot's update assessment message). Status and
+   error message of the scan run are not shown, since a run covers every container of the instance.
 
 Without candidates, update findings or base image chain the panel says `No tag candidates are currently stored for this container.`, `No update findings are currently stored for this container.` or `No base image chain is currently stored for this runtime image.`
 
