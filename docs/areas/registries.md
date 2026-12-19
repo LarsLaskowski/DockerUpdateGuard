@@ -123,7 +123,9 @@ go through its retry of transient HTTP failures.
   version comparison: [Update detection](update-detection.md)). A tag published before the published-since time, or
   lower than the minimum version, is dropped unless its digest equals the current digest; a tag that cannot be
   compared with the minimum version is kept. A minimum that is a version line tag (`19.0-trixie`) compares with the
-  version line tags of its variant family by major and minor; other tags are not comparable with it and are kept.
+  version line tags of its variant family as [Update detection](update-detection.md#variant-families-and-ordering)
+  orders them (major, minor, a release above a pre-release of its line); other tags are not comparable with it and
+  are kept.
 - Docker Hub: the listing stops once the maximum count of kept tags is reached, and at the first tag older than the
   published-since time — except when the current tag is `latest` with a known digest and no specific version tag
   with that digest has been seen yet.
