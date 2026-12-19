@@ -305,8 +305,23 @@
                     <BaseImageChainTable BaseImages="_detail.BaseImages" EmptyText="No base image chain is currently stored for this runtime image." />
                 </SectionPanel>
 
-                <SectionPanel Title="Scan history">
-                    <ScanHistoryTable Scans="_detail.ScanHistory" />
+                <SectionPanel Title="Check history">
+                    <MudTable Items="_detail.CheckHistory" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm" Class="section-table">
+                        <HeaderContent>
+                            <MudTh>Recorded</MudTh>
+                            <MudTh>Update status</MudTh>
+                            <MudTh>Trigger</MudTh>
+                            <MudTh>Message</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="Recorded">@TimestampFormatter.Format(context.RecordedAtUtc)</MudTd>
+                            <MudTd DataLabel="Update status">
+                                <StatusChip Text="@context.UpdateStatus" Tone="@StatusToneFormatter.GetStatusTone(context.UpdateStatus)" />
+                            </MudTd>
+                            <MudTd DataLabel="Trigger">@(context.TriggerSource ?? "—")</MudTd>
+                            <MudTd DataLabel="Message">@context.UpdateMessage</MudTd>
+                        </RowTemplate>
+                    </MudTable>
                 </SectionPanel>
             </div>
         </div>

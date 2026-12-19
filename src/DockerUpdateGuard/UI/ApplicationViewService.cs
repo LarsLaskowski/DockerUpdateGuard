@@ -1023,39 +1023,21 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     }
 
     /// <summary>
-    /// Read runtime-container-specific scan history
+    /// Read runtime-container-specific check history
     /// </summary>
     /// <param name="dockerInstanceId">ID of the Docker instance</param>
     /// <param name="containerId">ID of the container</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Scan history entries</returns>
-    private async Task<IReadOnlyList<ScanHistoryItemData>> GetRuntimeContainerScanHistoryAsync(Guid dockerInstanceId,
-                                                                                               string containerId,
-                                                                                               CancellationToken cancellationToken)
+    /// <returns>Check history entries</returns>
+#pragma warning disable CA1822, S2325, S1172 // Skeleton: removed with the implementation
+    private Task<IReadOnlyList<ContainerCheckViewData>> GetRuntimeContainerCheckHistoryAsync(Guid dockerInstanceId,
+                                                                                             string containerId,
+                                                                                             CancellationToken cancellationToken)
     {
-        var snapshots = await _dbContext.ContainerSnapshots.Include(entity => entity.ScanRun)
-                                                           .Where(entity => entity.DockerInstanceId == dockerInstanceId
-                                                                            && entity.ContainerId == containerId)
-                                                           .OrderByDescending(entity => entity.RecordedAtUtc)
-                                                           .Take(20)
-                                                           .AsNoTracking()
-                                                           .ToListAsync(cancellationToken)
-                                                           .ConfigureAwait(false);
-
-        return [
-                   .. snapshots.Select(entity => new ScanHistoryItemData
-                                                 {
-                                                     Id = entity.ScanRunId ?? entity.Id,
-                                                     Type = entity.ScanRun?.Type.ToString() ?? ScanRunType.RuntimeContainer.ToString(),
-                                                     Status = entity.ScanRun?.Status.ToString() ?? ScanRunStatus.NotSet.ToString(),
-                                                     TriggerSource = entity.ScanRun?.TriggerSource.ToString() ?? ScanTriggerSource.NotSet.ToString(),
-                                                     SubjectName = entity.Name,
-                                                     StartedAtUtc = entity.ScanRun?.StartedAtUtc ?? entity.RecordedAtUtc,
-                                                     CompletedAtUtc = entity.ScanRun?.CompletedAtUtc ?? entity.RecordedAtUtc,
-                                                     ErrorMessage = entity.ScanRun?.ErrorMessage ?? entity.UpdateAssessmentMessage,
-                                                 })
-               ];
+        // Skeleton: zero-value stub keeps the existing detail tests green; the new tests fail on it
+        return Task.FromResult<IReadOnlyList<ContainerCheckViewData>>([]);
     }
+#pragma warning restore CA1822, S2325, S1172 // Skeleton: removed with the implementation
 
     /// <summary>
     /// Read runtime-container resource history
@@ -1815,7 +1797,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                             containerId,
                                                             cancellationToken).ConfigureAwait(false);
 
-        detail.ScanHistory = await GetRuntimeContainerScanHistoryAsync(dockerInstanceId, containerId, cancellationToken).ConfigureAwait(false);
+        detail.CheckHistory = await GetRuntimeContainerCheckHistoryAsync(dockerInstanceId, containerId, cancellationToken).ConfigureAwait(false);
         detail.ActionHistory = await GetContainerActionHistoryAsync(dockerInstanceId, containerId, cancellationToken).ConfigureAwait(false);
 
         return detail;
