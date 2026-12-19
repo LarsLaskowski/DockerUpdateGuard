@@ -1598,45 +1598,6 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
-    /// Verify the scan history table shows the scan status as the status indicator of its tone
-    /// </summary>
-    /// <param name="status">Scan status</param>
-    /// <param name="expectedToneClass">Expected indicator tone class</param>
-    /// <returns>Task</returns>
-    [TestMethod]
-    [TestCategory("AC8")]
-    [DataRow("Succeeded", "dug-status--success")]
-    [DataRow("Partial", "dug-status--warning")]
-    [DataRow("Failed", "dug-status--danger")]
-    public async Task RuntimeContainerDetailScanHistoryShowsStatusIndicatorAsync(string status, string expectedToneClass)
-    {
-        var viewService = Substitute.For<IApplicationViewService>();
-        var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>());
-        var detail = CreateLoadDetail(LoadContainerId, "load-api");
-
-        detail.ScanHistory = [
-                                 new ScanHistoryItemData
-                                 {
-                                     Type = "Runtime",
-                                     Status = status,
-                                     StartedAtUtc = DateTimeOffset.UtcNow,
-                                 }
-                             ];
-
-        await using (testContext)
-        {
-            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
-                       .Returns(detail);
-
-            var page = RenderLoadPage(testContext, LoadContainerId);
-
-            await ScanStatusChipAssert.AssertChipAsync(page, FindScanHistoryIndicators, status, expectedToneClass).ConfigureAwait(false);
-
-            Assert.IsEmpty(FindPanel(page, "Scan history").QuerySelectorAll("td[data-label='Status'] .mud-chip"), "The scan status must not be a chip");
-        }
-    }
-
-    /// <summary>
     /// Verify an unknown container and a failed load keep the page header with the breadcrumb link and the generic title only
     /// </summary>
     /// <param name="scenario">Scenario, NotFound or LoadFailure</param>
@@ -1916,30 +1877,6 @@ public class RuntimeContainerDetailTests
     {
         return page.FindAll(".dug-detail-list__entry")
                    .Single(entry => entry.QuerySelector("dt")?.TextContent.Trim() == "Vulnerabilities");
-    }
-
-    /// <summary>
-    /// Find a panel by its title
-    /// </summary>
-    /// <param name="page">Rendered page</param>
-    /// <param name="title">Panel title</param>
-    /// <returns>Panel element</returns>
-    private static IElement FindPanel(IRenderedComponent<RuntimeContainerDetail> page, string title)
-    {
-        return page.FindAll("section.dug-panel")
-                   .Single(panel => panel.QuerySelector(".dug-panel__title")?.TextContent.Trim() == title);
-    }
-
-    /// <summary>
-    /// Find the scan status indicators of the scan history table
-    /// </summary>
-    /// <param name="page">Rendered page</param>
-    /// <returns>Indicators</returns>
-    private static IEnumerable<IElement> FindScanHistoryIndicators(IRenderedComponent<RuntimeContainerDetail> page)
-    {
-        return page.FindAll("section.dug-panel")
-                   .Where(panel => panel.QuerySelector(".dug-panel__title")?.TextContent.Trim() == "Scan history")
-                   .SelectMany(panel => panel.QuerySelectorAll("td[data-label='Status'] .dug-status"));
     }
 
     /// <summary>

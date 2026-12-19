@@ -2981,6 +2981,164 @@ public class ApplicationViewServiceTests
     }
 
     /// <summary>
+    /// Verify the check history shows the snapshot's own update assessment and never the status or error of the scan run another container made partial or failed
+    /// </summary>
+    /// <param name="runStatus">Status of the stored scan run</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow(ScanRunStatus.Partial)]
+    [DataRow(ScanRunStatus.Failed)]
+    public async Task ApplicationViewServiceGetRuntimeContainerDetailAsyncCheckHistoryShowsSnapshotAssessmentNotRunOutcomeAsync(ScanRunStatus runStatus)
+    {
+        var baseTime = new DateTimeOffset(2026, 11, 14, 8, 0, 0, TimeSpan.Zero);
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString())
+                                                                               .Options;
+
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var imageVersion = await new ImageCatalogRepository(dbContext).GetOrCreateImageVersionAsync("docker.io",
+                                                                                                        "company/api",
+                                                                                                        "1.0.0",
+                                                                                                        "sha256:api",
+                                                                                                        cancellationToken: TestContext.CancellationToken)
+                                                                          .ConfigureAwait(false);
+            var dockerInstance = CreateActionHistoryInstance("Production");
+            var run = CreateCheckHistoryRun(dockerInstance, ScanTriggerSource.Scheduled, runStatus, "other container failed");
+            var olderSnapshot = CreateActionHistorySnapshot(dockerInstance, imageVersion.Id, "container-api", baseTime.AddDays(-1));
+            var currentSnapshot = CreateActionHistorySnapshot(dockerInstance, imageVersion.Id, "container-api", baseTime);
+
+            olderSnapshot.ScanRun = run;
+            olderSnapshot.UpdateAssessmentStatus = UpdateAssessmentStatus.UpToDate;
+            olderSnapshot.UpdateAssessmentMessage = null;
+            currentSnapshot.ScanRun = run;
+            currentSnapshot.UpdateAssessmentStatus = UpdateAssessmentStatus.UpToDate;
+            currentSnapshot.UpdateAssessmentMessage = "Tag 1.0.0 is the newest";
+
+            dbContext.DockerInstances.Add(dockerInstance);
+            dbContext.ContainerSnapshots.AddRange(olderSnapshot, currentSnapshot);
+
+            await dbContext.SaveChangesAsync(TestContext.CancellationToken)
+                           .ConfigureAwait(false);
+
+            var detail = await CreateCheckHistoryService(dbContext).GetRuntimeContainerDetailAsync(dockerInstance.Id, "container-api", TestContext.CancellationToken)
+                                                                   .ConfigureAwait(false);
+
+            Assert.IsNotNull(detail, "The runtime container detail must be returned");
+            Assert.HasCount(2, detail.CheckHistory, "Every snapshot of the container must be one row");
+            Assert.AreEqual("Up to date", detail.CheckHistory[0].UpdateStatus, "The row must show the snapshot's own update status, not the run status");
+            Assert.AreEqual("Tag 1.0.0 is the newest", detail.CheckHistory[0].UpdateMessage, "The row must show the stored assessment message, not the run error");
+            Assert.AreEqual("Up to date", detail.CheckHistory[1].UpdateStatus, "The older row must show the snapshot's own update status");
+            Assert.IsNull(detail.CheckHistory[1].UpdateMessage, "A snapshot without an assessment message must show no message, not the run error");
+        }
+    }
+
+    /// <summary>
+    /// Verify a snapshot whose own assessment failed shows the status Failed and its assessment message even when its run succeeded
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task ApplicationViewServiceGetRuntimeContainerDetailAsyncCheckHistoryShowsFailedAssessmentAsync()
+    {
+        var baseTime = new DateTimeOffset(2026, 11, 14, 8, 0, 0, TimeSpan.Zero);
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString())
+                                                                               .Options;
+
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var imageVersion = await new ImageCatalogRepository(dbContext).GetOrCreateImageVersionAsync("docker.io",
+                                                                                                        "company/api",
+                                                                                                        "1.0.0",
+                                                                                                        "sha256:api",
+                                                                                                        cancellationToken: TestContext.CancellationToken)
+                                                                          .ConfigureAwait(false);
+            var dockerInstance = CreateActionHistoryInstance("Production");
+            var snapshot = CreateActionHistorySnapshot(dockerInstance, imageVersion.Id, "container-api", baseTime);
+
+            snapshot.ScanRun = CreateCheckHistoryRun(dockerInstance, ScanTriggerSource.Manual, ScanRunStatus.Succeeded, null);
+            snapshot.UpdateAssessmentStatus = UpdateAssessmentStatus.Failed;
+            snapshot.UpdateAssessmentMessage = "Registry lookup failed for api";
+
+            dbContext.DockerInstances.Add(dockerInstance);
+            dbContext.ContainerSnapshots.Add(snapshot);
+
+            await dbContext.SaveChangesAsync(TestContext.CancellationToken)
+                           .ConfigureAwait(false);
+
+            var detail = await CreateCheckHistoryService(dbContext).GetRuntimeContainerDetailAsync(dockerInstance.Id, "container-api", TestContext.CancellationToken)
+                                                                   .ConfigureAwait(false);
+
+            Assert.IsNotNull(detail, "The runtime container detail must be returned");
+            Assert.HasCount(1, detail.CheckHistory, "The snapshot must be one row");
+            Assert.AreEqual("Failed", detail.CheckHistory[0].UpdateStatus, "The row must show the failed assessment although the run succeeded");
+            Assert.AreEqual("Registry lookup failed for api", detail.CheckHistory[0].UpdateMessage, "The row must show the assessment message");
+        }
+    }
+
+    /// <summary>
+    /// Verify the check history holds the 20 most recent snapshots of the container on its instance, newest first, with the stored run's trigger source name and null without a run
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task ApplicationViewServiceGetRuntimeContainerDetailAsyncCheckHistoryLoadsTwentyMostRecentSnapshotsOfContainerAsync()
+    {
+        var baseTime = new DateTimeOffset(2026, 11, 14, 8, 0, 0, TimeSpan.Zero);
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString())
+                                                                               .Options;
+
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var imageVersion = await new ImageCatalogRepository(dbContext).GetOrCreateImageVersionAsync("docker.io",
+                                                                                                        "company/api",
+                                                                                                        "1.0.0",
+                                                                                                        "sha256:api",
+                                                                                                        cancellationToken: TestContext.CancellationToken)
+                                                                          .ConfigureAwait(false);
+            var dockerInstance = CreateActionHistoryInstance("Production");
+            var otherInstance = CreateActionHistoryInstance("Staging");
+            var snapshots = Enumerable.Range(0, 22)
+                                      .Select(index => CreateCheckHistorySnapshot(dockerInstance, imageVersion.Id, "container-api", baseTime.AddMinutes(index), index))
+                                      .ToList();
+            var otherContainerSnapshot = CreateCheckHistorySnapshot(dockerInstance, imageVersion.Id, "container-db", baseTime.AddHours(1), 100);
+            var otherInstanceSnapshot = CreateCheckHistorySnapshot(otherInstance, imageVersion.Id, "container-api", baseTime.AddHours(2), 101);
+
+            dbContext.DockerInstances.AddRange(dockerInstance, otherInstance);
+            dbContext.ContainerSnapshots.AddRange(snapshots);
+            dbContext.ContainerSnapshots.AddRange(otherContainerSnapshot, otherInstanceSnapshot);
+
+            await dbContext.SaveChangesAsync(TestContext.CancellationToken)
+                           .ConfigureAwait(false);
+
+            var detail = await CreateCheckHistoryService(dbContext).GetRuntimeContainerDetailAsync(dockerInstance.Id, "container-api", TestContext.CancellationToken)
+                                                                   .ConfigureAwait(false);
+
+            Assert.IsNotNull(detail, "The runtime container detail must be returned");
+
+            var expectedIndexes = Enumerable.Range(2, 20)
+                                            .Reverse()
+                                            .ToList();
+
+            Assert.AreSequenceEqual(expectedIndexes.Select(index => baseTime.AddMinutes(index)).ToList(),
+                                    [.. detail.CheckHistory.Select(check => check.RecordedAtUtc)],
+                                    "The history must hold the 20 most recent snapshots of the container on its instance, newest first");
+            Assert.AreSequenceEqual(expectedIndexes.Select(index => $"message {index}").ToList(),
+                                    [.. detail.CheckHistory.Select(check => check.UpdateMessage)],
+                                    "Every row must show the message of its own snapshot");
+            Assert.AreSequenceEqual(expectedIndexes.Select(GetCheckHistoryTrigger).ToList(),
+                                    [.. detail.CheckHistory.Select(check => check.TriggerSource)],
+                                    "Every row must show the enum name of its stored run's trigger source and null without a run");
+        }
+    }
+
+    /// <summary>
     /// Verify a base used by one enabled observed image and no container is not listed
     /// </summary>
     /// <returns>Task</returns>
@@ -3405,6 +3563,79 @@ public class ApplicationViewServiceTests
                    EndpointUri = $"https://{name.ToLowerInvariant()}.example.test",
                    ConnectionKind = DockerConnectionKind.Https,
                };
+    }
+
+    /// <summary>
+    /// Create the view service of the check history tests
+    /// </summary>
+    /// <param name="dbContext">Database context</param>
+    /// <returns>Service</returns>
+    private static ApplicationViewService CreateCheckHistoryService(DockerUpdateGuardDbContext dbContext)
+    {
+        return new ApplicationViewService(dbContext,
+                                          new ImageReferenceParser(),
+                                          CreateOptionsMonitor(),
+                                          new SharedBaseImageQueryService(dbContext));
+    }
+
+    /// <summary>
+    /// Create a runtime scan run of the check history tests
+    /// </summary>
+    /// <param name="dockerInstance">Docker instance</param>
+    /// <param name="triggerSource">Trigger source</param>
+    /// <param name="status">Run status</param>
+    /// <param name="errorMessage">Run error message</param>
+    /// <returns>Scan run</returns>
+    private static ScanRun CreateCheckHistoryRun(DockerInstance dockerInstance, ScanTriggerSource triggerSource, ScanRunStatus status, string? errorMessage)
+    {
+        return new ScanRun
+               {
+                   Type = ScanRunType.RuntimeContainer,
+                   Status = status,
+                   TriggerSource = triggerSource,
+                   DockerInstance = dockerInstance,
+                   ErrorMessage = errorMessage,
+               };
+    }
+
+    /// <summary>
+    /// Get the trigger source name the check history must show for a snapshot index: Manual, Startup, or null without a run
+    /// </summary>
+    /// <param name="index">Snapshot index</param>
+    /// <returns>Trigger source name, null without a run</returns>
+    private static string? GetCheckHistoryTrigger(int index)
+    {
+        return (index % 3) switch
+               {
+                   0 => nameof(ScanTriggerSource.Manual),
+                   1 => nameof(ScanTriggerSource.Startup),
+                   _ => null,
+               };
+    }
+
+    /// <summary>
+    /// Create a snapshot of the check history test, whose message and run follow its index
+    /// </summary>
+    /// <param name="dockerInstance">Docker instance</param>
+    /// <param name="imageVersionId">Image version identifier</param>
+    /// <param name="containerId">Container identifier</param>
+    /// <param name="recordedAtUtc">Recording time</param>
+    /// <param name="index">Snapshot index</param>
+    /// <returns>Snapshot</returns>
+    private static ContainerSnapshot CreateCheckHistorySnapshot(DockerInstance dockerInstance, Guid imageVersionId, string containerId, DateTimeOffset recordedAtUtc, int index)
+    {
+        var snapshot = CreateActionHistorySnapshot(dockerInstance, imageVersionId, containerId, recordedAtUtc);
+        var trigger = GetCheckHistoryTrigger(index);
+
+        snapshot.UpdateAssessmentStatus = UpdateAssessmentStatus.UpToDate;
+        snapshot.UpdateAssessmentMessage = $"message {index}";
+
+        if (trigger is not null)
+        {
+            snapshot.ScanRun = CreateCheckHistoryRun(dockerInstance, Enum.Parse<ScanTriggerSource>(trigger), ScanRunStatus.Succeeded, null);
+        }
+
+        return snapshot;
     }
 
     /// <summary>
