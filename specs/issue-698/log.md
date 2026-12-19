@@ -22,3 +22,4 @@ are quoted in full.
 | 2026-12-19 15:31 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, plan, verbatim] docs/ARCHITECTURE.md:459 |
 | 2026-12-19 15:32 | 7 Gate stamp | Orchestrator | PASS on 70eaf7ec2fb5bcf4e84fcb694621249e28d73681 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-19 15:32 | 9 PR approval | Orchestrator | approved by checklist |
+| 2026-12-19 15:32 | 10 Pull request | Orchestrator | PR opened (see PR list) |
