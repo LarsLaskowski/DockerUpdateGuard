@@ -25,9 +25,9 @@ instance (`RuntimeContainerScanOrchestrator.cs:526-533` sets only `DockerInstanc
 | 5 | `FormatUpdateAssessmentStatus` already turns the status into the page's texts (`Up to date` … `Not evaluated`), and `StatusToneFormatter` has a tone for each (`Failed` danger, `Update available` warning, `Up to date` success, `Manual review required` info, the rest neutral) | `ApplicationViewService.cs:227-239`; `StatusToneFormatter.cs:15-28` | confirmed |
 | 6 | `ScanRunId` is nullable and set to null when the run is deleted | `ContainerSnapshot.cs:28`; `ContainerSnapshotConfiguration.cs:76-79` (`SetNull`) | confirmed |
 | 7 | Issue: "a container without snapshots shows the existing empty text" | `ScanHistoryTable.razor` has no empty text (`ScanHistoryTableTests.ScanHistoryTableWithoutScansShowsNoRows`: header only); and the detail is `null` (not-found page) when the container has no snapshot, because the latest snapshot is loaded by the same filter first (`ApplicationViewService.cs:1806-1811`, `1720-1730`) — a loaded page always has ≥ 1 row; AC3 reworded | refuted |
-| 8 | Observed image runs are scoped to the image | `ImageScanOrchestrator.cs:216-226` creates one run per observed image with `ObservedImageId`; `GetObservedImageScanHistoryAsync` filters on it (`ApplicationViewService.cs:1013-1023`) | confirmed |
-| 8a | The scoping holds on real data | to verify: Product Manager on their instance, step 9 (the session has no live database); a wrong scoping becomes a linked issue | unverified |
-| 9 | `ScanHistoryTable` is used by the runtime container page and `ImageDetailView` only; the Scan History list renders its own table | grep `ScanHistoryTable` in `src/DockerUpdateGuard` | confirmed |
+| 8 | Image runs are scoped to the image; only My Image detail shows them (Observed Image detail never: issue premise refuted) | `ImageScanOrchestrator.cs:216-226` creates one run per observed image with `ObservedImageId`; `GetObservedImageScanHistoryAsync` filters on it (`ApplicationViewService.cs:1013-1023`); `ImageDetailView.razor:153` renders the panel only for `isMyImage` with runs; `detail-pages.md:128` | confirmed |
+| 8a | The scoping holds on real data, seen on the My Image detail page | to verify: Product Manager on their instance, step 9 (the session has no live database); a wrong scoping becomes a linked issue | unverified |
+| 9 | `ScanHistoryTable` is used by the runtime container page and `ImageDetailView` (My Image detail) only; the Scan History list renders its own table | grep `ScanHistoryTable` in `src/DockerUpdateGuard` | confirmed |
 | 10 | The section is described in `docs/areas/detail-pages.md:77`, not in `web-ui.md`; `web-ui.md:320` says run error messages show "in … the detail pages" | the files | confirmed |
 | 11 | The changed files carry no analyzer diagnostic today | each passed the *Analyzer gate* in its last change (`ApplicationViewService.cs` #678, `RuntimeContainerDetail.razor` #663); the Code Officer's gate run re-checks | confirmed |
 
@@ -40,9 +40,9 @@ instance (`RuntimeContainerScanOrchestrator.cs:526-533` sets only `DockerInstanc
 - AC2: A snapshot whose own assessment is *Failed* shows the row status `Failed` as a status chip in the danger tone
   and its assessment message.
 - AC3: The rows are the container's snapshots on its Docker instance only (other containers and instances excluded),
-  newest `RecordedAtUtc` first, at most 20; `Trigger` is the run's trigger source (`Manual`, `Scheduled`) and `—` for a
-  snapshot without a stored run.
-- AC4: The observed/own image detail pages and the Scan History list are unchanged (`ScanHistoryTable`,
+  newest `RecordedAtUtc` first, at most 20; `Trigger` is the enum name of the stored run's trigger source (any
+  `ScanTriggerSource` value) and `—` for a snapshot without a stored run.
+- AC4: The My Image and Observed Image detail pages and the Scan History list are unchanged (`ScanHistoryTable`,
   `ScanHistoryItemData` and their callers untouched).
 - AC5: Page, area documents and tests use the name *Check history*; no text under `docs/areas/`, `docs/ARCHITECTURE.md`,
   `README.md` or `src/` still describes the runtime container section as scan history of runs (the design concepts
@@ -56,7 +56,7 @@ instance (`RuntimeContainerScanOrchestrator.cs:526-533` sets only `DockerInstanc
 | AC1 | `RuntimeContainerDetailCheckHistoryShowsAssessmentColumns` (header texts in order, row values, no `.dug-status` scan indicator in the panel) | `RuntimeContainerDetailRenderTests.cs` |
 | AC2 | `ApplicationViewServiceGetRuntimeContainerDetailAsyncCheckHistoryShowsFailedAssessmentAsync` | `ApplicationViewServiceTests.cs` |
 | AC2 | `RuntimeContainerDetailCheckHistoryShowsUpdateStatusChipAsync` (DataRow `Failed`/danger, `Update available`/warning, `Up to date`/success) — replaces `RuntimeContainerDetailScanHistoryShowsStatusIndicatorAsync` | `RuntimeContainerDetailTests.cs` |
-| AC3 | `ApplicationViewServiceGetRuntimeContainerDetailAsyncCheckHistoryLoadsTwentyMostRecentSnapshotsOfContainerAsync` (22 snapshots of the container, one of another container, one on another instance; ordering, count, trigger `Manual`/`Scheduled`, `TriggerSource` null without run) | `ApplicationViewServiceTests.cs` |
+| AC3 | `ApplicationViewServiceGetRuntimeContainerDetailAsyncCheckHistoryLoadsTwentyMostRecentSnapshotsOfContainerAsync` (22 snapshots of the container, one of another container, one on another instance; ordering, count, `TriggerSource` equal to the stored run's enum name, e.g. `Manual` and `Startup`, null without run) | `ApplicationViewServiceTests.cs` |
 | AC3 | `RuntimeContainerDetailCheckHistoryWithoutRunShowsDash` | `RuntimeContainerDetailRenderTests.cs` |
 | AC4 | existing, unchanged and green: `ScanHistoryTableTests`, `ScanHistoryRenderTests`, `MyImageDetailTests`, `ImageDetailPageHelper` users; check: Reviewer confirms `ScanHistoryTable.*`, `ScanHistoryItemData.cs`, `ImageDetailView.razor` and `ScanHistory.razor*` are not in the diff | — |
 | AC5 | `RuntimeContainerDetailRenderTests` panel order test (line ~602) expects `Check history`; check: Reviewer greps `docs/areas`, `docs/ARCHITECTURE.md`, `README.md`, `src/` for `Scan history`/`ScanHistory` near the runtime container page | `RuntimeContainerDetailRenderTests.cs` |
@@ -78,7 +78,7 @@ instance (`RuntimeContainerScanOrchestrator.cs:526-533` sets only `DockerInstanc
    `StatusToneFormatter.GetStatusTone(UpdateStatus)`), `Trigger` (`TriggerSource`, `—` when null), `Message`
    (`UpdateMessage`, empty when null). No meta text, no description line, no empty text (fact 7: a loaded page has a
    row). The panel stays last in the main column.
-5. `ScanHistoryTable`, `ScanHistoryItemData`, `MapScanRun` and the image/list pages are not touched.
+5. `ScanHistoryTable`, `ScanHistoryItemData`, `MapScanRun`, `ImageDetailView` and the Scan History page are not touched.
 
 Early draft PR: no
 
@@ -87,7 +87,7 @@ Early draft PR: no
 - **Chosen: dedicated row type and inline table.** Only fields true for the container can reach the page.
 - *Reduced `ScanHistoryItemData` mapping in the shared `ScanHistoryTable`*: lost — the table's `Status` column renders
   `ScanStatusIndicator` (run statuses) and its headers are `Started`/`Error`; showing assessment statuses would need
-  parameters on a table the image pages share (AC4 risk), and the type would still carry run fields a later edit could
+  parameters on the table My Image detail uses (AC4 risk), and the type would still carry run fields a later edit could
   fill again.
 - *New shared component `ContainerCheckHistoryTable`*: lost — one user; the page already renders its *Container
   actions* table inline, and render tests of the page cover it.
@@ -134,7 +134,7 @@ Files of the change no unit test can cover: none.
 ## Areas
 
 - `docs/areas/detail-pages.md (+40 words)`: *Main column* item 7 of the Runtime Container detail.
-- `docs/areas/web-ui.md (+1 word)`: line 320, "the detail pages" → "the image detail pages".
+- `docs/areas/web-ui.md (+3 words)`: line 320, "the detail pages" → "the My Image detail page".
 
 ## Documentation updates
 
@@ -143,9 +143,10 @@ Dev, once the code is green:
   the update status), `Trigger` (`—` without a stored run) and `Message` (the stored update assessment message) of
   the container's 20 most recent snapshots on its instance, newest first; no scan run status or error, which the Scan
   History page shows.
-- `docs/areas/web-ui.md:320`: run error messages show on the image detail pages, not the runtime container page.
-- Swept without change: `docs/ARCHITECTURE.md:459` (the scan history table stays shared, by the two image pages),
-  `scan-engine.md`, `update-detection.md`, `container-actions.md`, `README.md` (none names the section). No changelog
+- `docs/areas/web-ui.md:320`: run error messages show on the My Image detail page, not the runtime container page.
+- `docs/ARCHITECTURE.md:459`: the list of shared components no longer calls the scan history table shared by the
+  detail pages; it names it as the table of My Image detail (`ImageDetailView`), its only user.
+- Swept without change: `scan-engine.md`, `update-detection.md`, `container-actions.md`, `README.md` (none names the section). No changelog
   file exists; the PR carries its release-notes label (`bug`).
 
 ## Architecture check
@@ -166,10 +167,17 @@ touched. The page shows less run data; the messages it shows are the stored asse
 
 ## Out of scope / follow-ups
 
-- Real-data check of the observed image run scoping (fact 8): Product Manager in step 9; a wrong scoping becomes a linked issue.
+- Real-data check of the image run scoping on the My Image detail page (fact 8a): Product Manager in step 9; a wrong scoping becomes a linked issue.
 - #697 (Manual review for two-part tags), the Scan History page, scan runs and their retention.
 
-## Challenge notes
+## Challenge
+
+1. minor (web-ui.md:320, ARCHITECTURE.md:459, fact 8a assume both image pages show runs): accepted — facts 8, 8a and 9,
+   AC4, *Areas* and *Documentation updates* now name My Image detail as the only image page with a scan history.
+2. minor (trigger values beyond `Manual`/`Scheduled`): accepted — AC3 and its test row name any `ScanTriggerSource`
+   enum name, null (`—`) without a run.
+
+### Challenge notes (as received)
 
 Devil's Advocate, plan mode, issue #698 (`/home/user/DockerUpdateGuard/specs/issue-698/plan.md`)
 
@@ -187,7 +195,12 @@ Objections:
 2. minor: AC3 and its test name the trigger values as `Manual` and `Scheduled`, but `ScanTriggerSource` also has `NotSet`, `Startup` and `Discovery` (`src/DockerUpdateGuard.Data/Entities/ScanTriggerSource.cs`). The mapping `entity.ScanRun?.TriggerSource.ToString()` passes any of these through.
    - Instruction for the Tester: assert that `TriggerSource` equals the stored run's enum name, and null when there is no run (rendered `—`). Do not treat Manual and Scheduled as the only values that can appear.
 
-## Security notes
+## Security review
+
+- Finding 1 (NON-BLOCKING, fix now: source of `UpdateAssessmentMessage`): resolved — the *Security considerations*
+  bullet carries Security's wording verbatim. No other choice was left open.
+
+### Security notes (as received)
 
 Security plan review for `/home/user/DockerUpdateGuard/specs/issue-698/plan.md` (Issue #698, mode `plan`). I ran no probes or measurements: the plan claims no security property or test double that depends on measured behaviour.
 
