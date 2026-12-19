@@ -1,6 +1,6 @@
 # 0101: A version line comparison never recommends a higher major
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 - **Area:** Update detection
 - **Source:** Issue #697

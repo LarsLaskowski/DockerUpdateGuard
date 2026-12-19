@@ -1,6 +1,6 @@
 # 0100: A version line tag without a patch tag is compared with the version line tags of its family
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 - **Area:** Update detection
 - **Source:** Issue #697
