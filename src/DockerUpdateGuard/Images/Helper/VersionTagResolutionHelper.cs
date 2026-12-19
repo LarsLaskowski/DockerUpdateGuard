@@ -318,6 +318,40 @@ public static partial class VersionTagResolutionHelper
     }
 
     /// <summary>
+    /// Attempt to parse a version line tag such as 8 or 8.0 with an optional suffix
+    /// </summary>
+    /// <param name="value">Candidate tag value</param>
+    /// <param name="version">Parsed major and minor version</param>
+    /// <param name="suffix">Raw suffix without its leading dash, empty without one</param>
+    /// <returns>True when the tag is a version line tag</returns>
+    public static bool TryParseVersionLineTag(string value, out Version version, out string suffix)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
+    /// <summary>
+    /// Attempt to compare two version line tags of the same variant family
+    /// </summary>
+    /// <param name="left">Left tag</param>
+    /// <param name="right">Right tag</param>
+    /// <param name="comparison">Comparison result</param>
+    /// <returns>True when both tags are comparable version line tags</returns>
+    public static bool TryCompareVersionLineTags(string left, string right, out int comparison)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
+    /// <summary>
+    /// Check whether a version line tag carries a pre-release segment
+    /// </summary>
+    /// <param name="value">Candidate tag value</param>
+    /// <returns>True when the tag is a pre-release version line tag</returns>
+    public static bool IsPreReleaseVersionLineTag(string value)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
+    /// <summary>
     /// Attempt to parse a year-prefixed tag
     /// </summary>
     /// <param name="value">Candidate tag value</param>
