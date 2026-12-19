@@ -157,8 +157,8 @@ touched. The page shows less run data; the messages it shows are the stored asse
 ## Security considerations
 
 - [x] No limits.
-- [x] Exceptions reaching a user-visible message: none new; `UpdateAssessmentMessage` is written by the scan from fixed
-  reasons ([Integration failures](../../docs/areas/integration-failures.md)) and rendered Razor-encoded as today.
+- [x] Exceptions reaching a user-visible message: none new; `UpdateAssessmentMessage` is the scan's summary and
+  details (which carry registry tag text) or the failure text built through `FailureReason` ([Integration failures](../../docs/areas/integration-failures.md)), already shown in the *Details* panel and rendered Razor-encoded as today.
 
 ## Decision records
 
@@ -168,3 +168,48 @@ touched. The page shows less run data; the messages it shows are the stored asse
 
 - Real-data check of the observed image run scoping (fact 8): Product Manager in step 9; a wrong scoping becomes a linked issue.
 - #697 (Manual review for two-part tags), the Scan History page, scan runs and their retention.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, issue #698 (`/home/user/DockerUpdateGuard/specs/issue-698/plan.md`)
+
+The plan holds up. I checked its root cause, facts 1–7 and 9, and the refutation of the issue's "existing empty text" against the code, and they are correct. The query and mapping are at `ApplicationViewService.cs:1032-1055`. The not-found path works because `LoadLatestRuntimeSnapshotAsync` uses the same filter (`ApplicationViewService.cs:1720-1730`, `1806-1811`). The status texts are at `:227-239` and the tones at `StatusToneFormatter.cs`. `StatusChip` renders `dug-chip` and `ScanStatusIndicator` renders `dug-status`, so the render assertions in the plan can tell the two apart. Choosing a dedicated row type and an inline table is the less invasive option, and it leaves AC4 untouched. Both objections are minor documentation and wording points.
+
+Objections:
+
+1. minor: The rewording of `docs/areas/web-ui.md:320` and the swept-unchanged claim for `docs/ARCHITECTURE.md:459` both assume both image pages show a scan history. Only My Image detail does.
+   - Evidence: `src/DockerUpdateGuard/Components/Common/ImageDetailView.razor:153` renders the panel only when `isMyImage && Detail.ScanHistory.Count > 0`. `docs/areas/detail-pages.md:128` says *Scan history* is shown on Observed Image detail "never".
+   - Instruction for the Dev:
+     - At `web-ui.md:320`, write "the My Image detail page" instead of "the image detail pages".
+     - At `docs/ARCHITECTURE.md:459`, which lists "scan history tables … shared by the detail pages and lists": after this change `ScanHistoryTable` has one user, `ImageDetailView` for My Image detail. Make the wording match that instead of leaving the line unchanged.
+     - The real-data scoping check of fact 8a (step 9) should look at the My Image detail page. The issue's "observed image detail page keeps showing runs" premise does not hold for the Observed Image page.
+
+2. minor: AC3 and its test name the trigger values as `Manual` and `Scheduled`, but `ScanTriggerSource` also has `NotSet`, `Startup` and `Discovery` (`src/DockerUpdateGuard.Data/Entities/ScanTriggerSource.cs`). The mapping `entity.ScanRun?.TriggerSource.ToString()` passes any of these through.
+   - Instruction for the Tester: assert that `TriggerSource` equals the stored run's enum name, and null when there is no run (rendered `—`). Do not treat Manual and Scheduled as the only values that can appear.
+
+## Security notes
+
+Security plan review for `/home/user/DockerUpdateGuard/specs/issue-698/plan.md` (Issue #698, mode `plan`). I ran no probes or measurements: the plan claims no security property or test double that depends on measured behaviour.
+
+**Tier and listed areas**
+- The `standard` tier is correct. The change remaps one read-only query, `GetRuntimeContainerScanHistoryAsync` at `src/DockerUpdateGuard/UI/ApplicationViewService.cs:1032-1056`, into a new view type and replaces a shared table with an inline table on the runtime container page. No security control (authentication, guard, limit, transport, action authorization) is created, changed or removed.
+- *Security areas touched* is complete:
+  - **Failure messages and remote text** is listed. This is the area the change touches.
+  - **Container actions** is mentioned because `Components/Pages/RuntimeContainerDetail.razor` is in that entry's file list. Step 4 edits only the history panel and copies only the table's look from the actions panel, so action execution is not touched.
+  - **Database and migrations** is not touched: the query keeps the same `DockerInstanceId`/`ContainerId` filter, `Take(20)` and `AsNoTracking`, has no new user input in it, and needs no migration.
+
+**What is exposed**
+- Exposure goes down. Today a row shows `ScanRun.ErrorMessage`, which is about the whole instance and can name or describe other containers' failures, falling back to `UpdateAssessmentMessage`. After the change only the snapshot's own `UpdateAssessmentMessage` is shown.
+- That message already reaches the same row today through the fallback, and the *Details* panel shows it too (`RuntimeContainerDetail.razor:89-91`, `@_detail.UpdateMessage`). So no new text reaches the page.
+- Step 4 renders `TriggerSource` and `UpdateMessage` as plain Razor expressions, which are HTML-encoded. The plan adds no `MarkupString`.
+- The new `ContainerCheckViewData` has no run-error field, so a later edit cannot quietly route run errors back into this table. That fits the area's aim of limiting what a page carries.
+- Bypass enumeration and resource-bound checks do not apply: the plan adds no input guard, and the 20-row bound is unchanged.
+
+**Findings**
+
+1. [NON-BLOCKING] The plan's *Security considerations* describe the source of the message inaccurately. It says `UpdateAssessmentMessage` "is written by the scan from fixed reasons". In fact `RuntimeContainerScanOrchestrator.cs:279-281` builds it from `evaluation.Summary` and `evaluation.Details`, which contain registry tag and version text (`UpdateDetectionService.cs:208`, `:279`). `MarkSnapshotFailed` at `:583` stores the failure message built at `:771`: the container name plus `FailureReason.FromException(...)`. The conclusion still holds, because this is text that has already passed through `FailureReason` and the remote parts are displayed encoded, exactly as the *Details* panel shows them today. Only the wording should be corrected so the record is accurate. Smallest fix, replacing the bullet verbatim:
+   `- [x] Exceptions reaching a user-visible message: none new; \`UpdateAssessmentMessage\` is the scan's summary and`
+   `  details (which carry registry tag text) or the failure text built through \`FailureReason\` ([Integration failures](../../docs/areas/integration-failures.md)), already shown in the *Details* panel and rendered Razor-encoded as today.`
+   Recommendation: fix now
+
+No blocking findings.
