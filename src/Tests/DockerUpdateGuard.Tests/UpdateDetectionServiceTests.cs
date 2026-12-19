@@ -15,12 +15,26 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class UpdateDetectionServiceTests
 {
+    #region Constants
+
+    /// <summary>
+    /// Digest of the running image in the version line tests
+    /// </summary>
+    private const string RunningDigest = "sha256:cur";
+
+    #endregion // Constants
+
     #region Fields
 
     /// <summary>
     /// Instant the clock of the tests answers
     /// </summary>
     private static readonly DateTimeOffset _fixedNow = new(2030, 01, 01, 00, 00, 00, TimeSpan.Zero);
+
+    /// <summary>
+    /// Publication time of the current tag in the version line tests
+    /// </summary>
+    private static readonly DateTimeOffset _lineBaseTime = new(2026, 12, 01, 12, 00, 00, TimeSpan.Zero);
 
     #endregion // Fields
 
@@ -1334,6 +1348,390 @@ public class UpdateDetectionServiceTests
                         "The summary must report that no newer year-based version exists");
     }
 
+    /// <summary>
+    /// Verify a version line tag without a newer line is up to date with publication times
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void UpdateDetectionServiceVersionLineTagWithoutNewerLineReturnsUpToDate()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(), "19.0-trixie", CreateIssueSampleTags(true));
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 19.x version line", null);
+    }
+
+    /// <summary>
+    /// Verify a version line tag without a newer line is up to date without publication times
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void UpdateDetectionServiceVersionLineTagWithoutTimesAndNewerLineReturnsUpToDate()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(), "19.0-trixie", CreateIssueSampleTags(false));
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 19.x version line", null);
+    }
+
+    /// <summary>
+    /// Verify the highest newer minor of the same major and family is recommended
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void UpdateDetectionServiceVersionLineTagWithNewerMinorRecommendsHighestMinor()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-trixie",
+                                             [
+                                                 CreateLineTag("19.0-trixie", RunningDigest, 0),
+                                                 CreateLineTag("19-trixie", RunningDigest, 0),
+                                                 CreateLineTag("19.1-trixie", "sha256:191", 1),
+                                                 CreateLineTag("19.2-trixie", "sha256:192", 2),
+                                             ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.UpdateAvailable,
+                        evaluation.Status,
+                        "A newer minor of the same major and family must be an available update");
+        Assert.AreEqual("19.2-trixie",
+                        evaluation.RecommendedTag,
+                        "The highest in-line tag must be recommended");
+        Assert.AreEqual("sha256:192",
+                        evaluation.RecommendedDigest,
+                        "The digest of the recommended tag must be reported");
+        Assert.AreEqual("Newer tag '19.2-trixie' is available",
+                        evaluation.Summary,
+                        "The summary must name the recommended tag");
+        Assert.IsNull(evaluation.Details,
+                      "An in-line recommendation must not carry details");
+        Assert.AreSequenceEqual(["19.2-trixie", "19.1-trixie"],
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
+                                "The in-line successors must be listed highest first");
+    }
+
+    /// <summary>
+    /// Verify in-line successors are listed before higher majors
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void UpdateDetectionServiceVersionLineTagWithNewerMinorAndMajorListsMinorFirst()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-trixie",
+                                             [
+                                                 CreateLineTag("19.0-trixie", RunningDigest, 0),
+                                                 CreateLineTag("20.0-trixie", "sha256:200", 3),
+                                                 CreateLineTag("19.1-trixie", "sha256:191", 1),
+                                                 CreateLineTag("21.0-trixie", "sha256:210", 2),
+                                             ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.UpdateAvailable,
+                        evaluation.Status,
+                        "A newer minor must be an available update even when higher majors exist");
+        Assert.AreEqual("19.1-trixie",
+                        evaluation.RecommendedTag,
+                        "The in-line successor must be recommended, never the higher major");
+        Assert.IsNull(evaluation.Details,
+                      "An in-line recommendation must not carry details");
+        Assert.AreSequenceEqual(["19.1-trixie", "21.0-trixie", "20.0-trixie"],
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
+                                "The in-line successors must come first, then the higher majors highest first");
+    }
+
+    /// <summary>
+    /// Verify among the tags of the highest line the current tag's own suffix comes first
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void UpdateDetectionServiceVersionLineTagPrefersOwnSuffixWithinLine()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-alpine",
+                                             [
+                                                 CreateLineTag("19.0-alpine", RunningDigest, 0),
+                                                 CreateLineTag("19.0-alpine3.25", RunningDigest, 0),
+                                                 CreateLineTag("19.1-alpine3.25", "sha256:191a325", 2),
+                                                 CreateLineTag("19.1-alpine", "sha256:191a", 1),
+                                                 CreateLineTag("19.2-trixie", "sha256:192", 3),
+                                             ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.UpdateAvailable,
+                        evaluation.Status,
+                        "A newer minor of the same family must be an available update");
+        Assert.AreEqual("19.1-alpine",
+                        evaluation.RecommendedTag,
+                        "The tag with the current tag's own suffix must win over a more specific variant of the same line");
+        Assert.AreSequenceEqual(["19.1-alpine", "19.1-alpine3.25"],
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
+                                "Tags of the highest line must list the own suffix first and never another family");
+    }
+
+    /// <summary>
+    /// Verify the lines are compared when the patch tag of the running digest is not among the tags read
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void UpdateDetectionServiceVersionLineTagWithPatchTagOutsideListingComparesLines()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "1.27-alpine",
+                                             [
+                                                 CreateLineTag("1.27-alpine", RunningDigest, 0),
+                                                 CreateLineTag("1.28-alpine", "sha256:128", 1),
+                                             ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.UpdateAvailable,
+                        evaluation.Status,
+                        "A newer line must be an available update when no patch tag of the running line was read");
+        Assert.AreEqual("1.28-alpine",
+                        evaluation.RecommendedTag,
+                        "The newer line of the same family must be recommended");
+        Assert.AreEqual("sha256:128",
+                        evaluation.RecommendedDigest,
+                        "The digest of the recommended line tag must be reported");
+    }
+
+    /// <summary>
+    /// Verify a higher major alone is deferred and named in the details
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void UpdateDetectionServiceVersionLineTagWithOnlyHigherMajorNamesDeferredMajor()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(), "19.0-trixie", CreateHigherMajorTags(true));
+
+        AssertUpToDateWithoutRecommendation(evaluation,
+                                            "No newer version was found in the 19.x version line",
+                                            "Tag '20.1-trixie' introduces a new major version and is not recommended yet");
+    }
+
+    /// <summary>
+    /// Verify a higher major is never recommended even when the major upgrade policy is switched off
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void UpdateDetectionServiceVersionLineTagIgnoresDisabledMajorUpgradePolicy()
+    {
+        var service = CreateService(new ScanningOptions
+                                    {
+                                        MajorUpgradeMinimumAgeDays = 0,
+                                        MajorUpgradeMinimumReleaseCount = 0,
+                                    });
+
+        var evaluation = EvaluateVersionLine(service, "19.0-trixie", CreateHigherMajorTags(true));
+
+        AssertUpToDateWithoutRecommendation(evaluation,
+                                            "No newer version was found in the 19.x version line",
+                                            "Tag '20.1-trixie' introduces a new major version and is not recommended yet");
+    }
+
+    /// <summary>
+    /// Verify a higher major alone is deferred without publication times
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void UpdateDetectionServiceVersionLineTagWithoutTimesAndOnlyHigherMajorNamesDeferredMajor()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(), "19.0-trixie", CreateHigherMajorTags(false));
+
+        AssertUpToDateWithoutRecommendation(evaluation,
+                                            "No newer version was found in the 19.x version line",
+                                            "Tag '20.1-trixie' introduces a new major version and is not recommended yet");
+    }
+
+    /// <summary>
+    /// Verify other variant families, pre-releases and other tag forms are never candidates
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void UpdateDetectionServiceVersionLineTagIgnoresOtherFamiliesAndPreReleases()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-trixie",
+                                             [
+                                                 CreateLineTag("19.0-trixie", RunningDigest, 0),
+                                                 CreateLineTag("19.1-alpine", "sha256:191a", 1),
+                                                 CreateLineTag("19.1-bookworm", "sha256:191b", 1),
+                                                 CreateLineTag("19.1", "sha256:191", 1),
+                                                 CreateLineTag("19.1-rc1-trixie", "sha256:191rc", 1),
+                                                 CreateLineTag("19-trixie", "sha256:19", 1),
+                                                 CreateLineTag("20-trixie", "sha256:20", 1),
+                                                 CreateLineTag("19rc2-trixie", "sha256:19rc2", 1),
+                                                 CreateLineTag("19.1.0-trixie", "sha256:1910", 1),
+                                             ]);
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 19.x version line", null);
+    }
+
+    /// <summary>
+    /// Verify tags of the current line are never candidates
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void UpdateDetectionServiceVersionLineTagIgnoresTagsOfCurrentLine()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-alpine",
+                                             [
+                                                 CreateLineTag("19.0-alpine", RunningDigest, 1),
+                                                 CreateLineTag("19.0-alpine3.25", RunningDigest, 1),
+                                                 CreateLineTag("19.0-alpine3.24", "sha256:alpine324", 2),
+                                             ]);
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 19.x version line", null);
+    }
+
+    /// <summary>
+    /// Verify a candidate published at or before the current tag is never a candidate
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void UpdateDetectionServiceVersionLineTagIgnoresCandidatePublishedBeforeCurrentTag()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-trixie",
+                                             [
+                                                 CreateLineTag("19.0-trixie", RunningDigest, 10),
+                                                 CreateLineTag("19.1-trixie", "sha256:191", 5),
+                                                 CreateLineTag("19.2-trixie", "sha256:192", 10),
+                                                 CreateLineTag("20.0-trixie", "sha256:200", 4),
+                                             ]);
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 19.x version line", null);
+    }
+
+    /// <summary>
+    /// Verify a candidate without a publication time is never a candidate when the current tag has one
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void UpdateDetectionServiceVersionLineTagIgnoresCandidateWithoutTime()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-trixie",
+                                             [
+                                                 CreateLineTag("19.0-trixie", RunningDigest, 0),
+                                                 CreateLineTag("19.1-trixie", "sha256:191", null),
+                                                 CreateLineTag("20.0-trixie", "sha256:200", null),
+                                             ]);
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 19.x version line", null);
+    }
+
+    /// <summary>
+    /// Verify a tag carrying the running digest is never a candidate
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void UpdateDetectionServiceVersionLineTagIgnoresCandidateWithRunningDigest()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-trixie",
+                                             [
+                                                 CreateLineTag("19.0-trixie", RunningDigest, 0),
+                                                 CreateLineTag("19.3-trixie", "SHA256:CUR", 1),
+                                             ]);
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 19.x version line", null);
+    }
+
+    /// <summary>
+    /// Verify a running pre-release line tag is moved to the release of its line
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void UpdateDetectionServicePreReleaseVersionLineTagRecommendsRelease()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.1-rc1-trixie",
+                                             [
+                                                 CreateLineTag("19.1-rc1-trixie", RunningDigest, 0),
+                                                 CreateLineTag("19.1-trixie", "sha256:191", 1),
+                                             ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.UpdateAvailable,
+                        evaluation.Status,
+                        "The release of the running pre-release line must be an available update");
+        Assert.AreEqual("19.1-trixie",
+                        evaluation.RecommendedTag,
+                        "The release tag must be recommended to a running pre-release of the same line");
+    }
+
+    /// <summary>
+    /// Verify the review rule never lists a tag with the running digest, as on Docker Hub where no tag has a publication time
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void UpdateDetectionServiceAliasTagReviewExcludesRunningDigest()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "stable",
+                                             [
+                                                 CreateLineTag("stable", RunningDigest, null),
+                                                 CreateLineTag("production", RunningDigest, null),
+                                                 CreateLineTag("canary", "sha256:canary", null),
+                                             ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.NeedsReview,
+                        evaluation.Status,
+                        "A real alternative must still need a review");
+        Assert.AreSequenceEqual(["canary"],
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
+                                "An alias of the running digest must never be offered as an alternative");
+    }
+
+    /// <summary>
+    /// Verify the review rule is up to date when only aliases of the running digest remain
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void UpdateDetectionServiceAliasTagWithOnlyRunningDigestAliasesReturnsUpToDate()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "stable",
+                                             [
+                                                 CreateLineTag("stable", RunningDigest, null),
+                                                 CreateLineTag("production", "SHA256:CUR", null),
+                                             ]);
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer tags were identified", null);
+    }
+
+    /// <summary>
+    /// Verify the real ubuntu sample needs a review without publication times
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void UpdateDetectionServiceUbuntuReleaseWithoutTimesReturnsNeedsReview()
+    {
+        var evaluation = EvaluateUbuntu(CreateUbuntuTags(false));
+
+        Assert.AreEqual(UpdateEvaluationStatus.NeedsReview,
+                        evaluation.Status,
+                        "Newer version lines without publication times must need a review");
+        Assert.AreEqual("Newer version line tags are available and require manual review",
+                        evaluation.Summary,
+                        "The summary must name the manual review");
+        Assert.AreEqual("Publication times are unknown, so a newer version line cannot be recommended",
+                        evaluation.Details,
+                        "The details must name the missing publication times");
+        Assert.IsNull(evaluation.RecommendedTag,
+                      "Nothing may be recommended without publication times");
+        Assert.AreSequenceEqual(["24.10", "26.04", "25.10", "25.04"],
+                                [.. evaluation.Candidates.Select(candidate => candidate.Tag)],
+                                "The in-line successors must come first, then the higher majors highest first");
+    }
+
+    /// <summary>
+    /// Verify the real ubuntu sample is up to date with the probed publication times
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void UpdateDetectionServiceUbuntuReleaseWithTimesReturnsUpToDate()
+    {
+        var evaluation = EvaluateUbuntu(CreateUbuntuTags(true));
+
+        AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 24.x version line", null);
+    }
+
     #endregion // Methods
 
     #region Static methods
@@ -1450,6 +1848,159 @@ public class UpdateDetectionServiceTests
                    Tag = tag,
                    Digest = digest,
                    PublishedAtUtc = publishedAtUtc,
+               };
+    }
+
+    /// <summary>
+    /// Create tag data with a publication time relative to the base time of the version line tests
+    /// </summary>
+    /// <param name="tag">Tag</param>
+    /// <param name="digest">Digest</param>
+    /// <param name="dayOffset">Days after the base time, or null for an unknown publication time</param>
+    /// <returns>Tag data</returns>
+    private static DockerHubTagData CreateLineTag(string tag, string digest, int? dayOffset)
+    {
+        return new DockerHubTagData
+               {
+                   Tag = tag,
+                   Digest = digest,
+                   PublishedAtUtc = dayOffset is null
+                                        ? null
+                                        : _lineBaseTime.AddDays(dayOffset.Value),
+               };
+    }
+
+    /// <summary>
+    /// Evaluate a current tag of the running digest <see cref="RunningDigest"/> against registry tags
+    /// </summary>
+    /// <param name="service">Update detection service</param>
+    /// <param name="currentTag">Current tag</param>
+    /// <param name="tags">Registry tags</param>
+    /// <returns>Evaluation result</returns>
+    private static UpdateEvaluationResult EvaluateVersionLine(UpdateDetectionService service, string currentTag, IReadOnlyList<DockerHubTagData> tags)
+    {
+        return service.Evaluate(new ImageReference
+                                {
+                                    Registry = "docker.io",
+                                    Repository = "library/postgres",
+                                    Tag = currentTag,
+                                    Digest = RunningDigest,
+                                },
+                                tags);
+    }
+
+    /// <summary>
+    /// Assert an up-to-date result without a recommendation and without candidates
+    /// </summary>
+    /// <param name="evaluation">Evaluation result</param>
+    /// <param name="summary">Expected summary</param>
+    /// <param name="details">Expected details, or null for none</param>
+    private static void AssertUpToDateWithoutRecommendation(UpdateEvaluationResult evaluation, string summary, string? details)
+    {
+        Assert.AreEqual(UpdateEvaluationStatus.UpToDate,
+                        evaluation.Status,
+                        "The result must be up to date");
+        Assert.AreEqual(summary,
+                        evaluation.Summary,
+                        "The summary must state the evaluated line");
+        Assert.AreEqual(details,
+                        evaluation.Details,
+                        "The details must match the expectation");
+        Assert.IsNull(evaluation.RecommendedTag,
+                      "No tag may be recommended");
+        Assert.IsNull(evaluation.RecommendedDigest,
+                      "No digest may be recommended");
+        Assert.IsEmpty(evaluation.Candidates,
+                       "No candidate may be listed");
+    }
+
+    /// <summary>
+    /// Create the tags of the issue's first example: PostgreSQL 19.0-trixie with its aliases and other families
+    /// </summary>
+    /// <param name="timed">Whether the tags carry a publication time</param>
+    /// <returns>Registry tags</returns>
+    private static List<DockerHubTagData> CreateIssueSampleTags(bool timed)
+    {
+        int? dayOffset = timed ? 0 : null;
+
+        return [
+                   CreateLineTag("19.0-trixie", RunningDigest, dayOffset),
+                   CreateLineTag("19-trixie", RunningDigest, dayOffset),
+                   CreateLineTag("19.0", RunningDigest, dayOffset),
+                   CreateLineTag("trixie", RunningDigest, dayOffset),
+                   CreateLineTag("latest", RunningDigest, dayOffset),
+                   CreateLineTag("19.0-alpine", "sha256:alpine", dayOffset),
+                   CreateLineTag("19.0-bookworm", "sha256:bookworm", dayOffset),
+                   CreateLineTag("15", "sha256:15", dayOffset),
+                   CreateLineTag("15-alpine", "sha256:15alpine", dayOffset),
+               ];
+    }
+
+    /// <summary>
+    /// Create the current tag with only higher majors of its family after it
+    /// </summary>
+    /// <param name="timed">Whether the tags carry a publication time</param>
+    /// <returns>Registry tags</returns>
+    private static List<DockerHubTagData> CreateHigherMajorTags(bool timed)
+    {
+        return [
+                   CreateLineTag("19.0-trixie", RunningDigest, timed ? 0 : null),
+                   CreateLineTag("20.0-trixie", "sha256:200", timed ? 1 : null),
+                   CreateLineTag("20.1-trixie", "sha256:201", timed ? 2 : null),
+                   CreateLineTag("21.0-trixie", "sha256:210", timed ? 3 : null),
+               ];
+    }
+
+    /// <summary>
+    /// Evaluate the running ubuntu 24.04 against registry tags
+    /// </summary>
+    /// <param name="tags">Registry tags</param>
+    /// <returns>Evaluation result</returns>
+    private static UpdateEvaluationResult EvaluateUbuntu(IReadOnlyList<DockerHubTagData> tags)
+    {
+        return CreateService().Evaluate(new ImageReference
+                                        {
+                                            Registry = "docker.io",
+                                            Repository = "library/ubuntu",
+                                            Tag = "24.04",
+                                            Digest = "sha256:b70dd3c4c010",
+                                        },
+                                        tags);
+    }
+
+    /// <summary>
+    /// Create the ubuntu tags of the probe of 2026-12-19 (digests shortened to twelve characters)
+    /// </summary>
+    /// <param name="timed">Whether the tags carry their probed publication time</param>
+    /// <returns>Registry tags</returns>
+    private static List<DockerHubTagData> CreateUbuntuTags(bool timed)
+    {
+        return [
+                   CreateUbuntuTag("24.04", "sha256:b70dd3c4c010", new DateTimeOffset(2026, 12, 16, 07, 04, 36, TimeSpan.Zero), timed),
+                   CreateUbuntuTag("noble", "sha256:b70dd3c4c010", new DateTimeOffset(2026, 12, 16, 07, 04, 17, TimeSpan.Zero), timed),
+                   CreateUbuntuTag("24.10", "sha256:cdf755952ed1", new DateTimeOffset(2025, 07, 02, 11, 04, 21, TimeSpan.Zero), timed),
+                   CreateUbuntuTag("25.04", "sha256:27771fb7b40a", new DateTimeOffset(2025, 10, 13, 08, 04, 17, TimeSpan.Zero), timed),
+                   CreateUbuntuTag("25.10", "sha256:7cc5e35f6567", new DateTimeOffset(2026, 06, 19, 16, 04, 14, TimeSpan.Zero), timed),
+                   CreateUbuntuTag("26.04", "sha256:a8417def3fc3", new DateTimeOffset(2026, 12, 03, 07, 04, 30, TimeSpan.Zero), timed),
+                   CreateUbuntuTag("latest", "sha256:a8417def3fc3", new DateTimeOffset(2026, 12, 03, 07, 04, 17, TimeSpan.Zero), timed),
+               ];
+    }
+
+    /// <summary>
+    /// Create an ubuntu tag with or without its publication time
+    /// </summary>
+    /// <param name="tag">Tag</param>
+    /// <param name="digest">Digest</param>
+    /// <param name="publishedAtUtc">Probed publication time</param>
+    /// <param name="timed">Whether the publication time is kept</param>
+    /// <returns>Tag data</returns>
+    private static DockerHubTagData CreateUbuntuTag(string tag, string digest, DateTimeOffset publishedAtUtc, bool timed)
+    {
+        return new DockerHubTagData
+               {
+                   Tag = tag,
+                   Digest = digest,
+                   PublishedAtUtc = timed ? publishedAtUtc : null,
                };
     }
 

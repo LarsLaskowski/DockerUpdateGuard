@@ -356,6 +356,121 @@ public class RuntimeContainerScanOrchestratorTests
         return new UpdateDetectionService(optionsMonitor, clock);
     }
 
+    /// <summary>
+    /// Scan a running postgres container on the tag 19.0-trixie whose registry has no newer line and no patch tags
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Stored snapshot, counts of the stored findings and candidates and the registry substitute</returns>
+    private static async Task<(ContainerSnapshot Snapshot, int FindingCount, int CandidateCount, IRegistryMetadataService RegistryMetadataService)> ScanVersionLineContainerAsync(CancellationToken cancellationToken)
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var currentTime = new DateTimeOffset(2026, 12, 01, 12, 00, 00, TimeSpan.Zero);
+                var dockerInstanceClient = Substitute.For<IDockerInstanceClient>();
+                var registryMetadataService = Substitute.For<IRegistryMetadataService>();
+                var currentTag = new DockerHubTagData
+                                 {
+                                     Tag = "19.0-trixie",
+                                     Digest = "sha256:cur",
+                                     PublishedAtUtc = currentTime,
+                                 };
+
+                dockerInstanceClient.DiscoverContainersAsync(Arg.Any<DockerInstanceOptions>(), Arg.Any<CancellationToken>())
+                                    .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<RuntimeContainerDescriptor>>([
+                                                                                                                              new RuntimeContainerDescriptor
+                                                                                                                              {
+                                                                                                                                  ContainerId = "container-1",
+                                                                                                                                  Name = "db",
+                                                                                                                                  ImageReference = "docker.io/library/postgres:19.0-trixie",
+                                                                                                                                  ImageDigest = "sha256:cur",
+                                                                                                                                  RuntimeStatus = ContainerRuntimeStatus.Running,
+                                                                                                                                  IsRunning = true,
+                                                                                                                              },
+                                                                                                                          ]));
+                dockerInstanceClient.InspectImageAsync(Arg.Any<DockerInstanceOptions>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                                    .Returns(ExternalOperationResult.NotFound<DockerImageInspectData>("The local image inspect payload is not available"));
+                dockerInstanceClient.GetImageHistoryAsync(Arg.Any<DockerInstanceOptions>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                                    .Returns(ExternalOperationResult.NotFound<IReadOnlyList<DockerImageHistoryEntryData>>("The local image history payload is not available"));
+                registryMetadataService.GetTagsAsync("docker.io",
+                                                     "library/postgres",
+                                                     Arg.Any<string?>(),
+                                                     Arg.Any<string?>(),
+                                                     Arg.Any<RegistryTagQueryOptions?>(),
+                                                     Arg.Any<CancellationToken>())
+                                       .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<DockerHubTagData>>([
+                                                                                                                       currentTag,
+                                                                                                                       new DockerHubTagData
+                                                                                                                       {
+                                                                                                                           Tag = "19-trixie",
+                                                                                                                           Digest = "sha256:cur",
+                                                                                                                           PublishedAtUtc = currentTime
+                                                                                                                       },
+                                                                                                                       new DockerHubTagData
+                                                                                                                       {
+                                                                                                                           Tag = "19.0",
+                                                                                                                           Digest = "sha256:cur",
+                                                                                                                           PublishedAtUtc = currentTime
+                                                                                                                       },
+                                                                                                                       new DockerHubTagData
+                                                                                                                       {
+                                                                                                                           Tag = "trixie",
+                                                                                                                           Digest = "sha256:cur",
+                                                                                                                           PublishedAtUtc = currentTime
+                                                                                                                       },
+                                                                                                                       new DockerHubTagData
+                                                                                                                       {
+                                                                                                                           Tag = "latest",
+                                                                                                                           Digest = "sha256:cur",
+                                                                                                                           PublishedAtUtc = currentTime
+                                                                                                                       },
+                                                                                                                       new DockerHubTagData
+                                                                                                                       {
+                                                                                                                           Tag = "19.0-alpine",
+                                                                                                                           Digest = "sha256:alpine",
+                                                                                                                           PublishedAtUtc = currentTime
+                                                                                                                       },
+                                                                                                                       new DockerHubTagData
+                                                                                                                       {
+                                                                                                                           Tag = "19.0-bookworm",
+                                                                                                                           Digest = "sha256:bookworm",
+                                                                                                                           PublishedAtUtc = currentTime
+                                                                                                                       },
+                                                                                                                       new DockerHubTagData
+                                                                                                                       {
+                                                                                                                           Tag = "15",
+                                                                                                                           Digest = "sha256:15",
+                                                                                                                           PublishedAtUtc = currentTime
+                                                                                                                       },
+                                                                                                                       new DockerHubTagData
+                                                                                                                       {
+                                                                                                                           Tag = "15-alpine",
+                                                                                                                           Digest = "sha256:15alpine",
+                                                                                                                           PublishedAtUtc = currentTime
+                                                                                                                       },
+                                                                                                                   ]));
+                registryMetadataService.GetTagAsync(Arg.Any<ImageReference>(), cancellationToken: Arg.Any<CancellationToken>())
+                                       .Returns(ExternalOperationResult.Succeeded(currentTag));
+
+                var orchestrator = CreateFailureOrchestrator(dbContext,
+                                                             dockerInstanceClient,
+                                                             registryMetadataService,
+                                                             new TestLogger<RuntimeContainerScanOrchestrator>());
+
+                await orchestrator.ScanAllAsync(ScanTriggerSource.Scheduled, cancellationToken).ConfigureAwait(false);
+
+                var snapshot = await dbContext.ContainerSnapshots.SingleAsync(cancellationToken).ConfigureAwait(false);
+                var findingCount = await dbContext.UpdateFindings.CountAsync(cancellationToken).ConfigureAwait(false);
+                var candidateCount = await dbContext.TagCandidates.CountAsync(cancellationToken).ConfigureAwait(false);
+
+                return (snapshot, findingCount, candidateCount, registryMetadataService);
+            }
+        }
+    }
+
     #endregion // Static methods
 
     #region Methods
@@ -3070,6 +3185,52 @@ public class RuntimeContainerScanOrchestratorTests
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Verify a runtime scan of a version line tag without patch tags stores an up-to-date assessment without candidates
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task RuntimeContainerScanOrchestratorScanAllAsyncVersionLineTagWithoutPatchTagsIsUpToDateAsync()
+    {
+        var scan = await ScanVersionLineContainerAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual(UpdateAssessmentStatus.UpToDate,
+                        scan.Snapshot.UpdateAssessmentStatus,
+                        "A version line tag without a newer line must be stored as up to date");
+        Assert.AreEqual("No newer version was found in the 19.x version line",
+                        scan.Snapshot.UpdateAssessmentMessage,
+                        "The assessment message must state the evaluated version line");
+        Assert.AreEqual(0,
+                        scan.FindingCount,
+                        "No active update finding may be stored for an up-to-date version line tag");
+        Assert.AreEqual(0,
+                        scan.CandidateCount,
+                        "No tag candidate may be stored for an up-to-date version line tag");
+    }
+
+    /// <summary>
+    /// Verify a runtime scan of a version line tag passes the tag as the listing's minimum version
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public async Task RuntimeContainerScanOrchestratorScanAllAsyncPassesVersionLineTagAsMinimumVersionAsync()
+    {
+        var scan = await ScanVersionLineContainerAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+        await scan.RegistryMetadataService.Received()
+                                          .GetTagsAsync("docker.io",
+                                                        "library/postgres",
+                                                        Arg.Any<string?>(),
+                                                        Arg.Any<string?>(),
+                                                        Arg.Is<RegistryTagQueryOptions>(options => options != null
+                                                                                                   && options.CurrentTag == "19.0-trixie"
+                                                                                                   && options.MinimumVersionTag == "19.0-trixie"),
+                                                        Arg.Any<CancellationToken>())
+                                          .ConfigureAwait(false);
     }
 
     /// <summary>
