@@ -236,8 +236,9 @@ becomes stricter, not weaker, for version line tags. No layer, entity or flow ch
 
 ## Security considerations
 
-- [x] No byte or length limit is added; the listing bound only skips tag names before inspection (fewer requests,
-  never more), and the 250 cap is unchanged.
+- [x] No byte or length limit is added; the listing bound only skips tag names before inspection (at most 250 tags
+  are still inspected; a listing may read more pages before it reaches them, bounded by the unchanged 1,000-page cap,
+  as with a semantic minimum today), and the 250 cap is unchanged.
 - [x] No new exception reaches a user: the helpers throw only on blank tags, which `OrderTagsByPublication` already
   removes and the existing code would already reject for the current tag; the regex is the existing one with its
   100 ms timeout.
@@ -271,6 +272,12 @@ becomes stricter, not weaker, for version line tags. No layer, entity or flow ch
 - **Minor 3 (raw suffix)** — accepted: the public parser reads the regex suffix group itself (*Approach*).
 - **Minor 4 (guard on the tags read)** — accepted: the guard is stated in the criteria preamble and the area text;
   AC2 adds the `1.27-alpine` case with its test.
+
+## Security review
+
+- **Finding 1 (non-blocking, "fewer requests, never more")** — accepted, fixed now: the *Security
+  considerations* bullet carries Security's wording verbatim. Records 0100 and 0101 and the planned area text
+  (*Areas*, Registries *Bounded tag listings*) make no claim about request or page counts, so nothing else changes.
 
 ## Challenge notes
 
