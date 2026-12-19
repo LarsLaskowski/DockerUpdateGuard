@@ -751,6 +751,73 @@ public class RuntimeContainerDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the check history shows the columns Recorded, Update status, Trigger and Message with the row values and no scan status indicator
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailCheckHistoryShowsAssessmentColumns()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.CheckHistory = [
+                                      new ContainerCheckViewData
+                                      {
+                                          RecordedAtUtc = new DateTimeOffset(2026, 11, 23, 10, 5, 0, TimeSpan.Zero),
+                                          UpdateStatus = "Update available",
+                                          UpdateMessage = "Tag 1.1.0 is available",
+                                          TriggerSource = "Manual",
+                                      },
+                                  ];
+
+            var component = Render(testContext, detail);
+            var panel = FindPanel(component, "Check history");
+            var headers = panel.QuerySelectorAll("thead th").Select(header => header.TextContent.Trim()).ToList();
+            var row = panel.QuerySelector("tbody tr");
+
+            Assert.AreSequenceEqual(["Recorded", "Update status", "Trigger", "Message"], headers, "The check history must show exactly its four columns");
+            Assert.AreEqual("2026-11-23 10:05 UTC", row?.QuerySelector("td[data-label='Recorded']")?.TextContent.Trim(), "The recording time must be shown in UTC");
+            Assert.AreEqual("Update available", row?.QuerySelector("td[data-label='Update status'] .dug-chip")?.TextContent.Trim(), "The update status must be a status chip");
+            Assert.AreEqual("Manual", row?.QuerySelector("td[data-label='Trigger']")?.TextContent.Trim(), "The trigger must be the stored trigger source");
+            Assert.AreEqual("Tag 1.1.0 is available", row?.QuerySelector("td[data-label='Message']")?.TextContent.Trim(), "The message must be the stored update message");
+            Assert.IsEmpty(panel.QuerySelectorAll(".dug-status"), "The check history must show no scan status indicator");
+        }
+    }
+
+    /// <summary>
+    /// Verify a check without a stored scan run shows a dash as its trigger
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task RuntimeContainerDetailCheckHistoryWithoutRunShowsDash()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.CheckHistory = [
+                                      new ContainerCheckViewData
+                                      {
+                                          RecordedAtUtc = new DateTimeOffset(2026, 11, 23, 10, 5, 0, TimeSpan.Zero),
+                                          TriggerSource = null,
+                                      },
+                                  ];
+
+            var component = Render(testContext, detail);
+            var cell = FindPanel(component, "Check history").QuerySelector("tbody td[data-label='Trigger']");
+
+            Assert.AreEqual("\u2014", cell?.TextContent.Trim(), "A check without a stored run must show a dash as its trigger");
+        }
+    }
+
+    /// <summary>
     /// Verify the observed own image link falls back to the fixed name when the linked image name is null, empty or white space
     /// </summary>
     /// <param name="name">Linked image name</param>

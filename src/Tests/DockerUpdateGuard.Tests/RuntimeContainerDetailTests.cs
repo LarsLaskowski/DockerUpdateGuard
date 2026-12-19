@@ -1598,6 +1598,44 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
+    /// Verify the check history shows the update status as a status chip of its tone
+    /// </summary>
+    /// <param name="status">Update status</param>
+    /// <param name="expectedToneClass">Expected chip tone class</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("Failed", "dug-chip--danger")]
+    [DataRow("Update available", "dug-chip--warning")]
+    [DataRow("Up to date", "dug-chip--success")]
+    public async Task RuntimeContainerDetailCheckHistoryShowsUpdateStatusChipAsync(string status, string expectedToneClass)
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>());
+        var detail = CreateLoadDetail(LoadContainerId, "load-api");
+
+        detail.CheckHistory = [
+                                  new ContainerCheckViewData
+                                  {
+                                      RecordedAtUtc = DateTimeOffset.UtcNow,
+                                      UpdateStatus = status,
+                                  }
+                              ];
+
+        await using (testContext)
+        {
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(detail);
+
+            var page = RenderLoadPage(testContext, LoadContainerId);
+
+            await ScanStatusChipAssert.AssertChipAsync(page, FindCheckHistoryChips, status, expectedToneClass).ConfigureAwait(false);
+
+            Assert.IsEmpty(FindPanel(page, "Check history").QuerySelectorAll(".dug-status"), "The update status must not be a scan status indicator");
+        }
+    }
+
+    /// <summary>
     /// Verify an unknown container and a failed load keep the page header with the breadcrumb link and the generic title only
     /// </summary>
     /// <param name="scenario">Scenario, NotFound or LoadFailure</param>
@@ -1877,6 +1915,30 @@ public class RuntimeContainerDetailTests
     {
         return page.FindAll(".dug-detail-list__entry")
                    .Single(entry => entry.QuerySelector("dt")?.TextContent.Trim() == "Vulnerabilities");
+    }
+
+    /// <summary>
+    /// Find a panel by its title
+    /// </summary>
+    /// <param name="page">Rendered page</param>
+    /// <param name="title">Panel title</param>
+    /// <returns>Panel element</returns>
+    private static IElement FindPanel(IRenderedComponent<RuntimeContainerDetail> page, string title)
+    {
+        return page.FindAll("section.dug-panel")
+                   .Single(panel => panel.QuerySelector(".dug-panel__title")?.TextContent.Trim() == title);
+    }
+
+    /// <summary>
+    /// Find the update status chips of the check history table
+    /// </summary>
+    /// <param name="page">Rendered page</param>
+    /// <returns>Chips</returns>
+    private static IEnumerable<IElement> FindCheckHistoryChips(IRenderedComponent<RuntimeContainerDetail> page)
+    {
+        return page.FindAll("section.dug-panel")
+                   .Where(panel => panel.QuerySelector(".dug-panel__title")?.TextContent.Trim() == "Check history")
+                   .SelectMany(panel => panel.QuerySelectorAll("td[data-label='Update status'] .dug-chip"));
     }
 
     /// <summary>
