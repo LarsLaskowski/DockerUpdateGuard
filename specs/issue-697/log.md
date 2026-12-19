@@ -21,3 +21,5 @@ are quoted in full.
 | 2026-12-19 14:08 | 8 Review | Reviewer | VERDICT: BLOCKING 1 \| NON-BLOCKING 0 on 9b3bafee420eb8712dcb98941f55979b13462479. Blocking: docs/areas/registries.md says a version line minimum compares by major and minor, but the code also ranks a release above a pre-release of the line (opus/medium · 85,971 tokens · 20 tool uses · 2924 s · 38 in · 12,266 out · 1,146,039 cache read · 84,402 cache write · 448,345 weighted) |
 | 2026-12-19 14:08 | 8 Verbatim fix | Orchestrator | verbatim: [BLOCKING, verbatim] docs/areas/registries.md:125-126 |
 | 2026-12-19 14:09 | 7 Gate stamp | Orchestrator | PASS on 9c25c664b5ee7c9a7ee7af3fe86a7aa790dc50a2 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-19 14:09 | 7 Gate stamp | Orchestrator | PASS on 09c2fc7e6e5da49b104a58961d3216aed2053229 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-19 14:09 | 9 PR approval | Orchestrator | approved by checklist |
