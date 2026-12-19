@@ -1732,6 +1732,89 @@ public class UpdateDetectionServiceTests
         AssertUpToDateWithoutRecommendation(evaluation, "No newer version was found in the 24.x version line", null);
     }
 
+    /// <summary>
+    /// Verify a version line tag republished under a new digest stays a republished alias although a newer line exists
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void UpdateDetectionServiceVersionLineTagWithChangedDigestReturnsRepublishedTag()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "19.0-trixie",
+                                             [
+                                                 CreateLineTag("19.0-trixie", "sha256:new", 1),
+                                                 CreateLineTag("19.1-trixie", "sha256:191", 2),
+                                             ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.UpdateAvailable,
+                        evaluation.Status,
+                        "A republished alias must be an available update");
+        Assert.AreEqual("Update available",
+                        evaluation.Summary,
+                        "The summary must be the one of a changed digest, not of a newer line");
+        Assert.AreEqual("19.0-trixie",
+                        evaluation.RecommendedTag,
+                        "The republished tag itself must be recommended, never the newer line");
+        Assert.AreEqual("sha256:new",
+                        evaluation.RecommendedDigest,
+                        "The registry digest of the republished tag must be reported");
+    }
+
+    /// <summary>
+    /// Verify a version line tag whose running digest matches a semantic tag of its line follows the resolved version
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void UpdateDetectionServiceVersionLineTagWithPatchTagUsesResolvedVersion()
+    {
+        var evaluation = EvaluateVersionLine(CreateService(),
+                                             "1.27-alpine",
+                                             [
+                                                 CreateLineTag("1.27-alpine", RunningDigest, 0),
+                                                 CreateLineTag("1.27.3-alpine", RunningDigest, 0),
+                                                 CreateLineTag("1.27.4-alpine", "sha256:1274", 1),
+                                                 CreateLineTag("1.28-alpine", "sha256:128", 2),
+                                             ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.UpdateAvailable,
+                        evaluation.Status,
+                        "A newer patch of the resolved version must be an available update");
+        Assert.AreEqual("1.27.4-alpine",
+                        evaluation.RecommendedTag,
+                        "The patch successor of the resolved version must win, so rule 7 must not recommend the next line");
+        Assert.Contains("1.27.3-alpine",
+                        evaluation.Candidates.Select(candidate => candidate.Tag),
+                        "The resolved current version must be listed as a candidate");
+    }
+
+    /// <summary>
+    /// Verify a version line tag with an unknown running digest needs a review
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void UpdateDetectionServiceVersionLineTagWithUnknownDigestReturnsNeedsReview()
+    {
+        var evaluation = CreateService().Evaluate(new ImageReference
+                                                  {
+                                                      Registry = "docker.io",
+                                                      Repository = "library/postgres",
+                                                      Tag = "19.0-trixie",
+                                                  },
+                                                  [
+                                                      CreateLineTag("19.0-trixie", RunningDigest, 0),
+                                                      CreateLineTag("19.1-trixie", "sha256:191", 1),
+                                                  ]);
+
+        Assert.AreEqual(UpdateEvaluationStatus.NeedsReview,
+                        evaluation.Status,
+                        "An unknown running digest must need a review, never a rule 7 recommendation");
+        Assert.AreEqual("Alternative tags are available and require manual review",
+                        evaluation.Summary,
+                        "The summary must be the one of the review rule");
+        Assert.IsNull(evaluation.RecommendedTag,
+                      "Nothing may be recommended for an unknown running digest");
+    }
+
     #endregion // Methods
 
     #region Static methods

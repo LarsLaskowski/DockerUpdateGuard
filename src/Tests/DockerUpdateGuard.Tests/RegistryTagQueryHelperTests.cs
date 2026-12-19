@@ -74,5 +74,28 @@ public class RegistryTagQueryHelperTests
                       "A lower version line that carries the running digest must be kept");
     }
 
+    /// <summary>
+    /// Verify tags of another family or another form are kept against a version line minimum
+    /// </summary>
+    /// <param name="tag">Candidate tag</param>
+    /// <param name="expected">Whether the candidate is kept</param>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow("18.9-alpine", true)]
+    [DataRow("18.9-bookworm", true)]
+    [DataRow("18.9", true)]
+    [DataRow("18-trixie", true)]
+    [DataRow("latest", true)]
+    [DataRow("18.9-trixie", false)]
+    [DataRow("19.1-trixie", true)]
+    public void RegistryTagQueryHelperShouldKeepVersionCandidateKeepsOtherFamilyAndForms(string tag, bool expected)
+    {
+        var keeps = RegistryTagQueryHelper.ShouldKeepVersionCandidate(tag, "19.1-trixie");
+
+        Assert.AreEqual(expected,
+                        keeps,
+                        $"'{tag}' against the minimum '19.1-trixie' must be {(expected ? "kept" : "dropped")}");
+    }
+
     #endregion // Methods
 }
