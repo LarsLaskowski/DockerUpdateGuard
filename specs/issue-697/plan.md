@@ -321,3 +321,40 @@ Two objections are major.
 **4. The new rule's guard is "no semantic tag of the line with the running digest *in the listing*", not "the image publishes no patch tags".** That is what decision 0100 and the area text say, but no test pins it. A patch-publishing image (`nginx:1.27-alpine`) whose `1.27.x-alpine` tag has fallen out of the 250 newest now gets a rule 7 recommendation of `1.28-alpine`/`1.29-alpine` instead of today's *needs review*.
 - Tester: add a test to AC6 or AC2. Use `1.27-alpine` with the running digest, no `1.27.x-alpine` in the list, and `1.28-alpine` with another digest, and assert the in-line recommendation.
 - Dev: state this in the area document's *Evaluation rules* for rule 7, so the issue's note "must not be handled by the new step" is answered explicitly for the truncated case.
+
+## Security notes
+
+### Security review, mode `plan`: issue #697
+
+Plan reviewed: `/home/user/DockerUpdateGuard/specs/issue-697/plan.md` (branch head `947a3f6`), with records `/home/user/DockerUpdateGuard/docs/decisions/0100-a-version-line-tag-without-a-patch-tag-is-compared-with-the-version-line-tags-of-its-family.md` and `/home/user/DockerUpdateGuard/docs/decisions/0101-a-version-line-comparison-never-recommends-a-higher-major.md`.
+
+I ran no probes. I read the code below, and no claim needed a measurement.
+
+#### Tier and security areas
+
+- **Tier `standard` is correct.** The registry controls stay as they are: the 250-inspection cap (`MaxRepositoryTagScanCount`), the 1,000-page cap (`PaginationLinkGuard.MaxListingPages`), the origin check on next-page links, the request deadlines and the JSON reading. AC9 only adds another way to skip a tag name before the inspection counter. Today's semantic and year-prefixed minimums already do this (`OciRegistryClient.cs:1035-1043`). Nothing about a token, request path or origin changes.
+- **The plan lists the right security area.** *Registry and Docker Scout calls* is the only one touched, through `RegistryTagQueryHelper` used by `OciRegistryClient.cs:1035` (`ShouldInspectTagName`), `OciRegistryClient.cs:714` and `DockerHubClient.cs:483` (`ShouldKeepTag`). The other edits stay out of security-area files: `UpdateDetectionService` and `VersionTagResolutionHelper` are pure evaluation code, and `RuntimeContainerScanOrchestrator` only builds the options.
+
+#### Things I checked that hold
+
+- **Parsing tag names from the registry:**
+  - The new fallback runs `NumericVersionLineTagExpression` (`^[vV]?(?<major>\d+)\.(?<minor>\d+)(?<suffix>-.+)?$`, `VersionTagResolutionHelper.cs:55-58`, 100 ms timeout) on every listed name.
+  - That regex is linear, with no nested or overlapping quantifiers.
+  - `ShouldKeepVersionCandidate` → `TryCompareDisplayVersionTags` already runs the equally shaped `NumericVersionTagExpression` on the same names today, so there is no new kind of exception or cost.
+  - The private parser rejects components that overflow `int.TryParse` (l. 482-486), and the plan says the public overload returns false the same way. `new Version(major, minor)` therefore cannot get a negative or overflowing value.
+- **What the bound keeps:**
+  - The current tag is always inspected and kept (`RegistryTagQueryHelper.cs:56-61, 88-93`).
+  - Names that cannot be compared stay "keep" (l. 133-140, unchanged in the plan), which covers other families, semantic patch tags, `19-trixie` and `latest`. Rule 6 therefore still sees the patch tags of its line, and the bound cannot hide the tag that carries the running digest.
+  - A lower line tag of the same family dropped by name before inspection is the same trade-off the semantic minimum already makes, and AC9 states it.
+- **No new caller:** the minimum is set only in the runtime scan (`RuntimeContainerScanOrchestrator.cs:329-331, 414-416`). At l. 414 the existing `resolvedVersionTag` fallback applies only to `latest`, which is no version line tag, so it is unaffected.
+- **No new log calls or remote text:** the new summary and details are fixed texts with tag names. Tag names were already shown in candidates and details.
+
+#### Findings
+
+1. **[NON-BLOCKING] The plan's *Security considerations* says the listing bound causes "fewer requests, never more". That is wrong for listing pages.**
+   - Evidence: in `OciRegistryClient.cs:1035-1043` a skipped name `continue`s before the `MaximumTags` check. The page loop (l. 1116-1150) stops early only when `inspectedTagCount >= MaximumTags`, otherwise it follows the next link.
+   - On Docker Hub (`DockerHubClient.cs:483-488`) the stop counts kept tags, and lower same-family line tags are no longer kept.
+   - So for a version line tag the listing can read more pages than today before it reaches 250, up to the existing 1,000-page cap.
+   - Tag inspections (manifest requests) stay at most 250, and no cap or guard changes, so this is not a defect of the code. It is a wrong claim in the plan's security record.
+   - Smallest fix, replace the bullet's parenthesis verbatim with: "(at most 250 tags are still inspected; a listing may read more pages before it reaches them, bounded by the unchanged 1,000-page cap, as with a semantic minimum today)".
+   - Recommendation: fix now
