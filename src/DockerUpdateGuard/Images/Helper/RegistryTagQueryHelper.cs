@@ -131,10 +131,17 @@ public static class RegistryTagQueryHelper
     public static bool ShouldKeepVersionCandidate(string? tag, string? minimumVersionTag)
     {
         if (string.IsNullOrWhiteSpace(tag)
-            || string.IsNullOrWhiteSpace(minimumVersionTag)
-            || VersionTagResolutionHelper.TryCompareDisplayVersionTags(tag,
-                                                                       minimumVersionTag,
-                                                                       out var comparison) == false)
+            || string.IsNullOrWhiteSpace(minimumVersionTag))
+        {
+            return true;
+        }
+
+        if (VersionTagResolutionHelper.TryCompareDisplayVersionTags(tag,
+                                                                    minimumVersionTag,
+                                                                    out var comparison) == false
+            && VersionTagResolutionHelper.TryCompareVersionLineTags(tag,
+                                                                    minimumVersionTag,
+                                                                    out comparison) == false)
         {
             return true;
         }

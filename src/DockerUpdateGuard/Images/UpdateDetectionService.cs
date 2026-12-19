@@ -85,6 +85,133 @@ public class UpdateDetectionService : IUpdateDetectionService
     }
 
     /// <summary>
+    /// Get higher version line candidates than the current version line tag
+    /// </summary>
+    /// <param name="orderedTags">Ordered available tags</param>
+    /// <param name="currentTag">Current version line tag</param>
+    /// <param name="currentDigest">Current running digest</param>
+    /// <param name="currentPublishedAtUtc">Current tag publication timestamp, null when unknown</param>
+    /// <returns>Higher version line candidates, in-line successors first within each major group by line, highest first</returns>
+    private static List<(DockerHubTagData Tag, Version Version)> GetHigherVersionLineCandidates(IReadOnlyList<DockerHubTagData> orderedTags,
+                                                                                                string currentTag,
+                                                                                                string? currentDigest,
+                                                                                                DateTimeOffset? currentPublishedAtUtc)
+    {
+        var currentIsPreRelease = VersionTagResolutionHelper.IsPreReleaseVersionLineTag(currentTag);
+        var currentSuffix = VersionTagResolutionHelper.TryParseVersionLineTag(currentTag, out _, out var parsedSuffix)
+                                ? parsedSuffix
+                                : string.Empty;
+
+        return [
+                   .. orderedTags.Select(tag =>
+                                         {
+                                             var isVersionLineTag = VersionTagResolutionHelper.TryParseVersionLineTag(tag.Tag, out var version, out var suffix);
+
+                                             return (Tag: tag, IsVersionLineTag: isVersionLineTag, Version: version, Suffix: suffix);
+                                         })
+                                 .Where(candidate => candidate.IsVersionLineTag
+                                                     && VersionTagResolutionHelper.TryCompareVersionLineTags(candidate.Tag.Tag,
+                                                                                                             currentTag,
+                                                                                                             out var comparison)
+                                                     && comparison > 0
+                                                     && (currentIsPreRelease
+                                                         || VersionTagResolutionHelper.IsPreReleaseVersionLineTag(candidate.Tag.Tag) == false)
+                                                     && CurrentDigestMatches(currentDigest, candidate.Tag.Digest) == false
+                                                     && (currentPublishedAtUtc is null
+                                                         || candidate.Tag.PublishedAtUtc > currentPublishedAtUtc))
+                                 .OrderByDescending(candidate => candidate.Tag.Tag,
+                                                    Comparer<string>.Create((left, right) => VersionTagResolutionHelper.TryCompareVersionLineTags(left, right, out var comparison) ? comparison : 0))
+                                 .ThenBy(candidate => string.Equals(candidate.Suffix, currentSuffix, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                                 .ThenByDescending(candidate => candidate.Tag.PublishedAtUtc)
+                                 .ThenBy(candidate => candidate.Tag.Tag, StringComparer.OrdinalIgnoreCase)
+                                 .Select(candidate => (candidate.Tag, candidate.Version))
+               ];
+    }
+
+    /// <summary>
+    /// Create the result for a version line tag whose newer line cannot be recommended without publication times
+    /// </summary>
+    /// <param name="candidates">In-line successors followed by the higher majors</param>
+    /// <returns>Evaluation result that needs a manual review</returns>
+    private static UpdateEvaluationResult CreateUnknownTimeVersionLineResult(List<(DockerHubTagData Tag, Version Version)> candidates)
+    {
+        return new UpdateEvaluationResult
+               {
+                   Status = UpdateEvaluationStatus.NeedsReview,
+                   Summary = "Newer version line tags are available and require manual review",
+                   Details = "Publication times are unknown, so a newer version line cannot be recommended",
+                   Candidates = [
+                                    .. candidates.Take(MaxCandidateCount)
+                                                 .Select(entity => new UpdateCandidateData
+                                                                   {
+                                                                       Tag = entity.Tag.Tag,
+                                                                       Digest = entity.Tag.Digest,
+                                                                       PublishedAtUtc = entity.Tag.PublishedAtUtc,
+                                                                   })
+                                ],
+               };
+    }
+
+    /// <summary>
+    /// Get the first candidate tag of the lowest higher major version
+    /// </summary>
+    /// <param name="higherMajorCandidates">Higher major candidates in candidate order</param>
+    /// <returns>Tag name of the first candidate of the lowest major</returns>
+    private static string GetLowestHigherMajorFirstTag(List<(DockerHubTagData Tag, Version Version)> higherMajorCandidates)
+    {
+        var lowestMajor = higherMajorCandidates.Min(entity => entity.Version.Major);
+
+        return higherMajorCandidates.First(entity => entity.Version.Major == lowestMajor)
+                                    .Tag
+                                    .Tag;
+    }
+
+    /// <summary>
+    /// Evaluate an update for a version line tag without a semantic tag carrying the running digest
+    /// </summary>
+    /// <param name="currentImage">Current image reference</param>
+    /// <param name="currentTagData">Tag metadata of the current tag</param>
+    /// <param name="orderedTags">Available tags ordered by publication date</param>
+    /// <returns>Evaluation result, or null when the current tag is no version line tag with the running digest</returns>
+    private static UpdateEvaluationResult? EvaluateVersionLineUpdate(ImageReference currentImage,
+                                                                     DockerHubTagData? currentTagData,
+                                                                     IReadOnlyList<DockerHubTagData> orderedTags)
+    {
+        if (VersionTagResolutionHelper.TryParseVersionLineTag(currentImage.Tag, out var currentVersion, out _) == false
+            || CurrentDigestMatches(currentImage.Digest, currentTagData?.Digest) == false)
+        {
+            return null;
+        }
+
+        var candidates = GetHigherVersionLineCandidates(orderedTags,
+                                                        currentImage.Tag,
+                                                        currentImage.Digest,
+                                                        currentTagData?.PublishedAtUtc);
+        var inLineCandidates = candidates.Where(entity => entity.Version.Major == currentVersion.Major)
+                                         .ToList();
+        var higherMajorCandidates = candidates.Where(entity => entity.Version.Major != currentVersion.Major)
+                                              .ToList();
+
+        if (inLineCandidates.Count > 0)
+        {
+            List<(DockerHubTagData Tag, Version Version)> orderedCandidates = [.. inLineCandidates, .. higherMajorCandidates];
+
+            return currentTagData?.PublishedAtUtc is null
+                       ? CreateUnknownTimeVersionLineResult(orderedCandidates)
+                       : CreateSemanticVersionUpdateResult(orderedCandidates, currentVersion);
+        }
+
+        return new UpdateEvaluationResult
+               {
+                   Status = UpdateEvaluationStatus.UpToDate,
+                   Summary = $"No newer version was found in the {currentVersion.Major}.x version line",
+                   Details = higherMajorCandidates.Count > 0
+                                 ? CreateDeferredMajorUpgradeDetails(GetLowestHigherMajorFirstTag(higherMajorCandidates))
+                                 : null,
+               };
+    }
+
+    /// <summary>
     /// Get higher year-prefixed candidates than the current tag
     /// </summary>
     /// <param name="orderedTags">Ordered available tags</param>
@@ -568,6 +695,7 @@ public class UpdateDetectionService : IUpdateDetectionService
                                                                       currentImage.Tag,
                                                                       StringComparison.OrdinalIgnoreCase) == false
                                                         && string.IsNullOrWhiteSpace(tag.Digest) == false
+                                                        && CurrentDigestMatches(currentImage.Digest, tag.Digest) == false
                                                         && IsCandidatePublishedAfterBaseline(tag.PublishedAtUtc, currentTagData?.PublishedAtUtc))
                                           .Take(MaxCandidateCount)
                                           .Select(tag => new UpdateCandidateData
@@ -858,7 +986,8 @@ public class UpdateDetectionService : IUpdateDetectionService
             return resolvedDigestResult;
         }
 
-        return CreateReviewOrUpToDateResult(currentImage, currentTagData, orderedTags);
+        return EvaluateVersionLineUpdate(currentImage, currentTagData, orderedTags)
+                   ?? CreateReviewOrUpToDateResult(currentImage, currentTagData, orderedTags);
     }
 
     #endregion // IUpdateDetectionService

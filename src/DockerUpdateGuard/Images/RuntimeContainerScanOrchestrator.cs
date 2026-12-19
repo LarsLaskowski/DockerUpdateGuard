@@ -161,6 +161,17 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
     #region Static methods
 
     /// <summary>
+    /// Determine whether a running tag bounds the registry listing as its minimum version
+    /// </summary>
+    /// <param name="tag">Running tag</param>
+    /// <returns>True when the tag is a specific version tag or a version line tag</returns>
+    private static bool IsListingBoundTag(string tag)
+    {
+        return VersionTagResolutionHelper.IsDisplayableSpecificVersionTag(tag)
+               || VersionTagResolutionHelper.TryParseVersionLineTag(tag, out _, out _);
+    }
+
+    /// <summary>
     /// Create the snapshot of a container, starting with the version tags of its latest earlier snapshot when that names the same image version and the running digest is known
     /// </summary>
     /// <param name="dockerInstance">Persisted Docker instance</param>
@@ -326,7 +337,7 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
                    CurrentDigest = currentImage.Digest,
                    CurrentTag = currentImage.Tag,
                    MaximumTags = MaxRepositoryTagScanCount,
-                   MinimumVersionTag = VersionTagResolutionHelper.IsDisplayableSpecificVersionTag(currentImage.Tag)
+                   MinimumVersionTag = IsListingBoundTag(currentImage.Tag)
                                            ? currentImage.Tag
                                            : null,
                    PublishedSinceUtc = currentTagData?.PublishedAtUtc,
@@ -411,7 +422,7 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
                                CurrentDigest = currentImage.Digest,
                                CurrentTag = currentImage.Tag,
                                MaximumTags = MaxRepositoryTagScanCount,
-                               MinimumVersionTag = VersionTagResolutionHelper.IsDisplayableSpecificVersionTag(currentImage.Tag)
+                               MinimumVersionTag = IsListingBoundTag(currentImage.Tag)
                                                        ? currentImage.Tag
                                                        : resolvedVersionTag,
                                PublishedSinceUtc = currentTagData?.PublishedAtUtc,
