@@ -456,7 +456,8 @@ Pages, routes and what each page shows or triggers are specified in
   [decision 0085](decisions/0085-the-two-image-detail-pages-render-one-shared-view-and-keep-their-own-routes.md)),
   the resource usage cells (current CPU, memory and network values with their
   history charts) shared by the Runtime Container detail, the Docker Instance
-  detail and the Docker Instances list, the update findings, base image chain and scan history tables and the
+  detail and the Docker Instances list, the update findings, base image chain and scan history tables (the latter
+  on My Image detail only, through `ImageDetailView`) and the
   container cell shared by the detail pages and lists, `MessagePanel` of the
   error and not-found pages, the
   `ContainerActionConfirmation` dialog, the resource history chart (SVG paths

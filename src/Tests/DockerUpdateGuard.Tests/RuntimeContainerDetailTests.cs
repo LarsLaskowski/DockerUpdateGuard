@@ -1598,30 +1598,29 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
-    /// Verify the scan history table shows the scan status as the status indicator of its tone
+    /// Verify the check history shows the update status as a status chip of its tone
     /// </summary>
-    /// <param name="status">Scan status</param>
-    /// <param name="expectedToneClass">Expected indicator tone class</param>
+    /// <param name="status">Update status</param>
+    /// <param name="expectedToneClass">Expected chip tone class</param>
     /// <returns>Task</returns>
     [TestMethod]
-    [TestCategory("AC8")]
-    [DataRow("Succeeded", "dug-status--success")]
-    [DataRow("Partial", "dug-status--warning")]
-    [DataRow("Failed", "dug-status--danger")]
-    public async Task RuntimeContainerDetailScanHistoryShowsStatusIndicatorAsync(string status, string expectedToneClass)
+    [TestCategory("AC2")]
+    [DataRow("Failed", "dug-chip--danger")]
+    [DataRow("Update available", "dug-chip--warning")]
+    [DataRow("Up to date", "dug-chip--success")]
+    public async Task RuntimeContainerDetailCheckHistoryShowsUpdateStatusChipAsync(string status, string expectedToneClass)
     {
         var viewService = Substitute.For<IApplicationViewService>();
         var testContext = CreateLoadContext(viewService, new TestLogger<RuntimeContainerDetail>());
         var detail = CreateLoadDetail(LoadContainerId, "load-api");
 
-        detail.ScanHistory = [
-                                 new ScanHistoryItemData
-                                 {
-                                     Type = "Runtime",
-                                     Status = status,
-                                     StartedAtUtc = DateTimeOffset.UtcNow,
-                                 }
-                             ];
+        detail.CheckHistory = [
+                                  new ContainerCheckViewData
+                                  {
+                                      RecordedAtUtc = DateTimeOffset.UtcNow,
+                                      UpdateStatus = status,
+                                  }
+                              ];
 
         await using (testContext)
         {
@@ -1630,9 +1629,9 @@ public class RuntimeContainerDetailTests
 
             var page = RenderLoadPage(testContext, LoadContainerId);
 
-            await ScanStatusChipAssert.AssertChipAsync(page, FindScanHistoryIndicators, status, expectedToneClass).ConfigureAwait(false);
+            await ScanStatusChipAssert.AssertChipAsync(page, FindCheckHistoryChips, status, expectedToneClass).ConfigureAwait(false);
 
-            Assert.IsEmpty(FindPanel(page, "Scan history").QuerySelectorAll("td[data-label='Status'] .mud-chip"), "The scan status must not be a chip");
+            Assert.IsEmpty(FindPanel(page, "Check history").QuerySelectorAll(".dug-status"), "The update status must not be a scan status indicator");
         }
     }
 
@@ -1931,15 +1930,15 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
-    /// Find the scan status indicators of the scan history table
+    /// Find the update status chips of the check history table
     /// </summary>
     /// <param name="page">Rendered page</param>
-    /// <returns>Indicators</returns>
-    private static IEnumerable<IElement> FindScanHistoryIndicators(IRenderedComponent<RuntimeContainerDetail> page)
+    /// <returns>Chips</returns>
+    private static IEnumerable<IElement> FindCheckHistoryChips(IRenderedComponent<RuntimeContainerDetail> page)
     {
         return page.FindAll("section.dug-panel")
-                   .Where(panel => panel.QuerySelector(".dug-panel__title")?.TextContent.Trim() == "Scan history")
-                   .SelectMany(panel => panel.QuerySelectorAll("td[data-label='Status'] .dug-status"));
+                   .Where(panel => panel.QuerySelector(".dug-panel__title")?.TextContent.Trim() == "Check history")
+                   .SelectMany(panel => panel.QuerySelectorAll("td[data-label='Update status'] .dug-chip"));
     }
 
     /// <summary>

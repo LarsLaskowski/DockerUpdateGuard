@@ -163,9 +163,9 @@ public class RuntimeContainerDetailViewData
     public IReadOnlyList<ResourceUsagePointViewData> ResourceUsageHistory { get; set; } = [];
 
     /// <summary>
-    /// Scan history
+    /// Check history of the container
     /// </summary>
-    public IReadOnlyList<ScanHistoryItemData> ScanHistory { get; set; } = [];
+    public IReadOnlyList<ContainerCheckViewData> CheckHistory { get; set; } = [];
 
     /// <summary>
     /// Container action history
