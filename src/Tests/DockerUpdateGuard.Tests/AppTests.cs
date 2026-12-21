@@ -136,5 +136,23 @@ public class AppTests
         Assert.Contains("SIL OPEN FONT LICENSE Version 1.1", license, StringComparison.OrdinalIgnoreCase, "The license text must be the SIL Open Font License 1.1 and sit next to the font");
     }
 
+    /// <summary>
+    /// Verify the document renders the connection notice directly before the interactive routes and without a render mode, so it exists without a circuit
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppRendersConnectionNoticeOutsideInteractiveRoutes()
+    {
+        var lines = StylesheetReader.ReadHostFile(AppPath)
+                                    .Split('\n')
+                                    .Select(line => line.Trim())
+                                    .ToList();
+
+        var routesIndex = lines.IndexOf("<Routes @rendermode=\"InteractiveServer\" />");
+
+        Assert.IsGreaterThan(0, routesIndex, "The interactive routes must stay");
+        Assert.AreEqual("<ConnectionNotice />", lines[routesIndex - 1], "The notice must be rendered statically, directly before the interactive routes");
+    }
+
     #endregion // Methods
 }
