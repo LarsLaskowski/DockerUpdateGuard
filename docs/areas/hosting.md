@@ -4,7 +4,8 @@
 
 How the application is configured, how it starts, how it serves HTTP and how its container image is built to run.
 It covers loading and validating configuration, resolving the database connection, the startup sequence up to the
-point where requests are served, configuration reload, the HTTP-level pipeline and error pages, the container image
+point where requests are served, configuration reload, the HTTP-level pipeline and error pages, the reverse proxy
+requirements, the container image
 and the security posture the deployment must provide. Operators rely on it to deploy and configure the application;
 every feature area relies on it for validated configuration and a migrated database.
 
@@ -154,6 +155,64 @@ registry never delays or prevents startup.
   [Web UI](web-ui.md).
 - Form posts are protected by anti-forgery validation.
 
+### Reverse proxy
+
+Every page is interactive over a connection to `/_blazor`. A reverse proxy in front of the application must:
+
+- forward `/_blazor` as a WebSocket, over HTTP/1.1 with the `Upgrade` and `Connection` headers;
+- use a read timeout above 90 seconds, SignalR's long-polling poll timeout (example: 300 seconds), for the
+  long-polling fallback;
+- not buffer the responses of `/_blazor`;
+- send all requests to one application instance, because a connection's state lives in that process.
+
+The proxy adds no login of its own: the application still needs the trusted perimeter of
+*Security posture*, and TLS, HSTS and the redirect to HTTPS are the proxy's (see *Known gaps*). The proxy forwards
+`Host`, so `AllowedHosts`, when set, lists the name in the browser's address bar.
+
+nginx, with a certificate of your own:
+
+```nginx
+http {
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      close;
+    }
+
+    server {
+        listen 443 ssl;
+        server_name dockerupdateguard.example.lan;
+
+        ssl_certificate     /etc/nginx/certs/dockerupdateguard.crt;
+        ssl_certificate_key /etc/nginx/certs/dockerupdateguard.key;
+
+        # 1.1 is the default only from nginx 1.29.7 on
+        proxy_http_version 1.1;
+        proxy_set_header Host       $host;
+        proxy_set_header Upgrade    $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        location / {
+            proxy_pass http://docker-host.example.lan:8080;
+        }
+
+        location /_blazor {
+            proxy_pass http://docker-host.example.lan:8080;
+            proxy_read_timeout 300s;
+            proxy_buffering off;
+        }
+    }
+}
+```
+
+Other proxies:
+
+- **Caddy** (`reverse_proxy`) forwards WebSocket connections and `Host` without further configuration, and sets no
+  read timeout by default.
+- **Traefik** forwards WebSocket connections without further configuration.
+- **Proxy managers** such as Nginx Proxy Manager have a switch for it (*Websockets Support*); turn it on.
+- **Synology DSM reverse proxy:** add the custom headers `Upgrade: $http_upgrade` and
+  `Connection: $connection_upgrade` to the rule.
+
 ### Container image
 
 - The runtime image is based on the Alpine variant of the ASP.NET Core runtime (`mcr.microsoft.com/dotnet/aspnet`,
@@ -252,6 +311,20 @@ These properties hold today and must be provided for by the deployment:
 | Unhandled exception in a request (non-Development) | The `/error` page with a generic message. |
 | Unknown URL or bodyless error status | The `/not-found` page. |
 | Request whose host name a restricted `AllowedHosts` does not list | 400 Bad Request ("Invalid Hostname"); nothing is served. |
+
+### Troubleshooting
+
+**Pages render, but no control reacts.**
+
+- *Symptom:* the page looks complete, buttons and the dark-mode toggle do nothing, and after 10 seconds the
+  [connection notice](layout-navigation.md#connection-notice) appears. The browser console may show a failed
+  WebSocket connection and `/_blazor` requests ending with `504`.
+- *Cause:* the connection to `/_blazor` never delivers the first render: typically a reverse proxy does not forward
+  the WebSocket upgrade, and the long-polling fallback fails too.
+- *Check:* open the application directly on port `8080`; if the controls react there, the proxy is the cause. In the
+  browser's network tools, a working WebSocket request to `/_blazor` has status `101`.
+- *Fix:* apply the [reverse proxy requirements](#reverse-proxy): forward the upgrade headers and set the read
+  timeout above 90 seconds.
 
 ### Known gaps
 

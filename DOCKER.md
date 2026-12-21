@@ -227,6 +227,11 @@ change applies to the next request; a changed environment variable applies only 
 restart. See
 [Security posture](docs/areas/hosting.md#security-posture).
 
+### Pages load, but no button reacts
+
+The interactive connection to `/_blazor` does not come up, typically because a reverse proxy does not forward
+WebSocket connections. See [Reverse proxy](docs/areas/hosting.md#reverse-proxy) for what the proxy must do.
+
 ## Networking
 
 The image needs outbound access to:

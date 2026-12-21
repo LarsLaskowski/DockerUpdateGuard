@@ -3,7 +3,7 @@
 ## Scope
 
 The frame every page shares: the sticky header, the brand link, the navigation row and the drawer with their keyboard
-focus and accessible names, and the version line. Users rely on it to move between pages with a pointer or the
+focus and accessible names, the version line, and the notice for a missing interactive connection. Users rely on it to move between pages with a pointer or the
 keyboard and with a screen reader; it shows no page content of its own.
 
 ## Behavior
@@ -52,10 +52,29 @@ keyboard and with a screen reader; it shows no page content of its own.
 - The version line `DockerUpdateGuard <version>` ends every page and the drawer: `DockerUpdateGuard:DisplayVersion`
   when set, otherwise the version of the running build, otherwise "unknown".
 
+### Connection notice
+
+- A page whose interactive connection has not delivered its first render shows a notice 10 seconds after it loaded.
+  The stylesheet alone reveals it, so it needs no script and no connection; during the first 10 seconds it is
+  invisible.
+- The first interactive render of the layout adds a hidden marker to the page, which hides the notice for good, also
+  one already shown. The marker stays during a reconnect, so a page that was connected once shows no notice.
+- The notice is a bar fixed at the bottom of the window, centered and at most 640 px wide, with the role `alert` and
+  no close button. It reads "Interactive features are unavailable: the connection to the server could not be
+  established. A reverse proxy in front of DockerUpdateGuard must forward WebSocket connections.", followed by the
+  link *Reverse proxy requirements* to [the hosting document on GitHub](hosting.md#reverse-proxy) (same tab, no
+  referrer).
+- A request re-executed for the error page or the not-found page has no notice: that page keeps to its one message,
+  and after an exception the connection may fail on the same route for a reason other than a proxy.
+
 ## Limits and errors
 
 The layout shows no error of its own and rejects no input. A navigation condition that cannot be evaluated hides its
 entry (*Base Images*) as stated under *Navigation*.
+
+A connection that takes longer than 10 seconds shows the connection notice until its first render arrives. A
+connection lost after that render is handled by the framework's reconnect dialog, and the notice does not cover a
+connection that ends on an unhandled error. Hiding the notice needs a browser that supports `:has()`.
 
 ## Related decisions
 
@@ -63,6 +82,8 @@ entry (*Base Images*) as stated under *Navigation*.
   1360 px, and a drawer below.
 - [0090](../decisions/0090-the-open-drawer-makes-the-page-content-inert-and-moves-focus-in-and-out-itself.md) — The open
   drawer makes the header and page content inert and moves focus in and out itself.
+- [0102](../decisions/0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md)
+  — The connection notice is revealed by the stylesheet until an interactive render marks the page.
 
 ## Not here
 

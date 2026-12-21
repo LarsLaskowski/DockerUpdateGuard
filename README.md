@@ -329,6 +329,7 @@ See the JSON example above for the exact keys and structure.
 ## Notes for Docker-based deployments
 
 - The container listens on port 8080 by default
+- A reverse proxy in front of the application must forward WebSocket connections ([Reverse proxy](docs/areas/hosting.md#reverse-proxy))
 - The image sets `DockerUpdateGuard:DisplayVersion` from the image build argument
 - For Linux host monitoring, bind-mount `/var/run/docker.sock`
 - For TLS-secured remote engines, also mount the client certificate if `CertificatePath` is used; the container runs as a non-root user ([Container image](docs/areas/hosting.md#container-image))

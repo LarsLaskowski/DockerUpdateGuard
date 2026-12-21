@@ -1145,6 +1145,24 @@ public class MainLayoutRenderTests
     }
 
     /// <summary>
+    /// Verify an interactive render of the layout ends the shell with the marker that hides the connection notice
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MainLayoutInteractiveRenderContainsConnectionReadyMarker()
+    {
+        var testContext = CreateContext();
+
+        await using (testContext)
+        {
+            var component = RenderLayout(testContext);
+
+            await component.WaitForAssertionAsync(() => Assert.HasCount(1, component.FindAll(".app-shell > span.connection-ready:last-child"), "The shell must end with the marker"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Render the layout, optionally toggle dark mode, and read the theme handed to the theme provider
     /// </summary>
     /// <param name="toggleDarkMode">Whether to click the dark-mode toggle first</param>

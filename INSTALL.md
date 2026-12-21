@@ -265,4 +265,5 @@ See [DOCKER.md](DOCKER.md#troubleshooting) for common issues, including
 `appsettings.json` permission errors and Docker socket access on NAS
 appliances, and the
 ["Bad Request - Invalid Hostname"](DOCKER.md#bad-request---invalid-hostname)
-page that `AllowedHosts` produces.
+page that `AllowedHosts` produces. If pages load behind a reverse proxy but no
+control reacts, see [Troubleshooting in the hosting document](docs/areas/hosting.md#troubleshooting).

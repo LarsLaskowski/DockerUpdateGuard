@@ -2107,3 +2107,41 @@ a {
 .dug-message-panel__actions {
     margin-top: 16px;
 }
+
+/* Shown by the stylesheet alone, so it appears without a circuit; the marker of the first interactive render hides it */
+.connection-notice {
+    position: fixed;
+    inset-inline: 12px;
+    bottom: 12px;
+    margin-inline: auto;
+    max-width: 640px;
+    z-index: 1400;
+    padding: 12px 16px;
+    background: var(--dug-surface);
+    color: var(--dug-text);
+    border: 1px solid var(--dug-border);
+    border-inline-start: 4px solid var(--dug-attention);
+    border-radius: var(--dug-radius-md);
+    overflow-wrap: anywhere;
+    visibility: hidden;
+    animation: connection-notice-reveal 0s linear 10s forwards;
+}
+
+@keyframes connection-notice-reveal {
+    to {
+        visibility: visible;
+    }
+}
+
+body:has(.connection-ready) .connection-notice {
+    display: none;
+}
+
+.connection-notice__text {
+    margin: 0;
+}
+
+.connection-notice__link {
+    color: var(--dug-link);
+    text-decoration: underline;
+}

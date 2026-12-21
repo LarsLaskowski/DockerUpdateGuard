@@ -436,6 +436,9 @@ Pages, routes and what each page shows or triggers are specified in
   focus into the drawer when it opens and back to the menu button on Escape, and makes the header and the page content
   inert while the drawer is open
   ([decision 0090](decisions/0090-the-open-drawer-makes-the-page-content-inert-and-moves-focus-in-and-out-itself.md)).
+  `App` renders the static `ConnectionNotice` outside the interactive routes, and `ConnectionReadyMarker`, the last
+  child of `MainLayout`'s shell, hides it after the first interactive render
+  ([decision 0102](decisions/0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md)).
 - **Pages** (`Components\Pages`) have one `@page` route each.
 - **`IApplicationViewService` (`UI\ApplicationViewService`)** is the single
   facade every page depends on. It maps `DockerUpdateGuard.Data` entities

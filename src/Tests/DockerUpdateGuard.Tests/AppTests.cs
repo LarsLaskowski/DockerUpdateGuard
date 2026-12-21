@@ -52,6 +52,13 @@ public class AppTests
                                                         RegexOptions.CultureInvariant,
                                                         TimeSpan.FromSeconds(5));
 
+    /// <summary>
+    /// Opening tag of a script element
+    /// </summary>
+    private static readonly Regex _scriptTagPattern = new("<script\\b[^>]*>",
+                                                          RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+                                                          TimeSpan.FromSeconds(5));
+
     #endregion // Fields
 
     #region Methods
@@ -134,6 +141,42 @@ public class AppTests
         var license = StylesheetReader.ReadHostFile("wwwroot/fonts/SpaceGrotesk-OFL.txt");
 
         Assert.Contains("SIL OPEN FONT LICENSE Version 1.1", license, StringComparison.OrdinalIgnoreCase, "The license text must be the SIL Open Font License 1.1 and sit next to the font");
+    }
+
+    /// <summary>
+    /// Verify the document renders the connection notice directly before the interactive routes and without a render mode, so it exists without a circuit
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void AppRendersConnectionNoticeOutsideInteractiveRoutes()
+    {
+        var lines = StylesheetReader.ReadHostFile(AppPath)
+                                    .Split('\n')
+                                    .Select(line => line.Trim())
+                                    .ToList();
+
+        var routesIndex = lines.IndexOf("<Routes @rendermode=\"InteractiveServer\" />");
+
+        Assert.IsGreaterThan(0, routesIndex, "The interactive routes must stay");
+        Assert.AreEqual("<ConnectionNotice />", lines[routesIndex - 1], "The notice must be rendered statically, directly before the interactive routes");
+    }
+
+    /// <summary>
+    /// Verify every script element of the document loads a file, so none carries an inline script; the import map is rendered by the framework component and is not a script element here
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppLoadsEveryScriptFromFile()
+    {
+        var scripts = _scriptTagPattern.Matches(StylesheetReader.ReadHostFile(AppPath))
+                                       .Select(match => match.Value)
+                                       .ToList();
+
+        var inline = scripts.Where(script => script.Contains(" src=\"", StringComparison.Ordinal) == false)
+                            .ToList();
+
+        Assert.IsNotEmpty(scripts, "The document must load its scripts");
+        Assert.AreEqual(string.Empty, string.Join(", ", inline), "Every script element must name a file in src");
     }
 
     #endregion // Methods
