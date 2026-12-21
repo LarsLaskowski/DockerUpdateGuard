@@ -1,6 +1,6 @@
 # 0102: The connection notice is revealed by the stylesheet until an interactive render marks the page
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Area:** Layout and navigation
 - **Source:** Issue #704
