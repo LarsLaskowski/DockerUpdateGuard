@@ -7,12 +7,26 @@ namespace DockerUpdateGuard.Components.Layout;
 /// </summary>
 public partial class ConnectionReadyMarker : ComponentBase
 {
+    #region Fields
+
+    /// <summary>
+    /// Whether an interactive render has happened
+    /// </summary>
+    private bool _isInteractive;
+
+    #endregion // Fields
+
     #region ComponentBase
 
     /// <inheritdoc/>
     protected override void OnAfterRender(bool firstRender)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (firstRender)
+        {
+            _isInteractive = true;
+
+            StateHasChanged();
+        }
     }
 
     #endregion // ComponentBase

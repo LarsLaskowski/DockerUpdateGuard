@@ -1,1 +1,9 @@
-@* Skeleton: the markup is added with the implementation *@
+@if (IsShown)
+{
+    <div class="connection-notice" role="alert">
+        <p class="connection-notice__text">
+            @NoticeText
+            <a class="connection-notice__link" href="@LinkTarget" rel="noreferrer">@LinkText</a>
+        </p>
+    </div>
+}
