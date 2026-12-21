@@ -52,6 +52,13 @@ public class AppTests
                                                         RegexOptions.CultureInvariant,
                                                         TimeSpan.FromSeconds(5));
 
+    /// <summary>
+    /// Opening tag of a script element
+    /// </summary>
+    private static readonly Regex _scriptTagPattern = new("<script\\b[^>]*>",
+                                                          RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+                                                          TimeSpan.FromSeconds(5));
+
     #endregion // Fields
 
     #region Methods
@@ -152,6 +159,24 @@ public class AppTests
 
         Assert.IsGreaterThan(0, routesIndex, "The interactive routes must stay");
         Assert.AreEqual("<ConnectionNotice />", lines[routesIndex - 1], "The notice must be rendered statically, directly before the interactive routes");
+    }
+
+    /// <summary>
+    /// Verify every script element of the document loads a file, so none carries an inline script; the import map is rendered by the framework component and is not a script element here
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppLoadsEveryScriptFromFile()
+    {
+        var scripts = _scriptTagPattern.Matches(StylesheetReader.ReadHostFile(AppPath))
+                                       .Select(match => match.Value)
+                                       .ToList();
+
+        var inline = scripts.Where(script => script.Contains(" src=\"", StringComparison.Ordinal) == false)
+                            .ToList();
+
+        Assert.IsNotEmpty(scripts, "The document must load its scripts");
+        Assert.AreEqual(string.Empty, string.Join(", ", inline), "Every script element must name a file in src");
     }
 
     #endregion // Methods

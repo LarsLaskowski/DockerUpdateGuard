@@ -3,6 +3,10 @@ using Bunit;
 using DockerUpdateGuard.Components.Layout;
 using DockerUpdateGuard.Tests.Helper;
 
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+
 namespace DockerUpdateGuard.Tests;
 
 /// <summary>
@@ -21,6 +25,29 @@ public class ConnectionReadyMarkerTests
     #endregion // Constants
 
     #region Methods
+
+    /// <summary>
+    /// Verify a static render, as prerendering is one, adds no marker, so the notice stays without a circuit
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task ConnectionReadyMarkerStaticRenderRendersNothing()
+    {
+        var serviceProvider = new ServiceCollection().BuildServiceProvider();
+
+        await using (serviceProvider)
+        {
+            var renderer = new HtmlRenderer(serviceProvider, NullLoggerFactory.Instance);
+
+            await using (renderer)
+            {
+                var html = await renderer.Dispatcher.InvokeAsync(async () => (await renderer.RenderComponentAsync<ConnectionReadyMarker>()).ToHtmlString()).ConfigureAwait(false);
+
+                Assert.AreEqual(string.Empty, html.Trim(), "A static render must not mark the page");
+            }
+        }
+    }
 
     /// <summary>
     /// Verify the first interactive render marks the page with a hidden element

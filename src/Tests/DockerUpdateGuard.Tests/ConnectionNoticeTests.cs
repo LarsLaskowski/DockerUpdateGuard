@@ -3,6 +3,7 @@ using Bunit;
 using DockerUpdateGuard.Components.Layout;
 using DockerUpdateGuard.Tests.Helper;
 
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 
 namespace DockerUpdateGuard.Tests;
@@ -94,6 +95,74 @@ public class ConnectionNoticeTests
             Assert.IsNotEmpty(elements, "The notice must be rendered before its markup is judged");
             Assert.AreEqual(string.Empty, string.Join(", ", attributes), "The notice must carry no inline handler and no style attribute");
             Assert.IsEmpty(component.FindAll("script"), "The notice must render no script");
+        }
+    }
+
+    /// <summary>
+    /// Verify a request re-executed by the exception handler renders no notice
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task ConnectionNoticeExceptionReExecutionRendersNothing()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var httpContext = new DefaultHttpContext();
+
+            httpContext.Features.Set<IExceptionHandlerFeature>(new ExceptionHandlerFeature
+                                                               {
+                                                                   Error = new InvalidOperationException("Failure of the first execution")
+                                                               });
+
+            var component = testContext.Render<ConnectionNotice>(parameters => parameters.AddCascadingValue<HttpContext>(httpContext));
+
+            Assert.AreEqual(string.Empty, component.Markup.Trim(), "The error page must hold no notice");
+        }
+    }
+
+    /// <summary>
+    /// Verify a request re-executed by the status code pages renders no notice
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task ConnectionNoticeStatusCodeReExecutionRendersNothing()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var httpContext = new DefaultHttpContext();
+
+            httpContext.Features.Set<IStatusCodeReExecuteFeature>(new StatusCodeReExecuteFeature
+                                                                  {
+                                                                      OriginalPath = "/unknown"
+                                                                  });
+
+            var component = testContext.Render<ConnectionNotice>(parameters => parameters.AddCascadingValue<HttpContext>(httpContext));
+
+            Assert.AreEqual(string.Empty, component.Markup.Trim(), "The not found page must hold no notice");
+        }
+    }
+
+    /// <summary>
+    /// Verify the notice is rendered when no HTTP context is cascaded
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task ConnectionNoticeMissingHttpContextRendersNotice()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = testContext.Render<ConnectionNotice>();
+
+            Assert.HasCount(1, component.FindAll(Notice), "Without a request there is no error page to leave the notice out of");
         }
     }
 
