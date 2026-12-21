@@ -12,8 +12,14 @@ Every page is prerendered and then becomes interactive over the Blazor Server ci
 proxy that does not forward the WebSocket upgrade, or that ends long polling after its read timeout, the circuit never
 delivers a render: the page looks complete and no control reacts. `blazor.web.js` shows only an element
 `#blazor-error-ui` when the connection start fails, which the application does not have, and runs its reconnect UI
-only for a connection that had started. A notice therefore has to work without the circuit, without relying on Blazor
-event handlers, and must not show during prerendering, a short reconnect or on the error pages.
+only for a connection that had started. Measured behind nginx: a circuit that runs over long polling keeps working
+controls, also when 504s drop and reconnect it, and Blazor's reconnect dialog appears; with the WebSocket upgrade and
+the long-polling requests failing, no render arrives, no control reacts and nothing is shown. A live long-polling
+connection returns a poll about every 30 seconds, so a poll held until a 60-second proxy timeout, as reported, means
+the connection never went live. A notice therefore has to work without the circuit, without relying on Blazor event
+handlers, and must not show during prerendering or a short reconnect. The error pages render in the same interactive
+tree and start a circuit too, but an error page carries one message whose reason is known, and after an exception the
+circuit may fail on the same route, where a notice would blame the proxy wrongly.
 
 ## Options considered
 
