@@ -167,4 +167,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0099](0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md) | The vulnerability findings table pages with the Vulnerabilities page's pager | Accepted | 2026-12-09 |
 | [0100](0100-a-version-line-tag-without-a-patch-tag-is-compared-with-the-version-line-tags-of-its-family.md) | A version line tag without a patch tag is compared with the version line tags of its family | Accepted | 2026-12-19 |
 | [0101](0101-a-version-line-comparison-never-recommends-a-higher-major.md) | A version line comparison never recommends a higher major | Accepted | 2026-12-19 |
+| [0102](0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md) | The connection notice is revealed by the stylesheet until an interactive render marks the page | Proposed | 2026-12-21 |
 <!-- project:end index -->
