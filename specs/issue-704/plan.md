@@ -33,7 +33,7 @@ with nothing visible occur when no render arrives. A live connection never leave
 | 10 | `--dug-text` and `--dug-link` on `--dug-surface` are in the contrast table of both themes | `AppStylesheetTests._textTokens`, `_groundTokens`, `GetContrastPairs` | confirmed |
 | 11 | `UseExceptionHandler` sets `IExceptionHandlerFeature`, `UseStatusCodePagesWithReExecute` sets `IStatusCodeReExecuteFeature` on the re-executed request | ASP.NET Core docs, *Handle errors* | confirmed |
 | 12 | On the reference host, recreating the Synology DSM reverse proxy rule with the custom headers `Upgrade: $http_upgrade` and `Connection: $connection_upgrade` fixed every symptom | Product Manager's report (log, intake row) | confirmed |
-| 13 | nginx: WebSocket needs `proxy_http_version 1.1` and both headers; `proxy_read_timeout` defaults to 60 s; Caddy and Traefik forward WebSocket upgrades without configuration; proxy managers have a WebSocket switch; DSM offers a WebSocket preset for the two headers and defines `$connection_upgrade` itself | to verify: the Dev opens the vendor documentation pages while writing the documentation (step 6); a page the session cannot open goes to the Product Manager before step 9 (*Pages the session cannot open*) | unverified |
+| 13 | nginx: WebSocket needs `proxy_http_version 1.1` and both headers; `proxy_read_timeout` defaults to 60 s; Caddy and Traefik forward WebSocket upgrades without configuration; proxy managers have a WebSocket switch; DSM offers a WebSocket preset for the two headers and defines `$connection_upgrade` itself | nginx, Caddy, Traefik, proxy managers: vendor repositories (Dev, step 6); the DSM preset and variable: no page reachable, left out of the documentation, the DSM note rests on fact 12 (approved in step 9) | confirmed except DSM preset and variable |
 | 14 | Chrome announces a `role="alert"` element when it turns from `visibility: hidden` to visible | to verify: not measured in this run; AC4 rests on the role and the visible text only | unverified |
 | 15 | Behind nginx with its defaults and no `Upgrade`/`Connection` forwarding, the WebSocket handshake gets 200, the client falls back to long polling and the circuit works: the dark-mode toggle reacts at 5, 30, 65, 95 and 125 s, polls return about every 30 s, no 504 in 140 s | scratch run of the branch head: Release publish, PostgreSQL 16 in `/tmp`, nginx 1.24, headless Chrome over its debugging protocol; direct control run: WebSocket, toggle reacts | confirmed |
 | 16 | With `proxy_read_timeout 10s`, below the poll cycle, each poll ends 504 and the console repeats the issue's sequence (WebSocket failed, fallback to long polling, `Status code '504'`); Blazor reconnects each time, the toggle keeps reacting, the reconnect dialog appears around each reconnect | same run | confirmed |
@@ -188,8 +188,8 @@ example is a `server` block listening for TLS (`listen 443 ssl;` with placeholde
 `map $http_upgrade $connection_upgrade { default upgrade; '' close; }` in `http`, and sets `proxy_http_version 1.1`,
 `Host`, `Upgrade`, `Connection`, and for `location /_blazor` `proxy_read_timeout 300s; proxy_buffering off;`. Beside
 it stands the sentence: "The proxy adds no login of its own: the application still needs the trusted perimeter of
-*Security posture*, and TLS, HSTS and the redirect to HTTPS are the proxy's (see *Known gaps*)." The DSM note says DSM
-defines `$connection_upgrade` itself (fact 13).
+*Security posture*, and TLS, HSTS and the redirect to HTTPS are the proxy's (see *Known gaps*)." The DSM note names the two
+headers only (fact 12); the preset and the variable stay out (fact 13, deviation approved in step 9).
 
 Sweep: `ARCHITECTURE.md` §11, `hosting.md` *HTTP pipeline* and *Security posture*, `web-ui.md` line 323 need no change.
 
