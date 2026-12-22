@@ -2488,6 +2488,59 @@ public class PortainerClientTests
     }
 
     /// <summary>
+    /// Verify an environment resolved from the list and then answered 404 is reported without a second list request
+    /// </summary>
+    /// <param name="configuredEndpointId">Configured EndpointId that names no environment</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task PortainerClientCheckCapabilityAsyncWithResolvedEnvironmentUnknownRequestsListOnceAsync(string configuredEndpointId)
+    {
+        var (result, requests) = await RunCapabilityWithUnknownEnvironmentAsync(configuredEndpointId,
+                                                                                () => Task.FromResult(CreateEnvironmentListResponse("""[{"Id":7,"Name":"local"}]""")),
+                                                                                new TestLogger<PortainerClient>()).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Unsupported, result.Status, "A resolved environment Portainer does not know must not support actions");
+        Assert.AreEqual(CreateNotFoundMessage(EndpointId), result.Message, "Without a configured EndpointId the message must stay the not-found message");
+        Assert.AreSequenceEqual(["POST /api/auth", "GET /api/system/status", "GET /api/endpoints", "GET /api/endpoints/7"],
+                                requests,
+                                "The list that resolved the environment must not be requested a second time");
+    }
+
+    /// <summary>
+    /// Verify an environment check that breaks off reports a connection error and requests no environment list
+    /// </summary>
+    /// <param name="scenario">Way the environment check breaks off</param>
+    /// <param name="expectedMessage">Expected result message</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow("TransportError", "Portainer connection error: connection failed")]
+    [DataRow("Timeout", "Portainer connection error: timed out after 20 seconds")]
+    public async Task PortainerClientCheckCapabilityAsyncWhenEnvironmentCheckBreaksOffReportsConnectionErrorWithoutListAsync(string scenario, string expectedMessage)
+    {
+        var clock = new WaitRecordingTimeProvider();
+        var requests = new List<string>();
+        using var handler = new DelegateHttpMessageHandler((request, token) => AnswerBreakingEnvironmentCheckAsync(request, scenario, clock, requests, token));
+
+        var client = new PortainerClient(CreateHttpClientFactory(handler),
+                                         new TestLogger<PortainerClient>(),
+                                         new LoginRetryAfterRegistry(TimeProvider.System),
+                                         clock.TimeProvider);
+
+        var result = await client.CheckCapabilityAsync(CreateRoutedInstanceOptions(BoundTestTimeoutSeconds, EndpointId), TestContext.CancellationToken)
+                                 .ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, $"Scenario {scenario} must fail the capability check");
+        Assert.AreEqual(expectedMessage, result.Message, $"Scenario {scenario} must report the fixed reason of the connection error");
+        Assert.AreSequenceEqual(["POST /api/auth", "GET /api/system/status", "GET /api/endpoints/7"],
+                                requests,
+                                $"Scenario {scenario} must request no environment list");
+    }
+
+    /// <summary>
     /// Verify the extended message and the log carry no environment URL or credential, and the log no environment name
     /// </summary>
     /// <returns>Task</returns>
@@ -3091,6 +3144,31 @@ public class PortainerClientTests
         return requestKind == failingRequestKind
                    ? Task.FromException<HttpResponseMessage>(exception)
                    : Task.FromResult(CreateRoutedResponse(request));
+    }
+
+    /// <summary>
+    /// Answer a request as a successful action would be answered, except the environment check, which breaks off
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <param name="scenario">Way the environment check breaks off</param>
+    /// <param name="clock">Clock recording the bounds</param>
+    /// <param name="requests">Methods and paths of the requests sent so far</param>
+    /// <param name="cancellationToken">Token of the request</param>
+    /// <returns>Response</returns>
+    private static Task<HttpResponseMessage> AnswerBreakingEnvironmentCheckAsync(HttpRequestMessage request,
+                                                                                 string scenario,
+                                                                                 WaitRecordingTimeProvider clock,
+                                                                                 List<string> requests,
+                                                                                 CancellationToken cancellationToken)
+    {
+        const string environmentCheck = "GET /api/endpoints/7";
+
+        return scenario switch
+               {
+                   "TransportError" => AnswerOrThrowAsync(request, environmentCheck, new HttpRequestException("No route to host"), requests),
+                   "Timeout" => AnswerOrElapseAsync(request, environmentCheck, clock, requests, cancellationToken),
+                   _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario"),
+               };
     }
 
     /// <summary>
