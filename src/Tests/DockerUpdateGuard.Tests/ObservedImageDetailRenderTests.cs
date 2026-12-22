@@ -444,6 +444,37 @@ public class ObservedImageDetailRenderTests
     }
 
     /// <summary>
+    /// Verify a scan message of another kind shows no guidance
+    /// </summary>
+    /// <param name="message">Scan message</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow("Trivy scan timed out after 300 seconds")]
+    [DataRow("Registry image configuration lookup failed for 'docker.io/library/app:latest@sha256:abc': timed out after 30 seconds")]
+    [DataRow("")]
+    public async Task ObservedImageDetailOtherScanMessageShowsNoGuidance(string message)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = ImageDetailPageHelper.CreateDetail(false);
+
+            detail.LatestScanMessage = message;
+
+            var page = Render(testContext, detail);
+            var texts = ImageDetailPageHelper.GetEntry(page, "Latest scan")
+                                             .QuerySelectorAll(".dug-message-text")
+                                             .Select(element => element.TextContent.Trim())
+                                             .ToList();
+            string[] expected = message.Length == 0 ? [] : [message];
+
+            Assert.AreSequenceEqual(expected, texts, "Only the scan message must show, without guidance");
+        }
+    }
+
+    /// <summary>
     /// Render the page for a detail
     /// </summary>
     /// <param name="testContext">Test context</param>
