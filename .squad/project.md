@@ -45,7 +45,7 @@ limits, patterns or sequences. Paths below are under `src/DockerUpdateGuard/` un
   [Vulnerabilities](../docs/areas/vulnerabilities.md#docker-scout)
 - **Failure messages and remote text:** what a result, a scan run or a page may carry of an error or a remote answer —
   `Infrastructure/FailureReason.cs`, `Infrastructure/ResponseBodyExcerpt.cs`, `Infrastructure/ReportableException.cs`,
-  `Infrastructure/ExternalJson.cs`, `Infrastructure/TransientHttpRetryHandler.cs` — [Integration failures](../docs/areas/integration-failures.md)
+  `Infrastructure/ExternalJson.cs`, `Infrastructure/TransientHttpRetryHandler.cs`, `Images/Helper/ImageConfigurationTimeout.cs` — [Integration failures](../docs/areas/integration-failures.md)
 - **Database and migrations:** queries built from user input, the lock around migrations — `src/DockerUpdateGuard.Data/`,
   `DatabaseMigrator.cs` — [Hosting](../docs/areas/hosting.md#startup-sequence)
 - **Container image and runtime user:** the non-root user and the CA import — `Dockerfile`, `entrypoint.sh` —

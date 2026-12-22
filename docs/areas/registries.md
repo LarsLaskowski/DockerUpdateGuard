@@ -297,6 +297,15 @@ go through its retry of transient HTTP failures.
   cancellation is thrown, not answered. A listing fails as a whole; an OCI tag whose own lookup fails is listed by
   name only
   ([0029](../decisions/0029-registry-calls-answer-every-error-but-the-callers-cancellation-as-failed.md), [0072](../decisions/0072-a-registry-string-list-item-that-is-not-a-json-string-is-left-out.md)).
+- A request timeout of the image configuration lookup of either client has its own message instead:
+  `Reading the image configuration of '<registry>/<repository>:<tag>' timed out after <n> seconds while <step>
+  (DockerUpdateGuard:DockerHub:RequestTimeoutSeconds)`. `<step>` is `requesting the registry token`, `fetching the
+  manifest` (an index and its platform manifest alike) or `fetching the configuration blob`, whether the headers or the
+  body did not arrive in time; for an OCI registry a timeout of the bearer token request is the token step, whichever
+  request was challenged. `<n>` bounds one request of the named step, not the whole lookup. The message carries no
+  digest; the warning (3213, 2100) names the full reference. Other failures of the lookup and timeouts of other calls
+  keep `<call message>: <reason>`
+  ([0104](../decisions/0104-a-timed-out-image-configuration-lookup-names-its-step-and-its-setting.md)).
 - The PAT is never written to logs or messages. The user name appears in the log entry and the message of a failed
   Docker Hub login.
 - Registry responses are untrusted: missing or mistyped JSON fields are treated as unknown values, the token expiry fields included: an unreadable or out-of-range `exp` or `expires_in`
@@ -309,6 +318,8 @@ go through its retry of transient HTTP failures.
 
 ## Related decisions
 
+- [0104](../decisions/0104-a-timed-out-image-configuration-lookup-names-its-step-and-its-setting.md): a timed-out image
+  configuration lookup names its step and its setting.
 - [0073](../decisions/0073-a-registry-answer-that-is-not-a-json-object-is-an-invalid-response-and-an-entry-that-is-not-one-is-left-out.md): a registry answer that is not a JSON object is an invalid response and an entry that is not
   one is left out.
 - [0067](../decisions/0067-an-image-index-whose-chosen-entry-is-again-an-index-answers-failed.md): an image index whose
