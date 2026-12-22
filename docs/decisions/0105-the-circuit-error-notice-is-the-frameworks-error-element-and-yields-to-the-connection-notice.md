@@ -10,11 +10,14 @@
 
 When a circuit ends on an unhandled error, `blazor.web.js` stops the connection, skips its reconnect UI and only reveals
 an element with the id `blazor-error-ui`, which the application did not have: the page looked complete and no control
-reacted. The connection notice ([0102](0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md))
-stays hidden there, because the page had rendered interactively. The script reveals the same element in two other cases:
-when the connection start fails after a successful negotiation, which is the case the connection notice explains, and when
-an attempt to reconnect fails that way, after which nothing hides the element again. MudBlazor's stylesheet already styles
-the id as a full-width bar in the error color.
+reacted. The connection notice
+([0102](0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md)) stays
+hidden there, because the page had rendered interactively. The script reveals the same element in two other cases: when
+the connection start fails after a successful negotiation because neither the WebSocket nor the long-polling request can
+connect, one of the cases the connection notice explains, and when an attempt to reconnect fails that way, after which
+nothing hides the element again. When a proxy answers the long-polling request with an HTTP error status such as 504,
+the script's connection start never ends and it reveals nothing. MudBlazor's stylesheet already styles the id as a
+full-width bar in the error color.
 
 ## Options considered
 
@@ -40,9 +43,10 @@ notice while the marker of the first interactive render is missing ([Layout and 
 
 ## Consequences
 
-On a page that has the connection notice, a circuit that fails before its first interactive render shows that notice after
-its delay, whose text names a proxy even when the cause is an error; the stylesheet cannot tell the two apart. An error
-page shows the circuit error notice in that case, also when only the connection start failed. After a reconnect that
-failed once in between, the notice can remain on a page that works again; its text therefore says that controls may no longer react, and
+On a page that has the connection notice, a circuit that fails before its first interactive render shows that notice
+after its delay, whose text names a proxy even when the cause is an error; the stylesheet cannot tell the two apart. An
+error page shows the circuit error notice in that case, also when only the connection start failed, but no notice at all
+when a proxy answers the long-polling request with an HTTP error status. After a reconnect that failed once in between,
+the notice can remain on a page that works again; its text therefore says that controls may no longer react, and
 reloading clears it. A new major version of the framework has to be checked for the id and the class, a new MudBlazor
 version for its rules on them.

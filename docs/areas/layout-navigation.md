@@ -73,7 +73,9 @@ shows no page content of its own.
 
 - Every page, the error page and the not-found page included, holds a second notice that is not displayed until the
   framework's script, `blazor.web.js`, reveals it. The script does so when the connection ends on an unhandled error,
-  for which it shows no reconnect dialog, and also when a connection attempt fails after a successful negotiation.
+  for which it shows no reconnect dialog, and also when a connection attempt fails after a successful negotiation
+  because neither the WebSocket nor the long-polling request can connect; it does not when a proxy answers the
+  long-polling request with an HTTP error status such as `504`.
 - On a page that has the connection notice and no marker of a first interactive render, the revealed notice stays
   invisible, so only the connection notice shows.
 - The notice is a bar fixed at the bottom of the window, centered and at most 640 px wide, with the role `alert` and
@@ -91,9 +93,10 @@ connection lost after that render is handled by the framework's reconnect dialog
 shows the [circuit error notice](#circuit-error-notice).
 
 On a page that has the connection notice, a circuit that fails before its first interactive render shows that notice,
-not the circuit error notice; an error page shows the circuit error notice. After a reconnect that failed once in
-between, the circuit error notice can remain on a page that works again. Hiding the connection notice, and keeping the
-circuit error notice invisible beside it, need a browser that supports `:has()`.
+not the circuit error notice; an error page shows the circuit error notice, but no notice at all when a proxy answers
+the long-polling request with an HTTP error status. After a reconnect that failed once in between, the circuit error
+notice can remain on a page that works again. Hiding the connection notice, and keeping the circuit error notice
+invisible beside it, need a browser that supports `:has()`.
 
 ## Related decisions
 
