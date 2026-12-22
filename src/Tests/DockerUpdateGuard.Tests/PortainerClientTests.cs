@@ -150,6 +150,11 @@ public class PortainerClientTests
     private const int ListFailedEventId = 3313;
 
     /// <summary>
+    /// Event identifier of the unreadable environment list warning
+    /// </summary>
+    private const int ListUnreadableEventId = 3314;
+
+    /// <summary>
     /// Name of the response header carrying the total number of environments
     /// </summary>
     private const string TotalCountHeaderName = "X-Total-Count";
@@ -277,6 +282,7 @@ public class PortainerClientTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC5")]
     public async Task PortainerClientCheckCapabilityAsyncWhenStatusRequestFailsReturnsUnsupportedAndLogsWarningAsync()
     {
         var handler = new SequenceHttpMessageHandler();
@@ -304,6 +310,9 @@ public class PortainerClientTests
                                      && entry.Message.Contains(InstanceName, StringComparison.Ordinal),
                             logger.Entries,
                             "A failing status check must log a warning naming the Docker instance");
+            Assert.DoesNotContain(request => request.RequestUri == EndpointsUrl,
+                                  handler.Requests,
+                                  "A failed status check must not request the environment list");
         }
         finally
         {
@@ -447,7 +456,7 @@ public class PortainerClientTests
     /// Verify a configured environment Portainer does not know, or an EndpointId that is not all digits, is reported as an unknown environment
     /// </summary>
     /// <param name="endpointId">Configured EndpointId</param>
-    /// <param name="expectedCheckRequests">Number of requests expected besides the status request</param>
+    /// <param name="expectedCheckRequests">Number of requests expected for a single environment</param>
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC2")]
@@ -484,7 +493,7 @@ public class PortainerClientTests
                             result.Message,
                             $"The environment '{endpointId}' must be reported as not found with the key to check");
             Assert.AreEqual(expectedCheckRequests,
-                            handler.Requests.Count(request => request.RequestUri != StatusUrl),
+                            handler.Requests.Count(request => request.RequestUri.StartsWith(EndpointsUrl + "/", StringComparison.Ordinal)),
                             $"The environment '{endpointId}' must be checked only when it is all digits, so no other value reaches a URL");
             Assert.DoesNotContain(entry => entry.EventId.Id == 3304,
                                   logger.Entries,
@@ -503,6 +512,7 @@ public class PortainerClientTests
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC2")]
+    [TestCategory("AC5")]
     [DataRow(403)]
     [DataRow(500)]
     public async Task PortainerClientCheckCapabilityAsyncWhenEnvironmentCheckFailsReportsCheckFailedWithStatusAsync(int statusCode)
@@ -536,6 +546,9 @@ public class PortainerClientTests
             Assert.ContainsSingle(request => request.RequestUri == EndpointCheckUrl,
                                   handler.Requests,
                                   "The environment must be checked exactly once");
+            Assert.DoesNotContain(request => request.RequestUri == EndpointsUrl,
+                                  handler.Requests,
+                                  "A failed environment check must not request the environment list");
             Assert.DoesNotContain(entry => entry.EventId.Id == 3304,
                                   logger.Entries,
                                   "An environment whose check failed must never be reported as resolved");
@@ -2354,6 +2367,342 @@ public class PortainerClientTests
     }
 
     /// <summary>
+    /// Verify a configured environment Portainer answers 404 for is reported with the available environments, and that no listed environment is used in its place
+    /// </summary>
+    /// <param name="listJson">Environment list of Portainer</param>
+    /// <param name="expectedEntries">Entries expected in the message</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("""[{"Id":3,"Name":"test"},{"Id":2,"Name":"docker-host"}]""", "2 (docker-host), 3 (test)")]
+    [DataRow("""[{"Id":2,"Name":"docker-host"}]""", "2 (docker-host)")]
+    public async Task PortainerClientCheckCapabilityAsyncWithUnknownEndpointIdListsAvailableEnvironmentsAsync(string listJson, string expectedEntries)
+    {
+        var logger = new TestLogger<PortainerClient>();
+
+        var (result, requests) = await RunCapabilityWithUnknownEnvironmentAsync(EndpointId, () => Task.FromResult(CreateEnvironmentListResponse(listJson)), logger).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Unsupported, result.Status, "An unknown environment must not support actions, even when another one could be used");
+        Assert.AreEqual($"{CreateNotFoundMessage(EndpointId)}. Available environments: {expectedEntries}",
+                        result.Message,
+                        "The message must name the environments the operator can configure");
+        Assert.AreSequenceEqual(["POST /api/auth", "GET /api/system/status", "GET /api/endpoints/7", "GET /api/endpoints"],
+                                requests,
+                                "The list must be requested exactly once after the check, and no listed environment may be used");
+        Assert.DoesNotContain(entry => entry.EventId.Id == 3304,
+                              logger.Entries,
+                              "An unknown environment must never be reported as resolved");
+    }
+
+    /// <summary>
+    /// Verify the environments listed for an unknown EndpointId are the entries of the ambiguous-environment message for the same list
+    /// </summary>
+    /// <param name="scenario">List to check</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("MoreThanTen")]
+    [DataRow("TotalAboveListed")]
+    [DataRow("InvalidTotal")]
+    [DataRow("NamesToFormat")]
+    public async Task PortainerClientCheckCapabilityAsyncWithUnknownEndpointIdListsSameEntriesAsAmbiguousMessageAsync(string scenario)
+    {
+        var (json, totalCount, expectedEntries, requiredInput) = CreateEntriesCase(scenario);
+
+        Assert.Contains(requiredInput, json, $"The input of scenario {scenario} must still carry what the case is about");
+
+        var (result, requests) = await RunCapabilityWithUnknownEnvironmentAsync(EndpointId, () => Task.FromResult(CreateEnvironmentListResponse(json, totalCount)), new TestLogger<PortainerClient>()).ConfigureAwait(false);
+        var (ambiguous, _) = await RunCapabilityWithoutEndpointIdAsync(CreateEnvironmentListResponse(json, totalCount), new TestLogger<PortainerClient>()).ConfigureAwait(false);
+
+        Assert.ContainsSingle(request => request == "GET /api/endpoints", requests, "The environment list must be requested exactly once");
+        Assert.AreEqual($"{CreateNotFoundMessage(EndpointId)}. Available environments: {expectedEntries}",
+                        result.Message,
+                        $"Scenario {scenario} must list the entries in the list format");
+        Assert.AreEqual(ambiguous.Message?.Split(" to one of: ")[^1],
+                        result.Message?.Split(". Available environments: ")[^1],
+                        $"Scenario {scenario} must give the same entries as the ambiguous-environment message");
+    }
+
+    /// <summary>
+    /// Verify an environment list that fails, cannot be read or holds no environment leaves the not-found message as it is
+    /// </summary>
+    /// <param name="scenario">Kind of unusable list</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("ServerError")]
+    [DataRow("InvalidJson")]
+    [DataRow("InvalidCharacterSet")]
+    [DataRow("Null")]
+    [DataRow("Empty")]
+    [DataRow("EmptyWithTotalCount")]
+    [DataRow("NullEntry")]
+    public async Task PortainerClientCheckCapabilityAsyncWhenEnvironmentListIsUnusableKeepsNotFoundMessageAsync(string scenario)
+    {
+        var (result, requests) = await RunCapabilityWithUnknownEnvironmentAsync(EndpointId, () => Task.FromResult(CreateUnusableListResponse(scenario)), new TestLogger<PortainerClient>()).ConfigureAwait(false);
+
+        Assert.ContainsSingle(request => request == "GET /api/endpoints", requests, $"Scenario {scenario} must request the environment list exactly once");
+        Assert.AreEqual(ExternalOperationStatus.Unsupported, result.Status, $"Scenario {scenario} must stay an unsupported result without an exception");
+        Assert.AreEqual(CreateNotFoundMessage(EndpointId), result.Message, $"Scenario {scenario} must give exactly the not-found message");
+    }
+
+    /// <summary>
+    /// Verify an environment list request without a connection leaves the not-found message as it is
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task PortainerClientCheckCapabilityAsyncWhenEnvironmentListConnectionFailsKeepsNotFoundMessageAsync()
+    {
+        var (result, requests) = await RunCapabilityWithUnknownEnvironmentAsync(EndpointId,
+                                                                                () => Task.FromException<HttpResponseMessage>(new HttpRequestException("No route to portainer.internal.test")),
+                                                                                new TestLogger<PortainerClient>()).ConfigureAwait(false);
+
+        Assert.ContainsSingle(request => request == "GET /api/endpoints", requests, "The environment list must be requested exactly once");
+        Assert.AreEqual(ExternalOperationStatus.Unsupported, result.Status, "A failed list request must not turn the result into a connection error");
+        Assert.AreEqual(CreateNotFoundMessage(EndpointId), result.Message, "A failed list request must give exactly the not-found message");
+    }
+
+    /// <summary>
+    /// Verify an EndpointId that is not all digits lists the environments without requesting a single environment
+    /// </summary>
+    /// <param name="endpointId">Configured EndpointId</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("docker-host")]
+    [DataRow("1/../../users")]
+    public async Task PortainerClientCheckCapabilityAsyncWithNonDigitEndpointIdListsEnvironmentsWithoutEnvironmentCheckAsync(string endpointId)
+    {
+        var (result, requests) = await RunCapabilityWithUnknownEnvironmentAsync(endpointId,
+                                                                                () => Task.FromResult(CreateEnvironmentListResponse("""[{"Id":3,"Name":"test"},{"Id":2,"Name":"docker-host"}]""")),
+                                                                                new TestLogger<PortainerClient>()).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Unsupported, result.Status, $"The environment '{endpointId}' must not support actions");
+        Assert.AreEqual($"{CreateNotFoundMessage(endpointId)}. Available environments: 2 (docker-host), 3 (test)",
+                        result.Message,
+                        $"The environment '{endpointId}' must be reported with the available environments");
+        Assert.AreSequenceEqual(["POST /api/auth", "GET /api/system/status", "GET /api/endpoints"],
+                                requests,
+                                $"The environment '{endpointId}' must send the list request and no request for a single environment");
+    }
+
+    /// <summary>
+    /// Verify an environment resolved from the list and then answered 404 is reported without a second list request
+    /// </summary>
+    /// <param name="configuredEndpointId">Configured EndpointId that names no environment</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task PortainerClientCheckCapabilityAsyncWithResolvedEnvironmentUnknownRequestsListOnceAsync(string configuredEndpointId)
+    {
+        var (result, requests) = await RunCapabilityWithUnknownEnvironmentAsync(configuredEndpointId,
+                                                                                () => Task.FromResult(CreateEnvironmentListResponse("""[{"Id":7,"Name":"local"}]""")),
+                                                                                new TestLogger<PortainerClient>()).ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Unsupported, result.Status, "A resolved environment Portainer does not know must not support actions");
+        Assert.AreEqual(CreateNotFoundMessage(EndpointId), result.Message, "Without a configured EndpointId the message must stay the not-found message");
+        Assert.AreSequenceEqual(["POST /api/auth", "GET /api/system/status", "GET /api/endpoints", "GET /api/endpoints/7"],
+                                requests,
+                                "The list that resolved the environment must not be requested a second time");
+    }
+
+    /// <summary>
+    /// Verify an environment check that breaks off reports a connection error and requests no environment list
+    /// </summary>
+    /// <param name="scenario">Way the environment check breaks off</param>
+    /// <param name="expectedMessage">Expected result message</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow("TransportError", "Portainer connection error: connection failed")]
+    [DataRow("Timeout", "Portainer connection error: timed out after 20 seconds")]
+    public async Task PortainerClientCheckCapabilityAsyncWhenEnvironmentCheckBreaksOffReportsConnectionErrorWithoutListAsync(string scenario, string expectedMessage)
+    {
+        var clock = new WaitRecordingTimeProvider();
+        var requests = new List<string>();
+        using var handler = new DelegateHttpMessageHandler((request, token) => AnswerBreakingEnvironmentCheckAsync(request, scenario, clock, requests, token));
+
+        var client = new PortainerClient(CreateHttpClientFactory(handler),
+                                         new TestLogger<PortainerClient>(),
+                                         new LoginRetryAfterRegistry(TimeProvider.System),
+                                         clock.TimeProvider);
+
+        var result = await client.CheckCapabilityAsync(CreateRoutedInstanceOptions(BoundTestTimeoutSeconds, EndpointId), TestContext.CancellationToken)
+                                 .ConfigureAwait(false);
+
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, $"Scenario {scenario} must fail the capability check");
+        Assert.AreEqual(expectedMessage, result.Message, $"Scenario {scenario} must report the fixed reason of the connection error");
+        Assert.AreSequenceEqual(["POST /api/auth", "GET /api/system/status", "GET /api/endpoints/7"],
+                                requests,
+                                $"Scenario {scenario} must request no environment list");
+    }
+
+    /// <summary>
+    /// Verify the extended message and the log carry no environment URL or credential, and the log no environment name
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task PortainerClientCheckCapabilityAsyncWithUnknownEndpointIdKeepsUrlsAndCredentialsOutOfMessageAndLogAsync()
+    {
+        const string listJson = """
+                                [{"Id":2,"Name":"classified-name-a","URL":"tcp://classified-url-a:2375","PublicURL":"classified-public-a"},
+                                 {"Id":3,"Name":"classified-name-b","URL":"tcp://classified-url-b:2375","PublicURL":"classified-public-b"}]
+                                """;
+        var logger = new TestLogger<PortainerClient>();
+
+        var (result, _) = await RunCapabilityWithUnknownEnvironmentAsync(EndpointId, () => Task.FromResult(CreateEnvironmentListResponse(listJson)), logger).ConfigureAwait(false);
+
+        Assert.AreEqual($"{CreateNotFoundMessage(EndpointId)}. Available environments: 2 (classified-name-a), 3 (classified-name-b)",
+                        result.Message,
+                        "The message must add the cleaned names only, without URL, credential or another field");
+        AssertNoLogEntryContains(logger, "classified-name", "classified-url", "classified-public", "correct-password", "jwt-token-xyz");
+    }
+
+    /// <summary>
+    /// Verify a failed environment list request logs one warning with the instance and the status or fixed reason, without any text of the failure
+    /// </summary>
+    /// <param name="scenario">Kind of failure</param>
+    /// <param name="eventId">Event identifier of the expected warning</param>
+    /// <param name="expectedMessage">Message of the expected warning</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DataRow("ServerError", ListFailedEventId, "Portainer environment list failed for Docker instance Production: HTTP 500")]
+    [DataRow("InvalidJson", ListUnreadableEventId, "Portainer environment list could not be read for Docker instance Production: invalid response")]
+    [DataRow("TransportError", ListUnreadableEventId, "Portainer environment list could not be read for Docker instance Production: connection failed")]
+    public async Task PortainerClientCheckCapabilityAsyncWhenEnvironmentListFailsLogsFixedReasonAsync(string scenario, int eventId, string expectedMessage)
+    {
+        var logger = new TestLogger<PortainerClient>();
+
+        var (_, requests) = await RunCapabilityWithUnknownEnvironmentAsync(EndpointId, () => AnswerFailingListAsync(scenario), logger).ConfigureAwait(false);
+
+        Assert.ContainsSingle(request => request == "GET /api/endpoints", requests, $"Scenario {scenario} must request the environment list exactly once");
+        Assert.ContainsSingle(entry => entry.EventId.Id == eventId
+                                       && entry.LogLevel == LogLevel.Warning
+                                       && entry.Message == expectedMessage
+                                       && entry.Exception is null,
+                              logger.Entries,
+                              $"Scenario {scenario} must log its warning with the instance and the status or fixed reason, without the exception");
+        AssertNoLogEntryContains(logger, "classified-detail");
+    }
+
+    /// <summary>
+    /// Verify the list request of an unknown environment uses the login of the check and the bound of the environment check, or its own bound where no check runs
+    /// </summary>
+    /// <param name="endpointId">Configured EndpointId</param>
+    /// <param name="boundsStartedForList">Number of bounds expected to start between the previous request and the list request</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    [DataRow(EndpointId, 0)]
+    [DataRow("docker-host", 1)]
+    public async Task PortainerClientCheckCapabilityAsyncWithUnknownEndpointIdListsUnderBoundAndLoginOfTheCheckAsync(string endpointId, int boundsStartedForList)
+    {
+        var clock = new WaitRecordingTimeProvider();
+        var observed = new List<(string Request, int WaitCount, TimeSpan Bound, string? Authorization)>();
+        using var handler = new DelegateHttpMessageHandler(request => RecordBoundAndAnswerUnknownEnvironment(request, clock, observed));
+
+        var client = new PortainerClient(CreateHttpClientFactory(handler),
+                                         new TestLogger<PortainerClient>(),
+                                         new LoginRetryAfterRegistry(TimeProvider.System),
+                                         clock.TimeProvider);
+
+        await client.CheckCapabilityAsync(CreateRoutedInstanceOptions(BoundTestTimeoutSeconds, endpointId), TestContext.CancellationToken)
+                    .ConfigureAwait(false);
+
+        Assert.ContainsSingle(entry => entry.Request == "GET /api/endpoints", observed, "The environment list must be requested exactly once");
+        Assert.ContainsSingle(entry => entry.Request == "POST /api/auth", observed, "The list request must not log in a second time");
+        Assert.AreEqual("GET /api/endpoints", observed[^1].Request, "The list request must be the last request");
+        Assert.AreEqual(boundsStartedForList,
+                        observed[^1].WaitCount - observed[^2].WaitCount,
+                        "The list must run under the bound of the environment check, and start its own only where no check runs");
+        Assert.AreEqual(TimeSpan.FromSeconds(BoundTestTimeoutSeconds), observed[^1].Bound, "The bound of the list must be the request timeout");
+        Assert.AreEqual("Bearer jwt-token-xyz", observed[^1].Authorization, "The list request must carry the token of the check's login");
+    }
+
+    /// <summary>
+    /// Verify an environment list request that exceeds the bound leaves the not-found message as it is
+    /// </summary>
+    /// <param name="endpointId">Configured EndpointId</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    [DataRow(EndpointId)]
+    [DataRow("docker-host")]
+    public async Task PortainerClientCheckCapabilityAsyncWhenEnvironmentListTimesOutKeepsNotFoundMessageAsync(string endpointId)
+    {
+        var clock = new WaitRecordingTimeProvider();
+        var requests = new List<string>();
+        using var handler = new DelegateHttpMessageHandler((request, token) => AnswerUnknownEnvironmentAsync(request, requests, () => ElapseAndAnswerListAsync(clock, token)));
+
+        var client = new PortainerClient(CreateHttpClientFactory(handler),
+                                         new TestLogger<PortainerClient>(),
+                                         new LoginRetryAfterRegistry(TimeProvider.System),
+                                         clock.TimeProvider);
+
+        var result = await client.CheckCapabilityAsync(CreateRoutedInstanceOptions(BoundTestTimeoutSeconds, endpointId), TestContext.CancellationToken)
+                                 .ConfigureAwait(false);
+
+        Assert.ContainsSingle(request => request == "GET /api/endpoints", requests, "The environment list must be requested exactly once");
+        Assert.AreEqual(ExternalOperationStatus.Unsupported, result.Status, "A list that runs out of time must not turn the result into a connection error");
+        Assert.AreEqual(CreateNotFoundMessage(endpointId), result.Message, "A list that runs out of time must give exactly the not-found message");
+    }
+
+    /// <summary>
+    /// Verify a cancellation by the caller during the environment list request ends the check as cancelled
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public async Task PortainerClientCheckCapabilityAsyncWhenCallerCancelsDuringEnvironmentListReportsCancelledAsync()
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+        var requests = new List<string>();
+        using var handler = new DelegateHttpMessageHandler((request, token) => AnswerUnknownEnvironmentAsync(request, requests, () => CancelAndAnswerListAsync(cts, token)));
+
+        var client = new PortainerClient(CreateHttpClientFactory(handler),
+                                         new TestLogger<PortainerClient>(),
+                                         new LoginRetryAfterRegistry(TimeProvider.System),
+                                         TimeProvider.System);
+
+        var result = await client.CheckCapabilityAsync(CreateRoutedInstanceOptions(15, EndpointId), cts.Token)
+                                 .ConfigureAwait(false);
+
+        Assert.ContainsSingle(request => request == "GET /api/endpoints", requests, "The environment list must be requested exactly once");
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "A cancelled capability check must not support actions");
+        Assert.AreEqual("Portainer connection error: cancelled", result.Message, "A cancellation during the list request must not end with the not-found message");
+    }
+
+    /// <summary>
+    /// Verify a cancellation by the caller during the environment list request fails the action as cancelled
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public async Task PortainerClientExecuteContainerActionAsyncWhenCallerCancelsDuringEnvironmentListReportsCancelledAsync()
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+        var requests = new List<string>();
+        using var handler = new DelegateHttpMessageHandler((request, token) => AnswerUnknownEnvironmentAsync(request, requests, () => CancelAndAnswerListAsync(cts, token)));
+
+        var client = new PortainerClient(CreateHttpClientFactory(handler),
+                                         new TestLogger<PortainerClient>(),
+                                         new LoginRetryAfterRegistry(TimeProvider.System),
+                                         TimeProvider.System);
+
+        var result = await client.ExecuteContainerActionAsync(CreateRoutedInstanceOptions(15, EndpointId), CreateRestartRequest(), cts.Token)
+                                 .ConfigureAwait(false);
+
+        Assert.ContainsSingle(request => request == "GET /api/endpoints", requests, "The environment list must be requested exactly once");
+        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "A cancelled action must fail the result");
+        Assert.AreEqual("Action 'restart' failed: cancelled", result.Message, "A cancellation during the list request must report the fixed cancelled reason");
+    }
+
+    /// <summary>
     /// Verify a login answered 429 with Retry-After defers the next capability check without any request
     /// </summary>
     /// <returns>Task</returns>
@@ -2798,6 +3147,31 @@ public class PortainerClientTests
     }
 
     /// <summary>
+    /// Answer a request as a successful action would be answered, except the environment check, which breaks off
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <param name="scenario">Way the environment check breaks off</param>
+    /// <param name="clock">Clock recording the bounds</param>
+    /// <param name="requests">Methods and paths of the requests sent so far</param>
+    /// <param name="cancellationToken">Token of the request</param>
+    /// <returns>Response</returns>
+    private static Task<HttpResponseMessage> AnswerBreakingEnvironmentCheckAsync(HttpRequestMessage request,
+                                                                                 string scenario,
+                                                                                 WaitRecordingTimeProvider clock,
+                                                                                 List<string> requests,
+                                                                                 CancellationToken cancellationToken)
+    {
+        const string environmentCheck = "GET /api/endpoints/7";
+
+        return scenario switch
+               {
+                   "TransportError" => AnswerOrThrowAsync(request, environmentCheck, new HttpRequestException("No route to host"), requests),
+                   "Timeout" => AnswerOrElapseAsync(request, environmentCheck, clock, requests, cancellationToken),
+                   _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario"),
+               };
+    }
+
+    /// <summary>
     /// Create an exception no failure mapping knows, carrying the host marker in its message
     /// </summary>
     /// <returns>Exception</returns>
@@ -3060,6 +3434,222 @@ public class PortainerClientTests
         httpClientFactory.CreateClient(PortainerClient.HttpClientName).Returns(httpClient);
 
         return httpClientFactory;
+    }
+
+    /// <summary>
+    /// Create the message of an unknown environment of the test instance
+    /// </summary>
+    /// <param name="endpointId">Configured EndpointId</param>
+    /// <returns>Message without the list of environments</returns>
+    private static string CreateNotFoundMessage(string endpointId)
+    {
+        return $"Portainer environment {endpointId} not found; check Portainer:EndpointId of Docker instance 'Production'";
+    }
+
+    /// <summary>
+    /// Create an environment list and the entries it must be formatted as
+    /// </summary>
+    /// <param name="scenario">Kind of list</param>
+    /// <returns>List body, total count header value, expected entries and text the body must hold</returns>
+    private static (string Json, string? TotalCount, string Entries, string RequiredInput) CreateEntriesCase(string scenario)
+    {
+        const string twoEnvironments = """[{"Id":3,"Name":"test"},{"Id":2,"Name":"docker-host"}]""";
+        var longName = new string('n', 100);
+        var prefix = new string('p', 63);
+        var names = $$"""
+                      [{"Id":1,"Name":"a\u202Eb"},{"Id":2,"Name":"x\u2028y"},{"Id":3,"Name":"t\tu"},
+                       {"Id":4,"Name":"{{longName}}"},{"Id":5,"Name":"{{prefix}}\uD83D\uDE00"},{"Id":6,"Name":null},
+                       {"Id":7,"Name":"  "},{"Id":8,"Name":"  pad  "},{"Id":9,"Name":"q\u2029r"}]
+                      """;
+
+        return scenario switch
+               {
+                   "MoreThanTen" => ("""
+                                     [{"Id":12,"Name":"e12"},{"Id":3,"Name":"e3"},{"Id":11,"Name":"e11"},{"Id":1,"Name":"e1"},
+                                      {"Id":9,"Name":"e9"},{"Id":2,"Name":"e2"},{"Id":10,"Name":"e10"},{"Id":4,"Name":"e4"},
+                                      {"Id":8,"Name":"e8"},{"Id":5,"Name":"e5"},{"Id":7,"Name":"e7"},{"Id":6,"Name":"e6"}]
+                                     """,
+                                     null,
+                                     "1 (e1), 2 (e2), 3 (e3), 4 (e4), 5 (e5), 6 (e6), 7 (e7), 8 (e8), 9 (e9), 10 (e10), …",
+                                     "\"e12\""),
+                   "TotalAboveListed" => (twoEnvironments, "5", "2 (docker-host), 3 (test), …", "docker-host"),
+                   "InvalidTotal" => (twoEnvironments, "abc", "2 (docker-host), 3 (test), …", "docker-host"),
+                   "NamesToFormat" => (names,
+                                       null,
+                                       $"1 (a?b), 2 (x?y), 3 (t?u), 4 ({new string('n', 64)}…), 5 ({prefix}…), 6, 7, 8 (pad), 9 (q?r)",
+                                       """\u202E"""),
+                   _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario"),
+               };
+    }
+
+    /// <summary>
+    /// Create an environment list response no list can be taken from
+    /// </summary>
+    /// <param name="scenario">Kind of unusable list</param>
+    /// <returns>Response</returns>
+    private static HttpResponseMessage CreateUnusableListResponse(string scenario)
+    {
+        return scenario switch
+               {
+                   "ServerError" => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+                   "InvalidJson" => CreateEnvironmentListResponse("<html>nope</html>"),
+                   "InvalidCharacterSet" => CreateInvalidCharacterSetResponse(),
+                   "Null" => CreateEnvironmentListResponse("null"),
+                   "Empty" => CreateEnvironmentListResponse("[]"),
+                   "EmptyWithTotalCount" => CreateEnvironmentListResponse("[]", "5"),
+                   "NullEntry" => CreateEnvironmentListResponse("[null]"),
+                   _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario"),
+               };
+    }
+
+    /// <summary>
+    /// Create an environment list whose content type names a character set that does not exist
+    /// </summary>
+    /// <returns>Response</returns>
+    private static HttpResponseMessage CreateInvalidCharacterSetResponse()
+    {
+        var response = CreateEnvironmentListResponse("""[{"Id":2,"Name":"docker-host"}]""");
+
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json")
+                                               {
+                                                   CharSet = "no-such-character-set",
+                                               };
+
+        return response;
+    }
+
+    /// <summary>
+    /// Answer the environment list with a failure that carries a marker no log entry may hold
+    /// </summary>
+    /// <param name="scenario">Kind of failure</param>
+    /// <returns>Response, or a failed task for a transport error</returns>
+    private static Task<HttpResponseMessage> AnswerFailingListAsync(string scenario)
+    {
+        return scenario switch
+               {
+                   "ServerError" => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                                                    {
+                                                        Content = new StringContent("classified-detail", Encoding.UTF8, "text/plain"),
+                                                    }),
+                   "InvalidJson" => Task.FromResult(CreateEnvironmentListResponse("classified-detail")),
+                   "TransportError" => Task.FromException<HttpResponseMessage>(new HttpRequestException("classified-detail")),
+                   _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario"),
+               };
+    }
+
+    /// <summary>
+    /// Answer a request of an instance whose environment Portainer does not know: login and status succeed, the environment list is answered by the caller, everything else is not found
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <param name="requests">Methods and paths of the requests sent so far</param>
+    /// <param name="answerList">Answer of the environment list request</param>
+    /// <returns>Response</returns>
+    private static Task<HttpResponseMessage> AnswerUnknownEnvironmentAsync(HttpRequestMessage request,
+                                                                           List<string> requests,
+                                                                           Func<Task<HttpResponseMessage>> answerList)
+    {
+        var requestKind = GetRequestKind(request);
+
+        requests.Add(requestKind);
+
+        return requestKind switch
+               {
+                   "POST /api/auth" or "GET /api/system/status" => Task.FromResult(CreateRoutedResponse(request)),
+                   "GET /api/endpoints" => answerList(),
+                   _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)),
+               };
+    }
+
+    /// <summary>
+    /// Record the bound that runs and the authorization while a request is sent, then answer it for an unknown environment
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <param name="clock">Clock recording the bounds</param>
+    /// <param name="observed">Requests with the number of bounds started so far, the latest bound and the authorization</param>
+    /// <returns>Response</returns>
+    private static HttpResponseMessage RecordBoundAndAnswerUnknownEnvironment(HttpRequestMessage request,
+                                                                              WaitRecordingTimeProvider clock,
+                                                                              List<(string Request, int WaitCount, TimeSpan Bound, string? Authorization)> observed)
+    {
+        var waits = clock.Waits;
+        var latestBound = waits.Count > 0 ? waits[^1] : TimeSpan.Zero;
+        var requestKind = GetRequestKind(request);
+
+        observed.Add((requestKind, waits.Count, latestBound, request.Headers.Authorization?.ToString()));
+
+        return requestKind switch
+               {
+                   "POST /api/auth" or "GET /api/system/status" => CreateRoutedResponse(request),
+                   "GET /api/endpoints" => CreateEnvironmentListResponse("""[{"Id":2,"Name":"docker-host"}]"""),
+                   _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+               };
+    }
+
+    /// <summary>
+    /// Let the running bound elapse, then wait for the cancellation before answering with a list
+    /// </summary>
+    /// <param name="clock">Clock recording the bounds</param>
+    /// <param name="cancellationToken">Token of the request</param>
+    /// <returns>Response</returns>
+    private static async Task<HttpResponseMessage> ElapseAndAnswerListAsync(WaitRecordingTimeProvider clock, CancellationToken cancellationToken)
+    {
+        clock.ElapseLastWait();
+
+        await Task.Delay(TimeSpan.FromSeconds(SafetyDelaySeconds), cancellationToken).ConfigureAwait(false);
+
+        return CreateEnvironmentListResponse("""[{"Id":2,"Name":"docker-host"}]""");
+    }
+
+    /// <summary>
+    /// Cancel the caller's token while the environment list is requested
+    /// </summary>
+    /// <param name="callerSource">Source of the caller's token</param>
+    /// <param name="cancellationToken">Token of the request</param>
+    /// <returns>Never a response; the request is cancelled</returns>
+    private static async Task<HttpResponseMessage> CancelAndAnswerListAsync(CancellationTokenSource callerSource, CancellationToken cancellationToken)
+    {
+        await callerSource.CancelAsync().ConfigureAwait(false);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return CreateEnvironmentListResponse("""[{"Id":2,"Name":"docker-host"}]""");
+    }
+
+    /// <summary>
+    /// Assert that neither the text nor the exception of a log entry holds one of the given values
+    /// </summary>
+    /// <param name="logger">Logger holding the entries</param>
+    /// <param name="values">Values no entry may hold</param>
+    private static void AssertNoLogEntryContains(TestLogger<PortainerClient> logger, params string[] values)
+    {
+        Assert.DoesNotContain(entry => values.Any(value => $"{entry.Message} {entry.Exception}".Contains(value, StringComparison.Ordinal)),
+                              logger.Entries,
+                              $"No log entry may hold any of: {string.Join(", ", values)}");
+    }
+
+    /// <summary>
+    /// Run a capability check of an instance that logs in, whose configured environment Portainer does not know
+    /// </summary>
+    /// <param name="endpointId">Configured EndpointId</param>
+    /// <param name="answerList">Answer of the environment list request</param>
+    /// <param name="logger">Logger collecting the entries</param>
+    /// <returns>Capability outcome and the methods and paths of the requests sent</returns>
+    private async Task<(ExternalOperationResult<PortainerCapabilityData> Result, IReadOnlyList<string> Requests)> RunCapabilityWithUnknownEnvironmentAsync(string endpointId,
+                                                                                                                                                           Func<Task<HttpResponseMessage>> answerList,
+                                                                                                                                                           TestLogger<PortainerClient> logger)
+    {
+        var requests = new List<string>();
+        using var handler = new DelegateHttpMessageHandler((request, _) => AnswerUnknownEnvironmentAsync(request, requests, answerList));
+
+        var client = new PortainerClient(CreateHttpClientFactory(handler),
+                                         logger,
+                                         new LoginRetryAfterRegistry(TimeProvider.System),
+                                         TimeProvider.System);
+
+        var result = await client.CheckCapabilityAsync(CreateRoutedInstanceOptions(15, endpointId), TestContext.CancellationToken)
+                                 .ConfigureAwait(false);
+
+        return (result, requests);
     }
 
     /// <summary>

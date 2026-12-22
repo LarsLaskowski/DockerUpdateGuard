@@ -244,6 +244,7 @@ public class ContainerActionServiceTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC7")]
     [TestCategory("AC2")]
     public async Task ContainerActionServiceGetAvailabilityAsyncWhenCapabilityUnsupportedShowsItsMessageWithoutActionsAsync()
     {
@@ -259,7 +260,7 @@ public class ContainerActionServiceTests
 
         Assert.IsTrue(availability.IsShown, "The section must be shown so that the capability message is visible");
         Assert.IsFalse(availability.IsSupported, "An unknown environment must not support actions");
-        Assert.AreEqual("Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'",
+        Assert.AreEqual("Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'. Available environments: 7 (local), 9 (nas)",
                         availability.Message,
                         "The capability message must be shown instead of the buttons");
         Assert.IsEmpty(availability.OfferedActions, "An unsupported capability must offer no action");
@@ -642,6 +643,7 @@ public class ContainerActionServiceTests
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
+    [TestCategory("AC7")]
     [TestCategory("AC8")]
     public async Task ContainerActionServiceExecuteAsyncWhenEnvironmentUnknownRecordsFailedWithoutActionRequestAsync()
     {
@@ -657,7 +659,7 @@ public class ContainerActionServiceTests
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
-        AssertFailedRun(result, runs, "Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'");
+        AssertFailedRun(result, runs, "Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'. Available environments: 7 (local), 9 (nas)");
         Assert.DoesNotContain(request => request.StartsWith("POST /api/endpoints/", StringComparison.Ordinal), requests, "No action request may be sent to an unknown environment");
     }
 
@@ -1210,6 +1212,7 @@ public class ContainerActionServiceTests
                        {
                            "POST /api/auth" => CreateJsonResponse($$"""{"jwt":"{{SecretJwt}}"}"""),
                            "GET /api/system/status" => new HttpResponseMessage(HttpStatusCode.OK),
+                           "GET /api/endpoints" => CreateJsonResponse("""[{"Id":9,"Name":"nas"},{"Id":7,"Name":"local"}]"""),
                            "GET /api/endpoints/7" => CreateJsonResponse("""{"Id":7,"Name":"local"}"""),
                            "GET " + ContainerListPath => CreateJsonResponse($$"""[{"Id":"{{ContainerId}}","Names":["/{{ContainerName}}"]}]"""),
                            _ => new HttpResponseMessage(HttpStatusCode.NotFound),

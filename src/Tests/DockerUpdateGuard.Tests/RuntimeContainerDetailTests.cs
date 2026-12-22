@@ -290,10 +290,11 @@ public class RuntimeContainerDetailTests
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC2")]
+    [TestCategory("AC7")]
     [DataRow("Running", "Stop,Restart", "")]
     [DataRow("Exited", "Start", "")]
     [DataRow("NotCurrent", "", "This container is not in the latest runtime scan of 'Production'; no actions are available.")]
-    [DataRow("Unsupported", "", "Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'")]
+    [DataRow("Unsupported", "", "Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'. Available environments: 7 (local), 9 (nas)")]
     [DataRow("InProgress", "", "An action is in progress for this container.")]
     [DataRow("Dead", "", "No actions are available for this container.")]
     public async Task RuntimeContainerDetailRendersOfferedActionsOrAvailabilityMessageAsync(string scenario, string expectedButtons, string expectedMessage)
@@ -2043,7 +2044,7 @@ public class RuntimeContainerDetailTests
 
             case "Unsupported":
                 {
-                    availability.Message = "Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'";
+                    availability.Message = "Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'. Available environments: 7 (local), 9 (nas)";
                 }
                 break;
 

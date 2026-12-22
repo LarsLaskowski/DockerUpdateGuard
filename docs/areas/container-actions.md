@@ -35,16 +35,19 @@ posture*).
   - When more than one environment is counted, or the count is unknown and at least one environment is listed, nothing is used and the capability check and every action fail with one message: `Portainer manages
     <n> environments; set Portainer:EndpointId of Docker instance '<instance name>' to one of: <id> (<name>), …`, or
     `Portainer reported no valid environment count; …` when the count is unknown; when none is listed and none is counted, they fail with `No Portainer endpoint found`. The key is named relative to the
-    instance because configuration keys address instances by list position. The message lists at most 10
-    environments by ascending ID, followed by `, …` when more exist or the count is unknown; with none listed it ends
+    instance because configuration keys address instances by list position. With none listed the message ends
     after the instance name.
+  - This message and the one for an unknown configured environment (*Capability check*) list environments the same
+    way: at most 10 by ascending ID, each as `<id> (<name>)`, followed by `, …` when more exist or the count is
+    unknown.
   - Names are trimmed, every control, format, line-separator and paragraph-separator character becomes `?`, a name
     longer than 64 UTF-16 units is cut (never inside a surrogate pair) and followed by `…`, and an empty name lists
     the ID alone. Environment URLs are never listed.
   - Portainer lists only the environments the authenticating user may see, of every type (Docker, Kubernetes, Azure).
     A single listed environment is trusted and not checked against the Docker instance, so `EndpointId` is the only
     way to bind an instance to a specific host.
-  - Reasoning: [0010](../decisions/0010-portainer-environment-is-used-only-when-unambiguous.md).
+  - Reasoning: [0010](../decisions/0010-portainer-environment-is-used-only-when-unambiguous.md),
+    [0103](../decisions/0103-an-unknown-portainer-environment-lists-the-available-ones.md).
 
 ### Transport security
 
@@ -95,7 +98,11 @@ posture*).
   - otherwise the environment, configured or resolved from the list, is verified with `GET /api/endpoints/<id>`:
     - an `EndpointId` that is not all ASCII digits, or an environment Portainer answers 404 for → configured, no
       actions, `Portainer environment <id> not found; check Portainer:EndpointId of Docker instance '<instance
-      name>'` (a non-digit value sends no environment request);
+      name>'` (a non-digit value sends no request for a single environment);
+      - for a configured `EndpointId` this message goes on with `. Available environments: <entries>`. The
+        environment list is requested once for this (retries aside), and none of its environments is used. The
+        message stays as above when the list holds no environment or cannot be requested or read; a cancellation by
+        the caller still ends as `cancelled`;
     - any other non-success answer → configured, no actions, `Portainer environment <id> check failed: HTTP <status>`;
     - success → configured, actions supported, message naming the environment used;
   - any error → configured, no actions, message `Portainer connection error: ` with the reason (see *Limits and errors*).
@@ -166,7 +173,9 @@ The runtime container page offers actions from the container's latest stored sna
 - `RequestTimeoutSeconds` (1-300, default 15) bounds each Portainer request on its own, retries included: the login,
   the status request, the environment list, the environment check, the container lookup and the start request. The
   stop and restart request is bounded by 300 seconds plus `RequestTimeoutSeconds`, because Docker answers it only once
-  the container has stopped; one that takes longer ends *unknown* with `timed out after <n> seconds` (`<n>` the bound
+  the container has stopped. One exception to "on its own": the environment list requested after an unknown
+  environment shares the bound of the environment check, so it gets only the time that check left (with a non-digit
+  `EndpointId`, which has no environment check, the whole bound). A stop or restart request that takes longer ends *unknown* with `timed out after <n> seconds` (`<n>` the bound
   that fired). An action can therefore last as long as the sum of its steps' bounds. Application shutdown ends it
   earlier (*Action runs*). Reasoning:
   [0037](../decisions/0037-stop-and-restart-requests-wait-up-to-300-seconds-beyond-the-request-timeout.md).
@@ -245,14 +254,18 @@ The runtime container page offers actions from the container's latest stored sna
   the authentication error as described in *Authentication*; `cancelled` when the caller cancelled; `timed out after
   <n> seconds` (the bound of the request that ended it, *Actions*); `connection failed` for any transport failure; `invalid response` for an
   answer that is not the expected JSON; `unexpected error` otherwise. The error itself is logged with the failure
-  (EventIds 3306, 3310). These are the shared reasons of
+  (EventIds 3306, 3310). A failure of the
+  environment list requested after an unknown environment is not reported this way: it is only logged. These are the shared reasons of
   [Integration failures](integration-failures.md#fixed-failure-reasons).
 - The capability and action `Message` can carry Portainer environment names (external data). They are never written to
   logs or telemetry and are rendered HTML-encoded by the UI ([Web UI](web-ui.md)); the message of an action whose
-  environment resolution failed with several environments is also stored in the run, so a run can hold them.
-- Two warnings cover the environment resolution, neither with an environment name or URL: EventId 3312 (several or
+  environment resolution failed with several environments, or whose configured environment is unknown, is also stored
+  in the run, so a run can hold them.
+- Three warnings cover the environment resolution and check, none with an environment name or URL: EventId 3312 (several or
   unusable environments, no `EndpointId`) carries the instance name, the listed count and the valid reported total;
-  EventId 3313 (environment list answered non-success) carries the instance name and the status code.
+  EventId 3313 (environment list answered non-success) carries the instance name and the status code; EventId 3314
+  (the list requested after an unknown environment failed without such an answer: no connection, timed out,
+  unreadable) carries the instance name and the fixed reason.
 - Error messages and log entries name the Docker instance, the Portainer base URL (user info masked as `***`), the action, the container name and
   HTTP status codes. They never contain the password, the API token or the JWT.
 
@@ -271,6 +284,7 @@ The runtime container page offers actions from the container's latest stored sna
 - [0035 Action runs are an audit history written before Portainer is contacted](../decisions/0035-action-runs-are-an-audit-history-written-before-portainer-is-contacted.md)
 - [0036 One container action at a time per container, guarded in the process](../decisions/0036-one-container-action-at-a-time-per-container-guarded-in-the-process.md)
 - [0037 Stop and restart requests wait up to 300 seconds beyond the request timeout](../decisions/0037-stop-and-restart-requests-wait-up-to-300-seconds-beyond-the-request-timeout.md)
+- [0103 An unknown configured Portainer environment lists the available ones](../decisions/0103-an-unknown-portainer-environment-lists-the-available-ones.md)
 
 ## Not here
 
