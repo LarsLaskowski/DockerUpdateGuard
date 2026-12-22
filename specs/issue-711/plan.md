@@ -21,7 +21,7 @@ interactive render is still in the document (fact 4).
 | 2 | `So()` sets the inline style `display: block` on `#blazor-error-ui`, then gives every `.reload` inside it a click handler that calls `location.reload()` and prevents the default action. Blazor's link interception ignores a click whose default is prevented | `blazor.web.js`: `function So()`; `if(e.defaultPrevented)return` in `qe` | confirmed |
 | 3 | The application has no `#blazor-error-ui`, no `ErrorBoundary` and no script of its own | grep of `src/DockerUpdateGuard` | confirmed |
 | 4 | The handler of `JS.Error` removes nothing from the document, so the marker `.connection-ready` stays after a crash | `blazor.web.js`, the handler of fact 1; end to end in the browser check, cases (a1) and (a2) | confirmed |
-| 5 | `So()` also runs when the connection start fails after a successful negotiation, the case behind a proxy that blocks WebSocket and long polling; a failed negotiation does not call it | `blazor.web.js`, `catch` of `startConnection`: `if(…"FailedToNegotiateWithServerError"===e.errorType)throw e;So()` | confirmed |
+| 5 | `So()` also runs when the connection start fails after a successful negotiation because neither WebSocket nor long polling can connect (a dropped connection, say); a failed negotiation does not call it. When a proxy answers the long-polling request with an HTTP error status (502, 504, 403, 404), the start neither fails nor ends, so `So()` does not run | `blazor.web.js`, `catch` of `startConnection`: `if(…"FailedToNegotiateWithServerError"===e.errorType)throw e;So()`; the long-polling `connect()` only sets `_closeError` for a status other than 200 and does not reject; the Reviewer's browser check in round 1 (nothing revealed within 130 s) | confirmed |
 | 6 | `reconnect()` uses the same `startConnection`, so a reconnect attempt that fails this way reveals the element too, and nothing hides it again when a later attempt succeeds | `blazor.web.js`: `reconnect()`, `hide()` of the reconnect dialog, the only two writers of the element's `display` (`So()` and `.dismiss`) | confirmed |
 | 7 | MudBlazor 9.16.0 already styles the id: `#blazor-error-ui` (error background, `box-shadow`, `display: none`, `left: 0`, `width: 100%`, `z-index: 9999`) and `#blazor-error-ui .reload` (`color: inherit`) | `~/.nuget/packages/mudblazor/9.16.0/staticwebassets/MudBlazor.min.css` | confirmed |
 | 8 | `app.css` is loaded after `MudBlazor.min.css`, so its rules win at equal specificity; a class selector would lose against the id | `Components/App.razor` | confirmed |
@@ -78,8 +78,9 @@ PostgreSQL cluster in `/tmp`, headless Chrome at 320 px and 1280 px, as for #704
   and the link reloads the same address into a working page;
 - (b) with every `GET /_blazor` answered 504 and negotiation passing (nginx, as in #704): only the connection notice
   appears, after 10 seconds;
-- (b2) in the same setup an unknown address, whose re-executed not-found page has no connection notice: the circuit error
-  notice appears beside the page's message;
+- (b2) an unknown address, whose re-executed not-found page has no connection notice: with WebSocket and long-polling
+  connections dropped after a passing negotiation, the circuit error notice appears beside the page's message; in the
+  setup of (b) no notice appears (accepted limit, *Approach*);
 - (c) a page left alone for 15 seconds shows neither notice;
 - (d) the notice at 320 px in both themes, and its link can be clicked while a dialog is open.
 
@@ -93,6 +94,11 @@ before `<ConnectionNotice />`; the latter must stay directly before `<Routes>` (
 
 The text says "may no longer react" because of fact 6: after a disturbed reconnect the notice can stand on a page that
 works again, and reloading is right in both cases.
+
+**Accepted limit** (decided after review round 1). Behind a proxy that answers long polling with an HTTP error status, an
+error page shows no notice (fact 5), as before this change. Its message and links work without a circuit, and every page
+with a connection notice still reports the problem. Showing one there needs the connection notice on error pages, which
+record 0102 rejects, a script (option 4), or a delayed reveal of a text that claims an error nobody detected.
 
 **Stylesheet** (`wwwroot/app.css`, at the connection notice's rules). Selectors use the id because of facts 7 and 8.
 
@@ -172,7 +178,7 @@ All by the Dev, once the code is green:
   detail); *Limits and errors*: replace "and the notice does not cover a connection that ends on an unhandled error" by a
   link to the new section, and state the two limits of record 0105 (on a page that
   has the connection notice, a circuit that fails before its first render shows that notice, not this one, while an error
-  page shows this one; the notice can remain after a disturbed reconnect); the sentence "The layout shows no error of
+  page shows this one, or none when a proxy answers long polling with an HTTP error status; the notice can remain after a disturbed reconnect); the sentence "The layout shows no error of
   its own" gets this exception; the `:has()` sentence; *Related decisions* 0105.
 - `docs/areas/README.md`: the index row of *Layout and navigation* names the circuit error notice.
 - `docs/areas/hosting.md (+25 words)`: the table under *Limits and errors* gets a row "Unhandled error in an interactive
