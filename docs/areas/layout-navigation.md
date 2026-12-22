@@ -3,8 +3,9 @@
 ## Scope
 
 The frame every page shares: the sticky header, the brand link, the navigation row and the drawer with their keyboard
-focus and accessible names, the version line, and the notice for a missing interactive connection. Users rely on it to move between pages with a pointer or the
-keyboard and with a screen reader; it shows no page content of its own.
+focus and accessible names, the version line, and the notices for a missing interactive connection and for a connection
+ended by an error. Users rely on it to move between pages with a pointer or the keyboard and with a screen reader; it
+shows no page content of its own.
 
 ## Behavior
 
@@ -58,23 +59,41 @@ keyboard and with a screen reader; it shows no page content of its own.
   The stylesheet alone reveals it, so it needs no script and no connection; during the first 10 seconds it is
   invisible.
 - The first interactive render of the layout adds a hidden marker to the page, which hides the notice for good, also
-  one already shown. The marker stays during a reconnect, so a page that was connected once shows no notice.
+  one already shown. The marker stays during a reconnect, so a page that was connected once shows no connection
+  notice.
 - The notice is a bar fixed at the bottom of the window, centered and at most 640 px wide, with the role `alert` and
   no close button. It reads "Interactive features are unavailable: the connection to the server could not be
   established. A reverse proxy in front of DockerUpdateGuard must forward WebSocket connections.", followed by the
   link *Reverse proxy requirements* to [the hosting document on GitHub](hosting.md#reverse-proxy) (same tab, no
   referrer).
-- A request re-executed for the error page or the not-found page has no notice: that page keeps to its one message,
-  and after an exception the connection may fail on the same route for a reason other than a proxy.
+- A request re-executed for the error page or the not-found page has no connection notice: that page keeps to its one
+  message, and after an exception the connection may fail on the same route for a reason other than a proxy.
+
+### Circuit error notice
+
+- Every page, the error page and the not-found page included, holds a second notice that is not displayed until the
+  framework's script, `blazor.web.js`, reveals it. The script does so when the connection ends on an unhandled error,
+  for which it shows no reconnect dialog, and also when a connection attempt fails after a successful negotiation.
+- On a page that has the connection notice and no marker of a first interactive render, the revealed notice stays
+  invisible, so only the connection notice shows.
+- The notice is a bar fixed at the bottom of the window, centered and at most 640 px wide, with the role `alert` and
+  no close button; it lies above an open dialog's overlay. It reads "An unexpected error has ended the connection to
+  the server. Controls on this page may no longer react until it is reloaded.", followed by the link *Reload page*,
+  which reloads the page. It shows nothing of the error itself.
 
 ## Limits and errors
 
-The layout shows no error of its own and rejects no input. A navigation condition that cannot be evaluated hides its
-entry (*Base Images*) as stated under *Navigation*.
+The layout shows no error of its own apart from the circuit error notice, and rejects no input. A navigation condition
+that cannot be evaluated hides its entry (*Base Images*) as stated under *Navigation*.
 
 A connection that takes longer than 10 seconds shows the connection notice until its first render arrives. A
-connection lost after that render is handled by the framework's reconnect dialog, and the notice does not cover a
-connection that ends on an unhandled error. Hiding the notice needs a browser that supports `:has()`.
+connection lost after that render is handled by the framework's reconnect dialog; one that ends on an unhandled error
+shows the [circuit error notice](#circuit-error-notice).
+
+On a page that has the connection notice, a circuit that fails before its first interactive render shows that notice,
+not the circuit error notice; an error page shows the circuit error notice. After a reconnect that failed once in
+between, the circuit error notice can remain on a page that works again. Hiding the connection notice, and keeping the
+circuit error notice invisible beside it, need a browser that supports `:has()`.
 
 ## Related decisions
 
@@ -84,6 +103,8 @@ connection that ends on an unhandled error. Hiding the notice needs a browser th
   drawer makes the header and page content inert and moves focus in and out itself.
 - [0102](../decisions/0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md)
   — The connection notice is revealed by the stylesheet until an interactive render marks the page.
+- [0105](../decisions/0105-the-circuit-error-notice-is-the-frameworks-error-element-and-yields-to-the-connection-notice.md)
+  — The circuit error notice is the framework's error element and yields to the connection notice.
 
 ## Not here
 

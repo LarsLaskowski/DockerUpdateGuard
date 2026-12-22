@@ -317,6 +317,7 @@ These properties hold today and must be provided for by the deployment:
 | No usable certificate in `/app/certs` (missing directory, no files, nothing that is a PEM certificate block) | A message is printed; only the system CA certificates apply; the container starts. |
 | `/tmp` not writable when certificates are mounted | A message is printed; the mounted certificates are not used; the container starts. |
 | Unhandled exception in a request (non-Development) | The `/error` page with a generic message. |
+| Unhandled error in an interactive page | The [circuit error notice](layout-navigation.md#circuit-error-notice) with a reload link; before the first interactive render, a page with a [connection notice](layout-navigation.md#connection-notice) shows that one instead. |
 | Unknown URL or bodyless error status | The `/not-found` page. |
 | Request whose host name a restricted `AllowedHosts` does not list | 400 Bad Request ("Invalid Hostname"); nothing is served. |
 

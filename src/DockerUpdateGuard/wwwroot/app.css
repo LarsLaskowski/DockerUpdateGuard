@@ -2120,14 +2120,14 @@ a {
     margin-top: 16px;
 }
 
-/* Shown by the stylesheet alone, so it appears without a circuit; the marker of the first interactive render hides it */
-.connection-notice {
+/* The box of both notices for a lost interactive connection */
+.connection-notice,
+#blazor-error-ui {
     position: fixed;
     inset-inline: 12px;
     bottom: 12px;
     margin-inline: auto;
     max-width: 640px;
-    z-index: 1400;
     padding: 12px 16px;
     background: var(--dug-surface);
     color: var(--dug-text);
@@ -2135,6 +2135,11 @@ a {
     border-inline-start: 4px solid var(--dug-attention);
     border-radius: var(--dug-radius-md);
     overflow-wrap: anywhere;
+}
+
+/* Shown by the stylesheet alone, so it appears without a circuit; the marker of the first interactive render hides it */
+.connection-notice {
+    z-index: 1400;
     visibility: hidden;
     animation: connection-notice-reveal 0s linear 10s forwards;
 }
@@ -2149,11 +2154,26 @@ body:has(.connection-ready) .connection-notice {
     display: none;
 }
 
-.connection-notice__text {
+/* Revealed by blazor.web.js when the circuit ends on an error; width and box-shadow undo the MudBlazor rule of this id */
+#blazor-error-ui {
+    display: none;
+    width: auto;
+    z-index: 9999;
+    box-shadow: none;
+}
+
+/* A page whose circuit never rendered shows the connection notice instead */
+body:has(.connection-notice):not(:has(.connection-ready)) #blazor-error-ui {
+    visibility: hidden;
+}
+
+.connection-notice__text,
+.circuit-error-notice__text {
     margin: 0;
 }
 
-.connection-notice__link {
+.connection-notice__link,
+#blazor-error-ui .reload {
     color: var(--dug-link);
     text-decoration: underline;
 }
