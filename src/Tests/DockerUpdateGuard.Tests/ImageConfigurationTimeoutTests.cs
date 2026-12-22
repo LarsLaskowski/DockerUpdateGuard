@@ -93,6 +93,7 @@ public class ImageConfigurationTimeoutTests
     [DataRow("Trivy scan timed out after 300 seconds", false)]
     [DataRow("Image configuration lookup failed for 'docker.io/library/app:latest': timed out after 30 seconds", false)]
     [DataRow("Reading the image configuration of 'docker.io/library/app:latest' failed", false)]
+    [DataRow("Tag metadata lookup failed (DockerUpdateGuard:DockerHub:RequestTimeoutSeconds)", false)]
     [DataRow(null, false)]
     [DataRow("", false)]
     public void ImageConfigurationTimeoutIsReportedInRecognizesOnlyItsMessage(string? scanMessage, bool expected)

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 
 using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.DockerHub;
@@ -18,6 +17,15 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class DockerHubClientImageConfigurationTimeoutTests
 {
+    #region Const fields
+
+    /// <summary>
+    /// Reference of the looked up image without its digest
+    /// </summary>
+    private const string ImageName = "docker.io/library/app:latest";
+
+    #endregion // Const fields
+
     #region Properties
 
     /// <summary>
@@ -43,16 +51,6 @@ public class DockerHubClientImageConfigurationTimeoutTests
                    Tag = "latest",
                    Digest = digest,
                };
-    }
-
-    /// <summary>
-    /// Build the expected message of a timed out lookup of the image of <see cref="CreateReference"/>
-    /// </summary>
-    /// <param name="step">Step that timed out</param>
-    /// <returns>Expected message</returns>
-    private static string ExpectedMessage(string step)
-    {
-        return $"Reading the image configuration of 'docker.io/library/app:latest' timed out after 30 seconds while {step} (DockerUpdateGuard:DockerHub:RequestTimeoutSeconds)";
     }
 
     /// <summary>
@@ -102,20 +100,6 @@ public class DockerHubClientImageConfigurationTimeoutTests
     }
 
     /// <summary>
-    /// Create a JSON response
-    /// </summary>
-    /// <param name="json">JSON content</param>
-    /// <param name="mediaType">Media type</param>
-    /// <returns>Response</returns>
-    private static HttpResponseMessage CreateJsonResponse(string json, string mediaType = "application/json")
-    {
-        return new HttpResponseMessage(HttpStatusCode.OK)
-               {
-                   Content = new StringContent(json, Encoding.UTF8, mediaType),
-               };
-    }
-
-    /// <summary>
     /// Answer a request of the lookup, the failing one with the given failure
     /// </summary>
     /// <param name="request">Request</param>
@@ -133,37 +117,10 @@ public class DockerHubClientImageConfigurationTimeoutTests
 
         if (kind == "token")
         {
-            return CreateJsonResponse("""{ "token": "registry-token" }""");
+            return ImageConfigurationTimeoutHelper.CreateJsonResponse("""{ "token": "registry-token" }""");
         }
 
-        if (kind == "manifest" && failingRequest == "platform")
-        {
-            return CreateJsonResponse("""{ "schemaVersion": 2, "manifests": [ { "digest": "sha256:platform", "platform": { "os": "linux", "architecture": "amd64" } } ] }""",
-                                      "application/vnd.oci.image.index.v1+json");
-        }
-
-        return CreateJsonResponse("""{ "schemaVersion": 2, "config": { "digest": "sha256:config" } }""");
-    }
-
-    /// <summary>
-    /// Raise the exception of an elapsed request timeout
-    /// </summary>
-    /// <returns>Never returns</returns>
-    private static HttpResponseMessage TimeOut()
-    {
-        throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 30 seconds elapsing.", new TimeoutException());
-    }
-
-    /// <summary>
-    /// Assert exactly one warning 3213 was logged and return it
-    /// </summary>
-    /// <param name="logger">Captured logger</param>
-    /// <returns>Logged warning</returns>
-    private static TestLogEntry AssertSingleFailureWarning(TestLogger<DockerHubClient> logger)
-    {
-        return Assert.ContainsSingle(entry => entry.EventId.Id == 3213 && entry.LogLevel == LogLevel.Warning,
-                                     logger.Entries,
-                                     "A timed out lookup must be logged once as warning 3213");
+        return ImageConfigurationTimeoutHelper.CreateManifestResponse(kind == "manifest" && failingRequest == "platform");
     }
 
     #endregion // Static methods
@@ -171,7 +128,7 @@ public class DockerHubClientImageConfigurationTimeoutTests
     #region Methods
 
     /// <summary>
-    /// Verify a request that times out before its headers names its step and the setting
+    /// Verify a request that times out before its headers names its step and the setting in the Docker Hub client
     /// </summary>
     /// <param name="failingRequest">Kind of the request that times out</param>
     /// <param name="step">Expected step</param>
@@ -186,24 +143,20 @@ public class DockerHubClientImageConfigurationTimeoutTests
     {
         var logger = new TestLogger<DockerHubClient>();
 
-        using var handler = new DelegateHttpMessageHandler(request => Answer(request, failingRequest, TimeOut));
-        using var httpClient = new HttpClient(handler)
-                               {
-                                   Timeout = TimeSpan.FromSeconds(30),
-                               };
+        using var handler = new DelegateHttpMessageHandler(request => Answer(request, failingRequest, ImageConfigurationTimeoutHelper.TimeOut));
+        using var httpClient = ImageConfigurationTimeoutHelper.CreateHttpClient(handler);
 
         var client = CreateClient(httpClient, logger);
 
         var result = await client.GetImageConfigurationAsync(CreateReference(), TestContext.CancellationToken).ConfigureAwait(false);
 
-        AssertSingleFailureWarning(logger);
+        ImageConfigurationTimeoutHelper.AssertSingleFailureWarning(logger, 3213);
 
-        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "A timed out request must be answered as failed");
-        Assert.AreEqual(ExpectedMessage(step), result.Message, "The timeout must name the step and the setting");
+        ImageConfigurationTimeoutHelper.AssertTimedOut(result, ImageConfigurationTimeoutHelper.ExpectedMessage(ImageName, step));
     }
 
     /// <summary>
-    /// Verify a body that stops arriving names the step of its request and the setting
+    /// Verify a body that stops arriving names the step of its request and the setting in the Docker Hub client
     /// </summary>
     /// <param name="stalledRequest">Kind of the request whose body stalls</param>
     /// <param name="step">Expected step</param>
@@ -216,34 +169,14 @@ public class DockerHubClientImageConfigurationTimeoutTests
     [DataRow("blob", "fetching the configuration blob")]
     public async Task DockerHubClientImageConfigurationStalledBodyNamesStepAsync(string stalledRequest, string step)
     {
-        var recorder = new DeadlineTimerRecorder();
         var logger = new TestLogger<DockerHubClient>();
-        var stalledSent = false;
 
-        using var handler = new DelegateHttpMessageHandler(request => Answer(request,
-                                                                             stalledRequest,
-                                                                             () =>
-                                                                             {
-                                                                                 stalledSent = true;
+        var result = await ImageConfigurationTimeoutHelper.RunStalledAsync((request, failure) => Answer(request, stalledRequest, failure),
+                                                                           httpClient => CreateClient(httpClient, logger).GetImageConfigurationAsync(CreateReference(), TestContext.CancellationToken))
+                                                          .ConfigureAwait(false);
 
-                                                                                 return DeadlineTimerRecorder.CreateStalledResponse(HttpStatusCode.OK);
-                                                                             }));
-        using var httpClient = recorder.CreateHttpClient(handler, null);
-
-        var client = CreateClient(httpClient, logger);
-        var stalled = client.GetImageConfigurationAsync(CreateReference(), TestContext.CancellationToken);
-
-        Assert.IsTrue(stalledSent, "The call must have sent the request whose body stalls");
-        Assert.IsFalse(stalled.IsCompleted, "The call must still be waiting for the stalled body");
-
-        recorder.FireLast();
-
-        var result = await stalled.ConfigureAwait(false);
-
-        AssertSingleFailureWarning(logger);
-
-        Assert.AreEqual(ExternalOperationStatus.Failed, result.Status, "A body stopped by the deadline must be answered as failed");
-        Assert.AreEqual(ExpectedMessage(step), result.Message, "A body stopped by the deadline must name the step and the setting");
+        ImageConfigurationTimeoutHelper.AssertSingleFailureWarning(logger, 3213);
+        ImageConfigurationTimeoutHelper.AssertTimedOut(result, ImageConfigurationTimeoutHelper.ExpectedMessage(ImageName, step));
     }
 
     /// <summary>
@@ -258,20 +191,19 @@ public class DockerHubClientImageConfigurationTimeoutTests
         var logger = new TestLogger<DockerHubClient>();
         var reference = CreateReference(digest);
 
-        using var handler = new DelegateHttpMessageHandler(request => Answer(request, "manifest", TimeOut));
-        using var httpClient = new HttpClient(handler)
-                               {
-                                   Timeout = TimeSpan.FromSeconds(30),
-                               };
+        using var handler = new DelegateHttpMessageHandler(request => Answer(request, "manifest", ImageConfigurationTimeoutHelper.TimeOut));
+        using var httpClient = ImageConfigurationTimeoutHelper.CreateHttpClient(handler);
 
         var client = CreateClient(httpClient, logger);
 
         var result = await client.GetImageConfigurationAsync(reference, TestContext.CancellationToken).ConfigureAwait(false);
 
-        var warning = AssertSingleFailureWarning(logger);
+        var warning = ImageConfigurationTimeoutHelper.AssertSingleFailureWarning(logger, 3213);
 
-        Assert.AreEqual(ExpectedMessage("fetching the manifest"), result.Message, "The message must name the reference without its digest");
-        Assert.Contains(reference.FullReference, warning.Message, "The warning must name the full reference with its digest");
+        ImageConfigurationTimeoutHelper.AssertDigestLeftToLog(result,
+                                                              warning,
+                                                              reference,
+                                                              ImageConfigurationTimeoutHelper.ExpectedMessage(ImageName, "fetching the manifest"));
     }
 
     #endregion // Methods
