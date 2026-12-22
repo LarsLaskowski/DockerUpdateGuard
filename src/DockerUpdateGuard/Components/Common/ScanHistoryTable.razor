@@ -10,7 +10,7 @@
             <ScanStatusIndicator Status="@context.Status" />
         </MudTd>
         <MudTd DataLabel="Trigger">@context.TriggerSource</MudTd>
-        <MudTd DataLabel="Started">@TimestampFormatter.Format(context.StartedAtUtc)</MudTd>
-        <MudTd DataLabel="Error">@context.ErrorMessage</MudTd>
+        <MudTd DataLabel="Started" Class="dug-timestamp-column">@TimestampFormatter.Format(context.StartedAtUtc)</MudTd>
+        <MudTd DataLabel="Error" Class="dug-message-text">@context.ErrorMessage</MudTd>
     </RowTemplate>
 </MudTable>

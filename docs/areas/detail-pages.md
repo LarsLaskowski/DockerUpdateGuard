@@ -28,6 +28,8 @@ on it to find the state of a container, an image or an instance at a glance.
   From 960 px the main column stands left and the *Details* panel right, 320 px wide and top-aligned, 24 px apart; the
   main column takes the width beside it and has no minimum. In the markup the *Details* panel always precedes the main
   column. Both columns may shrink below their content, so wide values wrap instead of overflowing the page.
+  Run, action and assessment messages break anywhere, so a long one grows its row or card, never the table or the page.
+  From 1200 px the time column of *Scan history* and *Check history* keeps its time on one line beside a long message.
 - Up to 960 px the tables show as cards; above 960 px every table shows as a table with its head.
 - The three usage cells (`CPU`, `Memory`, `Network`) stand in one row with vertical hairlines from 960 px when the
   three have 660 px together, otherwise they stack with a horizontal hairline between the rows; on the Runtime Container

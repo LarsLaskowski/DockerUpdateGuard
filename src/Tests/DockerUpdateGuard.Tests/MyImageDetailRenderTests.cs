@@ -477,6 +477,55 @@ public class MyImageDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the message of the latest scan carries the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task MyImageDetailLatestScanMessageCarriesMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, ImageDetailPageHelper.CreateFullDetail(true));
+            var messages = ImageDetailPageHelper.GetEntry(page, "Latest scan")
+                                                .QuerySelectorAll(".dug-message-text")
+                                                .Select(element => element.TextContent.Trim())
+                                                .ToList();
+
+            Assert.AreSequenceEqual(["Scan finished with warnings"], messages, "Only the latest scan message must carry the message class, so a long one wraps");
+        }
+    }
+
+    /// <summary>
+    /// Verify the base runtime and base image vulnerability texts carry the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MyImageDetailAssessmentTextsCarryMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, ImageDetailPageHelper.CreateFullDetail(true));
+            var runtime = ImageDetailPageHelper.GetEntry(page, "Base runtime")
+                                               .QuerySelectorAll(".dug-message-text")
+                                               .Select(element => element.TextContent.Trim())
+                                               .ToList();
+            var baseImages = ImageDetailPageHelper.GetEntry(page, "Base image vulnerabilities")
+                                                  .QuerySelectorAll(".dug-message-text")
+                                                  .Select(element => element.TextContent.Trim())
+                                                  .ToList();
+
+            Assert.AreSequenceEqual(["The base runtime is outdated", "Rebuild the image"], runtime, "The base runtime summary and details must carry the message class");
+            Assert.AreSequenceEqual(["2 base image findings"], baseImages, "The base image vulnerability summary must carry the message class");
+        }
+    }
+
+    /// <summary>
     /// Read the header texts of the table of a panel
     /// </summary>
     /// <param name="panel">Panel element</param>

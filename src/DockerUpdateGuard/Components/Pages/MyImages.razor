@@ -48,7 +48,7 @@
                         <ScanStatusIndicator Status="@context.LatestScanStatus" />
                         @if (string.IsNullOrWhiteSpace(context.LatestScanMessage) == false)
                         {
-                            <span class="table-secondary">@context.LatestScanMessage</span>
+                            <span class="table-secondary dug-message-text">@context.LatestScanMessage</span>
                         }
                     </MudTd>
                     <MudTd DataLabel="Running" Class="my-images-table__running">
@@ -68,7 +68,7 @@
                         }
                         else
                         {
-                            <span class="my-images-table__warning">@context.BaseRuntimeAlertSummary</span>
+                            <span class="my-images-table__warning dug-message-text">@context.BaseRuntimeAlertSummary</span>
                         }
                     </MudTd>
                     <MudTd DataLabel="Vulnerabilities" Class="my-images-table__vulnerabilities dug-list-table__stacked">

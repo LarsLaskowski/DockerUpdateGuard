@@ -354,6 +354,38 @@ public class MyImagesRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify the latest scan message and the base runtime alert carry the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task MyImagesRenderMessagesCarryMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var image = CreateImage("web", 0);
+
+            image.LatestScanMessage = "Scan finished with warnings";
+            image.BaseRuntimeAlertSummary = "The base runtime is outdated";
+
+            var viewService = Substitute.For<IApplicationViewService>();
+
+            viewService.GetDiscoveryObservedImagesAsync(Arg.Any<CancellationToken>())
+                       .Returns([image]);
+            RegisterServices(testContext, viewService, "acme");
+
+            var page = testContext.Render<MyImages>();
+            var messages = page.FindAll("tbody .dug-message-text")
+                               .Select(element => element.TextContent.Trim())
+                               .ToList();
+
+            Assert.AreSequenceEqual(["Scan finished with warnings", "The base runtime is outdated"], messages, "The scan message and the runtime alert must carry the message class");
+        }
+    }
+
     #endregion // Methods
 
     #region Helper methods

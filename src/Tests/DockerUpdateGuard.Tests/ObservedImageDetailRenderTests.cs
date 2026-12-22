@@ -394,6 +394,28 @@ public class ObservedImageDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the message of the latest scan carries the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ObservedImageDetailLatestScanMessageCarriesMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, ImageDetailPageHelper.CreateFullDetail(false));
+            var messages = ImageDetailPageHelper.GetEntry(page, "Latest scan")
+                                                .QuerySelectorAll(".dug-message-text")
+                                                .Select(element => element.TextContent.Trim())
+                                                .ToList();
+
+            Assert.AreSequenceEqual(["Scan finished with warnings"], messages, "Only the latest scan message must carry the message class, so a long one wraps");
+        }
+    }
+
+    /// <summary>
     /// Render the page for a detail
     /// </summary>
     /// <param name="testContext">Test context</param>

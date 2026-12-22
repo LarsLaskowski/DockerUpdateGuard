@@ -847,6 +847,170 @@ public class RuntimeContainerDetailRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify the check history message cell carries the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailCheckHistoryMessageCarriesMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.CheckHistory = [CreateCheck()];
+
+            var component = Render(testContext, detail);
+            var cell = FindPanel(component, "Check history").QuerySelector("tbody td[data-label='Message']");
+
+            Assert.Contains("dug-message-text", cell?.ClassList.ToList() ?? [], "The check history message cell must carry the message class");
+        }
+    }
+
+    /// <summary>
+    /// Verify the action history message cell carries the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailActionHistoryMessageCarriesMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.ActionHistory = [
+                                       new ContainerActionRunViewData
+                                       {
+                                           Action = "Stop",
+                                           Status = "Failed",
+                                           RequestedAtUtc = _observedAtUtc,
+                                           Message = "Portainer refused the action",
+                                       },
+                                   ];
+
+            var component = await RenderWithAvailabilityAsync(testContext,
+                                                              detail,
+                                                              new ContainerActionAvailabilityData
+                                                              {
+                                                                  IsShown = true,
+                                                                  IsCurrent = true,
+                                                                  IsSupported = true,
+                                                              }).ConfigureAwait(false);
+            var cell = FindPanel(component, "Container actions").QuerySelector("tbody td[data-label='Message']");
+
+            Assert.Contains("dug-message-text", cell?.ClassList.ToList() ?? [], "The action history message cell must carry the message class");
+        }
+    }
+
+    /// <summary>
+    /// Verify the update message, the base runtime texts and the base image vulnerability summary carry the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task RuntimeContainerDetailAssessmentTextsCarryMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.UpdateMessage = "The registry answered with an error";
+            detail.BaseRuntimeAlertSummary = "The base runtime is outdated";
+            detail.BaseRuntimeAlertDetails = "Rebuild the image";
+            detail.ActiveBaseImageVulnerabilityFindingCount = 2;
+            detail.BaseImageVulnerabilitySummary = "2 base image findings";
+
+            var component = Render(testContext, detail);
+            var messages = component.FindAll(".dug-detail__aside .dug-message-text")
+                                    .Select(element => element.TextContent.Trim())
+                                    .ToList();
+
+            Assert.AreSequenceEqual(["The registry answered with an error", "The base runtime is outdated", "Rebuild the image", "2 base image findings"],
+                                    messages,
+                                    "The update message, base runtime texts and base image summary must carry the message class");
+        }
+    }
+
+    /// <summary>
+    /// Verify the reason cell of a tag candidate carries the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task RuntimeContainerDetailCandidateReasonCarriesMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.AvailableTagCandidates = [CreateCandidate("2.1.0")];
+
+            var component = Render(testContext, detail);
+            var cell = FindPanel(component, "Available tag candidates").QuerySelector("tbody td[data-label='Reason']");
+
+            Assert.Contains("dug-message-text", cell?.ClassList.ToList() ?? [], "The reason cell must carry the message class");
+        }
+    }
+
+    /// <summary>
+    /// Verify the text of an alert stands in MudBlazor's alert message element, which the shared wrap rule names
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task RuntimeContainerDetailAlertTextStandsInAlertMessage()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = await RenderWithAvailabilityAsync(testContext,
+                                                              CreateDetail(),
+                                                              new ContainerActionAvailabilityData
+                                                              {
+                                                                  IsShown = true,
+                                                                  IsCurrent = true,
+                                                                  Message = "Actions are not supported for this container",
+                                                              }).ConfigureAwait(false);
+            var message = component.Find(".mud-alert .mud-alert-message");
+
+            Assert.AreEqual("Actions are not supported for this container", message.TextContent.Trim(), "The alert text must stand in the alert message element");
+        }
+    }
+
+    /// <summary>
+    /// Verify the recording time cell of the check history carries the timestamp column class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task RuntimeContainerDetailCheckHistoryRecordedCellCarriesTimestampColumnClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.CheckHistory = [CreateCheck()];
+
+            var component = Render(testContext, detail);
+            var cell = FindPanel(component, "Check history").QuerySelector("tbody td[data-label='Recorded']");
+
+            Assert.Contains("dug-timestamp-column", cell?.ClassList.ToList() ?? [], "The recording time cell must carry the timestamp column class");
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods
@@ -962,6 +1126,51 @@ public class RuntimeContainerDetailRenderTests
 
         return testContext.Render<RuntimeContainerDetailPage>(parameters => parameters.Add(page => page.DockerInstanceId, detail.DockerInstanceId)
                                                                                       .Add(page => page.ContainerId, ContainerId));
+    }
+
+    /// <summary>
+    /// Create a check history entry with a message
+    /// </summary>
+    /// <returns>Check</returns>
+    private static ContainerCheckViewData CreateCheck()
+    {
+        return new ContainerCheckViewData
+               {
+                   RecordedAtUtc = _observedAtUtc,
+                   UpdateStatus = "Failed",
+                   UpdateMessage = "The registry answered with an error",
+               };
+    }
+
+    /// <summary>
+    /// Render the page for a detail with the container actions of an availability, once the actions panel shows
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="detail">Detail the view service answers</param>
+    /// <param name="availability">Availability the action service answers</param>
+    /// <returns>Rendered page</returns>
+    private static async Task<IRenderedComponent<RuntimeContainerDetailPage>> RenderWithAvailabilityAsync(BunitContext testContext,
+                                                                                                          RuntimeContainerDetailViewData detail,
+                                                                                                          ContainerActionAvailabilityData availability)
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var containerActionService = Substitute.For<IContainerActionService>();
+
+        viewService.GetRuntimeContainerDetailAsync(detail.DockerInstanceId, ContainerId, Arg.Any<CancellationToken>())
+                   .Returns(detail);
+        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                              .Returns(availability);
+        testContext.Services.AddSingleton(viewService);
+        testContext.Services.AddSingleton(Substitute.For<IRuntimeContainerTagSelectionService>());
+        testContext.Services.AddSingleton(containerActionService);
+        testContext.SetRendererInfo(new RendererInfo("Server", true));
+
+        var component = testContext.Render<RuntimeContainerDetailPage>(parameters => parameters.Add(page => page.DockerInstanceId, detail.DockerInstanceId)
+                                                                                               .Add(page => page.ContainerId, ContainerId));
+
+        await component.WaitForAssertionAsync(() => Assert.Contains("Container actions", component.Markup, "The actions panel must render once the availability is known"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+        return component;
     }
 
     /// <summary>

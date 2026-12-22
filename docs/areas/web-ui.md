@@ -318,8 +318,8 @@ never their values.
   | Runtime container detail | `Loading the container failed` | `LoadRuntimeContainerDetail` |
 
 - Error messages of scan runs are shown as stored ([Scan engine](scan-engine.md)) in the dashboard, the scan history,
-  the latest-scan columns and the image detail pages (the runtime container detail shows the
-  container's own update assessment messages instead).
+  the latest-scan columns and the image detail pages (runtime container detail: the
+  container's own update assessment messages). Alert texts break anywhere.
 - If the connection to the server is lost, the page stops being interactive until the browser reconnects or the page
   is reloaded.
 - Lists are not paged except the Vulnerabilities page ([List pages](list-pages.md)) and the vulnerability findings tables of the detail
