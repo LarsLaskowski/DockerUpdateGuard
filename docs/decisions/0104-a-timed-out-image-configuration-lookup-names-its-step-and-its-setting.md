@@ -1,6 +1,6 @@
 # 0104: A timed-out image configuration lookup names its step and its setting
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Area:** Registries
 - **Source:** Issue #703
