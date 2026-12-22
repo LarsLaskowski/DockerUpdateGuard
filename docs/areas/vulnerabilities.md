@@ -94,9 +94,10 @@ scan run:
 
 ### Trivy
 
-- Trivy runs as a local process in client mode against the Trivy server at `TrivyBaseUrl`; the image is analysed by
-  the process, only the vulnerability database lookup goes to the server. No shell is involved; each argument is
-  passed separately:
+- Trivy runs as a local process in client mode against the Trivy server at `TrivyBaseUrl`. The process analyses the
+  layers the server has no stored result for and sends the results to the server, which keeps them together with the
+  vulnerability database and matches the packages against it. No shell is involved; each argument is passed
+  separately:
   `image --format json --quiet --scanners vuln --pkg-types os,library --timeout <RequestTimeoutSeconds>s -- <target>`.
   The `--` ends Trivy's options, so a target that begins with `-` (possible for a registered reference) is read as the
   image name, never as an option; when Trivy cannot pull such an image, the scan ends with a non-zero exit code as
@@ -109,10 +110,16 @@ scan run:
   the image from it first when the socket is mounted there) and the registries, including Trivy's Java DB repository
   when an image contains Java archives; the container image switches off Trivy's update check and telemetry
   ([Hosting](hosting.md#container-image)).
+- The client downloads no vulnerability database. Its cache directory (`TRIVY_CACHE_DIR`,
+  [Hosting](hosting.md#container-image)) receives only Trivy's Java DB (`java-db`), when an analyzed layer holds a
+  `.jar`, `.war`, `.ear` or `.par` file: about 1.0 GB to download and 1.6 GB unpacked (2026-12-22). An outdated Java DB
+  is fetched again by a scan that needs it, at most once a day. A failed download or write fails the scan.
 - The target is `<repository>:<tag>` for `docker.io` images and `<registry>/<repository>:<tag>` otherwise, followed by
   `@<digest>` when the digest is known.
 - The process gets `RequestTimeoutSeconds` plus 10 seconds. When that passes, the process and its children are killed
-  and the result is *failed*, "Trivy scan timed out after N seconds".
+  and the result is *failed*, "Trivy scan timed out after N seconds". Two causes of a long scan are a server that lost
+  its cache, so that every layer is analyzed again, and a Java DB download; a killed download keeps no Java DB, so the
+  next attempt starts it over.
 - A non-zero exit code whose error output contains `MANIFEST_UNKNOWN`, `manifest unknown`, or both `manifest` and
   `not found` (any case) means the image is gone from the registry: *unavailable*, "The image is no longer available
   in the registry. The tag was likely re-published with a newer digest, leaving this version orphaned." Any other

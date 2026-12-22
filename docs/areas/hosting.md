@@ -225,9 +225,17 @@ Other proxies:
   group permissions equal to owner permissions, so the application also works when started with another UID in
   group `0`. Membership in group `0` keeps a `root:root` Docker socket readable where the socket grants group access.
 - The Trivy CLI is bundled at `/usr/local/bin/trivy` (taken from the digest-pinned `aquasec/trivy` image of v0.76.2,
-  by default) with its cache in `/tmp/trivy`, so Trivy client mode works without extra installation (see
-  [Vulnerabilities](vulnerabilities.md)). The deployment tiers of the documented compose files run the Trivy server
-  of the same version.
+  by default), so Trivy client mode works without extra installation (see [Vulnerabilities](vulnerabilities.md)). The
+  deployment tiers of the documented compose files run the Trivy server of the same version.
+- Scan results and the vulnerability database stay with the Trivy server, in its `/root/.cache`: keep that directory in
+  a volume. A server that loses it downloads the database again, and every layer is analyzed again.
+- The client cache directory `/tmp/trivy` needs no volume. It holds only the Java DB
+  ([Vulnerabilities](vulnerabilities.md#trivy)), which a recreated container loses; a volume there saves downloading it
+  again. The running UID must be able to write it: a new named volume is `root:root` with mode `0755`, so Java scans
+  fail until it is given to that UID (`chown 64000:0` for the default user).
+- `/tmp` also takes the temporary files of a scan, among them the Java DB download (about 1.0 GB), which is still there
+  while the database is unpacked; without a volume on `/tmp/trivy` that is about 2.6 GB (2026-12-22), in memory when
+  `/tmp` is a tmpfs. A killed scan leaves its `/tmp/trivy-<number>` directory behind.
 - The image sets `TRIVY_SKIP_VERSION_CHECK=true` and `TRIVY_DISABLE_TELEMETRY=true`, so Trivy sends no update check
   or usage data to `check.trivy.dev` and contacts only the Trivy server, the Docker Engine at `/var/run/docker.sock`
   when it is mounted there, and the registries, including Trivy's Java DB repository when an image contains Java

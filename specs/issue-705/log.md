@@ -10,3 +10,4 @@ are quoted in full.
 | 2026-12-22 18:11 | 2 Challenge skipped | Orchestrator | challenge skipped — tier trivial is never challenged |
 | 2026-12-22 18:11 | 4-5 Skipped | Orchestrator | no production or test code: see *Verification without tests* |
 | 2026-12-22 18:14 | 6 Measurement | Orchestrator | M1-M6 run with Trivy 0.76.2, recorded in measurements.md; facts 7-10 confirmed, no cache-directory defect (AC5); no member had a download denied, issue 705 itself asks for this run |
+| 2026-12-22 18:15 | 6 Implement | Dev | Documentation only: 5 files (vulnerabilities.md, hosting.md, ARCHITECTURE.md, DOCKER.md, INSTALL.md); hosting.md about +150 words against +100 planned (sonnet/medium · 141,853 tokens · 15 tool uses · 458 s · 23 in · 11,720 out · 1,271,899 cache read · 140,522 cache write · 361,465 weighted) |

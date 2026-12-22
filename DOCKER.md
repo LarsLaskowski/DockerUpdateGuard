@@ -6,7 +6,7 @@ The image runs the DockerUpdateGuard web UI and background workers. It connects 
 - one or more Docker Engine endpoints for runtime discovery and resource sampling
 - optional Docker Hub, Portainer, Trivy, and OTLP endpoints
 
-The image bundles the Trivy CLI. When `Provider=Trivy` is configured, image scans run through `trivy image` in client mode against `<TrivyBaseUrl>`, passed to the CLI as `TRIVY_SERVER` in its environment: the CLI pulls and analyzes the image locally and uses the configured Trivy server as the vulnerability database backend. The Trivy cache is written to `/tmp/trivy` (configurable via the `TRIVY_CACHE_DIR` environment variable).
+The image bundles the Trivy CLI. When `Provider=Trivy` is configured, image scans run through `trivy image` in client mode against `<TrivyBaseUrl>`, passed to the CLI as `TRIVY_SERVER` in its environment: the CLI pulls the image and analyzes the layers the server has no result for, and the server keeps those results and the vulnerability database. Keep the server's `/root/.cache` in a volume: a server that loses it downloads the database again, and every layer is analyzed again. The bundled CLI's cache directory, `/tmp/trivy` (configurable via the `TRIVY_CACHE_DIR` environment variable), holds no scan results, only Trivy's Java DB once an image with Java archives is analyzed, and needs no volume ([details](docs/areas/hosting.md#container-image)).
 
 The container listens on port `8080`.
 
@@ -102,6 +102,16 @@ Common mounts for containerized deployments:
 | `/var/run/docker.sock` | Required for Linux host Docker Engine access through the Unix socket |
 | `/app/appsettings.json` (mount file) | Application configuration (appsettings.json) |
 | `/app/certs` (directory) | Optional: CA certificates to trust (`.crt`/`.pem`) and client certificates for TLS-secured Docker engine access |
+| `/tmp/trivy` (volume) | Optional: keeps Trivy's Java DB (about 1.6 GB, 2026-12-22) when the container is recreated; must be writable for the running UID |
+
+A new named volume belongs to `root` and the image's user cannot write it, so scans of Java images fail with
+`mkdir /tmp/trivy/java-db: permission denied`. Give it to the running UID before the first use:
+
+```bash
+docker run --rm -v dockerupdateguard-trivy-client-cache:/cache alpine chown 64000:0 /cache
+```
+
+Then add `-v dockerupdateguard-trivy-client-cache:/tmp/trivy` to the `docker run` command of DockerUpdateGuard.
 
 Client certificates
 
@@ -215,6 +225,20 @@ for this. Instead, either:
 
 - set an "Everyone" read entry in File Station's advanced permissions for the file/folder, or
 - SSH into the NAS and run `chmod 644` on the file directly.
+
+### "Trivy scan timed out after N seconds"
+
+The scan took longer than `DockerUpdateGuard:Vulnerabilities:RequestTimeoutSeconds` plus 10 seconds, and the Trivy
+process was killed. Trivy gets the same value as its own `--timeout`, so a slow scan can also fail with
+`Trivy exited with code X: ...`.
+
+- Keep the Trivy server's `/root/.cache` in a volume (the compose files use `dockerupdateguard-trivy-cache`). A server
+  that lost it has every layer analyzed again.
+- Raise `DockerUpdateGuard:Vulnerabilities:RequestTimeoutSeconds` (default `120`, at most `300`).
+- For images with Java archives, the scan may be downloading Trivy's Java DB (about 1.0 GB, 1.6 GB unpacked,
+  2026-12-22). A killed download keeps no Java DB, so the next attempt starts over, and leaves its
+  `/tmp/trivy-<number>` directory in the container. A [volume on `/tmp/trivy`](#volumes-and-mounts) keeps a completed download when the
+  container is recreated.
 
 ### "Bad Request - Invalid Hostname"
 
