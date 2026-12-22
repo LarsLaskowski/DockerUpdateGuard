@@ -20,7 +20,7 @@ interactive render is still in the document (fact 4).
 | 1 | `JS.Error` sets `_renderingFailed`, stops the connection and calls `So()`; `onclose` calls the reconnection handler only when `_renderingFailed` is false | `blazor.web.js`: `n.on("JS.Error",e=>{this._renderingFailed=!0,this.unhandledError(e),So()})` and the `n.onclose` handler | confirmed |
 | 2 | `So()` sets the inline style `display: block` on `#blazor-error-ui`, then gives every `.reload` inside it a click handler that calls `location.reload()` and prevents the default action. Blazor's link interception ignores a click whose default is prevented | `blazor.web.js`: `function So()`; `if(e.defaultPrevented)return` in `qe` | confirmed |
 | 3 | The application has no `#blazor-error-ui`, no `ErrorBoundary` and no script of its own | grep of `src/DockerUpdateGuard` | confirmed |
-| 4 | The handler of `JS.Error` removes nothing from the document, so the marker `.connection-ready` stays after a crash | `blazor.web.js`, the handler of fact 1; end to end in the browser check, case (a) | confirmed |
+| 4 | The handler of `JS.Error` removes nothing from the document, so the marker `.connection-ready` stays after a crash | `blazor.web.js`, the handler of fact 1; end to end in the browser check, cases (a1) and (a2) | confirmed |
 | 5 | `So()` also runs when the connection start fails after a successful negotiation, the case behind a proxy that blocks WebSocket and long polling; a failed negotiation does not call it | `blazor.web.js`, `catch` of `startConnection`: `if(…"FailedToNegotiateWithServerError"===e.errorType)throw e;So()` | confirmed |
 | 6 | `reconnect()` uses the same `startConnection`, so a reconnect attempt that fails this way reveals the element too, and nothing hides it again when a later attempt succeeds | `blazor.web.js`: `reconnect()`, `hide()` of the reconnect dialog, the only two writers of the element's `display` (`So()` and `.dismiss`) | confirmed |
 | 7 | MudBlazor 9.16.0 already styles the id: `#blazor-error-ui` (error background, `box-shadow`, `display: none`, `left: 0`, `width: 100%`, `z-index: 9999`) and `#blazor-error-ui .reload` (`color: inherit`) | `~/.nuget/packages/mudblazor/9.16.0/staticwebassets/MudBlazor.min.css` | confirmed |
@@ -28,6 +28,8 @@ interactive render is still in the document (fact 4).
 | 9 | MudBlazor's dialog overlay lies at z-index 1401, its snackbars at 1500, tooltips at 1600; the connection notice lies at 1400 | `MudBlazor.xml` (`ZIndex` defaults), `.mud-overlay-dialog` in `MudBlazor.min.css`, `app.css` | confirmed |
 | 10 | `--dug-text` and `--dug-link` on `--dug-surface` have tested contrast in both themes | `AppStylesheetTests` contrast pairs | confirmed |
 | 11 | Record 0102 is unreleased: its commit `1fb9bc0` is not in `v1.4.0`, the newest tag | `git ls-remote --tags origin`, `git merge-base --is-ancestor` | confirmed |
+| 12 | A request re-executed for `/error` or `/not-found` renders no connection notice, yet its page starts a circuit, whose marker appears only after its first interactive render | `ConnectionNotice.razor.cs` (`IsShown`); `Program.cs` lines 32 and 37; `ConnectionReadyMarker.razor.cs` (`OnAfterRender`); record 0102, *Context* | confirmed |
+| 13 | `MainLayout.OnAfterRenderAsync` awaits the drawer's focus call outside its `try`, so a JavaScript error in it is an unhandled server-side error of a lifecycle method; the call goes through `Blazor._internal.domWrapper`, which the browser console can reach | `MainLayout.razor.cs` lines 549–557; `blazor.web.js`: `_internal:{…domWrapper:$e…}`; the resulting crash end to end in browser check (a2) | confirmed |
 
 The issue's claims are facts 1, 3 and 4 and hold. Its sentence that the connection notice "covers only a circuit that never
 delivered a render" is record 0102.
@@ -41,8 +43,10 @@ delivered a render" is record 0102.
   unexpected error has ended the connection to the server. Controls on this page may no longer react until it is
   reloaded.` followed by the link `Reload page` with the class `reload` and `href="."`, without `target`. It has no close
   button and shows nothing of the error itself.
-- AC3: A page without that marker never shows the circuit error notice, also when `blazor.web.js` reveals it (fact 5);
-  the connection notice keeps its text, delay and hiding.
+- AC3: A page that holds the connection notice and lacks the marker never shows the circuit error notice, also when
+  `blazor.web.js` reveals it (fact 5). A page re-executed for `/error` or `/not-found`, which holds no connection notice
+  (fact 12), shows the circuit error notice when `blazor.web.js` reveals it, with or without the marker. The connection
+  notice keeps its text, delay and hiding.
 - AC4: The notice is a bar fixed at the bottom of the window, centered, at most 640 px wide, with `--dug-text` and
   `--dug-link` on `--dug-surface` and no shadow, fits a 320 px wide viewport without horizontal scrolling, and lies above
   an open dialog's overlay.
@@ -54,21 +58,28 @@ delivered a render" is record 0102.
 | -- | ------- | --------- |
 | AC1 | `AppTests.AppRendersCircuitErrorNoticeOutsideInteractiveRoutes`, `AppStylesheetCircuitErrorNoticeTests.AppStylesheetCircuitErrorNoticeHiddenUntilFrameworkRevealsIt` | `AppTests.cs`, `AppStylesheetCircuitErrorNoticeTests.cs` |
 | AC2 | `CircuitErrorNoticeTests.CircuitErrorNoticeRendersAlertWithTextAndReloadLink` | `CircuitErrorNoticeTests.cs` |
-| AC3 | `AppStylesheetCircuitErrorNoticeTests.AppStylesheetCircuitErrorNoticeInvisibleWithoutReadyMarker` | `AppStylesheetCircuitErrorNoticeTests.cs` |
+| AC3 | `AppStylesheetCircuitErrorNoticeTests.AppStylesheetCircuitErrorNoticeInvisibleOnlyBesideUnmarkedConnectionNotice` | `AppStylesheetCircuitErrorNoticeTests.cs` |
 | AC4 | `AppStylesheetCircuitErrorNoticeTests.AppStylesheetCircuitErrorNoticeUsesTextLinkAndSurfaceTokens`, `AppStylesheetCircuitErrorNoticeTests.AppStylesheetCircuitErrorNoticeFitsNarrowViewport`, `AppStylesheetCircuitErrorNoticeTests.AppStylesheetCircuitErrorNoticeLiesAboveDialogOverlay` | `AppStylesheetCircuitErrorNoticeTests.cs` |
 | AC5 | `CircuitErrorNoticeTests.CircuitErrorNoticeMarkupHasNoInlineHandlerOrStyle`; the existing `AppTests.AppLoadsEveryScriptFromFile` stays green | `CircuitErrorNoticeTests.cs`, `AppTests.cs` |
 
 `…HiddenUntilFrameworkRevealsIt` asserts `display: none` without `!important` (which would beat the inline style of
-fact 2) and that no other rule naming `#blazor-error-ui` sets `display`, or sets `visibility` outside the rule of AC3.
+fact 2) and that no other rule naming `#blazor-error-ui` sets `display`, or sets `visibility` outside
+the rule of AC3. The AC3 test asserts the exact selector of *Approach* and that it is the only rule hiding the
+revealed notice, so a page without `.connection-notice` is not matched.
 
 Browser check of AC1–AC4, in addition: manual: the Reviewer, in its round, on a local Release run of the stamped head (a
 PostgreSQL cluster in `/tmp`, headless Chrome at 320 px and 1280 px, as for #704):
 
-- (a) once a page is interactive, crash the circuit by removing rendered nodes in the browser console and using a control
-  that updates them, so a render batch fails to apply; the console shows the circuit's error. The notice appears, the
-  marker is still in the document, no reconnect dialog shows, and the link reloads the same address into a working page;
+- (a1) client-side: once a page is interactive, remove rendered nodes (not the marker) in the browser console and use a
+  control that updates them, so a render batch fails to apply;
+- (a2) server-side: on a freshly loaded interactive page below 1360 px, replace `Blazor._internal.domWrapper.focus` in the
+  console by a function that throws, then open the drawer with the menu button (fact 13); the server log shows the
+  unhandled exception. In both cases the notice appears, the marker is still in the document, no reconnect dialog shows,
+  and the link reloads the same address into a working page;
 - (b) with every `GET /_blazor` answered 504 and negotiation passing (nginx, as in #704): only the connection notice
   appears, after 10 seconds;
+- (b2) in the same setup an unknown address, whose re-executed not-found page has no connection notice: the circuit error
+  notice appears beside the page's message;
 - (c) a page left alone for 15 seconds shows neither notice;
 - (d) the notice at 320 px in both themes, and its link can be clicked while a dialog is open.
 
@@ -92,7 +103,8 @@ works again, and reloading is right in both cases.
 - `#blazor-error-ui { display: none; width: auto; z-index: 9999; box-shadow: none; }` — `width` and `box-shadow` undo
   fact 7 (kept out of the shared rule: an existing test forbids a width in any rule naming `.connection-notice`), the
   z-index lies above fact 9.
-- `body:not(:has(.connection-ready)) #blazor-error-ui { visibility: hidden; }` — AC3. `visibility` works beside the inline
+- `body:has(.connection-notice):not(:has(.connection-ready)) #blazor-error-ui { visibility: hidden; }` — AC3; on an error
+  page (fact 12) it does not match, so the revealed notice shows. `visibility` works beside the inline
   `display: block`, and a browser without `:has()` drops the rule and still shows the notice.
 - `.connection-notice__text, .circuit-error-notice__text { margin: 0; }` and `.connection-notice__link, #blazor-error-ui
   .reload { color: var(--dug-link); text-decoration: underline; }`.
@@ -105,9 +117,9 @@ Early draft PR: no
 
 ## Options considered
 
-1. **The framework's `#blazor-error-ui`, static and styled as the connection notice, gated by the marker (chosen)** — no
-   script; the framework reveals it and wires the reload link.
-2. **The same element without the gate** — lost: on a failed start (fact 5) it would cover the connection notice, which
+1. **The framework's `#blazor-error-ui`, static and styled as the connection notice, held back only while
+   the connection notice stands in for it (chosen)** — no script; the framework reveals it and wires the reload link.
+2. **The same element without that condition** — lost: on a failed start (fact 5) it would cover the connection notice, which
    names the likely cause and its remedy.
 3. **An `ErrorBoundary` around the page body** — lost: it catches only errors of rendering and event handling below it,
    not a failed render batch or errors outside the body; it could be added independently.
@@ -158,8 +170,9 @@ All by the Dev, once the code is green:
 - `docs/areas/layout-navigation.md`: *Scope* (the notices for a missing connection and for one ended by an error); new
   `### Circuit error notice` after *Connection notice* (when it shows, text, link, place, error pages included, no error
   detail); *Limits and errors*: replace "and the notice does not cover a connection that ends on an unhandled error" by a
-  link to the new section, and state the two limits of record 0105 (a circuit that fails before its first render shows
-  the connection notice; the notice can remain after a disturbed reconnect); the sentence "The layout shows no error of
+  link to the new section, and state the two limits of record 0105 (on a page that
+  has the connection notice, a circuit that fails before its first render shows that notice, not this one, while an error
+  page shows this one; the notice can remain after a disturbed reconnect); the sentence "The layout shows no error of
   its own" gets this exception; the `:has()` sentence; *Related decisions* 0105.
 - `docs/areas/README.md`: the index row of *Layout and navigation* names the circuit error notice.
 - `docs/areas/hosting.md (+25 words)`: the table under *Limits and errors* gets a row "Unhandled error in an interactive
@@ -180,10 +193,20 @@ No guarantee of `.squad/project.md` is touched. The render mode, the layering an
 
 ## Decision records
 
-- `docs/decisions/0105-the-circuit-error-notice-is-the-frameworks-error-element-shown-only-after-an-interactive-render.md`
+- `docs/decisions/0105-the-circuit-error-notice-is-the-frameworks-error-element-and-yields-to-the-connection-notice.md`
   (Proposed)
 - `docs/decisions/0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md`
   (unreleased, edited in place: *Consequences* points to 0105 instead of a follow-up issue)
+
+## Challenge
+
+1. *Major: the condition of AC3 leaves an error page silent when its circuit fails before the first interactive render.*
+   Accepted: such a page has no connection notice to take over (fact 12). The hiding rule now also requires
+   `.connection-notice` in the document. Changed: AC3, its test, the rule in *Approach*, browser check (b2), record 0105 and
+   the planned text of *Limits and errors*. Check (b2) uses the not-found page, which needs no product change to fail; the
+   `/error` page takes the same path, since both only lack the connection notice.
+2. *Minor: browser check (a) covers only a client-side render failure.* Accepted: (a2) adds an unhandled server-side
+   exception in a lifecycle method without changing product code (fact 13).
 
 ## Out of scope / follow-ups
 
