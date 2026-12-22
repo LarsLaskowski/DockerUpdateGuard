@@ -162,6 +162,24 @@ public class AppTests
     }
 
     /// <summary>
+    /// Verify the document renders the circuit error notice directly before the connection notice and without a render mode, so every page holds it outside the interactive routes
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void AppRendersCircuitErrorNoticeOutsideInteractiveRoutes()
+    {
+        var lines = StylesheetReader.ReadHostFile(AppPath)
+                                    .Split('\n')
+                                    .Select(line => line.Trim())
+                                    .ToList();
+
+        var connectionIndex = lines.IndexOf("<ConnectionNotice />");
+
+        Assert.IsGreaterThan(0, connectionIndex, "The connection notice must stay");
+        Assert.AreEqual("<CircuitErrorNotice />", lines[connectionIndex - 1], "The notice must be rendered statically, directly before the connection notice");
+    }
+
+    /// <summary>
     /// Verify every script element of the document loads a file, so none carries an inline script; the import map is rendered by the framework component and is not a script element here
     /// </summary>
     [TestMethod]
