@@ -103,3 +103,45 @@ ID, cleaned and cut names, the ID alone for an empty name, `, …` when more exi
 - [Container actions](../../docs/areas/container-actions.md): *Configuration and mapping* (the list format applies to
   both messages), *Capability check* (the extended message, when the list is requested, the fallback), *Actions* (the
   shared time bound), *Limits and errors* (the run may hold environment names in this case too, the log entries).
+
+## Challenge notes
+
+Challenge of `/home/user/DockerUpdateGuard/specs/feature-706-portainer-environment-list/spec.md` (mode spec).
+
+The spec holds up on need, scope and its answered questions. Checked in `/home/user/DockerUpdateGuard/src/DockerUpdateGuard/Portainer/PortainerClient.cs` and the documents:
+- **Need:** the not-found branch sends no list request today (`CheckEnvironmentAsync`).
+- **One path:** the capability check and the action both go through `ProbeEnvironmentAsync`, so there is no sibling path to miss.
+- **Q2:** an environment resolved from the list reaches the same not-found branch. E5 and AC5 are therefore needed, and are present.
+- **Time bound:** `docs/areas/container-actions.md` says every request is bounded on its own. The spec already names that passage for an update.
+
+I did not run any tests. My query for comments on issue #706 returned none.
+
+Minor objections, written as instructions:
+
+1. **minor: AC2 passes on a build that ignores a valid total count.**
+   - Evidence: AC2 covers only "more than 10 environments, or an unknown count". The ambiguous formatter also adds `, …` when a valid `X-Total-Count` exceeds the number shown (`environmentCount = Math.Max(...)`, then `environmentCount.Value > shown.Count`). `PortainerClientTests.cs:2225` covers a total above the listed number for that message only.
+   - Instruction: add to E1 and AC2 that a valid `X-Total-Count` larger than the number of listed environments (for example 2 listed, 5 reported) also ends the list with `, …`.
+   - Why minor: the general phrase "when more exist" already implies it; only the criterion is loose.
+
+2. **minor: "unreadable body" in AC3 can be read as invalid JSON only.**
+   - Evidence: two other answers fail differently.
+     - `[null]` deserializes into an array with a null entry. `OrderBy(e => e.Id)` or `e.Name` then throws a `NullReferenceException`.
+     - An invalid charset makes `ExternalJson.ReadFromJsonAsync` throw `InvalidOperationException`, not `JsonException`.
+     - A fallback that catches only HTTP, JSON and timeout errors would let both reach the outer catch in `CheckCapabilityAsync`. The operator would then read `Portainer connection error: unexpected error`, which is worse than today's message.
+   - Instruction: state in E2 and AC3 that any failure of the list request or of reading its answer, except the caller's cancellation, gives today's message. Name a list with a null entry and an invalid charset as cases.
+   - Why minor: E2 already intends this ("not a readable list").
+
+3. **minor: AC8 does not say what happens when the environment check used up the whole bound.**
+   - Evidence: `PortainerRequestBounds.RunAsync` passes the bound to `new CancellationTokenSource(bound, _timeProvider)`. A computed remainder can be zero or negative when the 404 arrives at the limit. The constructor rejects a negative delay, except exactly -1 ms, which means no limit.
+   - Instruction: state in N1 and AC8 that with no time left the result is today's message, without an exception and without an unbounded request. The plan must handle a remainder of zero or less explicitly.
+   - Why minor: E2 ("runs out of time") gives the outcome; only the boundary is untested.
+
+4. **minor: AC9 covers the capability check only, while E4 also promises it for an action.**
+   - Evidence: `ExecuteContainerActionAsync` has its own catch and answers `Action '<action>' failed: cancelled`. During shutdown `ContainerActionService` records the run as *cancelled* whatever that message is, so a service test alone would not notice a client that swallows the cancellation.
+   - Instruction: extend AC9 with the client's action result, `Action '<action>' failed: cancelled`, for a cancellation during the list request.
+   - Why minor: the same code path serves both; only the criterion is incomplete.
+
+5. **minor: a released decision record states something this change makes untrue, and the spec does not mention it.**
+   - Evidence: `docs/decisions/0010-portainer-environment-is-used-only-when-unambiguous.md`, *Consequences*: "a configured `EndpointId` skips it" (the environment list). The commit that added the record is contained in tags v1.3.8 to v1.4.0, so it is released and append-only (`docs/decisions/README.md`, lines 30-46).
+   - Instruction: do not edit 0010. Decide in the plan whether a new record amends it (naming 0010 under *Supersedes* with one sentence on what it amends) or whether the area document alone is enough, and give the reason. The rule 0010 decided, never choosing an environment silently, stays intact (E1, AC1).
+   - Why minor: it is a documentation step and does not change the behavior to build.
