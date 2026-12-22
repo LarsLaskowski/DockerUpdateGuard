@@ -1,7 +1,7 @@
 namespace DockerUpdateGuard.Portainer;
 
 /// <summary>
-/// Runs the requests of one Portainer operation, each under its own deadline on the injected time provider, and remembers the bound of the latest request
+/// Runs the requests of one Portainer operation under deadlines on the injected time provider, one for each step, which the requests of a step may share, and remembers the latest bound
 /// </summary>
 internal sealed class PortainerRequestBounds
 {

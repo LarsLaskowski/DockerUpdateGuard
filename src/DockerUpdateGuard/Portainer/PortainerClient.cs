@@ -25,12 +25,12 @@ public partial class PortainerClient : IPortainerClient
     public const string HttpClientName = "Portainer";
 
     /// <summary>
-    /// Maximum number of environments listed in an ambiguity message
+    /// Maximum number of environments listed in a message
     /// </summary>
     private const int MaxListedEnvironments = 10;
 
     /// <summary>
-    /// Maximum length of an environment name in an ambiguity message, in UTF-16 units
+    /// Maximum length of an environment name in a message, in UTF-16 units
     /// </summary>
     private const int MaxEnvironmentNameLength = 64;
 
@@ -193,13 +193,26 @@ public partial class PortainerClient : IPortainerClient
                               ? "Portainer reported no valid environment count"
                               : $"Portainer manages {environmentCount.Value.ToString(CultureInfo.InvariantCulture)} environments";
         var message = $"{countClause}; set Portainer:EndpointId of Docker instance '{dockerInstanceName}'";
+        var list = FormatEnvironmentList(endpoints, environmentCount);
+
+        return list.Length == 0 ? message : $"{message} to one of: {list}";
+    }
+
+    /// <summary>
+    /// Build the list of environments for a message, by ascending identifier and limited in number
+    /// </summary>
+    /// <param name="endpoints">Listed environments</param>
+    /// <param name="environmentCount">Number of environments; null when unknown</param>
+    /// <returns>Joined entries, ending in an ellipsis when more environments may exist; empty when none is listed</returns>
+    private static string FormatEnvironmentList(PortainerEndpointItem[] endpoints, int? environmentCount)
+    {
         var shown = endpoints.OrderBy(e => e.Id)
                              .Take(MaxListedEnvironments)
                              .ToList();
 
         if (shown.Count == 0)
         {
-            return message;
+            return string.Empty;
         }
 
         var entries = shown.Select(e =>
@@ -218,7 +231,7 @@ public partial class PortainerClient : IPortainerClient
             list += ", …";
         }
 
-        return $"{message} to one of: {list}";
+        return list;
     }
 
     /// <summary>
@@ -309,38 +322,18 @@ public partial class PortainerClient : IPortainerClient
     }
 
     /// <summary>
-    /// Check that Portainer knows an environment
+    /// Read the environment list of a successful list response
     /// </summary>
-    /// <param name="client">Authenticated HTTP client</param>
-    /// <param name="instanceOptions">Docker instance options</param>
-    /// <param name="endpointId">Environment identifier to check</param>
-    /// <param name="bounds">Bounds of the requests of the operation</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Failure message; null when the environment exists</returns>
-    private static async Task<string?> CheckEnvironmentAsync(HttpClient client,
-                                                             DockerInstanceOptions instanceOptions,
-                                                             string endpointId,
-                                                             PortainerRequestBounds bounds,
-                                                             CancellationToken cancellationToken)
+    /// <param name="response">Environment list response</param>
+    /// <param name="cancellationToken">Cancellation token with the bound of the request</param>
+    /// <returns>Listed environments, the number of environments, null when unknown, and the total Portainer reports, null when absent or invalid</returns>
+    private static async Task<(PortainerEndpointItem[] Endpoints, int? EnvironmentCount, int? ReportedTotal)> ReadEnvironmentListAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var notFoundMessage = $"Portainer environment {endpointId} not found; check Portainer:EndpointId of Docker instance '{instanceOptions.Name}'";
+        var endpoints = await ExternalJson.ReadFromJsonAsync<PortainerEndpointItem[]>(response.Content, cancellationToken).ConfigureAwait(false) ?? [];
+        var headerIsValid = TryReadTotalCount(response, out var totalCount);
+        int? environmentCount = headerIsValid ? Math.Max(endpoints.Length, totalCount ?? endpoints.Length) : null;
 
-        // Only digits reach the URL path, so a configured value cannot address another Portainer resource
-        if (IsDigitsOnly(endpointId) == false)
-        {
-            return notFoundMessage;
-        }
-
-        var statusCode = await bounds.RunAsync(bounds.RequestTimeout, token => GetStatusCodeAsync(client, $"api/endpoints/{endpointId}", token), cancellationToken).ConfigureAwait(false);
-
-        if (statusCode == HttpStatusCode.NotFound)
-        {
-            return notFoundMessage;
-        }
-
-        return statusCode is >= HttpStatusCode.OK and < HttpStatusCode.Ambiguous
-                   ? null
-                   : $"Portainer environment {endpointId} check failed: HTTP {(int)statusCode}";
+        return (endpoints, environmentCount, totalCount);
     }
 
     /// <summary>
@@ -428,13 +421,11 @@ public partial class PortainerClient : IPortainerClient
             return new PortainerEndpointResolution(null, $"Portainer environment list failed: HTTP {(int)response.StatusCode}");
         }
 
-        var endpoints = await ExternalJson.ReadFromJsonAsync<PortainerEndpointItem[]>(response.Content, cancellationToken).ConfigureAwait(false) ?? [];
-        var headerIsValid = TryReadTotalCount(response, out var totalCount);
-        int? environmentCount = headerIsValid ? Math.Max(endpoints.Length, totalCount ?? endpoints.Length) : null;
+        var (endpoints, environmentCount, reportedTotal) = await ReadEnvironmentListAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (environmentCount > 1 || (environmentCount is null && endpoints.Length > 0))
         {
-            _logger.PortainerEnvironmentAmbiguous(instanceOptions.Name, endpoints.Length, headerIsValid ? totalCount : null);
+            _logger.PortainerEnvironmentAmbiguous(instanceOptions.Name, endpoints.Length, reportedTotal);
 
             return new PortainerEndpointResolution(null, FormatAmbiguousEnvironmentsMessage(instanceOptions.Name, endpoints, environmentCount));
         }
@@ -445,6 +436,90 @@ public partial class PortainerClient : IPortainerClient
         }
 
         return new PortainerEndpointResolution(null, "No Portainer endpoint found");
+    }
+
+    /// <summary>
+    /// Check that Portainer knows an environment; for an unknown configured one, the message names the available environments.
+    /// Both requests run under the one bound of the token
+    /// </summary>
+    /// <param name="client">Authenticated HTTP client</param>
+    /// <param name="instanceOptions">Docker instance options</param>
+    /// <param name="endpointId">Environment identifier to check</param>
+    /// <param name="bound">Bound the token carries</param>
+    /// <param name="cancellationToken">Cancellation token with the bound of the check</param>
+    /// <param name="callerToken">Cancellation token of the caller</param>
+    /// <returns>Failure message; null when the environment exists</returns>
+    private async Task<string?> CheckEnvironmentAsync(HttpClient client,
+                                                      DockerInstanceOptions instanceOptions,
+                                                      string endpointId,
+                                                      TimeSpan bound,
+                                                      CancellationToken cancellationToken,
+                                                      CancellationToken callerToken)
+    {
+        // Only digits reach the URL path, so a configured value cannot address another Portainer resource
+        if (IsDigitsOnly(endpointId))
+        {
+            var statusCode = await GetStatusCodeAsync(client, $"api/endpoints/{endpointId}", cancellationToken).ConfigureAwait(false);
+
+            if (statusCode != HttpStatusCode.NotFound)
+            {
+                return statusCode is >= HttpStatusCode.OK and < HttpStatusCode.Ambiguous
+                           ? null
+                           : $"Portainer environment {endpointId} check failed: HTTP {(int)statusCode}";
+            }
+        }
+
+        var notFoundMessage = $"Portainer environment {endpointId} not found; check Portainer:EndpointId of Docker instance '{instanceOptions.Name}'";
+
+        // An identifier resolved from the list does not request the list a second time
+        if (string.IsNullOrWhiteSpace(instanceOptions.Portainer.EndpointId))
+        {
+            return notFoundMessage;
+        }
+
+        return notFoundMessage + await DescribeAvailableEnvironmentsAsync(client, instanceOptions.Name, bound, cancellationToken, callerToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// List the environments of Portainer as an addition to a failure message; a failure of the list is only logged
+    /// </summary>
+    /// <param name="client">Authenticated HTTP client</param>
+    /// <param name="dockerInstanceName">Docker instance name</param>
+    /// <param name="bound">Bound the token carries</param>
+    /// <param name="cancellationToken">Cancellation token with the bound of the check</param>
+    /// <param name="callerToken">Cancellation token of the caller, whose cancellation leaves the method</param>
+    /// <returns>Sentence naming the available environments; empty when there is none or the list is unusable</returns>
+    private async Task<string> DescribeAvailableEnvironmentsAsync(HttpClient client,
+                                                                  string dockerInstanceName,
+                                                                  TimeSpan bound,
+                                                                  CancellationToken cancellationToken,
+                                                                  CancellationToken callerToken)
+    {
+        try
+        {
+            using var response = await client.GetAsync("api/endpoints", cancellationToken).ConfigureAwait(false);
+
+            if (response.IsSuccessStatusCode == false)
+            {
+                _logger.PortainerEnvironmentListFailed(dockerInstanceName, (int)response.StatusCode);
+
+                return string.Empty;
+            }
+
+            var (endpoints, environmentCount, _) = await ReadEnvironmentListAsync(response, cancellationToken).ConfigureAwait(false);
+
+            var list = FormatEnvironmentList(endpoints, environmentCount);
+
+            return list.Length == 0 ? string.Empty : $". Available environments: {list}";
+        }
+        catch (Exception ex) when (callerToken.IsCancellationRequested == false)
+        {
+            var reason = FailureReason.FromException(ex, bound, callerToken);
+
+            _logger.PortainerEnvironmentListUnreadable(dockerInstanceName, reason);
+
+            return string.Empty;
+        }
     }
 
     /// <summary>
@@ -500,7 +575,10 @@ public partial class PortainerClient : IPortainerClient
             return ExternalOperationResult.Unsupported<PortainerCapabilityData>(resolution.FailureMessage ?? "No Portainer endpoint found");
         }
 
-        var environmentFailure = await CheckEnvironmentAsync(client, instanceOptions, endpointId, bounds, cancellationToken).ConfigureAwait(false);
+        var environmentFailure = await bounds.RunAsync(bounds.RequestTimeout,
+                                                       token => CheckEnvironmentAsync(client, instanceOptions, endpointId, bounds.RequestTimeout, token, cancellationToken),
+                                                       cancellationToken)
+                                             .ConfigureAwait(false);
 
         if (environmentFailure is not null)
         {
@@ -674,7 +752,7 @@ public partial class PortainerClient : IPortainerClient
                 _logger.PortainerInsecureHttpInUse(instanceOptions.Name);
             }
 
-            // Every request runs under its own bound, see PortainerRequestBounds
+            // Every request runs under a bound, which the requests of one step may share, see PortainerRequestBounds
             client.Timeout = Timeout.InfiniteTimeSpan;
 
             if (string.IsNullOrWhiteSpace(options.ApiToken) == false)
