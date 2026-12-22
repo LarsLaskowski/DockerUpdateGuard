@@ -98,7 +98,11 @@ My Image detail (`/my-images/{id}`, tab `My Image Details`) and Observed Image d
 - **Details panel**, entries in order, an entry without a value left out:
   1. *Image*: the reference without digest and, as a muted line, the description when there is one.
   2. *Latest scan*: the scan status indicator, then muted lines with the start time and the stored scan message, each
-     only when set.
+     only when set. When a line of the scan message reports a timeout of the
+     [image configuration lookup](registries.md#limits-and-errors), one further muted line follows directly below it:
+     `Increase DockerUpdateGuard:DockerHub:RequestTimeoutSeconds (applies after a restart) or check the connection to
+     the registry and its token service.` No other message gets it: a tag lookup timeout in the same scan message shows
+     none of its own.
   3. *Base runtime*, only with a base runtime alert: the chip `Runtime warning` (warning tone) for an own image, else
      `Runtime hint` (info tone) on both pages, then the summary and the details when present.
   4. *Vulnerabilities*: the assessment as on the Runtime Container detail with one `Checked {date and time}` line

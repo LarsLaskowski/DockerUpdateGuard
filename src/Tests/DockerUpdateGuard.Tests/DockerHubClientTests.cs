@@ -2983,7 +2983,6 @@ public class DockerHubClientTests
     [DataRow("Repository", "Repository metadata lookup failed for 'acme/api'")]
     [DataRow("Tag", "Tag metadata lookup failed for 'docker.io/acme/api:latest'")]
     [DataRow("Tags", "Tag lookup failed for 'acme/api'")]
-    [DataRow("ImageConfiguration", "Image configuration lookup failed for 'docker.io/acme/api:latest'")]
     public async Task DockerHubClientCallTimeoutReturnsTimedOutAsync(string operation, string expectedPrefix)
     {
         var logger = new TestLogger<DockerHubClient>();

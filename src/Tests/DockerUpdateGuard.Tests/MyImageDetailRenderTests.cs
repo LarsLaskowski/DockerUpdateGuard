@@ -526,6 +526,24 @@ public class MyImageDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the My Image detail shows the guidance of a timed out image configuration lookup once, directly below the scan message
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task MyImageDetailRegistryTimeoutShowsGuidance()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, ImageDetailPageHelper.CreateRegistryTimeoutDetail(true));
+
+            ImageDetailPageHelper.AssertRegistryTimeoutGuidance(page);
+        }
+    }
+
+    /// <summary>
     /// Read the header texts of the table of a panel
     /// </summary>
     /// <param name="panel">Panel element</param>

@@ -1040,12 +1040,14 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
     /// <param name="failureMessage">Failure message of the failed result</param>
     /// <param name="operation">Operation to run</param>
     /// <param name="cancellationToken">Cancellation token of the caller</param>
+    /// <param name="configurationReference">Image reference of an image configuration lookup, otherwise null</param>
     /// <returns>Result of the operation or a failed result</returns>
     private async Task<ExternalOperationResult<T>> ExecuteAsync<T>(string operationName,
                                                                    string targetName,
                                                                    string failureMessage,
                                                                    Func<Task<ExternalOperationResult<T>>> operation,
-                                                                   CancellationToken cancellationToken)
+                                                                   CancellationToken cancellationToken,
+                                                                   ImageReference? configurationReference = null)
     {
         try
         {
@@ -1059,7 +1061,9 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
         {
             _logger.DockerHubOperationFailed(exception, operationName, targetName);
 
-            return ExternalOperationResult.Failed<T>($"{failureMessage}: {FailureReason.FromException(exception, _httpClient.Timeout, cancellationToken)}");
+            var reason = FailureReason.FromException(exception, _httpClient.Timeout, cancellationToken);
+
+            return ExternalOperationResult.Failed<T>(ImageConfigurationTimeout.DescribeFailure(failureMessage, reason, exception, configurationReference));
         }
     }
 
@@ -1505,30 +1509,37 @@ public sealed class DockerHubClient : IDockerHubClient, IRegistryMetadataClient
                                   $"Image configuration lookup failed for '{imageReference.FullReference}'",
                                   async () =>
                                   {
-                                      var registryToken = await GetRegistryTokenAsync(imageReference, cancellationToken).ConfigureAwait(false);
+                                      var registryToken = await ImageConfigurationTimeout.RunStepAsync(ImageConfigurationTimeout.TokenStep,
+                                                                                                       () => GetRegistryTokenAsync(imageReference, cancellationToken),
+                                                                                                       cancellationToken).ConfigureAwait(false);
 
                                       if (registryToken is null)
                                       {
                                           return ExternalOperationResult.Failed<RegistryImageConfigurationData>($"Registry token acquisition failed for '{imageReference.FullReference}'");
                                       }
 
-                                      var configDigest = await GetImageConfigDigestAsync(imageReference, manifestUri, registryToken, cancellationToken).ConfigureAwait(false);
+                                      var configDigest = await ImageConfigurationTimeout.RunStepAsync(ImageConfigurationTimeout.ManifestStep,
+                                                                                                      () => GetImageConfigDigestAsync(imageReference, manifestUri, registryToken, cancellationToken),
+                                                                                                      cancellationToken).ConfigureAwait(false);
 
                                       if (string.IsNullOrWhiteSpace(configDigest))
                                       {
                                           return ExternalOperationResult.NotFound<RegistryImageConfigurationData>($"Config blob digest could not be resolved for '{imageReference.FullReference}'");
                                       }
 
-                                      var imageConfiguration = await ExtractImageConfigurationAsync(imageReference,
-                                                                                                    configDigest,
-                                                                                                    registryToken,
-                                                                                                    cancellationToken).ConfigureAwait(false);
+                                      var imageConfiguration = await ImageConfigurationTimeout.RunStepAsync(ImageConfigurationTimeout.ConfigurationBlobStep,
+                                                                                                            () => ExtractImageConfigurationAsync(imageReference,
+                                                                                                                                                 configDigest,
+                                                                                                                                                 registryToken,
+                                                                                                                                                 cancellationToken),
+                                                                                                            cancellationToken).ConfigureAwait(false);
 
                                       return imageConfiguration is null
                                                  ? ExternalOperationResult.Failed<RegistryImageConfigurationData>($"Image configuration blob could not be read for '{imageReference.FullReference}'")
                                                  : ExternalOperationResult.Succeeded(imageConfiguration);
                                   },
-                                  cancellationToken).ConfigureAwait(false);
+                                  cancellationToken,
+                                  imageReference).ConfigureAwait(false);
     }
 
     #endregion // IRegistryMetadataClient

@@ -2292,7 +2292,7 @@ public partial class OciRegistryClientTests
     [TestCategory("AC2")]
     [DataRow("Tag", "Registry tag lookup failed for 'mcr.microsoft.com/mssql/server:latest': timed out after 30 seconds")]
     [DataRow("Tags", "Tag lookup failed for 'mcr.microsoft.com/mssql/server': timed out after 30 seconds")]
-    [DataRow("Configuration", "Registry image configuration lookup failed for 'mcr.microsoft.com/mssql/server:latest': timed out after 30 seconds")]
+    [DataRow("Configuration", "Reading the image configuration of 'mcr.microsoft.com/mssql/server:latest' timed out after 30 seconds while fetching the manifest (DockerUpdateGuard:DockerHub:RequestTimeoutSeconds)")]
     public async Task OciRegistryClientCallTimeoutReturnsTimedOutAsync(string operation, string expectedMessage)
     {
         var logger = new TestLogger<OciRegistryClient>();

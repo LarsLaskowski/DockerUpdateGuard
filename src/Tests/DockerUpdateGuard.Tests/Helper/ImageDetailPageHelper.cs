@@ -29,6 +29,16 @@ internal static class ImageDetailPageHelper
     /// </summary>
     public const string ImageReference = "docker.io/company/api:1.0.0";
 
+    /// <summary>
+    /// Scan message whose second line reports a timed out image configuration lookup
+    /// </summary>
+    public const string RegistryTimeoutMessage = "Tag metadata lookup failed\nReading the image configuration of 'docker.io/library/app:latest' timed out after 30 seconds while fetching the manifest (DockerUpdateGuard:DockerHub:RequestTimeoutSeconds)";
+
+    /// <summary>
+    /// Guidance shown for a timed out image configuration lookup
+    /// </summary>
+    public const string RegistryTimeoutGuidance = "Increase DockerUpdateGuard:DockerHub:RequestTimeoutSeconds (applies after a restart) or check the connection to the registry and its token service.";
+
     #endregion // Constants
 
     #region Fields
@@ -244,6 +254,46 @@ internal static class ImageDetailPageHelper
         where TComponent : IComponent
     {
         return GetEntries(page).Single(entry => entry.Label == label).Value;
+    }
+
+    /// <summary>
+    /// Read the message lines below the latest scan of the details panel
+    /// </summary>
+    /// <typeparam name="TComponent">Page type</typeparam>
+    /// <param name="page">Rendered page</param>
+    /// <returns>Texts of the lines, in order</returns>
+    public static List<string> GetLatestScanTexts<TComponent>(IRenderedComponent<TComponent> page)
+        where TComponent : IComponent
+    {
+        return [
+                   .. GetEntry(page, "Latest scan").QuerySelectorAll(".dug-message-text")
+                                                   .Select(element => element.TextContent.Trim())
+               ];
+    }
+
+    /// <summary>
+    /// Create a detail whose latest scan reports a timed out image configuration lookup
+    /// </summary>
+    /// <param name="isOwnImage">Whether the image is an own image</param>
+    /// <returns>Detail</returns>
+    public static ObservedImageDetailViewData CreateRegistryTimeoutDetail(bool isOwnImage)
+    {
+        var detail = CreateDetail(isOwnImage);
+
+        detail.LatestScanMessage = RegistryTimeoutMessage;
+
+        return detail;
+    }
+
+    /// <summary>
+    /// Assert the guidance follows the scan message of <see cref="CreateRegistryTimeoutDetail"/> directly, once
+    /// </summary>
+    /// <typeparam name="TComponent">Page type</typeparam>
+    /// <param name="page">Rendered page</param>
+    public static void AssertRegistryTimeoutGuidance<TComponent>(IRenderedComponent<TComponent> page)
+        where TComponent : IComponent
+    {
+        Assert.AreSequenceEqual([RegistryTimeoutMessage, RegistryTimeoutGuidance], GetLatestScanTexts(page), "The guidance must follow the scan message directly, once");
     }
 
     /// <summary>

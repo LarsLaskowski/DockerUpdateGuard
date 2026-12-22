@@ -30,6 +30,9 @@ operator's logs rely on it; each integration area states only what it adds.
   `cancelled`, `timed out after <n> seconds` (or `timed out` when the call has no timeout of its own), `connection
   failed` (transport failures and responses that break off), `invalid response` or `unexpected error`. The error
   itself is logged with the failure (a JSON parse failure with a fixed message, [Telemetry](telemetry.md#credentials-and-external-data)).
+  A request timeout of a registry's image configuration lookup keeps the reason `timed out after <n> seconds` and puts
+  the looked up image, the step and the setting name around it
+  ([Registries](registries.md#limits-and-errors)).
 - `invalid response` covers malformed JSON and a JSON string that does not decode as Unicode text, such as a lone
   surrogate escape like `\ud800` or bytes that are not UTF-8, a registry answer, a Docker Engine stats or image inspect answer, or the .NET release index, whose root is not a JSON object, a Docker Engine container list or image history whose root is not a JSON array, and a Docker Hub access token whose payload segment is not
   base64url. The Docker Hub, OCI and Docker Engine clients and the .NET release feed refuse the
