@@ -170,4 +170,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0102](0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md) | The connection notice is revealed by the stylesheet until an interactive render marks the page | Accepted | 2026-12-21 |
 | [0103](0103-an-unknown-portainer-environment-lists-the-available-ones.md) | An unknown configured Portainer environment lists the available ones | Accepted | 2026-12-22 |
 | [0104](0104-a-timed-out-image-configuration-lookup-names-its-step-and-its-setting.md) | A timed-out image configuration lookup names its step and its setting | Accepted | 2026-12-22 |
+| [0105](0105-the-circuit-error-notice-is-the-frameworks-error-element-shown-only-after-an-interactive-render.md) | The circuit error notice is the framework's error element, shown only after an interactive render | Proposed | 2026-12-22 |
 <!-- project:end index -->
