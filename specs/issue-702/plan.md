@@ -20,20 +20,22 @@ The parents are not at fault: `.dug-detail__aside`, `.dug-detail__main` and `dd`
 ## Verified facts
 
 The probe is a static page with the shipped `app.css`, MudBlazor 9.16.0's stylesheet and hand-written table, alert and
-panel markup, measured in the preinstalled Chromium.
+panel markup, served over HTTP and measured in the preinstalled Chromium with Inter loaded and the theme's body text
+values (.875rem, letter spacing .01071em).
 
 | # | Claim | Evidence | Status |
 | - | ----- | -------- | ------ |
-| 1 | The latest scan message overflows the *Details* card and the page | probe on `main`'s stylesheet: a 300-character token is 2129 px wide in a 278 px card; page 3078 px wide at 1280, 2351 at 320 | confirmed |
+| 1 | The latest scan message overflows the *Details* card and the page | probe on `main`'s stylesheet: a 300-character token is 2174 px wide in a 278 px card; page 3123 px wide at 1280, 2396 at 320 | confirmed |
 | 2 | `ScanHistoryTable` is used by the observed image and runtime container detail pages | its only use is `ImageDetailView.razor`, under `isMyImage`: My Image detail alone. Runtime Container detail has its own *Check history* and *Action history*, each with a *Message* column; Observed Image detail shows no scan history by design (`docs/areas/detail-pages.md`, *Differences*) | refuted |
 | 3 | The reported path `/my-images/…` is the observed image detail page | it is My Image detail; both pages render `ImageDetailView`, so one fix covers both, and the claim has no effect on it | refuted |
 | 4 | Table cells lack a wrap rule at every width | up to 960 px `.section-table .mud-table-body .mud-table-cell` wraps; above it only `.dug-list-table` does, so the claim holds above 960 px only | refuted |
 | 5 | The scan history list page overflows | `.dug-list-table .mud-table-cell` wraps at every width; the same holds for every list table | refuted |
 | 6 | `overflow-wrap: anywhere` on the messages and on `.mud-alert-message` is enough | probe: page width equals the window at 320, 768, 961 and 1280; *Scan history*, *Check history*, *Action history* and *Update findings* fit their container at 320, 768 and 1280 | confirmed |
-| 7 | A long message squeezes the timestamp column | probe at 1280: *Started* 308 px with a short message, 103 px with a long one, the time on four lines | confirmed |
-| 8 | A `width` on the timestamp cells is a preferred width in auto layout: honored with room, reduced without | probe with 180 and 190 px: exact at 1280; at 961 *Recorded* shrank to 174 and the table still fit | confirmed |
+| 7 | A long message squeezes the timestamp column | probe at 1280: *Started* 308 px with a short message, 103 px with a long one, the time on several lines | confirmed |
+| 8 | A `width` on the timestamp cells is a preferred width in auto layout: honored with room, reduced without | probe with 212 px: exact at 1200 and 1280; forced on at 961, *Recorded* shrank to 170 and the table still fit | confirmed |
 | 9 | MudAlert renders its content inside `.mud-alert-message` | the string in `MudBlazor.dll` 9.16.0 and the rule in its stylesheet; the alert test of AC2 pins it | confirmed |
 | 10 | The changed files carry no analyzer diagnostic of their own | to verify: *Analyzer gate*, Code Officer, step 7 | unverified |
+| 11 | The time needs a 203 px cell in *Started* and 207 px in *Recorded* | `2026-12-22 05:29 UTC` measures 170.6 px with the tabular figures of `.section-table`, plus 16 + 16 px padding, 20 + 16 px in the first column. Probe at 1200 and 1280: 184 px gives two lines in both, 204 px one and two, 208 and 212 px one in both, beside a long message (*Started* also beside a short one), both tables fitting | confirmed |
 
 ## Acceptance criteria
 
@@ -44,12 +46,13 @@ panel markup, measured in the preinstalled Chromium.
   `dug-message-text`; the text of an alert stands inside `.mud-alert-message`. The pull request lists the places.
 - AC3: With a message holding a 71-character digest and one holding a 300-character token without spaces, no page of
   the browser check scrolls horizontally, no message runs out of its card, and no table holding such a message is wider
-  than its container, at 320, 768 and 1280 px, in the light and the dark theme. A table that is as wide with a short
-  message in its place does not count.
+  than its container, at 320, 768 and 1280 px, in the light and the dark theme. Overflow that remains with a short
+  message in its place does not count and is reported with the element that causes it.
 - AC4: `app.css` has one rule for messages, with the selectors `.dug-message-text` and `.mud-alert-message`, outside
   any media query, that sets `min-width: 0` and `overflow-wrap: anywhere`; no message element gets a rule of its own.
 - AC5: The *Started* cells of `ScanHistoryTable` and the *Recorded* cells of *Check history* carry
-  `dug-timestamp-column`, which from 1200 px has a preferred width of 184 px, so a long message leaves the time on one line.
+  `dug-timestamp-column`, which from 1200 px has a preferred width of 212 px, so the time stands on one line beside a short
+  and a long message. The browser check of AC3 measures the lines.
 
 ## Tests per criterion
 
@@ -83,8 +86,8 @@ panel markup, measured in the preinstalled Chromium.
 Add to `app.css` after `.table-secondary`:
 
 - `.dug-message-text, .mud-alert-message { min-width: 0; overflow-wrap: anywhere; }`
-- `@media (min-width: 1200px) { .section-table .dug-timestamp-column { width: 184px; } }` (the time needs 151 px plus 32 px
-  padding). Below 1200 px it stays off, because there it would squeeze the message instead.
+- `@media (min-width: 1200px) { .section-table .dug-timestamp-column { width: 212px; } }`: the 207 px that
+  *Recorded* needs (fact 11), and 5 px of margin. Below 1200 px it stays off, because there it would squeeze the message instead.
 
 Add `dug-message-text` beside the existing classes. Where the message is the cell's bare text, set it through the
 cell's `Class`, which adds no element. Texts, order and layout are unchanged.
@@ -119,9 +122,15 @@ with the preinstalled Playwright Chromium: `document.documentElement.scrollWidth
   check, action and update messages; one short message per table for comparison.
 - Pages: My Image, Observed Image and Runtime Container detail, My Images, Observed Images, Base Images, Scan History,
   Dashboard; 320, 768 and 1280 px, light theme, and the three detail pages in the dark theme too.
+- Lines of the time: at 1200 and 1280 px, once `document.fonts.ready` has resolved and Inter is loaded, the time in
+  *Started* and *Recorded* takes one line, with the long messages and with short ones only.
+- A page or table that scrolls is measured again with short messages in place of the long ones, and the element that
+  causes the overflow is named. The seed keeps a fixable finding, so the chip `Updating may resolve up to …` shows; its
+  overflow at 320 px is a known one (*Out of scope*) and does not count against AC3.
 - An alert with a long text is checked by submitting a 300-character image reference on Observed Images; if the page
   shortens it, by setting the text of a rendered alert in the browser.
-- The result goes into the pull request with the list of places (AC2).
+- The result goes into the pull request with the list of places (AC2). The pull request also names the time columns that
+  still wrap beside a long message: *Published* of the tag candidates, *Requested* and *Completed* of *Action history*.
 
 Early draft PR: no
 
@@ -190,9 +199,25 @@ No guarantee is touched. The messages keep their text, source and encoding.
 
 - none: no decision beyond the obvious fix; the choice of selector shapes neither architecture nor a guarantee.
 
+## Challenge
+
+1. **Major: 184 px is too narrow for the time.** Accepted. The first probe ran without Inter and the theme's letter
+   spacing, so its 151 px were wrong. The repeated probe confirms the objection (fact 11). The width is now 212 px; 208 px
+   would leave 1 px to the first column. AC5, *Approach* and the facts are corrected, and the browser check counts the
+   lines at 1200 and 1280 px, since the unit tests pin only the number.
+2. **Minor: the update chip widens the page at 320 px.** Accepted. AC3 and the browser check repeat a scrolling page with
+   short messages and name the cause. The chip gets its own issue; the seed keeps it visible.
+3. **Minor: *Published* is squeezed too.** Accepted as proposed: left as it is, the sentence in `detail-pages.md` stays
+   limited to *Scan history* and *Check history*, and the pull request names the columns that still wrap.
+
 ## Out of scope / follow-ups
 
 - The wording of the message: LarsLaskowski/DockerUpdateGuard#703.
-- The *Vulnerability findings* table scrolls inside its panel above 960 px when a package name is long (probe: 904 px in
+- The *Vulnerability findings* table scrolls inside its panel above 960 px when a package name is long (probe: 918 px in
   830 px at 1280 px). It is not a message; the orchestrator opens a linked issue.
-- *Action history* needs 694 px and scrolls inside its panel just above 960 px, because of its six columns, whatever the message.
+- The chip `Updating may resolve up to {n} of {m} active findings` (`ImageDetailView.razor`, `RuntimeContainerDetail.razor`)
+  does not wrap (`.dug-chip`, `white-space: nowrap`) and widens the page at 320 px (Devil's Advocate: 345 px). Its text
+  is fixed and no message; the orchestrator opens a linked issue.
+- *Published* of the tag candidates and the two time columns of *Action history* still wrap beside a long message: their
+  tables have five and six columns, and a preferred width there would take the room from the message.
+- *Action history* needs 701 px and scrolls inside its panel just above 960 px, because of its six columns, whatever the message.
