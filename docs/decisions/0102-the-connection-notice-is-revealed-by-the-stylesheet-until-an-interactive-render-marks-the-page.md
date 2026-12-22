@@ -46,7 +46,8 @@ document; the notice is left out of requests re-executed for the error pages
 ## Consequences
 
 The notice covers a circuit that never delivered a render; a circuit lost later keeps Blazor's reconnect UI, and one
-that ends on an unhandled error still shows nothing (a follow-up issue). A connection that takes longer than 10
+that ends on an unhandled error shows the circuit error notice
+([0105](0105-the-circuit-error-notice-is-the-frameworks-error-element-and-yields-to-the-connection-notice.md)). A connection that takes longer than 10
 seconds to start shows the notice until its first render arrives. The reveal needs `:has()`, as the dark theme already
 does ([0077](0077-the-dark-theme-tokens-apply-to-the-whole-document-while-the-layout-is-dark.md)); a browser without
 it would show the notice after 10 seconds also on a working page. A change of the delay or the text changes the area

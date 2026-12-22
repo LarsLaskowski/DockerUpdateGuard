@@ -439,6 +439,10 @@ Pages, routes and what each page shows or triggers are specified in
   `App` renders the static `ConnectionNotice` outside the interactive routes, and `ConnectionReadyMarker`, the last
   child of `MainLayout`'s shell, hides it after the first interactive render
   ([decision 0102](decisions/0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md)).
+  `App` also renders the static `CircuitErrorNotice`, the element `#blazor-error-ui` that `blazor.web.js` reveals when
+  the circuit ends on an unhandled error; `app.css` keeps it invisible beside the connection notice until that marker
+  exists
+  ([decision 0105](decisions/0105-the-circuit-error-notice-is-the-frameworks-error-element-and-yields-to-the-connection-notice.md)).
 - **Pages** (`Components\Pages`) have one `@page` route each.
 - **`IApplicationViewService` (`UI\ApplicationViewService`)** is the single
   facade every page depends on. It maps `DockerUpdateGuard.Data` entities
