@@ -156,5 +156,16 @@ internal static partial class PortainerClientLogging
                    Message = "Portainer environment list failed for Docker instance {DockerInstanceName}: HTTP {StatusCode}")]
     public static partial void PortainerEnvironmentListFailed(this ILogger logger, string dockerInstanceName, int statusCode);
 
+    /// <summary>
+    /// Log that the Portainer environment list could not be read
+    /// </summary>
+    /// <param name="logger">Logger</param>
+    /// <param name="dockerInstanceName">Docker instance name</param>
+    /// <param name="reason">Fixed failure reason</param>
+    [LoggerMessage(EventId = 3314,
+                   Level = LogLevel.Warning,
+                   Message = "Portainer environment list could not be read for Docker instance {DockerInstanceName}: {Reason}")]
+    public static partial void PortainerEnvironmentListUnreadable(this ILogger logger, string dockerInstanceName, string reason);
+
     #endregion // Methods
 }
