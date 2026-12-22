@@ -1,6 +1,6 @@
 # 0103: An unknown configured Portainer environment lists the available ones
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Area:** Container actions
 - **Source:** Issue #706
