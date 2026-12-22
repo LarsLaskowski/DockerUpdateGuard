@@ -39,7 +39,7 @@ its digest, and at that point nothing knows which request timed out or which set
 - AC4: Every other failure of the lookup, and a timeout of every other call of the two clients (an OCI tag lookup whose
   token request times out included), keeps its message; the caller's cancellation is still thrown.
 - AC5: On My Image and Observed Image detail, *Latest scan* shows
-  `Increase DockerUpdateGuard:DockerHub:RequestTimeoutSeconds (applies after a restart) or check the connection to the registry.`
+  `Increase DockerUpdateGuard:DockerHub:RequestTimeoutSeconds (applies after a restart) or check the connection to the registry and its token service.`
   once, directly below the scan message, exactly when a line of that message has the fixed start and end of AC1's
   text. The Trivy timeout, the old text and an empty message show none.
 - AC6: The area documents state the new message, its scope and the guidance, and record 0104 explains the choice.
@@ -208,3 +208,9 @@ I also checked these points, and none needs a plan change:
 3. **minor: removing the Docker Hub test row also drops its log assertion.**
    - The `ImageConfiguration` row of `DockerHubClientCallTimeoutReturnsTimedOutAsync` also runs `AssertSingleFailureWarning(logger)`. The plan says "AC1 covers it", but AC1 is only about the message.
    - Instruction: the new Docker Hub timeout tests (AC1, or the AC3 log test) also assert that the timeout logs a single 3213 warning. The OCI `Configuration` row stays and keeps this check for 2100.
+
+## Amendments
+
+| Criterion | Change | Reason | Step | Decided by |
+| --------- | ------ | ------ | ---- | ---------- |
+| AC5 | the guidance ends "the registry and its token service." instead of "the registry." | challenge note 2: the token step can time out on another host than the registry | 9 | Lead |
