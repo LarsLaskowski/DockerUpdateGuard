@@ -843,6 +843,44 @@ public class AppStylesheetSharedComponentsTests
         AssertNoMismatches(mismatches, "The message panel actions must stand 16 px below the text, and the text must keep a zero margin");
     }
 
+    /// <summary>
+    /// Verify one shared rule outside any media query wraps messages and alert messages anywhere, and no message element has a rule of its own
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void AppStylesheetMessageTextWrapsAnywhereInOneSharedRule()
+    {
+        var rules = StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath))
+                                    .Where(rule => rule.Selector.Contains(".dug-message-text", StringComparison.Ordinal) || rule.Selector.Contains(".mud-alert-message", StringComparison.Ordinal))
+                                    .ToList();
+
+        Assert.HasCount(1, rules, "Exactly one rule must style messages");
+        Assert.AreEqual(string.Empty, rules[0].Context, "The message rule must stand outside any media query");
+        Assert.AreSequenceEqual([".dug-message-text", ".mud-alert-message"], StylesheetReader.SplitTopLevel(rules[0].Selector, ','), "The rule must name the message class and MudBlazor's alert message");
+
+        var declarations = ToDeclarationMap(rules[0].Body);
+
+        Assert.AreEqual("0", declarations.GetValueOrDefault("min-width"), "A message must be allowed to shrink below its content width");
+        Assert.AreEqual("anywhere", declarations.GetValueOrDefault("overflow-wrap"), "A message without a break opportunity must break anywhere");
+    }
+
+    /// <summary>
+    /// Verify the timestamp column has a preferred width of 212 px from 1200 px only
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppStylesheetTimestampColumnHasPreferredWidthFrom1200Pixels()
+    {
+        var rules = StylesheetReader.GetRules(StylesheetReader.ReadHostFile(StylesheetPath))
+                                    .Where(rule => rule.Selector.Contains(".dug-timestamp-column", StringComparison.Ordinal))
+                                    .ToList();
+
+        Assert.HasCount(1, rules, "Exactly one rule must size the timestamp column");
+        Assert.AreEqual("@media (min-width: 1200px)", rules[0].Context, "The width must apply from 1200 px only, below it would squeeze the message");
+        Assert.AreEqual(".section-table .dug-timestamp-column", rules[0].Selector, "The rule must target the column inside the section tables");
+        Assert.AreEqual("212px", ToDeclarationMap(rules[0].Body).GetValueOrDefault("width"), "The column must have a preferred width of 212 px");
+    }
+
     #endregion // Methods
 
     #region Helper methods

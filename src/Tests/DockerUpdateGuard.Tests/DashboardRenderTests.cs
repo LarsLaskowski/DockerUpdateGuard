@@ -1050,6 +1050,35 @@ public class DashboardRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify the problem line of the scans panel and the runtime warning detail carry the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task DashboardMessagesCarryMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var dashboard = CreateDashboard();
+            var failed = CreateScan("Failed", "Registry", "nginx:latest", new DateTimeOffset(2026, 11, 14, 9, 42, 0, TimeSpan.Zero));
+
+            failed.ErrorMessage = "registry unreachable";
+            dashboard.RecentScans = [failed];
+
+            var component = RenderDashboard(testContext, dashboard);
+            var messages = component.FindAll(".dug-message-text")
+                                    .Select(element => Normalize(element.TextContent))
+                                    .ToList();
+
+            Assert.AreSequenceEqual(["Base runtime is outdated", "Base runtime is outdated", "nginx:latest · registry unreachable"],
+                                    messages.Order(StringComparer.Ordinal).ToList(),
+                                    "The problem line and each runtime warning detail must carry the message class");
+        }
+    }
+
     #endregion // Methods
 
     #region Helper methods

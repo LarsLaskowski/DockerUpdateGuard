@@ -362,6 +362,31 @@ public class SharedBaseImagesRenderTests
     }
 
     /// <summary>
+    /// Verify the assessment message carries the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task SharedBaseImagesRenderAssessmentMessageCarriesMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var item = CreateItem("docker.io/library/debian:12");
+
+            item.VulnerabilityAssessment.Message = "The vulnerability scan timed out";
+
+            var page = RenderPage(testContext, [item]);
+            var messages = page.FindAll("tbody .dug-message-text")
+                               .Select(element => element.TextContent.Trim())
+                               .ToList();
+
+            Assert.AreSequenceEqual(["The vulnerability scan timed out"], messages, "The assessment message must carry the message class");
+        }
+    }
+
+    /// <summary>
     /// Create a base image entry without parents, containers or findings
     /// </summary>
     /// <param name="imageReference">Base image reference</param>

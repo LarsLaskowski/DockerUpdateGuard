@@ -247,6 +247,44 @@ public class ScanHistoryRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify the error message of a failed and of a partial run carries the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task ScanHistoryRenderErrorCarriesMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var failed = CreateScan("Failed");
+            var partial = CreateScan("Partial");
+
+            failed.ErrorMessage = "Registry answered with 500";
+            partial.ErrorMessage = "2 of 3 tags could not be read";
+
+            var viewService = Substitute.For<IApplicationViewService>();
+
+            viewService.GetScanHistoryAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                       .Returns([failed, partial]);
+            viewService.GetVulnerabilityScheduleAsync(Arg.Any<CancellationToken>())
+                       .Returns(new VulnerabilityScheduleViewData());
+            testContext.Services.AddSingleton(viewService);
+            testContext.Services.AddSingleton(Substitute.For<IVulnerabilityEnrichmentService>());
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+            testContext.Services.AddSingleton<IOptionsMonitor<DockerUpdateGuardOptions>>(new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions()));
+
+            var page = testContext.Render<ScanHistory>();
+            var messages = page.FindAll("tbody td[data-label='Error'] .dug-message-text")
+                               .Select(element => element.TextContent.Trim())
+                               .ToList();
+
+            Assert.AreSequenceEqual(["Registry answered with 500", "2 of 3 tags could not be read"], messages, "The errors of failed and partial runs must carry the message class");
+        }
+    }
+
     #endregion // Methods
 
     #region Helper methods

@@ -168,5 +168,37 @@ public class UpdateFindingsTableTests
         }
     }
 
+    /// <summary>
+    /// Verify the summary and the details of a finding carry the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task UpdateFindingsTableSummaryAndDetailsCarryMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var findings = new List<UpdateFindingViewData>
+                           {
+                               new()
+                               {
+                                   Type = "Image update",
+                                   Summary = "A newer tag exists",
+                                   Details = "Tag 1.3.0 is available",
+                               }
+                           };
+
+            var component = testContext.Render<UpdateFindingsTable>(parameters => parameters.Add(table => table.Findings, findings)
+                                                                                            .Add(table => table.EmptyText, "No findings"));
+            var messages = component.FindAll("td[data-label='Summary'] .dug-message-text")
+                                    .Select(element => element.TextContent.Trim())
+                                    .ToList();
+
+            Assert.AreSequenceEqual(["A newer tag exists", "Tag 1.3.0 is available"], messages, "The summary and the details must carry the message class");
+        }
+    }
+
     #endregion // Methods
 }

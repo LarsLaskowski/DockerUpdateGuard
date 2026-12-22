@@ -109,5 +109,67 @@ public class ScanHistoryTableTests
         }
     }
 
+    /// <summary>
+    /// Verify the error cell carries the shared message class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ScanHistoryTableErrorCellCarriesMessageClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var scans = new List<ScanHistoryItemData>
+                        {
+                            new()
+                            {
+                                Status = "Failed",
+                                TriggerSource = "Manual",
+                                StartedAtUtc = new DateTimeOffset(2026, 3, 5, 14, 30, 0, TimeSpan.Zero),
+                                ErrorMessage = "Registry unreachable",
+                            }
+                        };
+
+            var component = testContext.Render<ScanHistoryTable>(parameters => parameters.Add(table => table.Scans, scans));
+
+            var cell = component.Find("td[data-label='Error']");
+
+            Assert.Contains("dug-message-text", cell.ClassList, "The error cell must carry the message class, so a long message wraps");
+        }
+    }
+
+    /// <summary>
+    /// Verify the start cell carries the timestamp column class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task ScanHistoryTableStartedCellCarriesTimestampColumnClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var scans = new List<ScanHistoryItemData>
+                        {
+                            new()
+                            {
+                                Status = "Failed",
+                                TriggerSource = "Manual",
+                                StartedAtUtc = new DateTimeOffset(2026, 3, 5, 14, 30, 0, TimeSpan.Zero),
+                                ErrorMessage = "Registry unreachable",
+                            }
+                        };
+
+            var component = testContext.Render<ScanHistoryTable>(parameters => parameters.Add(table => table.Scans, scans));
+
+            var cell = component.Find("td[data-label='Started']");
+
+            Assert.Contains("dug-timestamp-column", cell.ClassList, "The start cell must carry the timestamp column class, so the time stays on one line");
+        }
+    }
+
     #endregion // Methods
 }
