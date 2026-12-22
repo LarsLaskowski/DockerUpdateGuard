@@ -416,6 +416,34 @@ public class ObservedImageDetailRenderTests
     }
 
     /// <summary>
+    /// Verify a timed out image configuration lookup shows the guidance once, directly below the scan message
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task ObservedImageDetailRegistryTimeoutShowsGuidance()
+    {
+        const string message = "Tag metadata lookup failed\nReading the image configuration of 'docker.io/library/app:latest' timed out after 30 seconds while fetching the manifest (DockerUpdateGuard:DockerHub:RequestTimeoutSeconds)";
+        const string guidance = "Increase DockerUpdateGuard:DockerHub:RequestTimeoutSeconds (applies after a restart) or check the connection to the registry and its token service.";
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = ImageDetailPageHelper.CreateDetail(false);
+
+            detail.LatestScanMessage = message;
+
+            var page = Render(testContext, detail);
+            var texts = ImageDetailPageHelper.GetEntry(page, "Latest scan")
+                                             .QuerySelectorAll(".dug-message-text")
+                                             .Select(element => element.TextContent.Trim())
+                                             .ToList();
+
+            Assert.AreSequenceEqual([message, guidance], texts, "The guidance must follow the scan message directly, once");
+        }
+    }
+
+    /// <summary>
     /// Render the page for a detail
     /// </summary>
     /// <param name="testContext">Test context</param>
