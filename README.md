@@ -225,7 +225,7 @@ stop or restart only once the container has stopped, so these requests wait up t
 | `Username` | none | Conditional | Username for Portainer login |
 | `Password` | none | Conditional | Password for Portainer login |
 | `ApiToken` | none | Conditional | Portainer API token; takes precedence over username/password |
-| `EndpointId` | none | No | Portainer environment ID, digits only; must be set when Portainer manages more than one environment, and an ID that Portainer does not know disables the actions |
+| `EndpointId` | none | No | Portainer environment ID, digits only; must be set when Portainer manages more than one environment, and an ID that Portainer does not know disables the actions, with a message that lists the available environments if Portainer returns them. To find the ID, open the environment in Portainer and read it from the browser's address bar |
 | `RequestTimeoutSeconds` | `15` | No | Timeout for each Portainer request; the stop and restart of a container wait 300 seconds longer ([Actions](docs/areas/container-actions.md#actions)) |
 
 When Portainer is enabled, either:
