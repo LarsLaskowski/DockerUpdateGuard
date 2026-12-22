@@ -51,8 +51,8 @@ ID, cleaned and cut names, the ID alone for an empty name, `, …` when more exi
 - N4: A failed list request (E2) is logged as a warning with the Docker instance name and the HTTP status or fixed
   failure reason. No environment name or URL is logged in any case.
 - N5: No new configuration key.
-- N6: The README row of `EndpointId` tells how to find the ID in Portainer, resting on Portainer's pages only as far
-  as Q1 allows.
+- N6: The README row of `EndpointId` tells how to find the ID: open the environment in Portainer and read the ID from
+  the browser's address bar. It names no menu label and no URL pattern and links no Portainer page (Q1).
 
 ## Acceptance criteria
 
@@ -77,8 +77,9 @@ ID, cleaned and cut names, the ID alone for an empty name, `, …` when more exi
   request), has passed (N1).
 - AC9: A cancellation by the caller during the list request ends the check with `Portainer connection error:
   cancelled` (E4).
-- AC10: The README row of `EndpointId` says that an unknown ID lists the available environments and how to find the ID
-  in Portainer; no configuration key is added (N5, N6).
+- AC10: The README row of `EndpointId` says that the ID is read from the browser's address bar with the environment
+  open in Portainer, without a menu label, URL pattern or link, and that an unknown ID makes the application list the
+  available environments; no configuration key is added (N5, N6).
 
 ## Out of scope
 
@@ -89,7 +90,9 @@ ID, cleaned and cut names, the ID alone for an empty name, `, …` when more exi
 ## Open questions
 
 - Q1: How far may the README note on finding the ID rest on Portainer's own pages (exact labels, only the page's name
-  and purpose, or a link to Portainer's guide)? Open: put to the Product Manager.
+  and purpose, or a link to Portainer's guide)? Answered: by the Product Manager on 2026-12-22: the address bar only,
+  no menu names or URL patterns, plus the hint that an unknown ID lists the available environments. With this choice
+  the Product Manager confirmed that Portainer shows the ID there.
 - Q2: Does the extension apply when the ID was resolved from the list (E5)? Answered: no; the issue limits it to a
   configured `EndpointId` and keeps the empty-`EndpointId` paths unchanged.
 - Q3: Does the longer message fit the recorded run? Answered: yes; the run's error message is a `text` column without
