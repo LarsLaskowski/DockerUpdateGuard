@@ -59,7 +59,7 @@ else
             </p>
             @if (problemScan is not null)
             {
-                <p class="dug-dashboard__scan-problem">@DashboardScanStripFormatter.FormatProblemScanLine(problemScan)</p>
+                <p class="dug-dashboard__scan-problem dug-message-text">@DashboardScanStripFormatter.FormatProblemScanLine(problemScan)</p>
             }
         }
         <a class="dug-dashboard__footer-link" href="/scan-history">Open scan history</a>
@@ -205,7 +205,7 @@ else
                                             <li>
                                                 <a class="dug-dashboard__row" href="/my-images/@warning.Id">
                                                     <span class="dug-dashboard__row-title">@warning.Name</span>
-                                                    <span class="dug-dashboard__row-detail">@warning.BaseRuntimeAlertSummary</span>
+                                                    <span class="dug-dashboard__row-detail dug-message-text">@warning.BaseRuntimeAlertSummary</span>
                                                 </a>
                                             </li>
                                         }

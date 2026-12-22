@@ -50,7 +50,7 @@
                         }
                         @if (string.IsNullOrWhiteSpace(Detail.LatestScanMessage) == false)
                         {
-                            <span class="table-secondary">@Detail.LatestScanMessage</span>
+                            <span class="table-secondary dug-message-text">@Detail.LatestScanMessage</span>
                         }
                     </dd>
                 </div>
@@ -60,10 +60,10 @@
                         <dt>Base runtime</dt>
                         <dd>
                             <StatusChip Text="@(Detail.IsOwnImage ? "Runtime warning" : "Runtime hint")" Tone="@(Detail.IsOwnImage ? StatusTone.Warning : StatusTone.Info)" />
-                            <span class="table-secondary">@Detail.BaseRuntimeAlertSummary</span>
+                            <span class="table-secondary dug-message-text">@Detail.BaseRuntimeAlertSummary</span>
                             @if (string.IsNullOrWhiteSpace(Detail.BaseRuntimeAlertDetails) == false)
                             {
-                                <span class="table-secondary">@Detail.BaseRuntimeAlertDetails</span>
+                                <span class="table-secondary dug-message-text">@Detail.BaseRuntimeAlertDetails</span>
                             }
                         </dd>
                     </div>
@@ -88,7 +88,7 @@
                         <dt>Base image vulnerabilities</dt>
                         <dd>
                             <StatusChip Text="@VulnerabilityViewMapper.FindingsDetectedStatus" Tone="StatusTone.Warning" />
-                            <span class="table-secondary">@Detail.BaseImageVulnerabilitySummary</span>
+                            <span class="table-secondary dug-message-text">@Detail.BaseImageVulnerabilitySummary</span>
                         </dd>
                     </div>
                 }

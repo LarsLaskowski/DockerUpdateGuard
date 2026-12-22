@@ -424,6 +424,18 @@ a {
     font-size: 13px;
 }
 
+.dug-message-text,
+.mud-alert-message {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 1200px) {
+    .section-table .dug-timestamp-column {
+        width: 212px;
+    }
+}
+
 .vulnerability-rescan-control {
     display: inline-flex;
     align-items: center;

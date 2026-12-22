@@ -80,7 +80,7 @@
                     <MudTd DataLabel="Error" Class="scan-history-table__error">
                         @if (string.IsNullOrWhiteSpace(context.ErrorMessage) == false)
                         {
-                            <span class="@GetErrorClass(context.Status)">@context.ErrorMessage</span>
+                            <span class="@GetErrorClass(context.Status) dug-message-text">@context.ErrorMessage</span>
                         }
                     </MudTd>
                 </RowTemplate>

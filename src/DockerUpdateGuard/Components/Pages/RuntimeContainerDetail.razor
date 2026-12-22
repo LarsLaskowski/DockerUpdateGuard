@@ -88,7 +88,7 @@
                                 <span class="dug-detail-list__value">@FormatUpdateState(_detail.UpdateStatus, _detail.AvailableUpdateVersionTag)</span>
                                 @if (string.IsNullOrWhiteSpace(_detail.UpdateMessage) == false)
                                 {
-                                    <span class="table-secondary">@_detail.UpdateMessage</span>
+                                    <span class="table-secondary dug-message-text">@_detail.UpdateMessage</span>
                                 }
                             </dd>
                         </div>
@@ -98,10 +98,10 @@
                                 <dt>Base runtime</dt>
                                 <dd>
                                     <StatusChip Text="@(_detail.LinkedObservedImageId.HasValue ? "Runtime warning" : "Runtime hint")" Tone="@(_detail.LinkedObservedImageId.HasValue ? StatusTone.Warning : StatusTone.Info)" />
-                                    <span class="table-secondary">@_detail.BaseRuntimeAlertSummary</span>
+                                    <span class="table-secondary dug-message-text">@_detail.BaseRuntimeAlertSummary</span>
                                     @if (string.IsNullOrWhiteSpace(_detail.BaseRuntimeAlertDetails) == false)
                                     {
-                                        <span class="table-secondary">@_detail.BaseRuntimeAlertDetails</span>
+                                        <span class="table-secondary dug-message-text">@_detail.BaseRuntimeAlertDetails</span>
                                     }
                                 </dd>
                             </div>
@@ -126,7 +126,7 @@
                                 <dt>Base image vulnerabilities</dt>
                                 <dd>
                                     <StatusChip Text="@VulnerabilityViewMapper.FindingsDetectedStatus" Tone="StatusTone.Warning" />
-                                    <span class="table-secondary">@_detail.BaseImageVulnerabilitySummary</span>
+                                    <span class="table-secondary dug-message-text">@_detail.BaseImageVulnerabilitySummary</span>
                                 </dd>
                             </div>
                         }
@@ -202,7 +202,7 @@
                                     <MudTd DataLabel="Requested">@TimestampFormatter.Format(context.RequestedAtUtc)</MudTd>
                                     <MudTd DataLabel="Completed">@(context.CompletedAtUtc is DateTimeOffset completedAtUtc ? TimestampFormatter.Format(completedAtUtc) : "—")</MudTd>
                                     <MudTd DataLabel="Requested by">@context.RequestedBy</MudTd>
-                                    <MudTd DataLabel="Message">@context.Message</MudTd>
+                                    <MudTd DataLabel="Message" Class="dug-message-text">@context.Message</MudTd>
                                 </RowTemplate>
                             </MudTable>
                         }
@@ -275,7 +275,7 @@
                                             <span class="table-secondary dug-mono" title="@context.Digest">@ImageReferenceFormatter.GetShortDigest($"image:tag@{context.Digest}")</span>
                                         }
                                     </MudTd>
-                                    <MudTd DataLabel="Reason">@context.Reason</MudTd>
+                                    <MudTd DataLabel="Reason" Class="dug-message-text">@context.Reason</MudTd>
                                     <MudTd DataLabel="Published">
                                         <span class="table-secondary">@(context.PublishedAtUtc is DateTimeOffset publishedAtUtc ? TimestampFormatter.Format(publishedAtUtc) : "—")</span>
                                     </MudTd>
@@ -314,12 +314,12 @@
                             <MudTh>Message</MudTh>
                         </HeaderContent>
                         <RowTemplate>
-                            <MudTd DataLabel="Recorded">@TimestampFormatter.Format(context.RecordedAtUtc)</MudTd>
+                            <MudTd DataLabel="Recorded" Class="dug-timestamp-column">@TimestampFormatter.Format(context.RecordedAtUtc)</MudTd>
                             <MudTd DataLabel="Update status">
                                 <StatusChip Text="@context.UpdateStatus" Tone="@StatusToneFormatter.GetStatusTone(context.UpdateStatus)" />
                             </MudTd>
                             <MudTd DataLabel="Trigger">@(context.TriggerSource ?? "—")</MudTd>
-                            <MudTd DataLabel="Message">@context.UpdateMessage</MudTd>
+                            <MudTd DataLabel="Message" Class="dug-message-text">@context.UpdateMessage</MudTd>
                         </RowTemplate>
                     </MudTable>
                 </SectionPanel>

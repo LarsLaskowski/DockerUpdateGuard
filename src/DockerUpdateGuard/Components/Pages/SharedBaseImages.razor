@@ -77,7 +77,7 @@
                         <span class="table-secondary">@($"{context.VulnerabilityAssessment.ActiveFindingCount} active · {context.VulnerabilityAssessment.Source}")</span>
                         @if (string.IsNullOrWhiteSpace(context.VulnerabilityAssessment.Message) == false)
                         {
-                            <span class="table-secondary">@context.VulnerabilityAssessment.Message</span>
+                            <span class="table-secondary dug-message-text">@context.VulnerabilityAssessment.Message</span>
                         }
                     </MudTd>
                 </RowTemplate>
