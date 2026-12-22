@@ -1,3 +1,5 @@
+@using DockerUpdateGuard.Images.Helper
+
 @{
     var isMyImage = PageKind == ImageDetailPageKind.MyImage;
     var listTitle = isMyImage ? "My Images" : "Observed Images";
@@ -51,6 +53,10 @@
                         @if (string.IsNullOrWhiteSpace(Detail.LatestScanMessage) == false)
                         {
                             <span class="table-secondary dug-message-text">@Detail.LatestScanMessage</span>
+                        }
+                        @if (ImageConfigurationTimeout.IsReportedIn(Detail.LatestScanMessage))
+                        {
+                            <span class="table-secondary dug-message-text">@ImageConfigurationTimeout.Guidance</span>
                         }
                     </dd>
                 </div>

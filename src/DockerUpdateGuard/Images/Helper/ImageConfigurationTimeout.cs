@@ -1,3 +1,4 @@
+using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.Images.Data;
 
 namespace DockerUpdateGuard.Images.Helper;
@@ -27,7 +28,22 @@ internal static class ImageConfigurationTimeout
     /// <summary>
     /// Guidance shown for a timed out image configuration lookup
     /// </summary>
-    public const string Guidance = "Increase DockerUpdateGuard:DockerHub:RequestTimeoutSeconds (applies after a restart) or check the connection to the registry and its token service.";
+    public const string Guidance = $"Increase {SettingName} (applies after a restart) or check the connection to the registry and its token service.";
+
+    /// <summary>
+    /// Configuration name of the request timeout
+    /// </summary>
+    private const string SettingName = $"{DockerUpdateGuardOptions.SectionName}:{nameof(DockerUpdateGuardOptions.DockerHub)}:{nameof(DockerHubOptions.RequestTimeoutSeconds)}";
+
+    /// <summary>
+    /// Start of the message of a timed out lookup
+    /// </summary>
+    private const string MessageStart = "Reading the image configuration of '";
+
+    /// <summary>
+    /// End of the message of a timed out lookup
+    /// </summary>
+    private const string MessageEnd = $" ({SettingName})";
 
     #endregion // Const fields
 
@@ -41,9 +57,16 @@ internal static class ImageConfigurationTimeout
     /// <param name="operation">Operation of the step</param>
     /// <param name="cancellationToken">Cancellation token of the caller</param>
     /// <returns>Result of the step</returns>
-    public static Task<T> RunStepAsync<T>(string stepDescription, Func<Task<T>> operation, CancellationToken cancellationToken)
+    public static async Task<T> RunStepAsync<T>(string stepDescription, Func<Task<T>> operation, CancellationToken cancellationToken)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        try
+        {
+            return await operation().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested == false)
+        {
+            throw new RegistryStepTimeoutException(stepDescription, exception);
+        }
     }
 
     /// <summary>
@@ -59,7 +82,14 @@ internal static class ImageConfigurationTimeout
                                          Exception exception,
                                          ImageReference? configurationReference)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (configurationReference is null || exception is not RegistryStepTimeoutException stepTimeout)
+        {
+            return $"{failureMessage}: {reason}";
+        }
+
+        var name = $"{configurationReference.Registry}/{configurationReference.Repository}:{configurationReference.Tag}";
+
+        return $"{MessageStart}{name}' {reason} while {stepTimeout.StepDescription}{MessageEnd}";
     }
 
     /// <summary>
@@ -69,7 +99,14 @@ internal static class ImageConfigurationTimeout
     /// <returns><see langword="true"/> if such a timeout is reported</returns>
     public static bool IsReportedIn(string? scanMessage)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (scanMessage is null)
+        {
+            return false;
+        }
+
+        return scanMessage.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                          .Any(line => line.StartsWith(MessageStart, StringComparison.Ordinal)
+                                       && line.EndsWith(MessageEnd, StringComparison.Ordinal));
     }
 
     #endregion // Methods

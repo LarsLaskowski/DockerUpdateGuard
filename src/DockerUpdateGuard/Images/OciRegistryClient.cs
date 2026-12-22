@@ -927,7 +927,9 @@ public partial class OciRegistryClient : IRegistryMetadataClient
 
         response.Dispose();
 
-        var tokenResult = await GetBearerTokenAsync(tokenRequestUri, cancellationToken).ConfigureAwait(false);
+        var tokenResult = await ImageConfigurationTimeout.RunStepAsync(ImageConfigurationTimeout.TokenStep,
+                                                                       () => GetBearerTokenAsync(tokenRequestUri, cancellationToken),
+                                                                       cancellationToken).ConfigureAwait(false);
 
         if (tokenResult.Status != ExternalOperationStatus.Succeeded || tokenResult.Data is null)
         {
@@ -1070,12 +1072,14 @@ public partial class OciRegistryClient : IRegistryMetadataClient
     /// <param name="failureMessage">Failure message of the failed result</param>
     /// <param name="operation">Operation to run</param>
     /// <param name="cancellationToken">Cancellation token of the caller</param>
+    /// <param name="configurationReference">Image reference of an image configuration lookup, otherwise null</param>
     /// <returns>Result of the operation or a failed result</returns>
     private async Task<ExternalOperationResult<T>> ExecuteAsync<T>(string operationName,
                                                                    string targetName,
                                                                    string failureMessage,
                                                                    Func<Task<ExternalOperationResult<T>>> operation,
-                                                                   CancellationToken cancellationToken)
+                                                                   CancellationToken cancellationToken,
+                                                                   ImageReference? configurationReference = null)
     {
         try
         {
@@ -1089,7 +1093,9 @@ public partial class OciRegistryClient : IRegistryMetadataClient
         {
             _logger.OciRegistryOperationFailed(exception, operationName, targetName);
 
-            return ExternalOperationResult.Failed<T>($"{failureMessage}: {FailureReason.FromException(exception, _httpClient.Timeout, cancellationToken)}");
+            var reason = FailureReason.FromException(exception, _httpClient.Timeout, cancellationToken);
+
+            return ExternalOperationResult.Failed<T>(ImageConfigurationTimeout.DescribeFailure(failureMessage, reason, exception, configurationReference));
         }
     }
 
@@ -1226,10 +1232,12 @@ public partial class OciRegistryClient : IRegistryMetadataClient
     /// <returns>Image configuration result</returns>
     private async Task<ExternalOperationResult<RegistryImageConfigurationData>> GetImageConfigurationCoreAsync(ImageReference imageReference, CancellationToken cancellationToken)
     {
-        var manifestResult = await GetManifestMetadataAsync(imageReference,
-                                                            string.IsNullOrWhiteSpace(imageReference.Digest) ? imageReference.Tag : imageReference.Digest,
-                                                            false,
-                                                            cancellationToken).ConfigureAwait(false);
+        var manifestResult = await ImageConfigurationTimeout.RunStepAsync(ImageConfigurationTimeout.ManifestStep,
+                                                                          () => GetManifestMetadataAsync(imageReference,
+                                                                                                         string.IsNullOrWhiteSpace(imageReference.Digest) ? imageReference.Tag : imageReference.Digest,
+                                                                                                         false,
+                                                                                                         cancellationToken),
+                                                                          cancellationToken).ConfigureAwait(false);
 
         if (manifestResult.Status != ExternalOperationStatus.Succeeded || manifestResult.Data is null)
         {
@@ -1241,10 +1249,12 @@ public partial class OciRegistryClient : IRegistryMetadataClient
             return ExternalOperationResult.NotFound<RegistryImageConfigurationData>($"Registry image '{imageReference.FullReference}' did not expose a config digest");
         }
 
-        return await ReadConfigurationBlobAsync(imageReference,
-                                                manifestResult.Data.ConfigDigest,
-                                                ParseImageConfiguration,
-                                                cancellationToken).ConfigureAwait(false);
+        return await ImageConfigurationTimeout.RunStepAsync(ImageConfigurationTimeout.ConfigurationBlobStep,
+                                                            () => ReadConfigurationBlobAsync(imageReference,
+                                                                                             manifestResult.Data.ConfigDigest,
+                                                                                             ParseImageConfiguration,
+                                                                                             cancellationToken),
+                                                            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1436,7 +1446,8 @@ public partial class OciRegistryClient : IRegistryMetadataClient
                                   imageReference.FullReference,
                                   $"Registry image configuration lookup failed for '{imageReference.FullReference}'",
                                   () => GetImageConfigurationCoreAsync(imageReference, cancellationToken),
-                                  cancellationToken).ConfigureAwait(false);
+                                  cancellationToken,
+                                  imageReference).ConfigureAwait(false);
     }
 
     #endregion // IRegistryMetadataClient
