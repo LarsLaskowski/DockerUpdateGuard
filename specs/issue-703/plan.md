@@ -175,3 +175,36 @@ a configuration name and the reference already shown are added. No layer, regist
 - The digest in the lookup's other failure messages (`connection failed`, HTTP status, not found): the issue is about
   the timeout, and long messages wrap since #702.
 - The timeout default and the retry policy, as the issue says. No follow-up issue.
+- The tag lookup's timeout message (`Tag metadata lookup failed for '…'`), even in the same *Latest scan* message: it
+  keeps its text and shows no guidance (challenge note 1).
+
+## Challenge notes
+
+The plan holds up. I read the code for facts 1-10 and refuted none. I did not re-run fact 11, the analyzer check. This includes the plan's two corrections of the issue:
+- OCI lines 1236 and 1285 are not timeout messages.
+- `<n>` bounds one request, not the whole lookup.
+
+I also checked these points, and none needs a plan change:
+- **Error mapping:** `RegistryStepTimeoutException` derives from `TimeoutException`, so `FailureReason.cs` maps it to the same reason. The only catch sites in the two clients that it can pass are the two `ExecuteAsync` methods and an unrelated `ArgumentOutOfRangeException` catch.
+- **Retries:** `RequestDeadlineHandler` sits outside `TransientHttpRetryHandler` (`ServiceCollectionExtensions.cs`), so the new exception never reaches the retry logic.
+- **Length limit:** the fixed text with the longest step and `300` seconds is about 154 characters by my count, so the 160 in AC3 fits.
+- **Recognizing the message:** `ImageScanOrchestrator.cs` 492 adds it without a prefix, so it always starts its own line.
+- **Decision record:** 0104 amends 0029 the way `docs/decisions/README.md` 45-47 asks.
+
+**Objections**
+
+1. **minor: the guidance covers fewer timeouts than the issue's wording, and the plan does not say so.**
+   - Expected point 3 of the issue speaks of "registry lookup timeouts". The same scan also calls `GetTagAsync` and stores its timeout in the same *Latest scan* message (`RefreshTagMetadataAsync`, `ImageScanOrchestrator.cs`, `statusMessages.Add(tagResult.Message …)` at 698).
+   - For Docker Hub the tag lookup is a web API request, separate from the configuration lookup's token service and registry requests. It can therefore time out alone. The page then shows `Tag metadata lookup failed for '…@sha256:…': timed out after 30 seconds`, with no setting and no guidance.
+   - It is minor because the issue's criteria name only the configuration lookup, and AC4 deliberately keeps the other messages.
+   - Instruction: when writing the item in `docs/areas/detail-pages.md`, state that the line appears only for a timeout of the image configuration lookup, and that a tag lookup timeout in the same message shows none. The Lead or orchestrator adds the tag lookup's timeout message to *Out of scope / follow-ups* in `plan.md`, so the pull request does not claim guidance for all registry lookup timeouts.
+
+2. **minor: the guidance names the wrong host for the token step.**
+   - AC5's text ends "or check the connection to the registry", and it also shows when the step is `requesting the registry token`.
+   - Docker Hub's token comes from `https://auth.docker.io/token` (`DockerHubClient.GetRegistryTokenAsync`). An OCI token comes from the address in the registry's challenge. Record 0104, option 3, itself rejects leaving out the step because "the token service and the registry are different hosts".
+   - It is minor because the step stands in the message directly above, and only a constant changes.
+   - Instruction: word the end of the `Guidance` constant so that it covers both hosts, for example "or check the connection to the registry and its token service". Change AC5, the skeleton constant and `docs/areas/detail-pages.md` together, before the Tester writes the AC5 tests.
+
+3. **minor: removing the Docker Hub test row also drops its log assertion.**
+   - The `ImageConfiguration` row of `DockerHubClientCallTimeoutReturnsTimedOutAsync` also runs `AssertSingleFailureWarning(logger)`. The plan says "AC1 covers it", but AC1 is only about the message.
+   - Instruction: the new Docker Hub timeout tests (AC1, or the AC3 log test) also assert that the timeout logs a single 3213 warning. The OCI `Configuration` row stays and keeps this check for 2100.
