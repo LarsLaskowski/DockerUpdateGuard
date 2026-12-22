@@ -167,3 +167,86 @@ log only the fixed reason. No sign-in, layering or data model change.
 ## Out of scope / follow-ups
 
 As in the spec; no follow-up issue.
+
+## Security notes
+
+Security plan review, #706, head cd82c35 (spec.md and plan.md, checked against the code, the area documents and records 0010 and 0103).
+
+**Result:** no blocking findings, one non-blocking.
+
+**Tier `standard`: correct.** No security control is created, changed or removed:
+- The ASCII-digit guard for the request path stays, and the list path is a constant.
+- TLS, authentication and login handling are untouched.
+- A listed environment is never used in place of the configured one.
+
+The three security areas listed are the ones touched.
+
+**Checked by reading**
+- **Remote text in the message:** only IDs (`int`) and names reach it. Names go through the existing `FormatEnvironmentName`, which replaces control, format, line-separator and paragraph-separator characters and cuts at 64 units. At most 10 entries are shown. `PortainerEndpointItem` reads only `Id` and `Name`, so no URL can leak.
+- **Where the message goes:**
+  - `RuntimeContainerDetail.razor` renders it as normal encoded Razor text; there is no `MarkupString` in the project.
+  - It is stored in the run's `ErrorMessage`.
+  - `ContainerActionService` neither logs it nor puts it into a span tag.
+- **Logging:** 3313 carries the instance name and the status. 3314 carries the instance name and a fixed `FailureReason`. No exception raised on the list path is a `ReportableException`, so no error text can pass through.
+- **Who sees the names:** the same UI audience as the ambiguous-environment message. The plan updates the area document for the names now stored in runs in this case too.
+- **Exceptions:** a failure or timeout of the environment check itself stays outside the new `try`, so it is reported as today. Only the list part falls back.
+- **Response size:** the list body has no size limit, as for the existing list request. It comes from the same configured server and is bounded by time, so it is no new defect.
+
+**Measured: shared bound, fallback and cancellation filter**
+
+I ran `dotnet run` (SDK 11.0.101) on a scratch console project outside the repository. A real `HttpClient` with infinite timeout called a loopback TCP server. The first request was answered 404 after 600 ms, followed by the list. Both ran under one 2 s `CancellationTokenSource(TimeSpan, TimeProvider)` linked to a caller token, with the plan's `catch … when (caller.IsCancellationRequested == false)`. Output:
+
+```
+ok: list: 2 (a), 3 (b) at 663 ms
+stalled body, bound: fallback TaskCanceledException at 2004 ms
+stalled body, caller cancels: escaped TaskCanceledException callerCancelled=True at 1199 ms
+[null]: fallback NullReferenceException at 603 ms
+bad charset: fallback InvalidOperationException at 605 ms
+lone surrogate: fallback JsonException at 604 ms
+invalid: fallback JsonException at 604 ms
+```
+
+- The bound counts from the start of the environment check and also ends a stalled body read.
+- Every malformed list reaches the fallback.
+- The caller's cancellation escapes to the outer catch.
+- This used the framework's `ReadFromJsonAsync` directly, not the project's `ExternalJson` wrapper, and no retry handler. By reading, the wrapper only replaces the exceptions, and the retry handler passes the token to its delay.
+
+**Findings**
+
+1. [NON-BLOCKING, verbatim] `specs/feature-706-portainer-environment-list/plan.md`, *Tests per criterion*, row AC6. AC6 and N4 require that no log entry contains an environment name, but the row describes the test only by list entries with `URL` and `PublicURL`, and the test name covers only URLs and credentials. No other row names a check that names stay out of the log in the new case, so a build that logs them could pass the listed tests. The spec already requires this, so no criterion changes.
+   - Replace: ``(list entries with `URL` and `PublicURL`)``
+   - With: ``(list entries with `Name`, `URL` and `PublicURL`; no log entry holds an environment name)``
+
+   Recommendation: fix now
+
+**Observation for the Reviewer (no change required):** the shared `TransientHttpRetryHandler` logs the exception of a retried transport failure (EventId 3501), for this list request as for every Portainer read. N2 keeps that behavior and `docs/areas/telemetry.md` allows a failed call's exception to name a host. Read AC6's "no error text in a log entry" as applying to the entries `PortainerClient` writes for the list request (3313, 3314).
+
+## Challenge notes
+
+Mode plan, issue #706. The plan holds up: it fixes the right thing, and the one-bound, fallback and formatter design matches the code. I checked these points:
+
+- **Verified facts:** I read the source for 1-10 and 14 and found no contradiction. I did not re-run 11 and 12. 13 is the Product Manager's word.
+- **Failing list requests:** `[null]`, an invalid character set and a timeout all end inside the planned `try`.
+- **Leaks:** `ContainerActionService` neither logs nor tags the message.
+- **Existing tests:** a search for the old text finds it asserted exactly only in the three test files the plan names.
+
+Objections, all minor, written as instructions for *Challenge notes*:
+
+1. **minor (Tester): AC5 has no test for a connection error or timeout of the environment check itself.**
+   - AC5 names "a connection error", but its row in *Tests per criterion* lists no such test.
+   - Existing tests do not cover it. `RunFailingCapabilityAsync` (`src/Tests/DockerUpdateGuard.Tests/PortainerClientTests.cs` 2985-3009) throws on the first request. `PortainerClientCheckCapabilityAsyncWhenRequestTimesOutReportsTimedOutAsync` (1865-1880) has rows only for login and status.
+   - The plan now puts the environment check and the list request into one `RunAsync` body. A build whose `try` also encloses `GET /api/endpoints/<id>` would report an unreachable or slow Portainer as "not found", and no planned test would catch it.
+   - Instruction: add a test in which `GET /api/endpoints/<id>` throws a transport error, and one in which its bound elapses. Assert today's `Portainer connection error: <fixed reason>` and that no `GET /api/endpoints` is sent. Both pass on today's code, so they are pins or deferred.
+   - Why minor: the approach itself is right; only the safety net is missing.
+
+2. **minor (Dev, Tester): "`EndpointId` is empty" must mean `string.IsNullOrWhiteSpace`.**
+   - `ResolveEndpointAsync` treats a whitespace-only value as not configured and resolves the environment from the list (`src/DockerUpdateGuard/Portainer/PortainerClient.cs`, `string.IsNullOrWhiteSpace(configuredEndpointId) == false`).
+   - The plan's *Not found* bullet says only "when `EndpointId` is empty". With `IsNullOrEmpty`, a value of `" "` whose resolved environment answers 404 would send a second list request, against E5 and N2.
+   - Instruction: use the same `IsNullOrWhiteSpace` condition in `CheckEnvironmentAsync`, and give the deferred E5 test a whitespace row beside the empty one.
+   - Why minor: a one-word precision in the condition.
+
+3. **minor (Dev): two code comments and one README row become untrue, and the plan does not list them.**
+   - `src/DockerUpdateGuard/Portainer/PortainerRequestBounds.cs` line 4 says "Runs the requests of one Portainer operation, each under its own deadline". `PortainerClient.cs` line 677 says "Every request runs under its own bound, see PortainerRequestBounds". After the change, the environment check and the list share one bound.
+   - `README.md` line 229 (`RequestTimeoutSeconds`: "Timeout for each Portainer request") has the same problem. The plan corrects this statement only in `docs/ARCHITECTURE.md` and `docs/areas/container-actions.md`.
+   - Instruction: reword both comments to allow for requests that share a bound. In the README row, either add the exception briefly or leave the detail to the area document it already links. `PortainerRequestBounds.cs` then becomes a changed file and falls under the analyzer gate.
+   - Why minor: wording only, no behavior.
