@@ -1,6 +1,6 @@
 # 0105: The circuit error notice is the framework's error element and yields to the connection notice
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Area:** Layout and navigation
 - **Source:** Issue #711
