@@ -28,3 +28,4 @@ are quoted in full.
 | 2026-12-22 10:47 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/decisions/0103-an-unknown-portainer-environment-lists-the-available-ones.md:19; rewrapped |
 | 2026-12-22 10:47 | 7 Gate stamp | Orchestrator | PASS on dc39519a8bcb2a3e225e422438889eb9c4528219 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-22 10:47 | 9 PR approval | Lead | RESULT: APPROVED — the bound's placement in ProbeEnvironmentAsync accepted, no edit. (opus/medium · 41,495 tokens · 3 tool uses · 13471 s · 4 in · 1,084 out · 28,363 cache read · 40,782 cache write · 115,639 weighted) |
+| 2026-12-22 10:48 | 7 Gate stamp | Orchestrator | PASS on 6a13c5ac8d4cb00eca5960a52e45e6c4a0641093 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
