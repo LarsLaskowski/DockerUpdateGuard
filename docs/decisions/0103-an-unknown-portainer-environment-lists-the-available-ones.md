@@ -17,8 +17,8 @@ application.
 ## Options considered
 
 1. **Request the list only after the configured environment proved unknown, under the bound of the environment check,
-   and append it to the message** — a working configuration sends no extra request, and the failing check takes no
-   longer than before. Chosen.
+   and append it to the message** — a working configuration sends no extra request, and the environment check and the
+   list together never take longer than the one bound a single request has. Chosen.
 2. **Give the list request a bound of its own, as every other Portainer request has** — simpler to describe, but a slow
    Portainer would make the operator wait up to twice as long for a message that is complete without the list.
 3. **Request the list first and look the configured ID up in it** — one request instead of two, but it changes the
