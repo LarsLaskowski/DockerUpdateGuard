@@ -18,3 +18,5 @@ are quoted in full.
 | 2026-12-23 17:23 | 8 Review | Reviewer | VERDICT: BLOCKING 0 \| NON-BLOCKING 3 on 878d98e4bdc550db69ebeed3f48da870b5670144 — all verbatim doc fixes: detail-pages.md and record 0107 chip limit 44→41 from 1200 px; record 0107 container actions 'six columns' wording. (opus/medium · 96,653 tokens · 12 tool uses · 83 s · 16 in · 8,551 out · 483,494 cache read · 95,013 cache write · 371,424 weighted) |
 | 2026-12-23 17:23 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/areas/detail-pages.md:38; [NON-BLOCKING, verbatim] docs/decisions/0107:43; [NON-BLOCKING, verbatim] docs/decisions/0107:46 |
 | 2026-12-23 17:24 | 7 Gate stamp | Orchestrator | PASS on 950be7f5aad898cca1cb71ee8b94186a67a4c3c0 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-23 17:24 | 7 Gate stamp | Orchestrator | PASS on 5b47edddd9b3f19f1eb208c0fdac9e61eac54512 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-23 17:24 | 9 PR approval | Orchestrator | approved by checklist |
