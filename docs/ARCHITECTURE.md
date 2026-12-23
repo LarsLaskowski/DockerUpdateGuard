@@ -631,8 +631,8 @@ the two production projects that matter for this split:
 - **Release** (`.github/workflows/release.yml`): triggered by pushing a
   `v*.*.*` tag — builds, tests, then builds and pushes the multi-stage
   Docker image (tagged with the version and `latest`) to Docker Hub
-  (`networlddev/dockerupdateguard`) and creates a GitHub Release with
-  auto-generated notes. It reads the runtime base image from the
+  (`networlddev/dockerupdateguard`) and writes auto-generated notes into
+  the GitHub Release, creating it when only the tag was pushed. It reads the runtime base image from the
   Dockerfile's `BASE_RUNTIME` default, pulls it for its bare digest (`sha256:…`,
   with the repository prefix of the `RepoDigests` entry stripped) and passes both as build arguments, so the
   `org.opencontainers.image.base.name` and `org.opencontainers.image.base.digest` labels name the same image.
