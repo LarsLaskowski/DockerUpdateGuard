@@ -121,7 +121,7 @@ All for the Dev:
   colored chip:" becomes "Status (chip:", and "Requested, Completed (`—` while not completed), Requested by and Message"
   becomes "Requested (with `by {requester}` below), Completed (`—` while not completed) and Message".
 - `docs/areas/detail-pages.md`, *Layout*: the action history of *Container actions* stays inside its panel from 961 px
-  too, and the dates of all date columns break between date and time only, never at a hyphen. *Related decisions*: add
+  too, and the dates of all date columns break only at a space, never at a hyphen. *Related decisions*: add
   decision 0108. The hyphen sentence under *Vulnerability findings table* stays true.
 
 `README.md`, `docs/ARCHITECTURE.md`, `docs/UNIT_TESTS.md` and `.squad/project.md`: no change. A search for
@@ -148,3 +148,26 @@ and Razor still encodes it.
 ## Out of scope / follow-ups
 
 None. The date in *First seen* of the vulnerability findings table can still break, as decision 0106 accepts.
+
+## Challenge notes
+
+Plan challenge, issue #734: the plan holds up, with one wrong documentation sentence.
+
+**What I checked**
+
+I re-ran the planned markup and CSS in headless Chromium, using a private copy of the Lead's harness.
+- **Setup:** eight widths (961, 962, 1015, 1100, 1199, 1200, 1300 and 1440 px). Normal and empty messages and a message of about 1,700 characters ran with a 15 px scrollbar. Normal messages and a 1,500-character unbroken word ran with 17 px.
+- **Fit:** the action history table equalled its container in every run (496 of 496 px at 961 px with a 15 px scrollbar, 494 of 494 px with 17 px). In the row I read, no date broke at a hyphen.
+- **Timestamp column:** a column with both date classes measured 212 px from 1200 px, so claim 8 and the `box-sizing: border-box` in the timestamp rule are right. I tested this on a rearranged action table, not on the real *Check history*.
+- **Class users:** `dug-date-column` is used only for *Published*, *Recorded* and the *Container* column in `ImageDetailView.razor`, and the plan covers all three.
+- **Requester:** `ContainerActionService.cs:293` is the only production writer of `RequestedBy`, with the constant `UI`.
+- **Existing tests:** `AppStylesheetTimestampColumnHasPreferredWidthFrom1200Pixels` (`AppStylesheetSharedComponentsTests.cs:884`) checks the `width` value, not the whole rule body. The added declaration does not break it.
+
+I did not re-measure the 554 px and 654 px figures or the six-column variants. I also did not render *Published* or *Running containers* with the new minimum.
+
+**Objections**
+
+1. **minor** (for the Dev): do not write the planned sentence for `docs/areas/detail-pages.md`, *Layout*, that the dates of all date columns "break between date and time only, never at a hyphen".
+   - **Evidence:** the first half is false. With an empty message, *Requested* and *Completed* render as `2026-11-23 21:27 /UTC` at 1100 px and at 1200 px, so the break falls before `UTC`.
+   - **Replacement:** "the dates of all date columns break only at a space, never at a hyphen".
+   - **Why minor:** only the documentation wording is wrong. The build and the acceptance criteria are unaffected, because AC1 speaks only of the hyphen.
