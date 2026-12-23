@@ -1,6 +1,6 @@
 # 0108: The action history names the requester under the request time to fit its panel
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-23
 - **Area:** Detail pages
 - **Source:** Issue #734
