@@ -12,6 +12,14 @@ bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/install-linters.sh"
 
 cd "${CLAUDE_PROJECT_DIR:-$(pwd)}"
 
+# A session without the SDK says so and stops here: everything below needs it.
+if ! command -v dotnet >/dev/null 2>&1; then
+  echo "this session has no dotnet: install the SDK of global.json before the first build" \
+    "(curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --jsonfile global.json)," \
+    "or in the environment's setup script" >&2
+  exit 0
+fi
+
 # .NET tools (reihitsu-format) need DOTNET_ROOT when dotnet is not installed in a default location.
 dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
 export DOTNET_ROOT="$dotnet_root"
