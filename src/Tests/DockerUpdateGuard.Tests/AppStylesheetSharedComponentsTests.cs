@@ -169,6 +169,18 @@ public class AppStylesheetSharedComponentsTests
     }
 
     /// <summary>
+    /// Verify a chip that stands directly in a panel body wraps, while every other chip stays on one line
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [TestCategory("AC2")]
+    public void AppStylesheetChipWrapsOnlyDirectlyInPanelBody()
+    {
+        Assert.AreEqual("normal", GetDeclarations(".dug-panel__body > .dug-chip").GetValueOrDefault("white-space"), "A chip directly in a panel body must wrap instead of widening the page");
+        Assert.AreEqual("nowrap", GetDeclarations(".dug-chip").GetValueOrDefault("white-space"), "Every other chip must stay on one line");
+    }
+
+    /// <summary>
     /// Verify each severity swatch of the legend takes the color of its severity token, and the legend item and swatch are laid out as a small square beside the text
     /// </summary>
     /// <param name="severity">Severity name</param>

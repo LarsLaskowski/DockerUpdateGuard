@@ -572,6 +572,10 @@ a {
     color: var(--dug-chip-low-fg);
 }
 
+.dug-panel__body > .dug-chip {
+    white-space: normal;
+}
+
 .dug-status {
     display: inline-flex;
     align-items: center;

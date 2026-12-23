@@ -66,6 +66,7 @@ public class ObservedImageDetailTests
             Assert.AreEqual("Updating may resolve up to 2 of 3 active findings:info",
                             ImageDetailPageHelper.DescribeChips(ImageDetailPageHelper.FindPanel(component, "Update findings")),
                             "The update findings panel must show the fixable update hint as an info chip");
+            Assert.HasCount(1, component.FindAll(".dug-panel__body > .dug-chip"), "The hint must stand directly in the panel body, where a chip wraps");
         }
     }
 

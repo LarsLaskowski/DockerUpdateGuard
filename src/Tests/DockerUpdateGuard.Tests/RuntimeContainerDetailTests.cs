@@ -171,7 +171,7 @@ public class RuntimeContainerDetailTests
                             component.Markup,
                             "The available tag candidates section must show the fixable update hint chip");
 
-            var hint = component.FindAll(".dug-chip").Single(chip => chip.TextContent.Contains("Updating may resolve", StringComparison.Ordinal));
+            var hint = component.FindAll(".dug-panel__body > .dug-chip").Single(chip => chip.TextContent.Contains("Updating may resolve", StringComparison.Ordinal));
 
             Assert.Contains("dug-chip--info", hint.ClassName ?? string.Empty, "The fixable update hint must be a status chip in the info tone");
         }
