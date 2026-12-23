@@ -15,6 +15,13 @@ updates:
       nuget-dependencies:
         patterns:
           - "*"
+    ignore:
+      # Reihitsu 1.8.0 needs Roslyn 5.13 and fails the build (CS9057) under an SDK with Roslyn 5.12; remove
+      # both entries once the SDK of global.json ships Roslyn 5.13.
+      - dependency-name: "Reihitsu.Analyzer"
+        versions: [">= 1.8.0"]
+      - dependency-name: "reihitsu.cli"
+        versions: [">= 1.8.0"]
 
   # The SDK of global.json: patch and feature bands as they are released; the next major (11 to 12) comes with the
   # change of the target framework, never alone.
