@@ -16,7 +16,7 @@ as all chips together: a second cause the issue does not name, and the larger on
 ## Verified facts
 
 Measured in Chromium on static pages: markup rendered by the real components (bUnit), MudBlazor 9.17.0 and the app's theme
-variables, the shipped `app.css` and fonts, a classic 15 px scrollbar. "Prototype" is exactly the change in *Approach*.
+variables, the shipped `app.css` and fonts, a classic 15 px scrollbar. "Prototype" is the change in *Approach* but for the two differences of fact 12.
 
 | # | Claim | Evidence | Status |
 | - | ----- | -------- | ------ |
@@ -31,6 +31,7 @@ variables, the shipped `app.css` and fonts, a classic 15 px scrollbar. "Prototyp
 | 9 | A date is 92.3 px wide | `2026-11-23` at 14 px with MudBlazor's body letter spacing; with 26 px padding (first column) 118.3 px, with 32 px 124.3 px | confirmed |
 | 10 | The prototype keeps the four tables inside their panel | Table width = panel width at 961, 1024, 1199, 1200 and 1280 px with one and ten candidates, short and long names; no head, chip, button or date breaks. With a finding of type `Tag recommendation` (its word needs 140 px) the longest whole chip at 961 px has about 19 characters | confirmed |
 | 11 | The prototype breaks no existing test | Full `DockerUpdateGuard.Tests` run: 3554 of 3555 passed; the one failure came from adding the class to the selector list of the message rule, which the plan avoids | confirmed |
+| 12 | The CSS as planned (a rule of its own for `.dug-reference-text`) and one wrapping element per candidate keep these widths | Devil's Advocate's run of the same setup: cell sizes identical with the separate rule; with the grouping the table equals its panel at 961, 1024, 1199, 1200, 1280 and 1440 px, and every version stays beside its chip at 961 and 1024 px | confirmed |
 
 ## Acceptance criteria
 
@@ -39,7 +40,9 @@ variables, the shipped `app.css` and fonts, a classic 15 px scrollbar. "Prototyp
   `dug-reference-text`; no head and no other cell of these tables carries it, so heads, chips and instance names keep
   their column open.
 - AC2: The stylesheet lets `.dug-reference-text` break anywhere at every width, in one rule outside any media query.
-- AC3: The chips of *Tag candidates* in the update findings table wrap onto further lines, each chip whole.
+- AC3: The *Tag candidates* of the update findings table wrap onto further lines, each chip whole. Each candidate has one
+  element of its own, itself a wrapping row, that holds its chip and, when there is one, its resolved version, and nothing
+  of another candidate, so a line never starts with the version of the candidate before it.
 - AC4: From 960.02 px to 1199.98 px the head and body cells of every table in the main column of a detail page have 6 px
   horizontal padding; the first and last column keep their outer 20 px; from 1200 px the padding is unchanged.
 - AC5: Above 960 px only, a cell with the class `dug-date-column` is at least 120 px wide in a section table;
@@ -56,7 +59,8 @@ variables, the shipped `app.css` and fonts, a classic 15 px scrollbar. "Prototyp
 | AC1 | `RuntimeContainerDetailCandidatesTableOnlyTagCarriesReferenceClass` | `RuntimeContainerDetailRenderTests.cs` |
 | AC1 | `DockerInstanceDetailContainersTableOnlyContainerCarriesReferenceClass` | `DockerInstanceDetailRenderTests.cs` |
 | AC2 | `AppStylesheetReferenceTextBreaksAnywhereAtEveryWidth` | `AppStylesheetDetailTablesTests.cs` |
-| AC3 | `UpdateFindingsTableTagCandidatesWrapOntoFurtherLines` (the element around the chips has `flex-wrap`) | `UpdateFindingsTableTests.cs` |
+| AC3 | `UpdateFindingsTableTagCandidatesWrapOntoFurtherLines` (the element around the candidates and each candidate's own element have `flex-wrap`) | `UpdateFindingsTableTests.cs` |
+| AC3 | `UpdateFindingsTableResolvedVersionSharesElementWithItsChip` (three candidates, the middle one without a resolved version: each version has the same direct parent as its own chip, and every such parent holds exactly one chip) | `UpdateFindingsTableTests.cs` |
 | AC4 | `AppStylesheetDetailTablesNarrowPaddingKeepsOuterPadding` (rows `head`, `body`; `StylesheetReader.Overrides` against the base padding and both outer-padding rules) | `AppStylesheetDetailTablesTests.cs` |
 | AC5 | `AppStylesheetDateColumnHasMinimumWidthAbove960Pixels` (one rule only) | `AppStylesheetDetailTablesTests.cs` |
 | AC5 | `MyImageDetailContainerCellCarriesDateColumnClass` | `MyImageDetailRenderTests.cs` |
@@ -67,7 +71,8 @@ many fails like a missing one.
 
 ## Approach
 
-Exactly the prototype of facts 10 and 11; a deviation in the CSS needs a new measurement.
+The prototype of facts 10 and 11 with the two differences of fact 12; any other deviation in the CSS needs a new
+measurement.
 
 `wwwroot/app.css`:
 
@@ -81,7 +86,8 @@ Exactly the prototype of facts 10 and 11; a deviation in the CSS needs a new mea
    old selectors: `AppStylesheetVulnerabilityFindingsTableTests` pins them.
 
 Markup: the `Class` attributes of AC1 and AC5 on the `MudTd`s (both classes on *Container* of the running containers), and
-`Wrap="Wrap.Wrap"` on the `MudStack` in `UpdateFindingsTable.razor`. *Instance* stays unbreakable: breakable, even
+`Wrap="Wrap.Wrap"` on the `MudStack` in `UpdateFindingsTable.razor`. Inside its `@foreach`, a second
+`<MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">` per candidate encloses the chip and the resolved version span. *Instance* stays unbreakable: breakable, even
 `Production` broke at 961 px. No text or column order changes.
 
 120 px holds a date on one line in the first column (fact 9: 118.3 px) and in *Published* below 1200 px; from 1200 px
@@ -124,21 +130,23 @@ Existing call sites of a changed signature: none. Files no unit test can cover: 
 
 ## Areas
 
-`docs/areas/detail-pages.md (+110 words)`, 2826 words now: *Layout* and *Related decisions*.
+`docs/areas/detail-pages.md (+140 words)`, 2826 words now: *Layout*, *Vulnerability findings table* and *Related decisions*.
 
 ## Documentation updates
 
 Owner: the Dev.
 
 - `docs/areas/detail-pages.md`, *Layout*, a new item after the one on messages: above 960 px image references, tags and
-  container names in *Base image chain*, *Running containers*, *Update findings* and *Available tag candidates* break
-  anywhere inside their cell and the tag chips wrap onto further lines, so these tables stay inside their panel while
+  container names in *Base image chain*, *Running containers*, *Update findings*, *Available tag candidates* and the
+  containers table of the Docker Instance detail break anywhere inside their cell, and the tag chips wrap onto further
+  lines, each with its resolved version beside it, so these tables stay inside their panel while
   heads, chips and dates stay whole; a tag chip longer than about 19 characters at a 961 px window (about 44 from 1200 px)
   or a long unbroken instance name still makes its table scroll; below 1200 px every table of the main column has 6 px
   horizontal cell padding, the outer 20 px stay.
+- The same file, *Vulnerability findings table*: "From 961 px no head word, chip or date breaks." becomes "From 961 px no
+  head word or chip breaks; the date in *First seen* can break at its hyphen." (follow-up C restores it).
 - The same file, *Related decisions*: a link to decision 0107.
-- Swept without a hit to change: *Vulnerability findings table* in `detail-pages.md` (its padding stays true),
-  `web-ui.md`, `list-pages.md`, `docs/ARCHITECTURE.md`, `README.md`, `docs/UNIT_TESTS.md`.
+- Swept without a hit to change: the padding sentence of *Vulnerability findings table* in `detail-pages.md`, `web-ui.md`, `list-pages.md`, `docs/ARCHITECTURE.md`, `README.md`, `docs/UNIT_TESTS.md`.
 
 ## Architecture check
 
@@ -154,7 +162,7 @@ layout.
 
 - `docs/decisions/0107-the-detail-pages-reference-tables-keep-the-auto-layout-and-break-only-their-references.md` (Proposed)
 - `docs/decisions/0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md` (unreleased, edited in place):
-  its padding now differs from the list tables only.
+  its padding now differs from the list tables only, and it no longer says that dates stay whole.
 
 ## Out of scope / follow-ups
 
@@ -164,36 +172,14 @@ Three linked issues, found while measuring:
 - B: the *Base image chain* cards are wider than their panel on small windows: the chips of *Vulnerabilities* do not wrap.
 - C: *First seen* of the vulnerability findings table breaks its date: 92 px of room for 92.3 px (decision 0106).
 
-## Challenge notes
+## Challenge
 
-Plan challenge for issue #726. The approach holds up; I have no major objection. I re-ran the Lead's static-page measurement setup with extra content.
+The Devil's Advocate raised no major and three minor objections and confirmed the measurements, the cascade and the 120 px
+minimum.
 
-**Checked and confirmed**
-- **Fit:** at 961, 1199, 1200 and 1280 px, *Running containers*, *Update findings*, *Base image chain* and *Available tag candidates* equal their panel width. *Container actions* is over at 961 px (554 in 501 px), as fact 8 and follow-up A say.
-- **CSS as planned:** the plan's own `.dug-reference-text` rule differs from the prototype, which put the class in the message rule's selector list. I measured the planned form: every cell size is identical on all 5 test pages at 800, 961, 1024, 1199 and 1200 px. It needs no new measurement.
-- **120 px date minimum:** *Container* with the short name `web` and references of 100 to 256 characters keeps its date on one line at 961, 1200 and 1280 px.
-- **Cascade:** the new `.dug-detail__main …` padding selectors have the same specificity as the base padding and come later in the file. The `:first-child` / `:last-child` outer padding still wins.
-
-**Objections**
-
-1. **minor, changes AC3: wrapping separates a chip from its resolved version.**
-   - **Evidence:** in `UpdateFindingsTable.razor` the chip and the `ResolvedVersionTag` span are separate siblings in the `MudStack`. With `Wrap="Wrap.Wrap"` alone, a line can break between them. I measured the candidates `latest`, `2`, `2.14` and `stable`, each with a resolved version, at 961 px. Line 1 reads `[latest] 2.14.3 [2]` and line 2 reads `2.14.3 [2.14] 2.14.3`, so the version of `2` stands in front of `2.14`. At 1024 px the version of `stable` starts the next line in the same way.
-   - **Instruction (Dev):** besides wrapping the outer stack, put each chip and its resolved version in one inner element that is also a wrapping flex row (for example `d-flex flex-row flex-wrap gap-1`). I measured this: the table still equals its panel at 961, 1024, 1199, 1200, 1280 and 1440 px, and at 961 and 1024 px every version stays beside its chip.
-   - **Instruction (Tester):** besides `flex-wrap` on the outer element, assert that a candidate's resolved version has the same direct parent element as its own chip and that this parent holds no other candidate's chip.
-   - **Why minor:** no value is lost and the layout goal is met; it is a small markup addition.
-
-2. **minor: the area document keeps a sentence the plan itself refutes.**
-   - **Evidence:** `docs/areas/detail-pages.md` line 184 (*Vulnerability findings table*) says "From 961 px no head word, chip or date breaks." Follow-up C says *First seen* breaks its date, and my run shows that break at 961, 1199, 1200 and 1280 px. The plan's documentation sweep lists this section as having nothing to change.
-   - **Instruction (Dev):** replace the sentence with "From 961 px no head word or chip breaks; the date in *First seen* can break at its hyphen." Follow-up C restores the old wording when it fixes the width.
-   - **Decision record 0106:** it is unreleased and makes the same claim in option 3: "heads, chips and dates stay whole from 961 px and the text columns get every remaining pixel". Replace it with "heads and chips stay whole from 961 px and the text columns get every remaining pixel".
-   - **Why minor:** wording only, but this pull request edits both files and would knowingly leave a false statement in them.
-
-3. **minor: the documentation item leaves out a table the change touches.**
-   - **Evidence:** AC1 also puts `dug-reference-text` on *Container* of the Docker Instance detail, but the planned *Layout* item names only the other four tables. That table's column widths change too: *Container* goes from 465 to 428 px at a 961 px window.
-   - **Instruction (Dev):** in the *Layout* item, also name the containers table of the Docker Instance detail as one whose container names and tags break anywhere. Keep the 6 px padding statement limited to the tables of the main column, because that page has no `dug-detail__main`.
-   - **Decision record 0107:** its *Decision* has the same gap: "The four tables keep the auto layout; only the cells that hold an image reference, a tag or a container name break anywhere". Replace it with "The four tables and the containers table of a Docker instance keep the auto layout; only the cells that hold an image reference, a tag or a container name break anywhere".
-   - **Why minor:** documentation completeness; the build is unaffected.
-
-**Need, scope and tier:** the defect is real, `standard` fits, and follow-ups A to C are reasonably separate because none is caused by a long reference.
-
-**Limits:** I measured in Chromium only, on static pages. The chips in objection 1 are hand-written copies of the rendered chip markup. I did not re-run the full test suite of fact 11. No repository file was changed.
+1. *Wrapping separates a chip from its resolved version* (`latest 2.14.3 2` / `2.14.3 2.14 …` at 961 px) — accepted: AC3,
+   its tests and *Approach* give each candidate one wrapping element for its chip and version.
+2. *The area document and record 0106 say no date breaks, which follow-up C refutes* — accepted: *Documentation updates*
+   narrows the sentence in `detail-pages.md`; record 0106 is corrected (option 3 and *Consequences*).
+3. *The containers table of the Docker Instance detail is missing in the documentation* — accepted: *Documentation updates*
+   and the decision of record 0107 name it. The 6 px padding stays a statement about the tables of the main column.

@@ -32,8 +32,9 @@ columns of free text beside heads, chips and dates.
 
 ## Decision
 
-The four tables keep the auto layout; only the cells that hold an image reference, a tag or a container name break
-anywhere, tag chips wrap onto further lines, a date column has a minimum width, and below 1200 px every table of the main
+The four tables and the containers table of a Docker instance keep the auto layout; only the cells that hold an image
+reference, a tag or a container name break anywhere, tag chips wrap onto further lines together with their resolved
+version, a date column has a minimum width, and below 1200 px every table of the main
 column has the tighter cell padding of 0106. The rules are in [Detail pages](../areas/detail-pages.md#layout).
 
 ## Consequences
