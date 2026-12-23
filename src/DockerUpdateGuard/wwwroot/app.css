@@ -1400,6 +1400,56 @@ a {
     }
 }
 
+.vulnerability-findings-table .mud-table-cell {
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 960.02px) {
+    .vulnerability-findings-table .mud-table-root {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .vulnerability-findings-table .vulnerability-findings-table__severity {
+        width: 104px;
+    }
+
+    .vulnerability-findings-table .vulnerability-findings-table__fixed-version {
+        width: 15%;
+    }
+
+    .vulnerability-findings-table .vulnerability-findings-table__first-seen {
+        width: 124px;
+    }
+
+    .vulnerability-findings-table .vulnerability-findings-table__status {
+        width: 122px;
+    }
+}
+
+@media (min-width: 960.02px) and (max-width: 1199.98px) {
+    .vulnerability-findings-table .mud-table-head .mud-table-cell,
+    .vulnerability-findings-table .mud-table-body .mud-table-cell {
+        padding-inline: 6px;
+    }
+
+    .vulnerability-findings-table .vulnerability-findings-table__severity {
+        width: 84px;
+    }
+
+    .vulnerability-findings-table .vulnerability-findings-table__fixed-version {
+        width: 11.5%;
+    }
+
+    .vulnerability-findings-table .vulnerability-findings-table__first-seen {
+        width: 104px;
+    }
+
+    .vulnerability-findings-table .vulnerability-findings-table__status {
+        width: 112px;
+    }
+}
+
 @media (min-width: 960.02px) {
     .runtime-containers-table .mud-table-root {
         min-width: 1100px;
