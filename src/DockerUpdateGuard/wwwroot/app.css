@@ -436,12 +436,14 @@ a {
 
 @media (min-width: 960.02px) {
     .section-table .dug-date-column {
-        min-width: 120px;
+        box-sizing: content-box;
+        min-width: 94px;
     }
 }
 
 @media (min-width: 1200px) {
     .section-table .dug-timestamp-column {
+        box-sizing: border-box;
         width: 212px;
     }
 }

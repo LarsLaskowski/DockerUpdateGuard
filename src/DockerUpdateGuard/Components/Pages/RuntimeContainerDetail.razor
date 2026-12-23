@@ -191,7 +191,6 @@
                                     <MudTh>Status</MudTh>
                                     <MudTh>Requested</MudTh>
                                     <MudTh>Completed</MudTh>
-                                    <MudTh>Requested by</MudTh>
                                     <MudTh>Message</MudTh>
                                 </HeaderContent>
                                 <RowTemplate>
@@ -199,9 +198,16 @@
                                     <MudTd DataLabel="Status">
                                         <StatusChip Text="@context.Status" Tone="@StatusToneFormatter.GetStatusTone(context.Status)" />
                                     </MudTd>
-                                    <MudTd DataLabel="Requested">@TimestampFormatter.Format(context.RequestedAtUtc)</MudTd>
-                                    <MudTd DataLabel="Completed">@(context.CompletedAtUtc is DateTimeOffset completedAtUtc ? TimestampFormatter.Format(completedAtUtc) : "—")</MudTd>
-                                    <MudTd DataLabel="Requested by">@context.RequestedBy</MudTd>
+                                    <MudTd DataLabel="Requested" Class="dug-date-column">
+                                        <div>
+                                            @TimestampFormatter.Format(context.RequestedAtUtc)
+                                            @if (string.IsNullOrWhiteSpace(context.RequestedBy) == false)
+                                            {
+                                                <span class="table-secondary">@($"by {context.RequestedBy}")</span>
+                                            }
+                                        </div>
+                                    </MudTd>
+                                    <MudTd DataLabel="Completed" Class="dug-date-column">@(context.CompletedAtUtc is DateTimeOffset completedAtUtc ? TimestampFormatter.Format(completedAtUtc) : "—")</MudTd>
                                     <MudTd DataLabel="Message" Class="dug-message-text">@context.Message</MudTd>
                                 </RowTemplate>
                             </MudTable>
