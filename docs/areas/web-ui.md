@@ -140,9 +140,9 @@ to read the state the other areas compute and to start manual scans; it computes
      (outlined, in the error color);
   4. after an action, an alert with its outcome message: green for *succeeded*, red otherwise;
   5. the heading `Action history` and the 20 most recent action runs of the container in this Docker instance, newest
-     first, with Action (`Start`, `Stop`, `Restart`, `Redeploy stack` or `Update service`), Status (a colored chip:
-     *succeeded* green, *failed* red, *running* blue, *requested* orange, *cancelled* neutral), Requested, Completed
-     (`—` while not completed), Requested by and Message; with none, `No container actions yet.`.
+     first, with Action (`Start`, `Stop`, `Restart`, `Redeploy stack` or `Update service`), Status (chip:
+     *succeeded* green, *failed* red, *running* blue, *requested* orange, *cancelled* neutral), Requested (any
+     `by {requester}` below), Completed (`—` while not completed) and Message; with none, `No container actions yet.`.
 - A click on an action button opens a confirmation dialog titled `<Action> container?` that says `<Action> container
   '<container name>' on Docker instance '<instance name>' through Portainer environment <id>.`, `<id>` being the
   environment the capability check used. Stop adds `The container stops and stays stopped until it is started again.`
