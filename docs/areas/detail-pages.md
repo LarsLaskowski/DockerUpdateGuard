@@ -42,7 +42,9 @@ on it to find the state of a container, an image or an instance at a glance.
   about 19 characters at a 961 px window (about 41 from 1200 px) or a long unbroken instance name still makes its table
   scroll. From 961 px to below 1200 px every table of the main column has 6 px horizontal cell padding, the outer 20 px
   stay.
-- Up to 960 px the tables show as cards; above 960 px every table shows as a table with its head.
+- Up to 960 px the tables show as cards; above 960 px every table shows as a table with its head. In the cards of
+  *Base image chain* the chips of *Vulnerabilities* wrap inside the card; a chip row too wide to stand beside the
+  label starts below it.
 - The three usage cells (`CPU`, `Memory`, `Network`) stand in one row with vertical hairlines from 960 px when the
   three have 660 px together, otherwise they stack with a horizontal hairline between the rows; on the Runtime Container
   detail that is up to a window width of about 1110 px

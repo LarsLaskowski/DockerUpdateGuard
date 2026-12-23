@@ -17,10 +17,14 @@ else
             <MudTd DataLabel="Depth">@context.Depth</MudTd>
             <MudTd DataLabel="Base image" Class="dug-reference-text">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
             <MudTd DataLabel="Source" Class="dug-reference-text">@ImageReferenceFormatter.GetReference(context.SourceReference ?? string.Empty)</MudTd>
-            <MudTd DataLabel="Vulnerabilities">
-                <StatusChip Text="@context.VulnerabilityAssessment.Status" Tone="@StatusToneFormatter.GetStatusTone(context.VulnerabilityAssessment.Status, context.VulnerabilityAssessment.SeveritySummary)" />
-                <VulnerabilitySeverityChips Summary="context.VulnerabilityAssessment.SeveritySummary" />
-                <span class="table-secondary">@($"{context.VulnerabilityAssessment.ActiveFindingCount} active · {context.VulnerabilityAssessment.Source}")</span>
+            <MudTd DataLabel="Vulnerabilities" Class="flex-wrap">
+                <div>
+                    <span class="dug-vulnerability-cell__chips">
+                        <StatusChip Text="@context.VulnerabilityAssessment.Status" Tone="@StatusToneFormatter.GetStatusTone(context.VulnerabilityAssessment.Status, context.VulnerabilityAssessment.SeveritySummary)" />
+                        <VulnerabilitySeverityChips Summary="context.VulnerabilityAssessment.SeveritySummary" />
+                    </span>
+                    <span class="table-secondary">@($"{context.VulnerabilityAssessment.ActiveFindingCount} active · {context.VulnerabilityAssessment.Source}")</span>
+                </div>
             </MudTd>
         </RowTemplate>
     </MudTable>
