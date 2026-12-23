@@ -161,3 +161,25 @@ No guarantee of `docs/ARCHITECTURE.md` is touched; layout stays in the shared st
 - Other auto-layout tables of the detail pages have the same defect with long image references: *Base image chain*
   and *Running containers* measure 712 px and 704 px in 536 px at a 961 px window and fit at 1280 px. Linked issue,
   title and body in the Lead's result.
+
+## Challenge notes
+
+The plan holds up: no major objection. I checked it by rendering a static page and by running tests in a scratch copy. No repository file was changed.
+
+**What I checked**
+- **Root cause and fix:** I rendered the shipped `app.css`, Inter and MudBlazor 9.16.0's stylesheet in Chromium, before and after the plan's rules, with a 15 px scrollbar.
+  - Before: the table is 958 px wide at every width measured. That compares with 536 px at a 961 px window, 855 px at 1280 px, and 934 px at 1440 and 1920 px.
+  - After: table width equals container width at 961, 1024, 1199, 1200, 1280, 1440 and 1920 px. No head, chip or date breaks, and no chip leaves its cell.
+  - The 6 px padding takes effect over both the base rule and MudBlazor's dense rule.
+- **Existing tests (fact 8, which the Lead read but did not run):** with the plan's CSS and Razor classes applied, all 659 tests matching `AppStylesheet`, `Findings` or `Detail` pass.
+- **Call sites (fact 3):** confirmed. The only two are `ImageDetailView.razor:151` and `RuntimeContainerDetail.razor:301`.
+
+**Minor objections (as instructions)**
+
+1. **minor, Dev: change the Razor classes and `app.css` together.** With the CSS alone, `AppStylesheetEveryStyledClassIsUsedByTheApplication` (`AppStylesheetTests.cs:360`) fails and lists the five new classes. Fact 8 says no stylesheet test forbids the new rules, which is only true once the classes are in the Razor file. The class names must therefore be exactly the same in both files.
+
+2. **minor, Dev and Tester: use `NotSet`, not `Unknown`, as the severity value in the real check, and add `Critical` and `Medium`.** `Unknown` cannot appear in this table: `VulnerabilityViewMapper.cs` maps `entity.Severity.ToString()`, and the enum in `src/DockerUpdateGuard.Data/Entities/VulnerabilitySeverity.cs` has only `NotSet`, `Low`, `Medium`, `High` and `Critical`. The planned widths can stay, because they held the `Unknown` and `Critical` chips in my render. Do not name `Unknown` as a severity value of this table in `docs/areas/detail-pages.md`.
+
+3. **minor, Dev: the text columns get narrower when the window crosses 1200 px, so state this in the area text and do not claim they grow steadily.** *Advisory* and *Package* are 193 px each at 1199 px, 154 px at 1200 px, and reach 188 px again only at 1280 px. As a result `CVE-2026-12345` stays on one line at 1199 px, wraps at its hyphen at 1200 and 1220 px, and is whole again at 1240 px. It stays readable and AC2 allows it, so no width has to change. Include the advisory id in the 1199 and 1200 px check.
+
+4. **minor, Lead or orchestrator: add the *Update findings* table to the follow-up issue.** The plan names only *Base image chain* and *Running containers*. `UpdateFindingsTable.razor:9` has the same auto layout, and its *Recommended* cell prints a full image reference with no word breaking. With `ghcr.io/example-organisation/platform-services/notification-worker:2.14.3` and two tag chips it measures 514 px in 496 px at a 961 px window, and fits from 1024 px. I approximated the chip markup, so measure it again for the issue. This stays out of scope here, since #714 names only the vulnerability findings table.
