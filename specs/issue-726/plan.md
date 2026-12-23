@@ -163,3 +163,37 @@ Three linked issues, found while measuring:
 - A: *Container actions* is wider than its panel below a window of about 1015 px (fact 8).
 - B: the *Base image chain* cards are wider than their panel on small windows: the chips of *Vulnerabilities* do not wrap.
 - C: *First seen* of the vulnerability findings table breaks its date: 92 px of room for 92.3 px (decision 0106).
+
+## Challenge notes
+
+Plan challenge for issue #726. The approach holds up; I have no major objection. I re-ran the Lead's static-page measurement setup with extra content.
+
+**Checked and confirmed**
+- **Fit:** at 961, 1199, 1200 and 1280 px, *Running containers*, *Update findings*, *Base image chain* and *Available tag candidates* equal their panel width. *Container actions* is over at 961 px (554 in 501 px), as fact 8 and follow-up A say.
+- **CSS as planned:** the plan's own `.dug-reference-text` rule differs from the prototype, which put the class in the message rule's selector list. I measured the planned form: every cell size is identical on all 5 test pages at 800, 961, 1024, 1199 and 1200 px. It needs no new measurement.
+- **120 px date minimum:** *Container* with the short name `web` and references of 100 to 256 characters keeps its date on one line at 961, 1200 and 1280 px.
+- **Cascade:** the new `.dug-detail__main …` padding selectors have the same specificity as the base padding and come later in the file. The `:first-child` / `:last-child` outer padding still wins.
+
+**Objections**
+
+1. **minor, changes AC3: wrapping separates a chip from its resolved version.**
+   - **Evidence:** in `UpdateFindingsTable.razor` the chip and the `ResolvedVersionTag` span are separate siblings in the `MudStack`. With `Wrap="Wrap.Wrap"` alone, a line can break between them. I measured the candidates `latest`, `2`, `2.14` and `stable`, each with a resolved version, at 961 px. Line 1 reads `[latest] 2.14.3 [2]` and line 2 reads `2.14.3 [2.14] 2.14.3`, so the version of `2` stands in front of `2.14`. At 1024 px the version of `stable` starts the next line in the same way.
+   - **Instruction (Dev):** besides wrapping the outer stack, put each chip and its resolved version in one inner element that is also a wrapping flex row (for example `d-flex flex-row flex-wrap gap-1`). I measured this: the table still equals its panel at 961, 1024, 1199, 1200, 1280 and 1440 px, and at 961 and 1024 px every version stays beside its chip.
+   - **Instruction (Tester):** besides `flex-wrap` on the outer element, assert that a candidate's resolved version has the same direct parent element as its own chip and that this parent holds no other candidate's chip.
+   - **Why minor:** no value is lost and the layout goal is met; it is a small markup addition.
+
+2. **minor: the area document keeps a sentence the plan itself refutes.**
+   - **Evidence:** `docs/areas/detail-pages.md` line 184 (*Vulnerability findings table*) says "From 961 px no head word, chip or date breaks." Follow-up C says *First seen* breaks its date, and my run shows that break at 961, 1199, 1200 and 1280 px. The plan's documentation sweep lists this section as having nothing to change.
+   - **Instruction (Dev):** replace the sentence with "From 961 px no head word or chip breaks; the date in *First seen* can break at its hyphen." Follow-up C restores the old wording when it fixes the width.
+   - **Decision record 0106:** it is unreleased and makes the same claim in option 3: "heads, chips and dates stay whole from 961 px and the text columns get every remaining pixel". Replace it with "heads and chips stay whole from 961 px and the text columns get every remaining pixel".
+   - **Why minor:** wording only, but this pull request edits both files and would knowingly leave a false statement in them.
+
+3. **minor: the documentation item leaves out a table the change touches.**
+   - **Evidence:** AC1 also puts `dug-reference-text` on *Container* of the Docker Instance detail, but the planned *Layout* item names only the other four tables. That table's column widths change too: *Container* goes from 465 to 428 px at a 961 px window.
+   - **Instruction (Dev):** in the *Layout* item, also name the containers table of the Docker Instance detail as one whose container names and tags break anywhere. Keep the 6 px padding statement limited to the tables of the main column, because that page has no `dug-detail__main`.
+   - **Decision record 0107:** its *Decision* has the same gap: "The four tables keep the auto layout; only the cells that hold an image reference, a tag or a container name break anywhere". Replace it with "The four tables and the containers table of a Docker instance keep the auto layout; only the cells that hold an image reference, a tag or a container name break anywhere".
+   - **Why minor:** documentation completeness; the build is unaffected.
+
+**Need, scope and tier:** the defect is real, `standard` fits, and follow-ups A to C are reasonably separate because none is caused by a long reference.
+
+**Limits:** I measured in Chromium only, on static pages. The chips in objection 1 are hand-written copies of the rendered chip markup. I did not re-run the full test suite of fact 11. No repository file was changed.
