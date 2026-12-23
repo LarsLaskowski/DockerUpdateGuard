@@ -1,6 +1,6 @@
 # 0107: The detail pages' reference tables keep the auto layout and break only their references
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-23
 - **Area:** Detail pages
 - **Source:** Issue #726
