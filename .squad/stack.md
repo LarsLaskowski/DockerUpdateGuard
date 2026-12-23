@@ -23,6 +23,9 @@ profile and owned by this repository: keep it true when the build changes.
   pinned there next to `dotnet-sonarscanner` so Dependabot raises them with the analyzer), at the same version as the
   **Reihitsu.Analyzer** pinned in `Directory.Packages.props`; otherwise the formatter can revert
   code the analyzer considers correct.
+- **Reihitsu stays below 1.8.0** (`Reihitsu.Analyzer` and `reihitsu.cli`): 1.8.0 needs Roslyn 5.13 and fails the
+  build with `CS9057` under an SDK with Roslyn 5.12. No change raises either until the SDK of `global.json` ships
+  Roslyn 5.13; then remove this line and the two `ignore` entries of `.github/dependabot.yml`.
 - Analyzers: **SonarAnalyzer.CSharp** in every project via `Directory.Build.props` (the Sonar C# rules locally,
   so SonarQube issues surface before the push), **Reihitsu.Analyzer** likewise via `Directory.Build.props`, both
   configured by the rule blocks of `.editorconfig` (*Analyzer gate*), with warnings treated as errors; the MSTest
