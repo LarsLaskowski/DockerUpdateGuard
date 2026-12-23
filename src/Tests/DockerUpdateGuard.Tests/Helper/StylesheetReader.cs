@@ -214,6 +214,81 @@ internal static partial class StylesheetReader
     }
 
     /// <summary>
+    /// Get every selector of every rule of a stylesheet, in every media context
+    /// </summary>
+    /// <param name="css">Stylesheet text</param>
+    /// <returns>Selector, rule body, media context and rule index</returns>
+    internal static List<(string Entry, string Body, string Context, int Order)> GetEntries(string css)
+    {
+        return [.. GetRules(css).SelectMany((rule, order) => SplitTopLevel(rule.Selector, ',').Select(entry => (entry, rule.Body, rule.Context, order)))];
+    }
+
+    /// <summary>
+    /// Merge the declarations of the rules of one selector in one media context
+    /// </summary>
+    /// <param name="css">Stylesheet text</param>
+    /// <param name="context">Media context, empty at the top level</param>
+    /// <param name="selector">Exact selector</param>
+    /// <returns>Property name to value, later rules winning</returns>
+    internal static Dictionary<string, string> GetContextDeclarations(string css, string context, string selector)
+    {
+        var merged = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var rule in GetEntries(css).Where(rule => rule.Context == context && rule.Entry == selector))
+        {
+            MergeDeclarations(merged, rule.Body);
+        }
+
+        return merged;
+    }
+
+    /// <summary>
+    /// Get the file position of the last rule of one selector in one media context
+    /// </summary>
+    /// <param name="css">Stylesheet text</param>
+    /// <param name="context">Media context, empty at the top level</param>
+    /// <param name="selector">Exact selector</param>
+    /// <returns>Rule index, or <c>-1</c> when the stylesheet has no such rule</returns>
+    internal static int GetLastOrder(string css, string context, string selector)
+    {
+        return GetEntries(css).Where(rule => rule.Context == context && rule.Entry == selector)
+                              .Select(rule => rule.Order)
+                              .DefaultIfEmpty(-1)
+                              .Max();
+    }
+
+    /// <summary>
+    /// Determine whether a rule body sets a padding
+    /// </summary>
+    /// <param name="body">Rule body</param>
+    /// <returns><c>true</c> for any <c>padding</c> property</returns>
+    internal static bool SetsPadding(string body)
+    {
+        return GetDeclarationList(body).Any(declaration => declaration.Name.StartsWith("padding", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Assert that the cell padding of a selector beats the base cell padding of a section table and loses to the outer padding of its first and last column
+    /// </summary>
+    /// <param name="css">Stylesheet text</param>
+    /// <param name="context">Media context of the selector</param>
+    /// <param name="selector">Selector that sets the cell padding</param>
+    /// <param name="section">Table section, head or body</param>
+    /// <param name="outerContext">Media context of the outer padding</param>
+    internal static void AssertPaddingBetweenBaseAndOuter(string css, string context, string selector, string section, string outerContext)
+    {
+        var baseSelector = $".section-table .mud-table-{section} .mud-table-cell";
+        var order = GetLastOrder(css, context, selector);
+
+        Assert.IsTrue(Overrides(selector, order, baseSelector, GetLastOrder(css, string.Empty, baseSelector)), $"'{selector}' must beat the base padding of '{baseSelector}'");
+
+        foreach (var edge in new[] { $"{baseSelector}:first-child", $"{baseSelector}:last-child" })
+        {
+            Assert.IsTrue(Overrides(edge, GetLastOrder(css, outerContext, edge), selector, order), $"The outer padding of '{edge}' must beat '{selector}'");
+        }
+    }
+
+    /// <summary>
     /// Get the declarations of a rule body as name and collapsed value, in file order
     /// </summary>
     /// <param name="body">Rule body</param>

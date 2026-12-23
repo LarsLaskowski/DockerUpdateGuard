@@ -172,4 +172,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0104](0104-a-timed-out-image-configuration-lookup-names-its-step-and-its-setting.md) | A timed-out image configuration lookup names its step and its setting | Accepted | 2026-12-22 |
 | [0105](0105-the-circuit-error-notice-is-the-frameworks-error-element-and-yields-to-the-connection-notice.md) | The circuit error notice is the framework's error element and yields to the connection notice | Accepted | 2026-12-22 |
 | [0106](0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md) | The vulnerability findings table sizes its fixed values in pixels | Accepted | 2026-12-23 |
+| [0107](0107-the-detail-pages-reference-tables-keep-the-auto-layout-and-break-only-their-references.md) | The detail pages' reference tables keep the auto layout and break only their references | Accepted | 2026-12-23 |
 <!-- project:end index -->

@@ -122,7 +122,7 @@
                             <MudTh>Image</MudTh>
                         </HeaderContent>
                         <RowTemplate>
-                            <MudTd DataLabel="Container">
+                            <MudTd DataLabel="Container" Class="dug-reference-text dug-date-column">
                                 <MudLink Href="@($"/runtime-containers/{context.DockerInstanceId}/{context.ContainerId}")" Color="Color.Default" Class="table-link">@context.ContainerName</MudLink>
                                 <span class="table-secondary">@TimestampFormatter.Format(context.RecordedAtUtc)</span>
                             </MudTd>
@@ -130,7 +130,7 @@
                             <MudTd DataLabel="Status">
                                 <StatusChip Text="@context.RuntimeStatus" Tone="@StatusToneFormatter.GetStatusTone(context.RuntimeStatus)" />
                             </MudTd>
-                            <MudTd DataLabel="Image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
+                            <MudTd DataLabel="Image" Class="dug-reference-text">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
                         </RowTemplate>
                     </MudTable>
                 }

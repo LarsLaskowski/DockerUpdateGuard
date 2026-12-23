@@ -19,21 +19,23 @@ else
                 <span class="dug-message-text">@context.Summary</span>
                 <span class="table-secondary dug-message-text">@context.Details</span>
             </MudTd>
-            <MudTd DataLabel="Recommended">@context.RecommendedImage</MudTd>
+            <MudTd DataLabel="Recommended" Class="dug-reference-text">@context.RecommendedImage</MudTd>
             <MudTd DataLabel="Tag candidates">
-                <MudStack Row="true" Spacing="1">
+                <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
                     @foreach (var candidate in context.TagCandidates)
                     {
-                        <MudChip T="string"
-                                 Size="Size.Small"
-                                 Color="@(candidate.IsRecommended ? Color.Primary : Color.Default)"
-                                 Variant="@(candidate.IsSelected ? Variant.Filled : Variant.Outlined)">
-                            @candidate.Tag
-                        </MudChip>
-                        @if (string.IsNullOrWhiteSpace(candidate.ResolvedVersionTag) == false)
-                        {
-                            <span class="table-secondary">@candidate.ResolvedVersionTag</span>
-                        }
+                        <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@(candidate.IsRecommended ? Color.Primary : Color.Default)"
+                                     Variant="@(candidate.IsSelected ? Variant.Filled : Variant.Outlined)">
+                                @candidate.Tag
+                            </MudChip>
+                            @if (string.IsNullOrWhiteSpace(candidate.ResolvedVersionTag) == false)
+                            {
+                                <span class="table-secondary">@candidate.ResolvedVersionTag</span>
+                            }
+                        </MudStack>
                     }
                 </MudStack>
             </MudTd>

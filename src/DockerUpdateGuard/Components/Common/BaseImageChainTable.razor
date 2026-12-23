@@ -15,8 +15,8 @@ else
         </HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="Depth">@context.Depth</MudTd>
-            <MudTd DataLabel="Base image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
-            <MudTd DataLabel="Source">@ImageReferenceFormatter.GetReference(context.SourceReference ?? string.Empty)</MudTd>
+            <MudTd DataLabel="Base image" Class="dug-reference-text">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
+            <MudTd DataLabel="Source" Class="dug-reference-text">@ImageReferenceFormatter.GetReference(context.SourceReference ?? string.Empty)</MudTd>
             <MudTd DataLabel="Vulnerabilities">
                 <StatusChip Text="@context.VulnerabilityAssessment.Status" Tone="@StatusToneFormatter.GetStatusTone(context.VulnerabilityAssessment.Status, context.VulnerabilityAssessment.SeveritySummary)" />
                 <VulnerabilitySeverityChips Summary="context.VulnerabilityAssessment.SeveritySummary" />

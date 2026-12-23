@@ -32,7 +32,7 @@
                         <MudTh>Network</MudTh>
                     </HeaderContent>
                     <RowTemplate>
-                        <MudTd DataLabel="Container">
+                        <MudTd DataLabel="Container" Class="dug-reference-text">
                             <RuntimeContainerCell Container="context" />
                         </MudTd>
                         <MudTd DataLabel="CPU">@ResourceUsageFormatter.FormatCurrentCpu(context.CurrentResourceUsage)</MudTd>

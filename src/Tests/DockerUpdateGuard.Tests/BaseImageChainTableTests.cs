@@ -125,5 +125,34 @@ public class BaseImageChainTableTests
         }
     }
 
+    /// <summary>
+    /// Verify only the reference cells of the chain may break inside a word
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task BaseImageChainTableOnlyReferenceCellsCarryReferenceClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var baseImages = new List<BaseImageRelationshipData>
+                             {
+                                 new()
+                                 {
+                                     Depth = 1,
+                                     ImageReference = "docker.io/library/alpine:3.20",
+                                     SourceReference = "docker.io/company/api:1.0",
+                                 }
+                             };
+
+            var component = testContext.Render<BaseImageChainTable>(parameters => parameters.Add(table => table.BaseImages, baseImages)
+                                                                                            .Add(table => table.EmptyText, "No chain"));
+
+            DetailPageAssert.AssertCellsCarryingClass(component.Find(".mud-table"), "dug-reference-text", "Base image", "Source");
+        }
+    }
+
     #endregion // Methods
 }
