@@ -121,7 +121,8 @@ expected to arrive clean (see the process decisions in [`decisions/process.md`](
 <!-- project:begin releases -->
 ## Versioning and releases
 
-Releases are cut by pushing a `v*.*.*` tag on `main` (with explicit approval): `.github/workflows/release.yml`
+Only the Product Manager creates releases, by hand: no AI agent creates or pushes a `v*` tag or creates a GitHub
+release, not even with approval. A `v*.*.*` tag on `main` starts `.github/workflows/release.yml`, which
 builds and tests, pushes the Docker image (version and `latest`) to Docker Hub
 (`networlddev/dockerupdateguard`) and creates a GitHub Release with generated notes. Merging a PR by itself
 never publishes a release (see [`ARCHITECTURE.md`](ARCHITECTURE.md), *Build, CI, and deployment*).
