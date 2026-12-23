@@ -191,10 +191,9 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   page.
 - Above 960 px the table has a fixed layout and the width of its panel, so it never scrolls horizontally; text
   without another break opportunity breaks anywhere. From 1200 px *Severity* is 104 px wide, *Fixed version* 15 %,
-  *First seen* 124 px and *Status* 122 px; below 1200 px they are 84 px, 11.5 %, 104 px and 112 px, and the horizontal
+  *First seen* 128 px and *Status* 122 px; below 1200 px they are 84 px, 11.5 %, 108 px and 112 px, and the horizontal
   cell padding shrinks to 6 px (the table's outer 20 px stay). *Advisory* and *Package* share the rest and are narrower
-  at 1200 px than at 1199 px. From 961 px no head word or chip breaks; the date in *First seen*
-  can break at its hyphen.
+  at 1200 px than at 1199 px. From 961 px no head word, chip or date breaks.
 
 ### Resource history charts
 
