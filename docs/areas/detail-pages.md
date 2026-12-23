@@ -175,6 +175,11 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   text, of a switch or of the rows per page shows the first page, and so does any reload of the detail page's data (a
   rescan, a tag selection or a container action); a re-render that leaves the findings as they are keeps the shown
   page.
+- Above 960 px the table has a fixed layout and the width of its panel, so it never scrolls horizontally; text
+  without another break opportunity breaks anywhere. From 1200 px *Severity* is 104 px wide, *Fixed version* 15 %,
+  *First seen* 124 px and *Status* 122 px; below 1200 px they are 84 px, 11.5 %, 104 px and 112 px, and the horizontal
+  cell padding shrinks to 6 px (the table's outer 20 px stay). *Advisory* and *Package* share the rest and are narrower
+  at 1200 px than at 1199 px. From 961 px no head word, chip or date breaks.
 
 ### Resource history charts
 
@@ -212,6 +217,8 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   — a candidate chip carries no tooltip, its reason being the finding's summary.
 - [`decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md`](../decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md)
   — the findings table pages with the same pager as the Vulnerabilities page.
+- [`decisions/0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md`](../decisions/0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md)
+  — the findings table has a fixed layout with pixel widths for its fixed values.
 
 ## Not here
 
