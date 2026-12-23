@@ -936,6 +936,31 @@ public class RuntimeContainerDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the request cell of the action history shows the time alone when the requester is null, empty or white space
+    /// </summary>
+    /// <param name="requestedBy">Requester of the action</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task RuntimeContainerDetailActionHistoryWithoutRequesterShowsTimeOnly(string? requestedBy)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = await RenderActionHistoryAsync(testContext, requestedBy).ConfigureAwait(false);
+            var cell = FindPanel(component, "Container actions").QuerySelector("tbody td[data-label='Requested']");
+
+            Assert.IsNotNull(cell, "The action history must show a request cell");
+            Assert.IsNull(cell.QuerySelector(".table-secondary"), "Without a requester there must be no muted line");
+            Assert.AreEqual("2026-11-23 21:27 UTC", cell.TextContent.Trim(), "Without a requester the request cell must show the time alone");
+        }
+    }
+
+    /// <summary>
     /// Verify exactly the request and completion time cells of the action history carry the date column class
     /// </summary>
     /// <returns>Task</returns>
