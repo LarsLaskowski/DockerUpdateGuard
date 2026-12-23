@@ -6,3 +6,4 @@ are quoted in full.
 | Date | Step | Member | Result |
 | ---- | ---- | ------ | ------ |
 | 2026-12-23 11:35 | 1 Intake | Orchestrator | bug: label bug (squad-issue). Milestone v1.4.1, lowest open, no intake note. Branch claude/jolly-albattani-uc04ll (session-prescribed, at origin/main 64031cd). Author OWNER. Reported: chip 'Updating may resolve up to {n} of {m} active findings' widens image detail and runtime container detail pages at 320 px (335-345 px). |
+| 2026-12-23 11:38 | 2 Plan | Lead | RESULT: DONE — tier patch; CSS rule .dug-panel__body > .dug-chip { white-space: normal }, tests, one sentence in detail-pages.md; security areas none, no decision record (opus/medium · 115,910 tokens · 19 tool uses · 231 s · 22 in · 13,163 out · 859,953 cache read · 99,641 cache write · 466,772 weighted) |
