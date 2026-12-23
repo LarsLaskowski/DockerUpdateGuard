@@ -48,6 +48,8 @@ public class BaseImageChainTableTests
     /// <returns>Task</returns>
     [TestMethod]
     [TestCategory("AC5")]
+    [TestCategory("AC1")]
+    [TestCategory("AC2")]
     public async Task BaseImageChainTableWithBaseImagesShowsRowsAndColumns()
     {
         var testContext = BlazorTestContextFactory.Create();
@@ -97,6 +99,9 @@ public class BaseImageChainTableTests
             Assert.Contains("Findings detected", vulnerabilities.TextContent, "The cell must show the vulnerability status");
             Assert.Contains("2 High", vulnerabilities.TextContent, "The cell must show the severity chips");
             Assert.AreEqual("2 active · Trivy", vulnerabilities.QuerySelector("span.table-secondary")!.TextContent.Trim(), "The cell must show the active count and source");
+            Assert.HasCount(1, vulnerabilities.Children, "The cell must hold one block as its only child element");
+            Assert.AreEqual("Findings detected,2 High", string.Join(",", vulnerabilities.QuerySelectorAll("div > .dug-vulnerability-cell__chips > .dug-chip").Select(chip => chip.TextContent.Trim())), "The status and severity chips must stand in the chip row");
+            Assert.Contains("flex-wrap", vulnerabilities.ClassList, "The cell must wrap its content in the card");
             Assert.AreEqual(string.Empty, rows[1].QuerySelector("td[data-label='Source']")!.TextContent.Trim(), "A missing source must render empty");
             Assert.IsEmpty(component.FindAll(".empty-state-panel"), "A table with base images must show no empty note");
         }
