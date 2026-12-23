@@ -200,5 +200,123 @@ public class UpdateFindingsTableTests
         }
     }
 
+    /// <summary>
+    /// Verify only the recommended image cell of a finding may break inside a word
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task UpdateFindingsTableOnlyRecommendedCellCarriesReferenceClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = RenderFindings(testContext,
+                                           new TagCandidateViewData
+                                           {
+                                               Tag = "1.3.0",
+                                               ResolvedVersionTag = "1.3.0-alpine",
+                                           });
+
+            DetailPageAssert.AssertCellsCarryingClass(component.Find(".mud-table"), "dug-reference-text", "Recommended");
+        }
+    }
+
+    /// <summary>
+    /// Verify the tag candidates wrap onto further lines, as a whole and within each candidate
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task UpdateFindingsTableTagCandidatesWrapOntoFurtherLines()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = RenderFindings(testContext,
+                                           new TagCandidateViewData
+                                           {
+                                               Tag = "1.3.0",
+                                               ResolvedVersionTag = "1.3.0-alpine",
+                                           },
+                                           new TagCandidateViewData
+                                           {
+                                               Tag = "1.4.0",
+                                           });
+
+            var cell = component.Find("td[data-label='Tag candidates']");
+            var outer = cell.Children.Single();
+            var classes = outer.Children.Prepend(outer)
+                                        .Select(element => string.Join(' ', element.ClassList.Where(name => name is "flex-row" or "flex-wrap").Order(StringComparer.Ordinal)));
+
+            Assert.AreSequenceEqual(["flex-row flex-wrap", "flex-row flex-wrap", "flex-row flex-wrap"], classes, "The element around the candidates and each candidate's own element must be wrapping rows");
+        }
+    }
+
+    /// <summary>
+    /// Verify each candidate has an element of its own holding its chip and resolved version, so a line never starts with another candidate's version
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task UpdateFindingsTableResolvedVersionSharesElementWithItsChip()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = RenderFindings(testContext,
+                                           new TagCandidateViewData
+                                           {
+                                               Tag = "2.14",
+                                               ResolvedVersionTag = "2.14.3",
+                                           },
+                                           new TagCandidateViewData
+                                           {
+                                               Tag = "stable",
+                                           },
+                                           new TagCandidateViewData
+                                           {
+                                               Tag = "latest",
+                                               ResolvedVersionTag = "3.0.1",
+                                           });
+
+            var lines = component.FindAll("td[data-label='Tag candidates'] .mud-chip")
+                                 .Select(chip => string.Join('|', chip.ParentElement!.Children.Select(child => child.TextContent.Trim())))
+                                 .ToList();
+
+            Assert.AreSequenceEqual(["2.14|2.14.3", "stable", "latest|3.0.1"], lines, "The element of each chip must hold that chip and its own resolved version only");
+        }
+    }
+
     #endregion // Methods
+
+    #region Static methods
+
+    /// <summary>
+    /// Render the table for one finding with a recommended image and tag candidates
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="candidates">Tag candidates</param>
+    /// <returns>Rendered table</returns>
+    private static IRenderedComponent<UpdateFindingsTable> RenderFindings(BunitContext testContext, params TagCandidateViewData[] candidates)
+    {
+        var findings = new List<UpdateFindingViewData>
+                       {
+                           new()
+                           {
+                               Type = "Image update",
+                               Summary = "A newer tag exists",
+                               RecommendedImage = "company/api:1.3.0",
+                               TagCandidates = [.. candidates],
+                           }
+                       };
+
+        return testContext.Render<UpdateFindingsTable>(parameters => parameters.Add(table => table.Findings, findings)
+                                                                               .Add(table => table.EmptyText, "No findings"));
+    }
+
+    #endregion // Static methods
 }

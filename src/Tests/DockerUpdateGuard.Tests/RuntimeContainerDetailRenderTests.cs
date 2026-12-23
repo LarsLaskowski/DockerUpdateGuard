@@ -1011,6 +1011,53 @@ public class RuntimeContainerDetailRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify only the tag cell of the tag candidates may break inside a word
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailCandidatesTableOnlyTagCarriesReferenceClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.AvailableTagCandidates = [CreateCandidate("2.0.0", true)];
+
+            var component = Render(testContext, detail);
+
+            DetailPageAssert.AssertCellsCarryingClass(FindPanel(component, "Available tag candidates"), "dug-reference-text", "Tag");
+        }
+    }
+
+    /// <summary>
+    /// Verify the publication and recording time cells carry the date column class and the recording time keeps the timestamp column class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task RuntimeContainerDetailPublishedAndRecordedCellsCarryDateColumnClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.AvailableTagCandidates = [CreateCandidate("2.0.0")];
+            detail.CheckHistory = [CreateCheck()];
+
+            var component = Render(testContext, detail);
+            var page = component.Find(".dug-detail__main");
+
+            DetailPageAssert.AssertCellsCarryingClass(page, "dug-date-column", "Published", "Recorded");
+            DetailPageAssert.AssertCellsCarryingClass(page, "dug-timestamp-column", "Recorded");
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods

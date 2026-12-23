@@ -1,3 +1,5 @@
+using AngleSharp.Dom;
+
 using Bunit;
 
 using DockerUpdateGuard.Tests.Data;
@@ -170,6 +172,20 @@ internal static class DetailPageAssert
         Assert.HasCount(1, tables, $"The selector '{tableSelector}' must match exactly one table");
         Assert.IsTrue(tables[0].ClassList.Contains("mud-sm-table"), "The table must switch to cards below 960 px, where the app's card styling starts");
         Assert.IsEmpty(component.FindAll(".mud-md-table"), "No table may hide its head up to 1280 px, which the app's cards do not cover");
+    }
+
+    /// <summary>
+    /// Assert which elements below a root carry a class, as the data labels of its cells; a head cell or another element shows as its tag name
+    /// </summary>
+    /// <param name="root">Element to search</param>
+    /// <param name="className">CSS class</param>
+    /// <param name="expectedLabels">Data labels of the cells that must carry the class, in document order</param>
+    public static void AssertCellsCarryingClass(IElement root, string className, params string[] expectedLabels)
+    {
+        var carriers = root.QuerySelectorAll($".{className}")
+                           .Select(element => element.GetAttribute("data-label") ?? element.TagName);
+
+        Assert.AreEqual(string.Join('|', expectedLabels), string.Join('|', carriers), $"Only the cells {string.Join(", ", expectedLabels)} may carry the class '{className}'");
     }
 
     /// <summary>

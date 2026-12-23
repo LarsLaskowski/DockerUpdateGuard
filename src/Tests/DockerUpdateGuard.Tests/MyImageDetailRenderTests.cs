@@ -544,6 +544,44 @@ public class MyImageDetailRenderTests
     }
 
     /// <summary>
+    /// Verify only the container and image cells of the running containers may break inside a word
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task MyImageDetailContainersTableOnlyContainerAndImageCarryReferenceClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, ImageDetailPageHelper.CreateFullDetail(true));
+            var panel = ImageDetailPageHelper.FindPanel(page, "Running containers");
+
+            DetailPageAssert.AssertCellsCarryingClass(panel, "dug-reference-text", "Container", "Image");
+        }
+    }
+
+    /// <summary>
+    /// Verify the container cell, which shows the recording date, carries the date column class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task MyImageDetailContainerCellCarriesDateColumnClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, ImageDetailPageHelper.CreateFullDetail(true));
+            var panel = ImageDetailPageHelper.FindPanel(page, "Running containers");
+
+            DetailPageAssert.AssertCellsCarryingClass(panel, "dug-date-column", "Container");
+        }
+    }
+
+    /// <summary>
     /// Read the header texts of the table of a panel
     /// </summary>
     /// <param name="panel">Panel element</param>

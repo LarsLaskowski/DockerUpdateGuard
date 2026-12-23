@@ -269,6 +269,25 @@ public class DockerInstanceDetailRenderTests
     }
 
     /// <summary>
+    /// Verify only the container cell of the containers table may break inside a word
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task DockerInstanceDetailContainersTableOnlyContainerCarriesReferenceClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var page = Render(testContext, CreateDetail([CreateContainer("api", "latest", null)]));
+            var panel = ImageDetailPageHelper.FindPanel(page, "Containers");
+
+            DetailPageAssert.AssertCellsCarryingClass(panel, "dug-reference-text", "Container");
+        }
+    }
+
+    /// <summary>
     /// Create a runtime container list item
     /// </summary>
     /// <param name="name">Container name</param>
