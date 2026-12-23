@@ -32,6 +32,13 @@ on it to find the state of a container, an image or an instance at a glance.
   sentence; every other status chip stays on one line.
   Run, action and assessment messages break anywhere, so a long one grows its row or card, never the table or the page.
   From 1200 px the time column of *Scan history* and *Check history* keeps its time on one line beside a long message.
+- Above 960 px image references, tags and container names in *Base image chain*, *Running containers*, *Update
+  findings*, *Available tag candidates* and the containers table of the Docker Instance detail break anywhere inside
+  their cell. The tag chips of *Update findings* wrap onto further lines, each candidate's chip and resolved version
+  in one group. So these tables stay inside their panel while heads, chips and dates stay whole; a tag chip longer than
+  about 19 characters at a 961 px window (about 44 from 1200 px) or a long unbroken instance name still makes its table
+  scroll. From 961 px to below 1200 px every table of the main column has 6 px horizontal cell padding, the outer 20 px
+  stay.
 - Up to 960 px the tables show as cards; above 960 px every table shows as a table with its head.
 - The three usage cells (`CPU`, `Memory`, `Network`) stand in one row with vertical hairlines from 960 px when the
   three have 660 px together, otherwise they stack with a horizontal hairline between the rows; on the Runtime Container
@@ -181,7 +188,8 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   without another break opportunity breaks anywhere. From 1200 px *Severity* is 104 px wide, *Fixed version* 15 %,
   *First seen* 124 px and *Status* 122 px; below 1200 px they are 84 px, 11.5 %, 104 px and 112 px, and the horizontal
   cell padding shrinks to 6 px (the table's outer 20 px stay). *Advisory* and *Package* share the rest and are narrower
-  at 1200 px than at 1199 px. From 961 px no head word, chip or date breaks.
+  at 1200 px than at 1199 px. From 961 px no head word or chip breaks; the date in *First seen*
+  can break at its hyphen.
 
 ### Resource history charts
 
@@ -221,6 +229,8 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   — the findings table pages with the same pager as the Vulnerabilities page.
 - [`decisions/0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md`](../decisions/0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md)
   — the findings table has a fixed layout with pixel widths for its fixed values.
+- [`decisions/0107-the-detail-pages-reference-tables-keep-the-auto-layout-and-break-only-their-references.md`](../decisions/0107-the-detail-pages-reference-tables-keep-the-auto-layout-and-break-only-their-references.md)
+  — the reference tables keep the auto layout and break only their references.
 
 ## Not here
 
