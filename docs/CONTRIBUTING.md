@@ -129,7 +129,7 @@ never publishes a release (see [`ARCHITECTURE.md`](ARCHITECTURE.md), *Build, CI,
 ### Release plan from 1.3.8
 
 The GitHub milestones are the release plan: one milestone is one release. A release is due when the last open
-issue of its milestone has been closed, not earlier and not later. The current release is **1.3.11**.
+issue of its milestone has been closed, not earlier and not later. The current release is **1.4.1**.
 
 | Milestone                                  | Issues                                                            | Version     | What an operator gets afterwards                                                   |
 | ------------------------------------------ | ----------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------- |
@@ -138,14 +138,15 @@ issue of its milestone has been closed, not earlier and not later. The current r
 | M3 – Image identity and catalog            | #275, #284, #286, #266, #268, #293, #9, #4, #10                    | **1.3.10**  | One identity per image, correct manual registration and shared base images         |
 | M4 – Update detection and UI correctness   | #277, #289, #290, #294, #278, #274, #82, #15, #40, #36             | **1.3.11**  | Correct publication times, retention, gauges, texts and status chips               |
 | M5 – Redesign                              | #450–#459, #602, #605, #606, #610, #619, #623, #626, #631–#646, #660, #661, #666, #14, #280, #462 | **1.4.0**   | Flat refreshed UI: design tokens, typography, theme and updated pages; Portainer container actions |
-| M6 – Catalog control and hosting           | #282, #291, #283, #171, #24, #569                                  | **1.5.0**   | Disable/delete images, pin update targets, reverse-proxy headers, private registries for Trivy |
-| M7 – Data integrity and performance        | #3, #21, #22, #27, #80, #81, #28, #437, #617, #668                 | **1.6.0**   | Unique findings, scoped DbContext, no N+1 loads, tests against PostgreSQL          |
-| M8 – Portainer actions and telemetry       | #83, #84, #86, #87, #474, #475, #673                               | **1.7.0**   | Portainer stack and Swarm service redeploys from the UI, trace spans, telemetry cleanup |
-| M9 – Code and UI cleanup                   | #676, #677, #685                                                   | **1.7.1**   | Code and UI cleanup without new features                                           |
+| M5.1 – Small fixes                         | #24, #697–#706, #711, #714, #715, #726, #734–#736                  | **1.4.1**   | Fixed version-tag comparison, vulnerability filters and narrow layouts; visible notices for a lost connection |
+| M6 – Catalog control and hosting           | #171, #282, #283, #291, #569, #721                                 | **1.5.0**   | Disable/delete images, pin update targets, reverse-proxy headers, private registries for Trivy |
+| M7 – Data integrity and performance        | #3, #21, #22, #27, #28, #80, #81, #437, #617, #668, #707           | **1.6.0**   | Unique findings, scoped DbContext, no N+1 loads, tests against PostgreSQL          |
+| M8 – Portainer actions and telemetry       | #83, #84, #86, #87, #474, #475, #673, #710                         | **1.7.0**   | Portainer stack and Swarm service redeploys from the UI, trace spans, telemetry cleanup |
+| M9 – Code and UI cleanup                   | #676, #677, #685, #691                                             | **1.7.1**   | Code and UI cleanup without new features                                           |
 | M10 – Notifications                        | #220–#224                                                          | **1.8.0**   | Webhook notifications for updates and critical CVEs with reliable delivery         |
 | M11 – Notification history (optional)      | #225                                                               | **1.8.1**   | Read-only notification history page                                                |
 
-- M1–M4 and M9 are patch releases without new features; M5–M8 and M10 add one capability each, and M11 adds the optional history page to 1.8 as a patch release.
+- M1–M4, M5.1 and M9 are patch releases without new features; M5–M8 and M10 add one capability each, and M11 adds the optional history page to 1.8 as a patch release.
 - M1 came first because it fixes the retry of non-idempotent POSTs (#273), the ambiguous endpoint (#279) and the
   missing warning (#276) the Portainer container action (#280, released with 1.4.0) depends on.
 - #4 and #9 are covered by #284 and #293; they close with those issues.
