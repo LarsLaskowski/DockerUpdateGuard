@@ -430,6 +430,16 @@ a {
     overflow-wrap: anywhere;
 }
 
+.dug-reference-text {
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 960.02px) {
+    .section-table .dug-date-column {
+        min-width: 120px;
+    }
+}
+
 @media (min-width: 1200px) {
     .section-table .dug-timestamp-column {
         width: 212px;
@@ -1432,6 +1442,8 @@ a {
 }
 
 @media (min-width: 960.02px) and (max-width: 1199.98px) {
+    .dug-detail__main .mud-table-head .mud-table-cell,
+    .dug-detail__main .mud-table-body .mud-table-cell,
     .vulnerability-findings-table .mud-table-head .mud-table-cell,
     .vulnerability-findings-table .mud-table-body .mud-table-cell {
         padding-inline: 6px;

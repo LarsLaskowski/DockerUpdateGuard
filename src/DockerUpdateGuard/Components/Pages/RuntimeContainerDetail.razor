@@ -250,7 +250,7 @@
                                     <MudTh>Action</MudTh>
                                 </HeaderContent>
                                 <RowTemplate>
-                                    <MudTd DataLabel="Tag">
+                                    <MudTd DataLabel="Tag" Class="dug-reference-text">
                                         <span class="dug-detail-list__value">@context.Tag</span>
                                         @if (string.IsNullOrWhiteSpace(context.ResolvedVersionTag) == false)
                                         {
@@ -276,7 +276,7 @@
                                         }
                                     </MudTd>
                                     <MudTd DataLabel="Reason" Class="dug-message-text">@context.Reason</MudTd>
-                                    <MudTd DataLabel="Published">
+                                    <MudTd DataLabel="Published" Class="dug-date-column">
                                         <span class="table-secondary">@(context.PublishedAtUtc is DateTimeOffset publishedAtUtc ? TimestampFormatter.Format(publishedAtUtc) : "—")</span>
                                     </MudTd>
                                     <MudTd DataLabel="Action">
@@ -314,7 +314,7 @@
                             <MudTh>Message</MudTh>
                         </HeaderContent>
                         <RowTemplate>
-                            <MudTd DataLabel="Recorded" Class="dug-timestamp-column">@TimestampFormatter.Format(context.RecordedAtUtc)</MudTd>
+                            <MudTd DataLabel="Recorded" Class="dug-timestamp-column dug-date-column">@TimestampFormatter.Format(context.RecordedAtUtc)</MudTd>
                             <MudTd DataLabel="Update status">
                                 <StatusChip Text="@context.UpdateStatus" Tone="@StatusToneFormatter.GetStatusTone(context.UpdateStatus)" />
                             </MudTd>

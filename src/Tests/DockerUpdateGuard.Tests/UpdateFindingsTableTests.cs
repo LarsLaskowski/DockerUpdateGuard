@@ -283,7 +283,7 @@ public class UpdateFindingsTableTests
                                                ResolvedVersionTag = "3.0.1",
                                            });
 
-            var lines = component.FindAll("td[data-label='Tag candidates'] .mud-chip")
+            var lines = component.FindAll("td[data-label='Tag candidates'] .mud-chip-container")
                                  .Select(chip => string.Join('|', chip.ParentElement!.Children.Select(child => child.TextContent.Trim())))
                                  .ToList();
 
