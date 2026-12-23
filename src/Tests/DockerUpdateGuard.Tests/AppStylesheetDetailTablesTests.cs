@@ -66,7 +66,7 @@ public class AppStylesheetDetailTablesTests
     }
 
     /// <summary>
-    /// Verify one rule gives a date column of a section table a minimum width above 960 px
+    /// Verify one rule gives a date column of a section table a minimum width without its padding above 960 px
     /// </summary>
     [TestMethod]
     [TestCategory("AC5")]
@@ -74,7 +74,26 @@ public class AppStylesheetDetailTablesTests
     {
         var rules = GetRulesNaming(".dug-date-column");
 
-        Assert.AreSequenceEqual([$"{TableContext} .section-table .dug-date-column {{ min-width: 120px }}"], rules, "Exactly one rule, above 960 px, must give the date column its minimum width");
+        Assert.AreSequenceEqual([$"{TableContext} .section-table .dug-date-column {{ box-sizing: content-box; min-width: 94px }}"], rules, "Exactly one rule, above 960 px, must give the date column its minimum width without its padding");
+    }
+
+    /// <summary>
+    /// Verify the timestamp column counts its padding inside its width from 1200 px, also on a cell that carries the date column class
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void AppStylesheetTimestampColumnKeepsPaddingInsideItsWidth()
+    {
+        const string wideContext = "@media (min-width: 1200px)";
+        const string selector = ".section-table .dug-timestamp-column";
+
+        var css = StylesheetReader.ReadHostFile(StylesheetPath);
+        var declarations = StylesheetReader.GetContextDeclarations(css, wideContext, selector);
+        var order = StylesheetReader.GetLastOrder(css, wideContext, selector);
+        var dateOrder = StylesheetReader.GetLastOrder(css, TableContext, ".section-table .dug-date-column");
+
+        Assert.AreEqual("border-box", declarations.GetValueOrDefault("box-sizing"), "The preferred width of the timestamp column must include its padding");
+        Assert.IsGreaterThan(dateOrder, order, "The timestamp rule must stand after the date column rule, which has the same specificity");
     }
 
     #endregion // Methods

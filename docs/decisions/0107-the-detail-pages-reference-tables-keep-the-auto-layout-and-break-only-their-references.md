@@ -43,4 +43,5 @@ column has the tighter cell padding of 0106. The rules are in [Detail pages](../
 - A tag chip longer than about 19 characters at a 961 px window (about 41 from 1200 px) still makes *Update findings*
   scroll, because chips stay whole.
 - Near 961 px a long reference takes seven or more lines.
-- *Container actions* has no reference and is not solved by this: its six columns need 554 px at a 961 px window.
+- *Container actions* has no reference and is not solved by this:
+  [0108](0108-the-action-history-names-the-requester-under-the-request-time-to-fit-its-panel.md) gives it fewer columns.

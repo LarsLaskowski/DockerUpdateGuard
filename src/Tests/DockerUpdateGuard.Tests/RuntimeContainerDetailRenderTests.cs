@@ -909,6 +909,76 @@ public class RuntimeContainerDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the action history has five columns and names the requester in a muted line below the request time, both in one block of the cell
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task RuntimeContainerDetailActionHistoryShowsRequesterBelowRequestTime()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = await RenderActionHistoryAsync(testContext, "UI").ConfigureAwait(false);
+            var panel = FindPanel(component, "Container actions");
+            var heads = panel.QuerySelectorAll("thead th").Select(head => head.TextContent.Trim()).ToList();
+            var labels = panel.QuerySelectorAll("tbody td").Select(cell => cell.GetAttribute("data-label")).ToList();
+            var blocks = panel.QuerySelector("tbody td[data-label='Requested']")?.Children.ToList() ?? [];
+
+            Assert.AreSequenceEqual(["Action", "Status", "Requested", "Completed", "Message"], heads, "The action history must show five columns without a requester column");
+            Assert.AreSequenceEqual(["Action", "Status", "Requested", "Completed", "Message"], labels, "The cards must label the same five values");
+            Assert.HasCount(1, blocks, "The request cell must hold one block, so the requester stands below the time in the cards too");
+            Assert.AreEqual("DIV", blocks[0].TagName, "Time and requester must stand in one block element");
+            Assert.AreEqual("by UI", blocks[0].QuerySelector(".table-secondary")?.TextContent.Trim(), "The requester must stand in a muted line");
+            Assert.AreEqual("2026-11-23 21:27 UTC", blocks[0].FirstChild?.TextContent.Trim(), "The request time must stand before the requester");
+        }
+    }
+
+    /// <summary>
+    /// Verify the request cell of the action history shows the time alone when the requester is null, empty or white space
+    /// </summary>
+    /// <param name="requestedBy">Requester of the action</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task RuntimeContainerDetailActionHistoryWithoutRequesterShowsTimeOnly(string? requestedBy)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = await RenderActionHistoryAsync(testContext, requestedBy).ConfigureAwait(false);
+            var cell = FindPanel(component, "Container actions").QuerySelector("tbody td[data-label='Requested']");
+
+            Assert.IsNotNull(cell, "The action history must show a request cell");
+            Assert.IsNull(cell.QuerySelector(".table-secondary"), "Without a requester there must be no muted line");
+            Assert.AreEqual("2026-11-23 21:27 UTC", cell.TextContent.Trim(), "Without a requester the request cell must show the time alone");
+        }
+    }
+
+    /// <summary>
+    /// Verify exactly the request and completion time cells of the action history carry the date column class
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task RuntimeContainerDetailActionHistoryDatesCarryDateColumnClass()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = await RenderActionHistoryAsync(testContext, "UI").ConfigureAwait(false);
+
+            DetailPageAssert.AssertCellsCarryingClass(FindPanel(component, "Container actions"), "dug-date-column", "Requested", "Completed");
+        }
+    }
+
+    /// <summary>
     /// Verify the update message, the base runtime texts and the base image vulnerability summary carry the shared message class
     /// </summary>
     /// <returns>Task</returns>
@@ -1218,6 +1288,37 @@ public class RuntimeContainerDetailRenderTests
         await component.WaitForAssertionAsync(() => Assert.Contains("Container actions", component.Markup, "The actions panel must render once the availability is known"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
 
         return component;
+    }
+
+    /// <summary>
+    /// Render the page for a detail with one completed action in its history, once the actions panel shows
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="requestedBy">Requester of the action</param>
+    /// <returns>Rendered page</returns>
+    private static Task<IRenderedComponent<RuntimeContainerDetailPage>> RenderActionHistoryAsync(BunitContext testContext, string? requestedBy)
+    {
+        var detail = CreateDetail();
+
+        detail.ActionHistory = [
+                                   new ContainerActionRunViewData
+                                   {
+                                       Action = "Redeploy stack",
+                                       Status = "Succeeded",
+                                       RequestedAtUtc = _observedAtUtc,
+                                       CompletedAtUtc = _observedAtUtc.AddMinutes(1),
+                                       RequestedBy = requestedBy,
+                                   },
+                               ];
+
+        return RenderWithAvailabilityAsync(testContext,
+                                           detail,
+                                           new ContainerActionAvailabilityData
+                                           {
+                                               IsShown = true,
+                                               IsCurrent = true,
+                                               IsSupported = true,
+                                           });
     }
 
     /// <summary>
