@@ -144,8 +144,9 @@ issue of its milestone has been closed, not earlier and not later. The current r
 | M9 – Code and UI cleanup                   | #676, #677, #685                                                   | **1.7.1**   | Code and UI cleanup without new features                                           |
 | M10 – Notifications                        | #220–#224                                                          | **1.8.0**   | Webhook notifications for updates and critical CVEs with reliable delivery         |
 | M11 – Notification history (optional)      | #225                                                               | **1.8.1**   | Read-only notification history page                                                |
+| M12 – Remote agent                         | #743–#748                                                          | **1.9.0**   | Slim agent for remote hosts that pushes its inventory; no exposed Docker API       |
 
-- M1–M4 and M9 are patch releases without new features; M5–M8 and M10 add one capability each, and M11 adds the optional history page to 1.8 as a patch release.
+- M1–M4 and M9 are patch releases without new features; M5–M8, M10 and M12 add one capability each, and M11 adds the optional history page to 1.8 as a patch release.
 - M1 came first because it fixes the retry of non-idempotent POSTs (#273), the ambiguous endpoint (#279) and the
   missing warning (#276) the Portainer container action (#280, released with 1.4.0) depends on.
 - #4 and #9 are covered by #284 and #293; they close with those issues.
