@@ -36,7 +36,7 @@ on it to find the state of a container, an image or an instance at a glance.
   findings*, *Available tag candidates* and the containers table of the Docker Instance detail break anywhere inside
   their cell. The tag chips of *Update findings* wrap onto further lines, each candidate's chip and resolved version
   in one group. So these tables stay inside their panel while heads, chips and dates stay whole; a tag chip longer than
-  about 19 characters at a 961 px window (about 44 from 1200 px) or a long unbroken instance name still makes its table
+  about 19 characters at a 961 px window (about 41 from 1200 px) or a long unbroken instance name still makes its table
   scroll. From 961 px to below 1200 px every table of the main column has 6 px horizontal cell padding, the outer 20 px
   stay.
 - Up to 960 px the tables show as cards; above 960 px every table shows as a table with its head.
