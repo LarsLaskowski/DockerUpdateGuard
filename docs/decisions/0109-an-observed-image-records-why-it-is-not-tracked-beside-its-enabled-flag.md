@@ -46,5 +46,7 @@ enabled and missing images and reads an image's state again right before it writ
 - Ignored rows stay until the user restores them. Pages treat them as absent, so every new query over observed images
   has to decide between enabled ones and all but ignored ones.
 - A user change in the milliseconds between that read and its save can still be lost; the user repeats it.
+- A scan that commits in the milliseconds of a manual image's delete can leave an active finding without an image, or
+  make the delete fail once; the user repeats it.
 - A discovery run that is aborted keeps the repositories it has already synchronized.
 - A rollback to an earlier version loses the reasons, and its next discovery run enables disabled and ignored images.
