@@ -89,6 +89,8 @@ MSTest with **NSubstitute** (`Substitute.For<T>()`) for collaborators that cross
 - `CommandTimeoutRecordingInterceptor` (`Helper/`) — the EF Core command pipeline, which records each executed command's timeout and fails every command with its own exception
 - `ContainerActionRunWriteFailingInterceptor` (`Helper/`) — the database's save of a container action run, which fails for the given statuses in every context and scope
 - `LocalTimeZoneScope` (`Helper/`) — the host's local time zone, switched for the scope through `TZ` (Linux only: tests using it carry `[OSCondition(OperatingSystems.Linux)]`); it throws where the switch does not take
+- `TagSelectionCommandInterceptor` (`Helper/`) — the database commands on tag pins: counts the reads and, once armed, deletes the row just before its update
+- `TagSelectionWriteFailingInterceptor` (`Helper/`) — the database save of a tag pin, which fails once when armed
 
 ## Where tests live
 
