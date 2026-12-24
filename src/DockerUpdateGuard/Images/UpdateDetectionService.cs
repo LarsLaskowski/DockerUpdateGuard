@@ -993,7 +993,15 @@ public class UpdateDetectionService : IUpdateDetectionService
     /// <inheritdoc/>
     public UpdateEvaluationResult Evaluate(ImageReference currentImage, IReadOnlyList<DockerHubTagData> availableTags, UpdatePinData? pin)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var unpinnedResult = Evaluate(currentImage, availableTags);
+
+        return pin is null
+                   ? unpinnedResult
+                   : PinnedUpdateEvaluator.Evaluate(currentImage,
+                                                    availableTags,
+                                                    pin,
+                                                    unpinnedResult,
+                                                    MaxCandidateCount);
     }
 
     #endregion // IUpdateDetectionService
