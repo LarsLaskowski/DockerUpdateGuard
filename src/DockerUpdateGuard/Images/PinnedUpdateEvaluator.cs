@@ -79,7 +79,7 @@ internal static class PinnedUpdateEvaluator
                          Status = UpdateEvaluationStatus.UpdateAvailable,
                          Summary = $"Pinned tag '{pin.Tag}' is the update target",
                          Details = CreateTargetDetails(currentImage,
-                                                       availableTags,
+                                                       [.. availableTags, registryTag],
                                                        pin,
                                                        targetDigest),
                      };
@@ -88,6 +88,7 @@ internal static class PinnedUpdateEvaluator
         result.RecommendedTag = pin.Tag;
         result.RecommendedDigest = targetDigest;
         result.Candidates = CreatePinnedCandidates(pin,
+                                                   registryTag,
                                                    targetDigest,
                                                    result.Summary,
                                                    unpinnedResult,
@@ -141,12 +142,14 @@ internal static class PinnedUpdateEvaluator
     /// Create the candidate list led by the pinned target
     /// </summary>
     /// <param name="pin">Pinned tag</param>
+    /// <param name="registryTag">Registry data of the pinned tag</param>
     /// <param name="targetDigest">Digest of the pinned target, null when unknown</param>
     /// <param name="summary">Summary of the pinned evaluation</param>
     /// <param name="unpinnedResult">Result of the evaluation without the pin</param>
     /// <param name="maximumCandidateCount">Maximum number of tag candidates</param>
     /// <returns>Candidate list</returns>
     private static List<UpdateCandidateData> CreatePinnedCandidates(UpdatePinData pin,
+                                                                    DockerHubTagData registryTag,
                                                                     string? targetDigest,
                                                                     string summary,
                                                                     UpdateEvaluationResult unpinnedResult,
@@ -160,7 +163,7 @@ internal static class PinnedUpdateEvaluator
                            {
                                Tag = pin.Tag,
                                Digest = targetDigest,
-                               PublishedAtUtc = pin.RegistryTag?.PublishedAtUtc,
+                               PublishedAtUtc = registryTag.PublishedAtUtc,
                                Reason = summary,
                            });
         }
@@ -174,7 +177,7 @@ internal static class PinnedUpdateEvaluator
     /// Create the details of a pinned update target
     /// </summary>
     /// <param name="currentImage">Current image reference</param>
-    /// <param name="availableTags">Available tags</param>
+    /// <param name="availableTags">Available tags including the registry data of the pinned tag</param>
     /// <param name="pin">Pinned tag</param>
     /// <param name="targetDigest">Digest of the pinned target, null when unknown</param>
     /// <returns>Details text</returns>
@@ -194,7 +197,7 @@ internal static class PinnedUpdateEvaluator
     /// Determine whether the pinned tag orders below the running tag
     /// </summary>
     /// <param name="currentImage">Current image reference</param>
-    /// <param name="availableTags">Available tags</param>
+    /// <param name="availableTags">Available tags including the registry data of the pinned tag</param>
     /// <param name="pin">Pinned tag</param>
     /// <param name="targetDigest">Digest of the pinned target, null when unknown</param>
     /// <returns>True when both tags can be ordered and the pinned one is lower</returns>
@@ -208,16 +211,13 @@ internal static class PinnedUpdateEvaluator
             return lineComparison < 0;
         }
 
-        var tags = pin.RegistryTag is null
-                       ? availableTags
-                       : [.. availableTags, pin.RegistryTag];
         List<VersionTagCandidateData> candidates = [
-                                                       .. tags.Select(tag => new VersionTagCandidateData
-                                                                             {
-                                                                                 Tag = tag.Tag,
-                                                                                 Digest = tag.Digest,
-                                                                                 PublishedAtUtc = tag.PublishedAtUtc,
-                                                                             })
+                                                       .. availableTags.Select(tag => new VersionTagCandidateData
+                                                                                      {
+                                                                                          Tag = tag.Tag,
+                                                                                          Digest = tag.Digest,
+                                                                                          PublishedAtUtc = tag.PublishedAtUtc,
+                                                                                      })
                                                    ];
         var currentVersionTag = VersionTagResolutionHelper.ResolveDisplayVersionTag(currentImage.Tag, currentImage.Digest, candidates);
         var pinnedVersionTag = VersionTagResolutionHelper.ResolveDisplayVersionTag(pin.Tag, targetDigest, candidates);
