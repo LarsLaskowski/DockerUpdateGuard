@@ -5,7 +5,7 @@
 Which update DockerUpdateGuard recommends for a running container image, given the tags its registry publishes: how
 tags are parsed and compared, how floating alias tags are resolved to a concrete version, how conservative a major
 upgrade is, which assessment status a runtime container gets, and how update findings with their ranked tag candidates
-and the manual tag selection per container are kept. Users rely on it to decide what to update; the UI and the
+and the tag a user pinned per container are kept. Users rely on it to decide what to update; the UI and the
 inventory metrics rely on the stored assessments and findings.
 
 ## Behavior
@@ -69,7 +69,10 @@ inventory metrics rely on the stored assessments and findings.
   scan whose tag lookup finds *no tag data* or is *unsupported* stores none; a failed tag lookup or a processing error
   keeps the carried ones.
 - When an update is available, the snapshot also stores the *available update version*: the recommended tag itself
-  when it is a semantic or year-prefixed tag, otherwise the semantic tag the recommended alias resolves to.
+  when it is a semantic or year-prefixed tag, otherwise the semantic tag the recommended alias resolves to. For a
+  pinned target (rules P2 and P3 of *Pinned evaluation*) it is the version the pinned tag resolves to, or the pinned
+  tag itself when it is a version or resolves to none. An older pinned alias, such as `16.3` under a running `16.4.2`,
+  usually cannot be resolved, because the tags read hold no older version; it then shows itself.
 
 ### Input of an evaluation
 
@@ -82,11 +85,16 @@ inventory metrics rely on the stored assessments and findings.
   not kept (and, where tags are inspected by name, not inspected), other forms and families are unaffected
   ([Registries](registries.md#bounded-tag-listings)). The current tag itself is always kept, with the metadata of the
   direct lookup of the current tag when that succeeded.
+- A container with a [pinned tag](#pinned-tag) for the repository of its image gets the pinned tag looked up directly,
+  for the same operating system and architecture, after the tag listing succeeded. This is at most one additional
+  lookup per container; when the pinned tag is the running tag, that lookup's result is reused. A listing that fails,
+  finds no repository or is unsupported has the same outcome with and without a pin.
 
 ### Evaluation rules
 
 An evaluation returns one of *up to date*, *update available*, *needs review* or *unknown*, a summary, optional
-details, an optional recommended tag and digest, and at most **50** candidates. The first rule that applies wins:
+details, an optional recommended tag and digest, and at most **50** candidates. Without a pin, the first rule that applies wins
+(a pin adds *Pinned evaluation*):
 
 1. **No tags** — *unknown*, "No registry tag information is available".
 2. **`latest` unchanged** — the current tag is `latest` and the running digest equals the registry digest of `latest`:
@@ -143,7 +151,7 @@ details, an optional recommended tag and digest, and at most **50** candidates. 
     - that first release was published at least the configured number of days ago;
     - the most recent release of the current major line is known, at least that many days old, and not later than the
       first release of the next major (the current line is dormant, not maintained next to the new one).
-- The policy applies to rules 3 and 6. Rule 7 never recommends a higher major and ignores the policy settings
+- The policy applies to rules 3 and 6; a pinned tag is not restricted by it. Rule 7 never recommends a higher major and ignores the policy settings
   ([decision 0101](../decisions/0101-a-version-line-comparison-never-recommends-a-higher-major.md)).
 - A recommended major upgrade carries the details "No newer version is available in the `<major>.x` version line".
 - A deferred major upgrade yields *up to date*, "No newer version was found in the `<major>.x` version line", with the
@@ -153,20 +161,44 @@ details, an optional recommended tag and digest, and at most **50** candidates. 
   published exactly the configured number of days before counts as old enough. A deferred upgrade becomes a
   recommendation in a later scan without any other change.
 
+### Pinned evaluation
+
+With a pin that applies, the evaluation above runs first and only supplies further candidates; the result follows the
+first of these rules. The registry answer is that of the direct lookup of the pinned tag. Digests are compared trimmed
+and case-insensitively. P5 is decided by the scan, without any evaluation.
+
+| Rule | Situation | Status | Recommended | Summary; details |
+| --- | --- | --- | --- | --- |
+| P1 | The tag exists and the running digest equals its registry digest, or the pinned digest when the registry reports none | *up to date* | none | `Running the pinned tag '<tag>'` |
+| P2 | The tag exists, did not move and is not running (P1) | *update available* | the tag with its registry digest, else the pinned one | `Pinned tag '<tag>' is the update target`; `Pinned by the user on <yyyy-MM-dd>` (UTC), for a downgrade followed by `. This is a downgrade from '<running tag>'` |
+| P3 | The tag exists, is not running (P1), and its registry digest differs from the pinned digest (both known) | *needs review* | the tag with the new digest | `Pinned tag '<tag>' now points to a different digest`; `The pinned digest was '<old>', the registry now reports '<new>'. Pin the tag again to confirm the new digest` |
+| P4 | The registry answers *not found* for the tag | *needs review* | none | `Pinned tag '<tag>' is no longer available in the registry`; `Clear or change the pin` |
+| P5 | The lookup of the pinned tag fails otherwise | assessment *Failed* | none | the registry's message |
+
+- P4 applies also while the container runs the pinned digest, since the tag can no longer be pulled. An unknown running
+  digest never matches P1.
+- **Downgrade.** Two version line tags of one variant family compare by line. Otherwise the versions of both tags, or
+  those their digests resolve to among the tags read and the pinned tag, compare by semantic version order or, for
+  year-prefixed tags of one year-variant family and line, by their order. Tags these rules do not order get no note.
+- **Candidates.** P2 and P3 list the pinned target first, with the pinned summary as reason, then the candidates of the
+  normal evaluation without the pinned tag, at most 50 in all. A target without any digest is not listed. P4 lists the
+  candidates of the normal evaluation. These carry the summary of the normal evaluation as reason. P1 has none.
+
 ### Runtime container assessment
 
 Each container snapshot ([Docker instances](docker-instances.md)) carries an update assessment status and a message
-(the summary, followed by the details when present):
+(the summary, followed by the details when present). The message of a container evaluated with a pin, and of a failed
+lookup of its pinned tag (P5), starts with `Pinned: `:
 
 | Status | When |
 | --- | --- |
 | Not evaluated | Initial value of a new snapshot |
 | Up to date | Evaluation result *up to date* |
 | Update available | Evaluation result *update available* |
-| Manual review required | Evaluation result *needs review* |
+| Manual review required | Evaluation result *needs review*, which includes the pinned rules P3 and P4 |
 | No tag data | Evaluation result *unknown*, or the registry reports the repository as not found |
 | Unsupported | No registry client supports the image's registry |
-| Failed | The tag lookup failed for any other reason, or processing the container raised an error; the message is the failure message |
+| Failed | The tag lookup, that of a pinned tag included (P5), failed for any other reason, or processing the container raised an error; the message is the failure message |
 
 A container that ends *Failed*, *Unsupported* or with *No tag data* because of the registry answer makes its runtime
 scan run *partial*, with the message added to the run ([Scan engine](scan-engine.md)).
@@ -177,9 +209,9 @@ scan run *partial*, with the message added to the run ([Scan engine](scan-engine
   recommendation*. Each finding references the scan run, the container snapshot, the image version it is about and,
   when a tag is recommended, the catalog image version of the recommended tag and digest
   ([Image catalog](image-catalog.md)).
-- The candidates of the evaluation are stored as tag candidates with tag, digest, publication time, the evaluation
-  summary as reason, a rank equal to the candidate's 1-based position in the evaluation and a *recommended* flag on the
-  candidate whose tag equals the recommended tag. Candidates without a digest are not stored, since they offer no
+- The candidates of the evaluation are stored as tag candidates with tag, digest, publication time, the candidate's own
+  reason (*Pinned evaluation*) or else the evaluation summary, a rank equal to the candidate's 1-based position in the evaluation and a *recommended* flag on the
+  candidate whose tag equals the recommended tag (case-sensitively for a pinned result). Candidates without a digest are not stored, since they offer no
   reliable update target; a finding can therefore hold fewer candidates than the evaluation produced, and ranks may
   have gaps.
   A finding holds each tag/digest pair at most once.
@@ -192,30 +224,40 @@ scan run *partial*, with the message added to the run ([Scan engine](scan-engine
 - Findings of type *derived base runtime update* are owned by [Base images](base-images.md). A stored finding of the
   retired type 1 (*base image update*) is shown with its number as the type text.
 
-### Manual tag selection
+### Pinned tag
 
-- A user can select one tag, with an optional digest, per runtime container (Docker instance and container id), and
-  clear it again. A new selection replaces the previous one; tag and digest are stored trimmed, an empty digest as
-  none, together with the registry repository of the container's latest snapshot and the selection time.
-- Clearing a container without a selection does nothing.
-- The selection is a record of the user's choice only: it does not change the evaluation, the findings or any
-  container action. It is shown while the container still runs an image of the same repository it was made for.
-- A selection is removed together with its Docker instance or registry repository.
+- A user can pin one tag, with its digest, per runtime container (Docker instance and container id), and clear it
+  again. A new pin replaces the previous one; tag and digest are stored trimmed, together with the registry repository
+  of the container's latest snapshot and the time. Clearing a container without a pin does nothing. Pins stored by
+  earlier versions are used as they are. A pin is removed together with its Docker instance or registry repository.
+- A pin **applies** while the container runs an image of the repository it was made for. It then decides the update
+  target of the next runtime scan (*Pinned evaluation*). For another repository it is kept and the evaluation is the
+  normal one. Saving or clearing a pin starts no scan, changes no finding and triggers no container action.
+- **Moving to a replacement.** A scan reads the pins of its Docker instance with one query before it evaluates any
+  container. When a pin belongs to a container the discovery no longer finds, the scan moves it to a replacement:
+  a discovered container without a pin and without any stored snapshot, whose direct predecessor (the container ID of
+  the latest snapshot of the same name on the instance, names compared exactly) is that one. Only the container ID
+  changes, and the move is saved at once. A pin cleared meanwhile is not moved. A replacement under another name, or
+  one found while its predecessor still exists, starts without a pin.
+- **State.** The state is derived from the pin and the container's latest snapshot, with no stored column: *none*
+  (no pin), *other repository*, *not checked yet* (the snapshot has no scan run, the pin was saved after that run
+  started, or the snapshot is *Failed* or not evaluated with a pin), *tag moved* (*Manual review required* with an
+  available version), *tag missing* (*Manual review required* without one), else *applies*.
+- **Effective update target.** A query returns the recommended tag and digest of the latest snapshot's active *runtime
+  image update* finding only while the state is *applies* and the status is *Update available*; otherwise nothing. No
+  action uses it yet ([Container actions](container-actions.md#actions)).
+- A scan writes no pin except for the move, and no pin is changed or removed by evaluation. A pin changed or cleared
+  after a scan has read the pins stays as made and takes effect with the next one.
 
 ## Limits and errors
 
 - At most 250 tags per runtime container evaluation and at most 50 candidates per finding.
 - Stored lengths: tag candidate tag 200 characters, digest 255, reason 500; finding summary 500, details 2000;
   resolved and available update version 200; assessment message 2000.
-- Selecting a tag for a container that has no snapshot fails with "Runtime container '<instance id>/<container id>'
+- Pinning a tag for a container that has no snapshot fails with "Runtime container '<instance id>/<container id>'
   was not found"; nothing is stored.
 - Evaluation itself performs no I/O and has no failure state of its own; registry failures reach it only as missing
   tags and are reported through the assessment status above, with the registry's failure message.
-
-### Known gaps
-
-- The manual tag selection is informational only: it does not pin the recommendation or influence any container
-  action. Tracked in [#291](https://github.com/LarsLaskowski/DockerUpdateGuard/issues/291).
 
 ## Related decisions
 
@@ -229,6 +271,12 @@ scan run *partial*, with the message added to the run ([Scan engine](scan-engine
   a version line tag without a patch tag is compared with the version line tags of its family.
 - [0101](../decisions/0101-a-version-line-comparison-never-recommends-a-higher-major.md): a version line comparison
   never recommends a higher major.
+- [0111](../decisions/0111-a-pinned-tag-replaces-the-update-target-and-the-major-upgrade-policy.md): a pinned tag
+  replaces the update target and the major-upgrade policy.
+- [0112](../decisions/0112-a-pin-moves-to-the-direct-replacement-of-its-container-by-name.md): a pin moves to the direct
+  replacement of its container, by name.
+- [0113](../decisions/0113-the-state-of-a-pin-is-derived-from-the-latest-snapshot.md): the state of a pin is derived from
+  the latest snapshot.
 
 ## Not here
 
@@ -239,4 +287,4 @@ scan run *partial*, with the message added to the run ([Scan engine](scan-engine
 - When runtime scans run, scan runs, retention and cleanup of findings and candidates: [Scan engine](scan-engine.md).
 - Container discovery and snapshots: [Docker instances](docker-instances.md).
 - Applying an update through Portainer: [Container actions](container-actions.md).
-- How findings, candidates and the selection are displayed: [Web UI](web-ui.md).
+- How findings, candidates and the pin are displayed: [Web UI](web-ui.md).

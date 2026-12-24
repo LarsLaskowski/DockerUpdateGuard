@@ -22,5 +22,10 @@ public class UpdateCandidateData
     /// </summary>
     public DateTimeOffset? PublishedAtUtc { get; set; }
 
+    /// <summary>
+    /// Optional reason why the candidate is listed, when it differs from the summary of the evaluation
+    /// </summary>
+    public string? Reason { get; set; }
+
     #endregion // Properties
 }

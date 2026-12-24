@@ -79,12 +79,19 @@ The panels follow in this order, without description lines except where stated:
 2. *Resource usage*, meta text `Current value and the last 24 hours`: three cells `CPU`, `Memory` and `Network`, each
    with the current value (`n/a` without a current sample) in 24 px type and, with samples, a chart. Without samples
    the cells show no chart and the panel says `No resource history is currently stored for this container.`
-3. *Available tag candidates*: a muted line `Manual tag preference: none.` or `Manual tag preference: {image}, saved
-   {date and time}.` followed by `Selecting a tag stores a preference; it does not change or redeploy the container.`;
-   `Clear selection` in the panel header with a stored preference; the info chip `Updating may resolve up to {n} of
-   {m} active findings` when updating can fix findings; the table `Tag`, `Digest`, `Reason`, `Published` (`—` when
-   unknown) and `Action`. A candidate the update assessment recommends carries the chip `Recommended` (success
-   tone), the stored preference the chip `Selected` (info tone) and the button `Saved` instead of `Select`.
+3. *Available tag candidates*: in the panel header `Pin current tag` when the running digest is known and not exactly
+   this tag and digest are pinned for the current repository, then `Clear pin` with a stored pin, also one of another
+   repository. A muted line `Pinned target: none.` or `Pinned target: {image}, pinned {date and time}.` followed by
+   `Pinning a tag takes effect with the next runtime scan; it does not change or redeploy the container.`; with a pin a
+   chip with its [state](update-detection.md#pinned-tag): `Pin applies` (info tone), `Pinned tag moved` or `Pinned tag
+   missing` (warning tone), `Pin does not apply` or `Pin not checked yet` (neutral); for a pin of another repository
+   the muted line `Pin for {registry/repository} does not apply to the current image`; the info chip `Updating may
+   resolve up to {n} of {m} active findings` when updating can fix findings; the table `Tag`, `Digest`, `Reason`,
+   `Published` (`—` when unknown) and `Action`. Candidates older than the running image are hidden, except the
+   recommended one when the latest scan evaluated with a pin or it has the tag of the pin for the current repository. A
+   recommended candidate carries the chip `Recommended` (success tone). The candidate with the tag of the pin for the
+   current repository and its digest (the tag alone for a pin without a digest) carries the chip `Pinned` (info tone)
+   and the button `Pinned`; every other candidate has `Pin`.
 4. *Update findings*: the table of item 2 of the image detail pages, without the info chip; without findings `No update findings are currently stored for this container.`
 5. *Vulnerability findings*, meta text `{n} active · checked {date and time}`, or `{n} active` when never checked, with
    the findings table flush in the panel.
@@ -95,7 +102,7 @@ The panels follow in this order, without description lines except where stated:
    snapshot's scan run, `—` without a stored run) and `Message` (the snapshot's update assessment message). Status and
    error message of the scan run are not shown, since a run covers every container of the instance.
 
-Without candidates, update findings or base image chain the panel says `No tag candidates are currently stored for this container.`, `No update findings are currently stored for this container.` or `No base image chain is currently stored for this runtime image.`
+Without candidates, update findings or base image chain the panel says `No tag candidates are currently stored for this container.` (followed by `Clear the pin to see newer tags after the next runtime scan.` while the pin belongs to the current repository), `No update findings are currently stored for this container.` or `No base image chain is currently stored for this runtime image.`
 
 ### Image detail pages
 
@@ -139,7 +146,8 @@ My Image detail (`/my-images/{id}`, tab `My Image Details`) and Observed Image d
      container.`, on Observed Image detail `This own image is currently not linked to a running container.`
   2. *Update findings*: the info chip `Updating may resolve up to {n} of {m} active findings` when active update
      findings exist and findings are fixable, then `Type`, `Summary`, `Recommended` and `Tag candidates` (each candidate a chip without tooltip, its reason being
-     the finding's summary); without
+     the finding's summary on these pages, which have no pins; a pinned container's finding has candidates with reasons
+     of their own, shown under *Available tag candidates*); without
      findings `No update findings are currently stored.`
   3. *Vulnerability findings*, meta text `{n} active · checked {date and time}` (`{n} active` when never checked),
      the findings table flush in the panel.
@@ -195,7 +203,7 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
   findings, without a match it says `No vulnerability findings match the current filter.`
 - Above 25 matching findings it pages with the pager of [List pages](list-pages.md#paging). A change of the filter
   text, of a switch or of the rows per page shows the first page, and so does any reload of the detail page's data (a
-  rescan, a tag selection or a container action); a re-render that leaves the findings as they are keeps the shown
+  rescan, a pin change or a container action); a re-render that leaves the findings as they are keeps the shown
   page.
 - Above 960 px the table has a fixed layout and the width of its panel, so it never scrolls horizontally; text
   without another break opportunity breaks anywhere. From 1200 px *Severity* is 104 px wide, *Fixed version* 15 %,
@@ -221,7 +229,7 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
 
 ## Limits and errors
 
-- Saving or clearing a tag preference and the container actions report failures as [Web UI](web-ui.md) states; a
+- Saving or clearing a pin and the container actions report failures as [Web UI](web-ui.md) states; a
   result or error of an earlier route is not shown on a new one.
 - The page shows the 20 most recent scan snapshots and the 20 most recent action runs, and at most 48 samples per chart.
 
@@ -236,7 +244,9 @@ could not be completed.`, `The requested page could not be found.`). The not-fou
 - [`decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md`](../decisions/0089-the-usage-cells-stand-in-one-row-only-when-the-wide-layout-gives-them-room-for-all-three.md)
   — the usage cells stand in one row only when the wide layout gives them room for all three.
 - [`decisions/0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md`](../decisions/0092-tag-candidate-chips-carry-no-tooltip-because-their-reason-is-the-findings-summary.md)
-  — a candidate chip carries no tooltip, its reason being the finding's summary.
+  — a candidate chip carries no tooltip, its reason being the finding's summary (amended by 0114).
+- [`decisions/0114-a-pinned-findings-other-candidates-show-their-reason-only-in-the-available-tag-candidates-panel.md`](../decisions/0114-a-pinned-findings-other-candidates-show-their-reason-only-in-the-available-tag-candidates-panel.md)
+  — a pinned finding's candidates can have their own reason, shown only in the *Available tag candidates* panel.
 - [`decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md`](../decisions/0099-the-vulnerability-findings-table-pages-with-the-vulnerabilities-pages-pager.md)
   — the findings table pages with the same pager as the Vulnerabilities page.
 - [`decisions/0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md`](../decisions/0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md)

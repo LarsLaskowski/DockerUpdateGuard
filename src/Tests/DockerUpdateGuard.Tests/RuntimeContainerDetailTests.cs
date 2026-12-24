@@ -7,6 +7,7 @@ using Bunit;
 using DockerUpdateGuard.Components.Common;
 using DockerUpdateGuard.Components.Pages;
 using DockerUpdateGuard.Data.Entities;
+using DockerUpdateGuard.Images.Enums;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Portainer.Data;
 using DockerUpdateGuard.Portainer.Interfaces;
@@ -236,6 +237,42 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
+    /// Verify Pin current tag saves the running tag and digest
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC12")]
+    public async Task RuntimeContainerDetailPinCurrentTagSavesRunningTagAndDigestAsync()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = Substitute.For<IApplicationViewService>();
+            var tagSelectionService = Substitute.For<IRuntimeContainerTagSelectionService>();
+            var detail = CreateLoadDetail(LoadContainerId, "load-api");
+
+            detail.CurrentTag = "16.3";
+            detail.CurrentDigest = "sha256:163";
+            detail.CanPinCurrentTag = true;
+            viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
+                       .Returns(detail);
+            testContext.Services.AddSingleton(viewService);
+            testContext.Services.AddSingleton(tagSelectionService);
+            testContext.AddHiddenContainerActions();
+
+            var page = testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(component => component.DockerInstanceId, _loadInstanceId)
+                                                                                          .Add(component => component.ContainerId, LoadContainerId));
+
+            await FindButton(page, "Pin current tag").ClickAsync().ConfigureAwait(false);
+
+            await tagSelectionService.Received(1)
+                                     .SaveSelectionAsync(_loadInstanceId, LoadContainerId, "16.3", "sha256:163", Arg.Any<CancellationToken>())
+                                     .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Verify a failed tag selection save shows a fixed reason instead of the exception message and logs the exception
     /// </summary>
     /// <returns>Task</returns>
@@ -251,9 +288,9 @@ public class RuntimeContainerDetailTests
             var component = testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(page => page.DockerInstanceId, _failingSelectionInstanceId)
                                                                                                .Add(page => page.ContainerId, FailingSelectionContainerId));
 
-            await component.FindAll("button").Single(button => button.TextContent.Contains("Select", StringComparison.Ordinal)).ClickAsync().ConfigureAwait(false);
+            await component.FindAll("button").Single(button => button.TextContent.Trim() == "Pin").ClickAsync().ConfigureAwait(false);
 
-            UserActionFailureAssert.AssertShown(component.Markup, "Saving the tag selection failed: unexpected error", "db.internal.test", "refused");
+            UserActionFailureAssert.AssertShown(component.Markup, "Saving the pin failed: unexpected error", "db.internal.test", "refused");
             UserActionFailureAssert.AssertLogged(logger, "SaveTagSelection", exception);
         }
     }
@@ -274,9 +311,9 @@ public class RuntimeContainerDetailTests
             var component = testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(page => page.DockerInstanceId, _failingSelectionInstanceId)
                                                                                                .Add(page => page.ContainerId, FailingSelectionContainerId));
 
-            await component.FindAll("button").Single(button => button.TextContent.Contains("Clear selection", StringComparison.Ordinal)).ClickAsync().ConfigureAwait(false);
+            await component.FindAll("button").Single(button => button.TextContent.Trim() == "Clear pin").ClickAsync().ConfigureAwait(false);
 
-            UserActionFailureAssert.AssertShown(component.Markup, "Clearing the tag selection failed: unexpected error", "db.internal.test", "refused");
+            UserActionFailureAssert.AssertShown(component.Markup, "Clearing the pin failed: unexpected error", "db.internal.test", "refused");
             UserActionFailureAssert.AssertLogged(logger, "ClearTagSelection", exception);
         }
     }
@@ -920,7 +957,7 @@ public class RuntimeContainerDetailTests
             viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
                        .Returns(Task.FromResult<RuntimeContainerDetailViewData?>(null));
 
-            await FindButton(page, "Select").ClickAsync().ConfigureAwait(false);
+            await FindButton(page, "Pin").ClickAsync().ConfigureAwait(false);
 
             await DetailPageAssert.AssertNotFoundAsync(page, "This container is not known on this Docker instance.", "Back to Runtime Containers", "/runtime-containers").ConfigureAwait(false);
         }
@@ -978,9 +1015,9 @@ public class RuntimeContainerDetailTests
             viewService.GetRuntimeContainerDetailAsync(_loadInstanceId, LoadContainerId, Arg.Any<CancellationToken>())
                        .Returns(Task.FromException<RuntimeContainerDetailViewData?>(exception));
 
-            await FindButton(page, "Select").ClickAsync().ConfigureAwait(false);
+            await FindButton(page, "Pin").ClickAsync().ConfigureAwait(false);
 
-            await page.WaitForAssertionAsync(() => Assert.Contains("Saving the tag selection failed: unexpected error", page.Markup, "The reload failure must carry the action's prefix"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.Contains("Saving the pin failed: unexpected error", page.Markup, "The reload failure must carry the action's prefix"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
 
             Assert.DoesNotContain("Loading the container failed", page.Markup, "The reload failure must not carry the load prefix");
             Assert.DoesNotContain("secret text", page.Markup, "The exception text must not be shown");
@@ -1536,7 +1573,7 @@ public class RuntimeContainerDetailTests
 
             await page.WaitForAssertionAsync(() => Assert.Contains(RouteNameA, page.Markup, "The detail of the first container must be shown"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
 
-            var clickTask = FindButton(page, "Select").ClickAsync();
+            var clickTask = FindButton(page, "Pin").ClickAsync();
 
             await page.WaitForAssertionAsync(() => Assert.IsNotEmpty(tagSelectionService.ReceivedCalls(), "The selection must be sent"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
 
@@ -1551,7 +1588,7 @@ public class RuntimeContainerDetailTests
             await tagSelectionService.Received(1)
                                      .SaveSelectionAsync(_routeInstanceId, RouteContainerA, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
                                      .ConfigureAwait(false);
-            Assert.DoesNotContain("Saving the tag selection failed", page.Markup, "The failure of the earlier container's selection must not be shown on the new container's page");
+            Assert.DoesNotContain("Saving the pin failed", page.Markup, "The failure of the earlier container's selection must not be shown on the new container's page");
             Assert.IsEmpty(page.FindAll(".mud-alert"), "No alert may be shown on the new container's page");
         }
     }
@@ -1578,7 +1615,7 @@ public class RuntimeContainerDetailTests
 
             await page.WaitForAssertionAsync(() => Assert.Contains(RouteNameA, page.Markup, "The detail of the first container must be shown"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
 
-            var clickTask = FindButton(page, "Clear selection").ClickAsync();
+            var clickTask = FindButton(page, "Clear pin").ClickAsync();
 
             await page.WaitForAssertionAsync(() => Assert.IsNotEmpty(tagSelectionService.ReceivedCalls(), "The clear must be sent"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
 
@@ -1593,7 +1630,7 @@ public class RuntimeContainerDetailTests
             await tagSelectionService.Received(1)
                                      .ClearSelectionAsync(_routeInstanceId, RouteContainerA, Arg.Any<CancellationToken>())
                                      .ConfigureAwait(false);
-            Assert.DoesNotContain("Clearing the tag selection failed", page.Markup, "The failure of the earlier container's clear must not be shown on the new container's page");
+            Assert.DoesNotContain("Clearing the pin failed", page.Markup, "The failure of the earlier container's clear must not be shown on the new container's page");
             Assert.IsEmpty(page.FindAll(".mud-alert"), "No alert may be shown on the new container's page");
         }
     }
@@ -1985,6 +2022,7 @@ public class RuntimeContainerDetailTests
                                 CurrentTag = "1.0.0",
                                 RuntimeStatus = "Running",
                                 ManualSelectionImage = hasManualSelection ? "ghcr.io/acme/api:1.1.0" : null,
+                                PinState = hasManualSelection ? ContainerPinState.Applies : ContainerPinState.None,
                                 AvailableTagCandidates = [
                                                              new TagCandidateViewData
                                                              {
@@ -2407,6 +2445,7 @@ public class RuntimeContainerDetailTests
                    CurrentTag = "1.0.0",
                    RuntimeStatus = "Running",
                    ManualSelectionImage = "ghcr.io/acme/api:1.1.0",
+                   PinState = ContainerPinState.Applies,
                    AvailableTagCandidates = [
                                                 new TagCandidateViewData
                                                 {

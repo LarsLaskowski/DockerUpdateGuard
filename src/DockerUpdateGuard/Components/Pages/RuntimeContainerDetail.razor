@@ -1,6 +1,7 @@
 @page "/runtime-containers/{DockerInstanceId:guid}/{ContainerId}"
 
 @using DockerUpdateGuard.Data.Entities
+@using DockerUpdateGuard.Images.Enums
 
 <PageTitle>Runtime Container Detail</PageTitle>
 
@@ -221,18 +222,37 @@
 
                 <SectionPanel Title="Available tag candidates">
                     <HeaderContent>
+                        @if (_detail.CanPinCurrentTag)
+                        {
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Default"
+                                       Disabled="@_isBusy"
+                                       OnClick="@(() => SaveSelectionAsync(_detail.CurrentTag, _detail.CurrentDigest))">
+                                Pin current tag
+                            </MudButton>
+                        }
                         @if (string.IsNullOrWhiteSpace(_detail.ManualSelectionImage) == false)
                         {
                             <MudButton Variant="Variant.Outlined"
                                        Color="Color.Default"
                                        Disabled="@_isBusy"
                                        OnClick="ClearSelectionAsync">
-                                Clear selection
+                                Clear pin
                             </MudButton>
                         }
                     </HeaderContent>
                     <ChildContent>
-                        <p class="dug-panel__lead">@FormatPreferenceLine(_detail) Selecting a tag stores a preference; it does not change or redeploy the container.</p>
+                        <p class="dug-panel__lead">@FormatPinLine(_detail) Pinning a tag takes effect with the next runtime scan; it does not change or redeploy the container.</p>
+
+                        @if (_detail.PinState != ContainerPinState.None)
+                        {
+                            <StatusChip Text="@FormatPinState(_detail.PinState)" Tone="@GetPinStateTone(_detail.PinState)" />
+                        }
+
+                        @if (_detail.PinState == ContainerPinState.OtherRepository)
+                        {
+                            <span class="table-secondary">@($"Pin for {_detail.PinnedRepository} does not apply to the current image")</span>
+                        }
 
                         @if (_detail.UpdateFindings.Any(finding => finding.IsActive) && _detail.VulnerabilityAssessment.FixableFindingCount > 0)
                         {
@@ -242,7 +262,7 @@
                         @if (_detail.AvailableTagCandidates.Count == 0)
                         {
                             <MudPaper Class="empty-state-panel" Elevation="0">
-                                <MudText>No tag candidates are currently stored for this container.</MudText>
+                                <MudText>@FormatEmptyCandidates(_detail.PinState)</MudText>
                             </MudPaper>
                         }
                         else
@@ -268,7 +288,7 @@
                                         }
                                         @if (context.IsSelected)
                                         {
-                                            <StatusChip Text="Selected" Tone="StatusTone.Info" />
+                                            <StatusChip Text="Pinned" Tone="StatusTone.Info" />
                                         }
                                     </MudTd>
                                     <MudTd DataLabel="Digest">
@@ -290,7 +310,7 @@
                                                    Color="Color.Default"
                                                    Disabled="@_isBusy"
                                                    OnClick="@(() => SaveSelectionAsync(context.Tag, context.Digest))">
-                                            @(context.IsSelected ? "Saved" : "Select")
+                                            @(context.IsSelected ? "Pinned" : "Pin")
                                         </MudButton>
                                     </MudTd>
                                 </RowTemplate>

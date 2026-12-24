@@ -68,6 +68,11 @@ public class RuntimeContainerListItemData
     public string? AvailableUpdateVersionTag { get; set; }
 
     /// <summary>
+    /// Does a pinned tag apply to the current image?
+    /// </summary>
+    public bool IsPinned { get; set; }
+
+    /// <summary>
     /// Whether Portainer is available
     /// </summary>
     public bool PortainerAvailable { get; set; }

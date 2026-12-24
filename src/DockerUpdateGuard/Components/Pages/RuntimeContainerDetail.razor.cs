@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 
 using DockerUpdateGuard.Components.Common;
 using DockerUpdateGuard.Data.Entities;
+using DockerUpdateGuard.Images;
+using DockerUpdateGuard.Images.Enums;
 using DockerUpdateGuard.Infrastructure;
 using DockerUpdateGuard.Portainer.Data;
 using DockerUpdateGuard.Portainer.Interfaces;
@@ -170,20 +172,66 @@ public sealed partial class RuntimeContainerDetail : IDisposable
     }
 
     /// <summary>
-    /// Format the line that names the stored manual tag preference
+    /// Format the line that names the pinned target
     /// </summary>
     /// <param name="detail">Runtime container detail</param>
-    /// <returns>Preference sentence</returns>
-    private static string FormatPreferenceLine(RuntimeContainerDetailViewData detail)
+    /// <returns>Pin sentence</returns>
+    private static string FormatPinLine(RuntimeContainerDetailViewData detail)
     {
         if (string.IsNullOrWhiteSpace(detail.ManualSelectionImage))
         {
-            return "Manual tag preference: none.";
+            return "Pinned target: none.";
         }
 
         return detail.ManualSelectionAtUtc is DateTimeOffset selectedAtUtc
-                   ? $"Manual tag preference: {detail.ManualSelectionImage}, saved {TimestampFormatter.Format(selectedAtUtc)}."
-                   : $"Manual tag preference: {detail.ManualSelectionImage}.";
+                   ? $"Pinned target: {detail.ManualSelectionImage}, pinned {TimestampFormatter.Format(selectedAtUtc)}."
+                   : $"Pinned target: {detail.ManualSelectionImage}.";
+    }
+
+    /// <summary>
+    /// Format the chip text of the state of a pin
+    /// </summary>
+    /// <param name="state">State of the pin, other than none</param>
+    /// <returns>Chip text</returns>
+    private static string FormatPinState(ContainerPinState state)
+    {
+        return state switch
+               {
+                   ContainerPinState.Applies => "Pin applies",
+                   ContainerPinState.TagMoved => "Pinned tag moved",
+                   ContainerPinState.TagMissing => "Pinned tag missing",
+                   ContainerPinState.OtherRepository => "Pin does not apply",
+                   _ => "Pin not checked yet",
+               };
+    }
+
+    /// <summary>
+    /// Get the chip tone of the state of a pin
+    /// </summary>
+    /// <param name="state">State of the pin</param>
+    /// <returns>Chip tone</returns>
+    private static StatusTone GetPinStateTone(ContainerPinState state)
+    {
+        return state switch
+               {
+                   ContainerPinState.Applies => StatusTone.Info,
+                   ContainerPinState.TagMoved or ContainerPinState.TagMissing => StatusTone.Warning,
+                   _ => StatusTone.Neutral,
+               };
+    }
+
+    /// <summary>
+    /// Format the text of an empty candidate list
+    /// </summary>
+    /// <param name="state">State of the pin</param>
+    /// <returns>Text</returns>
+    private static string FormatEmptyCandidates(ContainerPinState state)
+    {
+        const string text = "No tag candidates are currently stored for this container.";
+
+        return ContainerPinAssessment.IsForCurrentImage(state)
+                   ? $"{text} Clear the pin to see newer tags after the next runtime scan."
+                   : text;
     }
 
     #endregion // Static methods
@@ -270,7 +318,7 @@ public sealed partial class RuntimeContainerDetail : IDisposable
                               {
                                   if (IsCurrentRoute(dockerInstanceId, containerId))
                                   {
-                                      _errorMessage = $"Saving the tag selection failed: {FailureReason.FromException(exception, null, CancellationToken.None)}";
+                                      _errorMessage = $"Saving the pin failed: {FailureReason.FromException(exception, null, CancellationToken.None)}";
                                   }
                               }).ConfigureAwait(false);
         }
@@ -309,7 +357,7 @@ public sealed partial class RuntimeContainerDetail : IDisposable
                               {
                                   if (IsCurrentRoute(dockerInstanceId, containerId))
                                   {
-                                      _errorMessage = $"Clearing the tag selection failed: {FailureReason.FromException(exception, null, CancellationToken.None)}";
+                                      _errorMessage = $"Clearing the pin failed: {FailureReason.FromException(exception, null, CancellationToken.None)}";
                                   }
                               }).ConfigureAwait(false);
         }

@@ -2,6 +2,7 @@ using DockerUpdateGuard.Data;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace DockerUpdateGuard.Tests.Data;
 
@@ -41,6 +42,40 @@ internal sealed class SqliteTestDatabase : IDisposable
                                                                                .EnableSensitiveDataLogging()
                                                                                .Options;
         var dbContext = new DockerUpdateGuardDbContext(options);
+
+        dbContext.Database.EnsureCreated();
+
+        return dbContext;
+    }
+
+    /// <summary>
+    /// Create a database context whose commands the given interceptors see
+    /// </summary>
+    /// <param name="interceptors">Interceptors of the context</param>
+    /// <returns>Database context sharing the same database</returns>
+    public DockerUpdateGuardDbContext CreateDbContext(params IInterceptor[] interceptors)
+    {
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseSqlite(_connection)
+                                                                               .EnableSensitiveDataLogging()
+                                                                               .AddInterceptors(interceptors)
+                                                                               .Options;
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        dbContext.Database.EnsureCreated();
+
+        return dbContext;
+    }
+
+    /// <summary>
+    /// Create a database context that can order by timestamps; every context of the database must then be of this kind
+    /// </summary>
+    /// <returns>Database context sharing the same database</returns>
+    public SortableTimestampDbContext CreateSortableTimestampDbContext()
+    {
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseSqlite(_connection)
+                                                                               .EnableSensitiveDataLogging()
+                                                                               .Options;
+        var dbContext = new SortableTimestampDbContext(options);
 
         dbContext.Database.EnsureCreated();
 

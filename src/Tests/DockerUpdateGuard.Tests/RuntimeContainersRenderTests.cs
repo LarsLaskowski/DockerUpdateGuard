@@ -228,6 +228,34 @@ public class RuntimeContainersRenderTests
     }
 
     /// <summary>
+    /// Verify pinned containers carry the Pinned marker between the status chip and the version, and others none
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC14")]
+    public async Task RuntimeContainersRenderShowsPinnedMarkerForPinnedContainersOnly()
+    {
+        var pinned = CreateContainer(Guid.NewGuid(), "pinned");
+        var unpinned = CreateContainer(Guid.NewGuid(), "unpinned");
+
+        pinned.IsPinned = true;
+        pinned.AvailableUpdateVersionTag = "17.1";
+
+        var testContext = CreateContext([pinned, unpinned]);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<RuntimeContainers>();
+            var cells = page.FindAll("td.runtime-containers-table__update");
+            var parts = cells[0].Children.Select(element => element.TextContent.Trim()).ToList();
+
+            Assert.AreSequenceEqual(["Up to date", "Pinned", "17.1"], parts, "The marker must follow the status chip");
+            Assert.Contains("dug-chip--info", cells[0].Children[1].ClassName ?? string.Empty, "The marker must be a chip in the info tone");
+            Assert.DoesNotContain("Pinned", cells[1].TextContent, "A container without a pin must have no marker");
+        }
+    }
+
+    /// <summary>
     /// Verify findings show the highest severity chip and the count line, without the old chips
     /// </summary>
     /// <returns>Task</returns>

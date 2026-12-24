@@ -990,5 +990,19 @@ public class UpdateDetectionService : IUpdateDetectionService
                    ?? CreateReviewOrUpToDateResult(currentImage, currentTagData, orderedTags);
     }
 
+    /// <inheritdoc/>
+    public UpdateEvaluationResult Evaluate(ImageReference currentImage, IReadOnlyList<DockerHubTagData> availableTags, UpdatePinData? pin)
+    {
+        var unpinnedResult = Evaluate(currentImage, availableTags);
+
+        return pin is null
+                   ? unpinnedResult
+                   : PinnedUpdateEvaluator.Evaluate(currentImage,
+                                                    availableTags,
+                                                    pin,
+                                                    unpinnedResult,
+                                                    MaxCandidateCount);
+    }
+
     #endregion // IUpdateDetectionService
 }

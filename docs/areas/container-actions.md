@@ -140,6 +140,9 @@ The runtime container page offers actions from the container's latest stored sna
   is rejected before Portainer is contacted, with `Action '<type>' is not supported; allowed: start, stop, restart`;
   `kill`, `pause` and `unpause` are not executable. Reasoning:
   [0034](../decisions/0034-container-actions-are-start-stop-and-restart-of-a-container.md).
+- No action uses a container's [pinned tag](update-detection.md#pinned-tag). A later update action would take the
+  effective update target described there
+  ([#474](https://github.com/LarsLaskowski/DockerUpdateGuard/issues/474)).
 - The target container is identified by the container ID of its snapshot, never by name. An ID that is not exactly 64
   lowercase hexadecimal characters is answered *not found* with the message below, without any request.
 - An action runs these steps; each failure ends it:

@@ -31,5 +31,14 @@ public interface IRuntimeContainerTagSelectionService
     /// <returns>Task</returns>
     Task ClearSelectionAsync(Guid dockerInstanceId, string containerId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Get the effective update target of a runtime container
+    /// </summary>
+    /// <param name="dockerInstanceId">Docker instance identifier</param>
+    /// <param name="containerId">Container identifier</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Effective update target, null without one</returns>
+    Task<ContainerUpdateTargetData?> GetEffectiveTargetAsync(Guid dockerInstanceId, string containerId, CancellationToken cancellationToken = default);
+
     #endregion // Methods
 }

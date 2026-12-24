@@ -197,7 +197,7 @@ auto-discovered via `ApplyConfigurationsFromAssembly`.
 | `TagCandidate` | One ranked candidate tag belonging to an `UpdateFinding`. | [Update detection](areas/update-detection.md) |
 | `VulnerabilityFinding` | A CVE/advisory against an `ImageVersion` (severity, fix status, CVSS). | [Vulnerabilities](areas/vulnerabilities.md) |
 | `ContainerActionRun` | The audit record of an action executed through Portainer: start, stop or restart of a container (a stack redeploy and a service update are stored types only). | [Container actions](areas/container-actions.md) |
-| `RuntimeContainerTagSelection` | A user's tag/digest selection for a specific runtime container. | [Update detection](areas/update-detection.md) |
+| `RuntimeContainerTagSelection` | The tag and digest a user pinned for a runtime container; a runtime scan evaluates the container against it. | [Update detection](areas/update-detection.md) |
 | `DockerInstanceResourceSample` / `RuntimeContainerResourceSample` | Instance-level and per-container CPU/memory/network time series. | [Docker instances](areas/docker-instances.md) |
 
 Every enum used by these entities lives alongside them in the `Entities`
@@ -331,7 +331,8 @@ flowchart TD
   behind it, so update logic — including the deliberately conservative
   major-upgrade gating — can be unit-tested without mocking HTTP or the
   database. The rules themselves are in
-  [Update detection](areas/update-detection.md).
+  [Update detection](areas/update-detection.md). For a pinned container the runtime scan looks the pinned tag up in the
+  registry and passes the answer to the evaluator as plain data.
 - **`IBaseImageResolver`** (registered as `RegistryBaseImageResolver`)
   resolves base images from registry image labels; **`IDerivedBaseRuntimeDetector`**
   infers a .NET/nginx runtime from environment variables (and, for runtime

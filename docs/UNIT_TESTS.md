@@ -84,11 +84,14 @@ MSTest with **NSubstitute** (`Substitute.For<T>()`) for collaborators that cross
 - `GatedSaveChangesDbContext` (`Data/`, created by `SqliteTestDatabase.CreateGatedSaveChangesDbContext`) — a database whose first save of an added vulnerability finding signals `SaveEntered` and waits for `ReleaseSave` before touching the database; `HoldCompletionSave` additionally holds the next save that completes a scan run (`CompletionSaveEntered`, `ReleaseCompletionSave`), so a test keeps the shared connection to one flow at a time
 - `FocusRecordingJSRuntime` (`Helper/`) — the JS runtime of a bUnit context: forwards every call and records the framework's focus requests with the element reference id and the markup at that moment
 - `ScanLockObserver` (`Helper/`) — a scan lock registry observer: `WaitUntilWaitingAsync` yields until a second reference of a key exists or the run's task has completed
+- `SortableTimestampDbContext` (`Data/`, created by `SqliteTestDatabase.CreateSortableTimestampDbContext`) — SQLite that can order by timestamps, as PostgreSQL does
 - `SqliteTestDatabase` (`Data/` of both test projects) — the PostgreSQL database, as SQLite; all its contexts share one open connection, which two flows may not use at once
 - `ThrowingExecutionStrategy` (`Helper/`) — the EF Core execution strategy, which fails every operation after the first ones with a given exception
 - `CommandTimeoutRecordingInterceptor` (`Helper/`) — the EF Core command pipeline, which records each executed command's timeout and fails every command with its own exception
 - `ContainerActionRunWriteFailingInterceptor` (`Helper/`) — the database's save of a container action run, which fails for the given statuses in every context and scope
 - `LocalTimeZoneScope` (`Helper/`) — the host's local time zone, switched for the scope through `TZ` (Linux only: tests using it carry `[OSCondition(OperatingSystems.Linux)]`); it throws where the switch does not take
+- `TagSelectionCommandInterceptor` (`Helper/`) — the database commands on tag pins: counts the reads and, once armed, deletes the row just before its update
+- `TagSelectionWriteFailingInterceptor` (`Helper/`) — the database save of a tag pin, which fails once when armed
 
 ## Where tests live
 

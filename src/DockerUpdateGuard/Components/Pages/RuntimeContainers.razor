@@ -102,6 +102,10 @@
                     </MudTd>
                     <MudTd DataLabel="Update" Class="runtime-containers-table__update">
                         <StatusChip Text="@context.UpdateState" Tone="@StatusToneFormatter.GetStatusTone(context.UpdateState)" />
+                        @if (context.IsPinned)
+                        {
+                            <StatusChip Text="Pinned" Tone="StatusTone.Info" />
+                        }
                         @if (string.IsNullOrWhiteSpace(context.AvailableUpdateVersionTag) == false)
                         {
                             <span class="runtime-containers-table__version">@context.AvailableUpdateVersionTag</span>
