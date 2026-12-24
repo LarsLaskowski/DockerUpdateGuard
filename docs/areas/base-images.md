@@ -126,7 +126,7 @@ a base-image update or vulnerability reaches; vulnerability refreshes and the da
     its new snapshot was recorded, the previous derived findings stay active and move to that snapshot
     ([Update detection](update-detection.md#update-findings-and-tag-candidates));
     the summary says "Own image …" when the container runs a discovered
-    image's repository, otherwise "A linked image uses an outdated … base runtime".
+    image's repository (an *Ignored* one excepted), otherwise "A linked image uses an outdated … base runtime".
 - On an observed image the previous findings are replaced: with no runtime detected they are removed; with a runtime
   detected and the feed available they are removed and a new one is added if still outdated; when the configuration
   or the feed cannot be read they stay as they are.

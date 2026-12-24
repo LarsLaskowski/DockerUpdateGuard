@@ -8,1089 +8,1099 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace DockerUpdateGuard.Data.Migrations
+namespace DockerUpdateGuard.Data.Migrations;
+
+[DbContext(typeof(DockerUpdateGuardDbContext))]
+partial class DockerUpdateGuardDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(DockerUpdateGuardDbContext))]
-    partial class DockerUpdateGuardDbContextModelSnapshot : ModelSnapshot
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261224053730_Update8";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+        modelBuilder
+            .HasAnnotation("ProductVersion", "11.0.1")
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerActionRun", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerActionRun", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("ActionType")
-                        .HasColumnType("integer");
+                b.Property<int>("ActionType")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTimeOffset?>("CompletedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("CompletedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid?>("ContainerSnapshotId")
-                        .HasColumnType("uuid");
+                b.Property<Guid?>("ContainerSnapshotId")
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("DockerInstanceId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("DockerInstanceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("ErrorMessage")
-                        .HasColumnType("text");
+                b.Property<string>("ErrorMessage")
+                    .HasColumnType("text");
 
-                    b.Property<Guid?>("PortainerEndpointId")
-                        .HasColumnType("uuid");
+                b.Property<Guid?>("PortainerEndpointId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("PortainerTaskId")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.Property<string>("PortainerTaskId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<DateTimeOffset>("RequestedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("RequestedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("RequestedBy")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.Property<string>("RequestedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<string>("ResourceName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("ResourceName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<int>("ResourceType")
-                        .HasColumnType("integer");
+                b.Property<int>("ResourceType")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("ContainerSnapshotId");
+                b.HasIndex("ContainerSnapshotId");
 
-                    b.HasIndex("DockerInstanceId", "RequestedAtUtc");
+                b.HasIndex("DockerInstanceId", "RequestedAtUtc");
 
-                    b.HasIndex("PortainerEndpointId", "RequestedAtUtc");
+                b.HasIndex("PortainerEndpointId", "RequestedAtUtc");
 
-                    b.ToTable("ContainerActionRuns", (string)null);
-                });
+                b.ToTable("ContainerActionRuns");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerSnapshot", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerSnapshot", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("AvailableUpdateVersionTag")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("AvailableUpdateVersionTag")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<string>("ComposeProject")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("ComposeProject")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<string>("ContainerId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("ContainerId")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<Guid>("DockerInstanceId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("DockerInstanceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("ImageVersionId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("ImageVersionId")
+                    .HasColumnType("uuid");
 
-                    b.Property<bool>("IsRunning")
-                        .HasColumnType("boolean");
+                b.Property<bool>("IsRunning")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<DateTimeOffset>("RecordedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("ResolvedVersionTag")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("ResolvedVersionTag")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<Guid?>("ScanRunId")
-                        .HasColumnType("uuid");
+                b.Property<Guid?>("ScanRunId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("ServiceName")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("ServiceName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<string>("StackName")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("StackName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<DateTimeOffset?>("StartedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("StartedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("UpdateAssessmentMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
+                b.Property<string>("UpdateAssessmentMessage")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
 
-                    b.Property<int>("UpdateAssessmentStatus")
-                        .HasColumnType("integer");
+                b.Property<int>("UpdateAssessmentStatus")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("ImageVersionId");
+                b.HasIndex("ImageVersionId");
 
-                    b.HasIndex("ScanRunId");
+                b.HasIndex("ScanRunId");
 
-                    b.HasIndex("DockerInstanceId", "ContainerId", "RecordedAtUtc");
+                b.HasIndex("DockerInstanceId", "ContainerId", "RecordedAtUtc");
 
-                    b.ToTable("ContainerSnapshots", (string)null);
-                });
+                b.ToTable("ContainerSnapshots");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.DockerInstance", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.DockerInstance", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("ConnectionKind")
-                        .HasColumnType("integer");
+                b.Property<int>("ConnectionKind")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("EndpointUri")
-                        .IsRequired()
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)");
+                b.Property<string>("EndpointUri")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
 
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<bool>("SkipCertificateValidation")
-                        .HasColumnType("boolean");
+                b.Property<bool>("SkipCertificateValidation")
+                    .HasColumnType("boolean");
 
-                    b.Property<int>("Source")
-                        .HasColumnType("integer");
+                b.Property<int>("Source")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
+                b.HasIndex("Name")
+                    .IsUnique();
 
-                    b.ToTable("DockerInstances", (string)null);
-                });
+                b.ToTable("DockerInstances");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.DockerInstanceResourceSample", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.DockerInstanceResourceSample", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("ContainerCount")
-                        .HasColumnType("integer");
+                b.Property<int>("ContainerCount")
+                    .HasColumnType("integer");
 
-                    b.Property<decimal>("CpuPercent")
-                        .HasPrecision(10, 4)
-                        .HasColumnType("numeric(10,4)");
+                b.Property<decimal>("CpuPercent")
+                    .HasPrecision(10, 4)
+                    .HasColumnType("numeric(10,4)");
 
-                    b.Property<Guid>("DockerInstanceId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("DockerInstanceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<long>("MemoryLimitBytes")
-                        .HasColumnType("bigint");
+                b.Property<long>("MemoryLimitBytes")
+                    .HasColumnType("bigint");
 
-                    b.Property<long>("MemoryUsageBytes")
-                        .HasColumnType("bigint");
+                b.Property<long>("MemoryUsageBytes")
+                    .HasColumnType("bigint");
 
-                    b.Property<decimal>("NetworkRxBytesPerSecond")
-                        .HasPrecision(20, 4)
-                        .HasColumnType("numeric(20,4)");
+                b.Property<decimal>("NetworkRxBytesPerSecond")
+                    .HasPrecision(20, 4)
+                    .HasColumnType("numeric(20,4)");
 
-                    b.Property<long>("NetworkRxBytesTotal")
-                        .HasColumnType("bigint");
+                b.Property<long>("NetworkRxBytesTotal")
+                    .HasColumnType("bigint");
 
-                    b.Property<decimal>("NetworkTxBytesPerSecond")
-                        .HasPrecision(20, 4)
-                        .HasColumnType("numeric(20,4)");
+                b.Property<decimal>("NetworkTxBytesPerSecond")
+                    .HasPrecision(20, 4)
+                    .HasColumnType("numeric(20,4)");
 
-                    b.Property<long>("NetworkTxBytesTotal")
-                        .HasColumnType("bigint");
+                b.Property<long>("NetworkTxBytesTotal")
+                    .HasColumnType("bigint");
 
-                    b.Property<DateTimeOffset>("RecordedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("DockerInstanceId", "RecordedAtUtc");
+                b.HasIndex("DockerInstanceId", "RecordedAtUtc");
 
-                    b.ToTable("DockerInstanceResourceSamples", (string)null);
-                });
+                b.ToTable("DockerInstanceResourceSamples");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageRelationship", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageRelationship", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("BaseImageVersionId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("BaseImageVersionId")
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("ChildImageVersionId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("ChildImageVersionId")
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Depth")
-                        .HasColumnType("integer");
+                b.Property<int>("Depth")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("RelationshipType")
-                        .HasColumnType("integer");
+                b.Property<int>("RelationshipType")
+                    .HasColumnType("integer");
 
-                    b.Property<Guid?>("ScanRunId")
-                        .HasColumnType("uuid");
+                b.Property<Guid?>("ScanRunId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("SourceReference")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                b.Property<string>("SourceReference")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("BaseImageVersionId");
+                b.HasIndex("BaseImageVersionId");
 
-                    b.HasIndex("ChildImageVersionId");
+                b.HasIndex("ChildImageVersionId");
 
-                    b.HasIndex("ScanRunId");
+                b.HasIndex("ScanRunId");
 
-                    b.HasIndex("ChildImageVersionId", "BaseImageVersionId", "Depth", "RelationshipType")
-                        .IsUnique();
+                b.HasIndex("ChildImageVersionId", "BaseImageVersionId", "Depth", "RelationshipType")
+                    .IsUnique();
 
-                    b.ToTable("ImageRelationships", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_ImageRelationships_ChildAndBaseDifferent", "\"ChildImageVersionId\" <> \"BaseImageVersionId\"");
+                b.ToTable("ImageRelationships", t =>
+                    {
+                        t.HasCheckConstraint("CK_ImageRelationships_ChildAndBaseDifferent", "\"ChildImageVersionId\" <> \"BaseImageVersionId\"");
 
-                            t.HasCheckConstraint("CK_ImageRelationships_DepthGreaterThanZero", "\"Depth\" > 0");
-                        });
-                });
+                        t.HasCheckConstraint("CK_ImageRelationships_DepthGreaterThanZero", "\"Depth\" > 0");
+                    });
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageVersion", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageVersion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Digest")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
 
-                    b.Property<string>("MetadataJson")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
+                b.Property<string>("MetadataJson")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
 
-                    b.Property<DateTimeOffset?>("PublishedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("PublishedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("RegistryRepositoryId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("RegistryRepositoryId")
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("Source")
-                        .HasColumnType("integer");
+                b.Property<int>("Source")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("Tag")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("Tag")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset?>("VulnerabilityAssessmentCheckedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("VulnerabilityAssessmentCheckedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("VulnerabilityAssessmentMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
+                b.Property<string>("VulnerabilityAssessmentMessage")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
 
-                    b.Property<Guid?>("VulnerabilityAssessmentScanRunId")
-                        .HasColumnType("uuid");
+                b.Property<Guid?>("VulnerabilityAssessmentScanRunId")
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("VulnerabilityAssessmentSource")
-                        .HasColumnType("integer");
+                b.Property<int>("VulnerabilityAssessmentSource")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("VulnerabilityAssessmentStatus")
-                        .HasColumnType("integer");
+                b.Property<int>("VulnerabilityAssessmentStatus")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("RegistryRepositoryId", "Tag", "Digest")
-                        .IsUnique();
+                b.HasIndex("RegistryRepositoryId", "Tag", "Digest")
+                    .IsUnique();
 
-                    b.ToTable("ImageVersions", (string)null);
-                });
+                b.ToTable("ImageVersions");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ObservedImage", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ObservedImage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("CurrentImageVersionId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("CurrentImageVersionId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("Description")
-                        .HasColumnType("text");
+                b.Property<string>("Description")
+                    .HasColumnType("text");
 
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<int>("Source")
-                        .HasColumnType("integer");
+                b.Property<int>("Source")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("StateChangedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                b.Property<int>("StateReason")
+                    .HasColumnType("integer");
 
-                    b.HasIndex("CurrentImageVersionId");
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.ToTable("ObservedImages", (string)null);
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.PortainerEndpoint", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasIndex("CurrentImageVersionId");
 
-                    b.Property<string>("BaseUrl")
-                        .IsRequired()
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)");
+                b.ToTable("ObservedImages");
+            });
 
-                    b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.PortainerEndpoint", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("DockerInstanceId")
-                        .HasColumnType("uuid");
+                b.Property<string>("BaseUrl")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
 
-                    b.Property<string>("ExternalEndpointId")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
+                b.Property<Guid>("DockerInstanceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<string>("ExternalEndpointId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("boolean");
 
-                    b.HasKey("Id");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.HasIndex("DockerInstanceId")
-                        .IsUnique();
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.ToTable("PortainerEndpoints", (string)null);
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RegistryRepository", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasIndex("DockerInstanceId")
+                    .IsUnique();
 
-                    b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.ToTable("PortainerEndpoints");
+            });
 
-                    b.Property<string>("Registry")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RegistryRepository", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("Repository")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("Registry")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.HasKey("Id");
+                b.Property<string>("Repository")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
 
-                    b.HasIndex("Registry", "Repository")
-                        .IsUnique();
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.ToTable("RegistryRepositories", (string)null);
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RuntimeContainerResourceSample", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasIndex("Registry", "Repository")
+                    .IsUnique();
 
-                    b.Property<string>("ContainerId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.ToTable("RegistryRepositories");
+            });
 
-                    b.Property<string>("ContainerName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RuntimeContainerResourceSample", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<decimal>("CpuPercent")
-                        .HasPrecision(10, 4)
-                        .HasColumnType("numeric(10,4)");
+                b.Property<string>("ContainerId")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<Guid>("DockerInstanceId")
-                        .HasColumnType("uuid");
+                b.Property<string>("ContainerName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<long>("MemoryLimitBytes")
-                        .HasColumnType("bigint");
+                b.Property<decimal>("CpuPercent")
+                    .HasPrecision(10, 4)
+                    .HasColumnType("numeric(10,4)");
 
-                    b.Property<long>("MemoryUsageBytes")
-                        .HasColumnType("bigint");
+                b.Property<Guid>("DockerInstanceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<decimal>("NetworkRxBytesPerSecond")
-                        .HasPrecision(20, 4)
-                        .HasColumnType("numeric(20,4)");
+                b.Property<long>("MemoryLimitBytes")
+                    .HasColumnType("bigint");
 
-                    b.Property<long>("NetworkRxBytesTotal")
-                        .HasColumnType("bigint");
+                b.Property<long>("MemoryUsageBytes")
+                    .HasColumnType("bigint");
 
-                    b.Property<decimal>("NetworkTxBytesPerSecond")
-                        .HasPrecision(20, 4)
-                        .HasColumnType("numeric(20,4)");
+                b.Property<decimal>("NetworkRxBytesPerSecond")
+                    .HasPrecision(20, 4)
+                    .HasColumnType("numeric(20,4)");
 
-                    b.Property<long>("NetworkTxBytesTotal")
-                        .HasColumnType("bigint");
+                b.Property<long>("NetworkRxBytesTotal")
+                    .HasColumnType("bigint");
 
-                    b.Property<DateTimeOffset>("RecordedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<decimal>("NetworkTxBytesPerSecond")
+                    .HasPrecision(20, 4)
+                    .HasColumnType("numeric(20,4)");
 
-                    b.HasKey("Id");
+                b.Property<long>("NetworkTxBytesTotal")
+                    .HasColumnType("bigint");
 
-                    b.HasIndex("DockerInstanceId", "ContainerId", "RecordedAtUtc");
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.ToTable("RuntimeContainerResourceSamples", (string)null);
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RuntimeContainerTagSelection", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasIndex("DockerInstanceId", "ContainerId", "RecordedAtUtc");
 
-                    b.Property<string>("ContainerId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.ToTable("RuntimeContainerResourceSamples");
+            });
 
-                    b.Property<string>("Digest")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RuntimeContainerTagSelection", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("DockerInstanceId")
-                        .HasColumnType("uuid");
+                b.Property<string>("ContainerId")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<Guid>("RegistryRepositoryId")
-                        .HasColumnType("uuid");
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
 
-                    b.Property<DateTimeOffset>("SelectedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<Guid>("DockerInstanceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("Tag")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<Guid>("RegistryRepositoryId")
+                    .HasColumnType("uuid");
 
-                    b.HasKey("Id");
+                b.Property<DateTimeOffset>("SelectedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasIndex("RegistryRepositoryId");
+                b.Property<string>("Tag")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.HasIndex("DockerInstanceId", "ContainerId")
-                        .IsUnique();
+                b.HasKey("Id");
 
-                    b.ToTable("RuntimeContainerTagSelections", (string)null);
-                });
+                b.HasIndex("RegistryRepositoryId");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ScanRun", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasIndex("DockerInstanceId", "ContainerId")
+                    .IsUnique();
 
-                    b.Property<DateTimeOffset?>("CompletedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.ToTable("RuntimeContainerTagSelections");
+            });
 
-                    b.Property<string>("CorrelationId")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ScanRun", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("DiagnosticJson")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
+                b.Property<DateTimeOffset?>("CompletedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid?>("DockerInstanceId")
-                        .HasColumnType("uuid");
+                b.Property<string>("CorrelationId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<string>("ErrorMessage")
-                        .HasColumnType("text");
+                b.Property<string>("DiagnosticJson")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
 
-                    b.Property<Guid?>("ObservedImageId")
-                        .HasColumnType("uuid");
+                b.Property<Guid?>("DockerInstanceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("StartedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("ErrorMessage")
+                    .HasColumnType("text");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                b.Property<Guid?>("ObservedImageId")
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("TriggerSource")
-                        .HasColumnType("integer");
+                b.Property<DateTimeOffset>("StartedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("integer");
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.Property<int>("TriggerSource")
+                    .HasColumnType("integer");
 
-                    b.HasIndex("DockerInstanceId");
+                b.Property<int>("Type")
+                    .HasColumnType("integer");
 
-                    b.HasIndex("ObservedImageId");
+                b.HasKey("Id");
 
-                    b.HasIndex("Type", "Status", "StartedAtUtc");
+                b.HasIndex("DockerInstanceId");
 
-                    b.ToTable("ScanRuns", (string)null);
-                });
+                b.HasIndex("ObservedImageId");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.TagCandidate", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasIndex("Type", "Status", "StartedAtUtc");
 
-                    b.Property<string>("Digest")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
+                b.ToTable("ScanRuns");
+            });
 
-                    b.Property<bool>("IsRecommended")
-                        .HasColumnType("boolean");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.TagCandidate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset?>("PublishedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("Digest")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
 
-                    b.Property<int>("Rank")
-                        .HasColumnType("integer");
+                b.Property<bool>("IsRecommended")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("Reason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                b.Property<DateTimeOffset?>("PublishedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Tag")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<int>("Rank")
+                    .HasColumnType("integer");
 
-                    b.Property<Guid>("UpdateFindingId")
-                        .HasColumnType("uuid");
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
 
-                    b.HasKey("Id");
+                b.Property<string>("Tag")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.HasIndex("UpdateFindingId", "Tag", "Digest")
-                        .IsUnique();
+                b.Property<Guid>("UpdateFindingId")
+                    .HasColumnType("uuid");
 
-                    b.ToTable("TagCandidates", (string)null);
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.UpdateFinding", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasIndex("UpdateFindingId", "Tag", "Digest")
+                    .IsUnique();
 
-                    b.Property<Guid?>("ContainerSnapshotId")
-                        .HasColumnType("uuid");
+                b.ToTable("TagCandidates");
+            });
 
-                    b.Property<string>("Details")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.UpdateFinding", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("DetectedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<Guid?>("ContainerSnapshotId")
+                    .HasColumnType("uuid");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                b.Property<string>("Details")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
 
-                    b.Property<Guid?>("ObservedImageId")
-                        .HasColumnType("uuid");
+                b.Property<DateTimeOffset>("DetectedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid?>("RecommendedImageVersionId")
-                        .HasColumnType("uuid");
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean");
 
-                    b.Property<DateTimeOffset?>("ResolvedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<Guid?>("ObservedImageId")
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("ScanRunId")
-                        .HasColumnType("uuid");
+                b.Property<Guid?>("RecommendedImageVersionId")
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("SubjectImageVersionId")
-                        .HasColumnType("uuid");
+                b.Property<DateTimeOffset?>("ResolvedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Summary")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                b.Property<Guid>("ScanRunId")
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("integer");
+                b.Property<Guid>("SubjectImageVersionId")
+                    .HasColumnType("uuid");
 
-                    b.HasKey("Id");
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
 
-                    b.HasIndex("RecommendedImageVersionId");
+                b.Property<int>("Type")
+                    .HasColumnType("integer");
 
-                    b.HasIndex("ScanRunId");
+                b.HasKey("Id");
 
-                    b.HasIndex("ContainerSnapshotId", "IsActive");
+                b.HasIndex("RecommendedImageVersionId");
 
-                    b.HasIndex("ObservedImageId", "IsActive");
+                b.HasIndex("ScanRunId");
 
-                    b.HasIndex("SubjectImageVersionId", "IsActive");
+                b.HasIndex("ContainerSnapshotId", "IsActive");
 
-                    b.ToTable("UpdateFindings", (string)null);
-                });
+                b.HasIndex("ObservedImageId", "IsActive");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.VulnerabilityFinding", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasIndex("SubjectImageVersionId", "IsActive");
 
-                    b.Property<string>("AdvisoryId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.ToTable("UpdateFindings");
+            });
 
-                    b.Property<string>("AffectedPackage")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.VulnerabilityFinding", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<decimal?>("CvssScore")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
+                b.Property<string>("AdvisoryId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<DateTimeOffset>("DetectedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("AffectedPackage")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<int>("FixStatus")
-                        .HasColumnType("integer");
+                b.Property<decimal?>("CvssScore")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)");
 
-                    b.Property<string>("FixedVersion")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.Property<DateTimeOffset>("DetectedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("ImageVersionId")
-                        .HasColumnType("uuid");
+                b.Property<int>("FixStatus")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("InstalledVersion")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.Property<string>("FixedVersion")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                b.Property<Guid>("ImageVersionId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("PackageClass")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                b.Property<string>("InstalledVersion")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<string>("PackageType")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("ReferenceUrl")
-                        .HasColumnType("text");
+                b.Property<string>("PackageClass")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
 
-                    b.Property<DateTimeOffset?>("ResolvedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("PackageType")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
 
-                    b.Property<Guid?>("ResolvedByScanRunId")
-                        .HasColumnType("uuid");
+                b.Property<string>("ReferenceUrl")
+                    .HasColumnType("text");
 
-                    b.Property<Guid?>("ScanRunId")
-                        .HasColumnType("uuid");
+                b.Property<DateTimeOffset?>("ResolvedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Severity")
-                        .HasColumnType("integer");
+                b.Property<Guid?>("ResolvedByScanRunId")
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("Source")
-                        .HasColumnType("integer");
+                b.Property<Guid?>("ScanRunId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("Summary")
-                        .HasColumnType("text");
+                b.Property<int>("Severity")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                b.Property<int>("Source")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.Property<string>("Summary")
+                    .HasColumnType("text");
 
-                    b.HasIndex("ResolvedByScanRunId");
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
 
-                    b.HasIndex("ScanRunId");
+                b.HasKey("Id");
 
-                    b.HasIndex("ImageVersionId", "AdvisoryId", "AffectedPackage")
-                        .IsUnique()
-                        .HasFilter("\"IsActive\"");
+                b.HasIndex("ResolvedByScanRunId");
 
-                    b.HasIndex("ImageVersionId", "Severity", "IsActive");
+                b.HasIndex("ScanRunId");
 
-                    b.ToTable("VulnerabilityFindings", (string)null);
-                });
+                b.HasIndex("ImageVersionId", "AdvisoryId", "AffectedPackage")
+                    .IsUnique()
+                    .HasFilter("\"IsActive\"");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerActionRun", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ContainerSnapshot", "ContainerSnapshot")
-                        .WithMany("ContainerActionRuns")
-                        .HasForeignKey("ContainerSnapshotId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                b.HasIndex("ImageVersionId", "Severity", "IsActive");
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
-                        .WithMany("ContainerActionRuns")
-                        .HasForeignKey("DockerInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.ToTable("VulnerabilityFindings");
+            });
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.PortainerEndpoint", "PortainerEndpoint")
-                        .WithMany("ContainerActionRuns")
-                        .HasForeignKey("PortainerEndpointId")
-                        .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerActionRun", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.ContainerSnapshot", "ContainerSnapshot")
+                    .WithMany("ContainerActionRuns")
+                    .HasForeignKey("ContainerSnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("ContainerSnapshot");
+                b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
+                    .WithMany("ContainerActionRuns")
+                    .HasForeignKey("DockerInstanceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("DockerInstance");
+                b.HasOne("DockerUpdateGuard.Data.Entities.PortainerEndpoint", "PortainerEndpoint")
+                    .WithMany("ContainerActionRuns")
+                    .HasForeignKey("PortainerEndpointId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("PortainerEndpoint");
-                });
+                b.Navigation("ContainerSnapshot");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerSnapshot", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
-                        .WithMany("ContainerSnapshots")
-                        .HasForeignKey("DockerInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("DockerInstance");
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "ImageVersion")
-                        .WithMany("ContainerSnapshots")
-                        .HasForeignKey("ImageVersionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                b.Navigation("PortainerEndpoint");
+            });
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", "ScanRun")
-                        .WithMany("ContainerSnapshots")
-                        .HasForeignKey("ScanRunId")
-                        .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerSnapshot", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
+                    .WithMany("ContainerSnapshots")
+                    .HasForeignKey("DockerInstanceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("DockerInstance");
+                b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "ImageVersion")
+                    .WithMany("ContainerSnapshots")
+                    .HasForeignKey("ImageVersionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
-                    b.Navigation("ImageVersion");
+                b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", "ScanRun")
+                    .WithMany("ContainerSnapshots")
+                    .HasForeignKey("ScanRunId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("ScanRun");
-                });
+                b.Navigation("DockerInstance");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.DockerInstanceResourceSample", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
-                        .WithMany()
-                        .HasForeignKey("DockerInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("ImageVersion");
 
-                    b.Navigation("DockerInstance");
-                });
+                b.Navigation("ScanRun");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageRelationship", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "BaseImageVersion")
-                        .WithMany("BaseRelationships")
-                        .HasForeignKey("BaseImageVersionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.DockerInstanceResourceSample", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
+                    .WithMany()
+                    .HasForeignKey("DockerInstanceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "ChildImageVersion")
-                        .WithMany("ChildRelationships")
-                        .HasForeignKey("ChildImageVersionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("DockerInstance");
+            });
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", "ScanRun")
-                        .WithMany("ImageRelationships")
-                        .HasForeignKey("ScanRunId")
-                        .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageRelationship", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "BaseImageVersion")
+                    .WithMany("BaseRelationships")
+                    .HasForeignKey("BaseImageVersionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
-                    b.Navigation("BaseImageVersion");
+                b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "ChildImageVersion")
+                    .WithMany("ChildRelationships")
+                    .HasForeignKey("ChildImageVersionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("ChildImageVersion");
+                b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", "ScanRun")
+                    .WithMany("ImageRelationships")
+                    .HasForeignKey("ScanRunId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("ScanRun");
-                });
+                b.Navigation("BaseImageVersion");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageVersion", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.RegistryRepository", "RegistryRepository")
-                        .WithMany("ImageVersions")
-                        .HasForeignKey("RegistryRepositoryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("ChildImageVersion");
 
-                    b.Navigation("RegistryRepository");
-                });
+                b.Navigation("ScanRun");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ObservedImage", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "CurrentImageVersion")
-                        .WithMany("ObservedImages")
-                        .HasForeignKey("CurrentImageVersionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageVersion", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.RegistryRepository", "RegistryRepository")
+                    .WithMany("ImageVersions")
+                    .HasForeignKey("RegistryRepositoryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("CurrentImageVersion");
-                });
+                b.Navigation("RegistryRepository");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.PortainerEndpoint", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
-                        .WithOne("PortainerEndpoint")
-                        .HasForeignKey("DockerUpdateGuard.Data.Entities.PortainerEndpoint", "DockerInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ObservedImage", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "CurrentImageVersion")
+                    .WithMany("ObservedImages")
+                    .HasForeignKey("CurrentImageVersionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
-                    b.Navigation("DockerInstance");
-                });
+                b.Navigation("CurrentImageVersion");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RuntimeContainerResourceSample", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
-                        .WithMany()
-                        .HasForeignKey("DockerInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.PortainerEndpoint", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
+                    .WithOne("PortainerEndpoint")
+                    .HasForeignKey("DockerUpdateGuard.Data.Entities.PortainerEndpoint", "DockerInstanceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("DockerInstance");
-                });
+                b.Navigation("DockerInstance");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RuntimeContainerTagSelection", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
-                        .WithMany()
-                        .HasForeignKey("DockerInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RuntimeContainerResourceSample", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
+                    .WithMany()
+                    .HasForeignKey("DockerInstanceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.RegistryRepository", "RegistryRepository")
-                        .WithMany()
-                        .HasForeignKey("RegistryRepositoryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("DockerInstance");
+            });
 
-                    b.Navigation("DockerInstance");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RuntimeContainerTagSelection", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
+                    .WithMany()
+                    .HasForeignKey("DockerInstanceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("RegistryRepository");
-                });
+                b.HasOne("DockerUpdateGuard.Data.Entities.RegistryRepository", "RegistryRepository")
+                    .WithMany()
+                    .HasForeignKey("RegistryRepositoryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ScanRun", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
-                        .WithMany("ScanRuns")
-                        .HasForeignKey("DockerInstanceId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                b.Navigation("DockerInstance");
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ObservedImage", "ObservedImage")
-                        .WithMany("ScanRuns")
-                        .HasForeignKey("ObservedImageId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                b.Navigation("RegistryRepository");
+            });
 
-                    b.Navigation("DockerInstance");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ScanRun", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.DockerInstance", "DockerInstance")
+                    .WithMany("ScanRuns")
+                    .HasForeignKey("DockerInstanceId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("ObservedImage");
-                });
+                b.HasOne("DockerUpdateGuard.Data.Entities.ObservedImage", "ObservedImage")
+                    .WithMany("ScanRuns")
+                    .HasForeignKey("ObservedImageId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.TagCandidate", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.UpdateFinding", "UpdateFinding")
-                        .WithMany("TagCandidates")
-                        .HasForeignKey("UpdateFindingId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("DockerInstance");
 
-                    b.Navigation("UpdateFinding");
-                });
+                b.Navigation("ObservedImage");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.UpdateFinding", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ContainerSnapshot", "ContainerSnapshot")
-                        .WithMany("UpdateFindings")
-                        .HasForeignKey("ContainerSnapshotId")
-                        .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.TagCandidate", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.UpdateFinding", "UpdateFinding")
+                    .WithMany("TagCandidates")
+                    .HasForeignKey("UpdateFindingId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ObservedImage", "ObservedImage")
-                        .WithMany("UpdateFindings")
-                        .HasForeignKey("ObservedImageId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                b.Navigation("UpdateFinding");
+            });
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "RecommendedImageVersion")
-                        .WithMany("RecommendedByUpdateFindings")
-                        .HasForeignKey("RecommendedImageVersionId")
-                        .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.UpdateFinding", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.ContainerSnapshot", "ContainerSnapshot")
+                    .WithMany("UpdateFindings")
+                    .HasForeignKey("ContainerSnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", "ScanRun")
-                        .WithMany("UpdateFindings")
-                        .HasForeignKey("ScanRunId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.HasOne("DockerUpdateGuard.Data.Entities.ObservedImage", "ObservedImage")
+                    .WithMany("UpdateFindings")
+                    .HasForeignKey("ObservedImageId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "SubjectImageVersion")
-                        .WithMany("SubjectUpdateFindings")
-                        .HasForeignKey("SubjectImageVersionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "RecommendedImageVersion")
+                    .WithMany("RecommendedByUpdateFindings")
+                    .HasForeignKey("RecommendedImageVersionId")
+                    .OnDelete(DeleteBehavior.Restrict);
 
-                    b.Navigation("ContainerSnapshot");
+                b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", "ScanRun")
+                    .WithMany("UpdateFindings")
+                    .HasForeignKey("ScanRunId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("ObservedImage");
+                b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "SubjectImageVersion")
+                    .WithMany("SubjectUpdateFindings")
+                    .HasForeignKey("SubjectImageVersionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
-                    b.Navigation("RecommendedImageVersion");
+                b.Navigation("ContainerSnapshot");
 
-                    b.Navigation("ScanRun");
+                b.Navigation("ObservedImage");
 
-                    b.Navigation("SubjectImageVersion");
-                });
+                b.Navigation("RecommendedImageVersion");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.VulnerabilityFinding", b =>
-                {
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "ImageVersion")
-                        .WithMany("VulnerabilityFindings")
-                        .HasForeignKey("ImageVersionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("ScanRun");
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", null)
-                        .WithMany()
-                        .HasForeignKey("ResolvedByScanRunId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                b.Navigation("SubjectImageVersion");
+            });
 
-                    b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", "ScanRun")
-                        .WithMany("VulnerabilityFindings")
-                        .HasForeignKey("ScanRunId")
-                        .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.VulnerabilityFinding", b =>
+            {
+                b.HasOne("DockerUpdateGuard.Data.Entities.ImageVersion", "ImageVersion")
+                    .WithMany("VulnerabilityFindings")
+                    .HasForeignKey("ImageVersionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("ImageVersion");
+                b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", null)
+                    .WithMany()
+                    .HasForeignKey("ResolvedByScanRunId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("ScanRun");
-                });
+                b.HasOne("DockerUpdateGuard.Data.Entities.ScanRun", "ScanRun")
+                    .WithMany("VulnerabilityFindings")
+                    .HasForeignKey("ScanRunId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerSnapshot", b =>
-                {
-                    b.Navigation("ContainerActionRuns");
+                b.Navigation("ImageVersion");
 
-                    b.Navigation("UpdateFindings");
-                });
+                b.Navigation("ScanRun");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.DockerInstance", b =>
-                {
-                    b.Navigation("ContainerActionRuns");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerSnapshot", b =>
+            {
+                b.Navigation("ContainerActionRuns");
 
-                    b.Navigation("ContainerSnapshots");
+                b.Navigation("UpdateFindings");
+            });
 
-                    b.Navigation("PortainerEndpoint");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.DockerInstance", b =>
+            {
+                b.Navigation("ContainerActionRuns");
 
-                    b.Navigation("ScanRuns");
-                });
+                b.Navigation("ContainerSnapshots");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageVersion", b =>
-                {
-                    b.Navigation("BaseRelationships");
+                b.Navigation("PortainerEndpoint");
 
-                    b.Navigation("ChildRelationships");
+                b.Navigation("ScanRuns");
+            });
 
-                    b.Navigation("ContainerSnapshots");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ImageVersion", b =>
+            {
+                b.Navigation("BaseRelationships");
 
-                    b.Navigation("ObservedImages");
+                b.Navigation("ChildRelationships");
 
-                    b.Navigation("RecommendedByUpdateFindings");
+                b.Navigation("ContainerSnapshots");
 
-                    b.Navigation("SubjectUpdateFindings");
+                b.Navigation("ObservedImages");
 
-                    b.Navigation("VulnerabilityFindings");
-                });
+                b.Navigation("RecommendedByUpdateFindings");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ObservedImage", b =>
-                {
-                    b.Navigation("ScanRuns");
+                b.Navigation("SubjectUpdateFindings");
 
-                    b.Navigation("UpdateFindings");
-                });
+                b.Navigation("VulnerabilityFindings");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.PortainerEndpoint", b =>
-                {
-                    b.Navigation("ContainerActionRuns");
-                });
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ObservedImage", b =>
+            {
+                b.Navigation("ScanRuns");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RegistryRepository", b =>
-                {
-                    b.Navigation("ImageVersions");
-                });
+                b.Navigation("UpdateFindings");
+            });
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ScanRun", b =>
-                {
-                    b.Navigation("ContainerSnapshots");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.PortainerEndpoint", b =>
+            {
+                b.Navigation("ContainerActionRuns");
+            });
 
-                    b.Navigation("ImageRelationships");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.RegistryRepository", b =>
+            {
+                b.Navigation("ImageVersions");
+            });
 
-                    b.Navigation("UpdateFindings");
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ScanRun", b =>
+            {
+                b.Navigation("ContainerSnapshots");
 
-                    b.Navigation("VulnerabilityFindings");
-                });
+                b.Navigation("ImageRelationships");
 
-            modelBuilder.Entity("DockerUpdateGuard.Data.Entities.UpdateFinding", b =>
-                {
-                    b.Navigation("TagCandidates");
-                });
+                b.Navigation("UpdateFindings");
+
+                b.Navigation("VulnerabilityFindings");
+            });
+
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.UpdateFinding", b =>
+            {
+                b.Navigation("TagCandidates");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

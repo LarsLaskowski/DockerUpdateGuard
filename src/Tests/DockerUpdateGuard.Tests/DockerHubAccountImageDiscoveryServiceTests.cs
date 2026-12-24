@@ -6,6 +6,7 @@ using DockerUpdateGuard.DockerHub;
 using DockerUpdateGuard.Images;
 using DockerUpdateGuard.Infrastructure;
 using DockerUpdateGuard.Tests.Data;
+using DockerUpdateGuard.Tests.Helper;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +20,210 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class DockerHubAccountImageDiscoveryServiceTests
 {
+    #region Fields
+
+    /// <summary>
+    /// Timestamp of the seeded images
+    /// </summary>
+    private static readonly DateTimeOffset _seedTime = new(2026, 1, 10, 8, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// Time of the injected clock
+    /// </summary>
+    private static readonly DateTimeOffset _now = new(2026, 2, 20, 9, 30, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// Time of a change made while the tags are looked up
+    /// </summary>
+    private static readonly DateTimeOffset _userChangeTime = new(2026, 2, 19, 7, 0, 0, TimeSpan.Zero);
+
+    #endregion // Fields
+
     #region Static methods
+
+    /// <summary>
+    /// Store a discovered image of a repository in a state
+    /// </summary>
+    /// <param name="database">Database</param>
+    /// <param name="repository">Repository path</param>
+    /// <param name="stateReason">State reason</param>
+    /// <returns>Stored image</returns>
+    private static async Task<ObservedImage> SeedDiscoveredAsync(SqliteTestDatabase database, string repository, ObservedImageStateReason stateReason)
+    {
+        var dbContext = database.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var observedImage = ObservedImageStates.Apply(new ObservedImage
+                                                          {
+                                                              Name = repository,
+                                                              Source = RegistrationSource.Discovery,
+                                                              UpdatedAtUtc = _seedTime,
+                                                              CurrentImageVersion = new ImageVersion
+                                                                                    {
+                                                                                        RegistryRepository = new RegistryRepository
+                                                                                                             {
+                                                                                                                 Registry = "docker.io",
+                                                                                                                 Repository = repository,
+                                                                                                             },
+                                                                                        Tag = "1.0.0",
+                                                                                        Digest = $"sha256:{repository}",
+                                                                                        Source = ImageVersionSource.ObservedImage,
+                                                                                    },
+                                                          },
+                                                          stateReason);
+
+            dbContext.ObservedImages.Add(observedImage);
+            await dbContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+
+            return observedImage;
+        }
+    }
+
+    /// <summary>
+    /// Create a Docker Hub client that lists the repositories, each with the tag 2.0.0
+    /// </summary>
+    /// <param name="repositories">Listed repository paths</param>
+    /// <returns>Client substitute</returns>
+    private static IDockerHubClient CreateListingClient(params string[] repositories)
+    {
+        var dockerHubClient = Substitute.For<IDockerHubClient>();
+
+        dockerHubClient.GetRepositoriesAsync("acme", CancellationToken.None)
+                       .Returns(ExternalOperationResult.Succeeded<IReadOnlyList<DockerHubRepositoryData>>([
+                                                                                                              .. repositories.Select(repository => new DockerHubRepositoryData
+                                                                                                                                                   {
+                                                                                                                                                       Registry = "docker.io",
+                                                                                                                                                       Repository = repository,
+                                                                                                                                                   })
+                                                                                                          ]));
+        dockerHubClient.GetTagsAsync("docker.io", Arg.Any<string>(), cancellationToken: CancellationToken.None)
+                       .Returns(CreateTagResult());
+
+        return dockerHubClient;
+    }
+
+    /// <summary>
+    /// Create a tag lookup answer with the tag 2.0.0
+    /// </summary>
+    /// <returns>Answer</returns>
+    private static ExternalOperationResult<IReadOnlyList<DockerHubTagData>> CreateTagResult()
+    {
+        return ExternalOperationResult.Succeeded<IReadOnlyList<DockerHubTagData>>([
+                                                                                      new DockerHubTagData
+                                                                                      {
+                                                                                          Tag = "2.0.0",
+                                                                                          Digest = "sha256:new",
+                                                                                          PublishedAtUtc = _seedTime,
+                                                                                      },
+                                                                                  ]);
+    }
+
+    /// <summary>
+    /// Run one discovery of the account with a clock at the test time
+    /// </summary>
+    /// <param name="database">Database</param>
+    /// <param name="dockerHubClient">Docker Hub client</param>
+    /// <returns>Logger of the run</returns>
+    private static async Task<TestLogger<DockerHubAccountImageDiscoveryService>> SynchronizeAsync(SqliteTestDatabase database, IDockerHubClient dockerHubClient)
+    {
+        var logger = new TestLogger<DockerHubAccountImageDiscoveryService>();
+        var timeProvider = Substitute.For<TimeProvider>();
+        var options = new DockerUpdateGuardOptions
+                      {
+                          DockerHub = new DockerHubOptions
+                                      {
+                                          Registry = "docker.io",
+                                          UserName = "acme",
+                                          Pat = "configured-pat",
+                                      },
+                      };
+        var dbContext = database.CreateDbContext();
+
+        timeProvider.GetUtcNow().Returns(_now);
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var service = new DockerHubAccountImageDiscoveryService(dbContext,
+                                                                    dockerHubClient,
+                                                                    new ImageCatalogRepository(dbContext),
+                                                                    logger,
+                                                                    new TestOptionsMonitor<DockerUpdateGuardOptions>(options),
+                                                                    timeProvider);
+
+            await service.SynchronizeAccountImagesAsync(CancellationToken.None)
+                         .ConfigureAwait(false);
+        }
+
+        return logger;
+    }
+
+    /// <summary>
+    /// Read all observed images and the number of catalog versions
+    /// </summary>
+    /// <param name="database">Database</param>
+    /// <returns>Images and version count</returns>
+    private static async Task<(List<ObservedImage> Images, int VersionCount)> ReadStateAsync(SqliteTestDatabase database)
+    {
+        var dbContext = database.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var images = await dbContext.ObservedImages.AsNoTracking().ToListAsync(CancellationToken.None).ConfigureAwait(false);
+            var versionCount = await dbContext.ImageVersions.CountAsync(CancellationToken.None).ConfigureAwait(false);
+
+            return (images, versionCount);
+        }
+    }
+
+    /// <summary>
+    /// Assert a stored image is as it was seeded
+    /// </summary>
+    /// <param name="stored">Stored image</param>
+    /// <param name="seeded">Seeded image</param>
+    private static void AssertUnchanged(ObservedImage stored, ObservedImage seeded)
+    {
+        Assert.AreEqual(seeded.StateReason, stored.StateReason, $"The reason of {seeded.Name} must be unchanged");
+        Assert.AreEqual(seeded.IsEnabled, stored.IsEnabled, $"The flag of {seeded.Name} must be unchanged");
+        Assert.AreEqual(seeded.CurrentImageVersionId, stored.CurrentImageVersionId, $"The version of {seeded.Name} must be unchanged");
+        Assert.AreEqual(_seedTime, stored.UpdatedAtUtc, $"The update time of {seeded.Name} must be unchanged");
+    }
+
+    /// <summary>
+    /// Assert the completion log carries the counts
+    /// </summary>
+    /// <param name="logger">Logger of the run</param>
+    /// <param name="counts">Text of the counts of the completion message</param>
+    private static void AssertCompletion(TestLogger<DockerHubAccountImageDiscoveryService> logger, string counts)
+    {
+        var message = logger.Entries.Single(entry => entry.EventId.Id == 2096).Message;
+
+        Assert.AreEqual($"Synchronized Docker Hub account acme with {counts}", message, "The completion log must count the repositories by outcome");
+    }
+
+    /// <summary>
+    /// Run a discovery of a repository whose image is in a state the user chose, and assert nothing is looked up, written or changed
+    /// </summary>
+    /// <param name="stateReason">State chosen by the user</param>
+    /// <returns>Task</returns>
+    private static async Task AssertUserDecisionKeptAsync(ObservedImageStateReason stateReason)
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var seeded = await SeedDiscoveredAsync(database, "acme/api", stateReason).ConfigureAwait(false);
+            var dockerHubClient = CreateListingClient("acme/api");
+
+            var logger = await SynchronizeAsync(database, dockerHubClient).ConfigureAwait(false);
+
+            var (images, versionCount) = await ReadStateAsync(database).ConfigureAwait(false);
+
+            await dockerHubClient.DidNotReceiveWithAnyArgs().GetTagsAsync(default!, default!, cancellationToken: default).ConfigureAwait(false);
+            Assert.HasCount(1, images, "The repository must not get a second image");
+            Assert.AreEqual(1, versionCount, "No catalog entry may be written");
+            AssertUnchanged(images[0], seeded);
+            AssertCompletion(logger, "1 repositories, 0 synchronized images, 0 disabled images, 0 skipped repositories, and 1 repositories skipped as disabled or ignored");
+        }
+    }
 
     /// <summary>
     /// Configure the Docker Hub client with the account repositories and their tags
@@ -180,7 +384,8 @@ public class DockerHubAccountImageDiscoveryServiceTests
                                                                         dockerHubClient,
                                                                         imageCatalogRepository,
                                                                         logger,
-                                                                        optionsMonitor);
+                                                                        optionsMonitor,
+                                                                        TimeProvider.System);
 
                 await service.SynchronizeAccountImagesAsync(CancellationToken.None)
                              .ConfigureAwait(false);
@@ -294,7 +499,8 @@ public class DockerHubAccountImageDiscoveryServiceTests
                                                                         dockerHubClient,
                                                                         imageCatalogRepository,
                                                                         new TestLogger<DockerHubAccountImageDiscoveryService>(),
-                                                                        optionsMonitor);
+                                                                        optionsMonitor,
+                                                                        TimeProvider.System);
 
                 await service.SynchronizeAccountImagesAsync(CancellationToken.None)
                              .ConfigureAwait(false);
@@ -331,7 +537,8 @@ public class DockerHubAccountImageDiscoveryServiceTests
                                                                         dockerHubClient,
                                                                         new ImageCatalogRepository(dbContext),
                                                                         logger,
-                                                                        new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions()));
+                                                                        new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions()),
+                                                                        TimeProvider.System);
 
                 await service.SynchronizeAccountImagesAsync(CancellationToken.None)
                              .ConfigureAwait(false);
@@ -371,7 +578,8 @@ public class DockerHubAccountImageDiscoveryServiceTests
                                                                         dockerHubClient,
                                                                         new ImageCatalogRepository(dbContext),
                                                                         logger,
-                                                                        new TestOptionsMonitor<DockerUpdateGuardOptions>(options));
+                                                                        new TestOptionsMonitor<DockerUpdateGuardOptions>(options),
+                                                                        TimeProvider.System);
 
                 await service.SynchronizeAccountImagesAsync(CancellationToken.None)
                              .ConfigureAwait(false);
@@ -382,6 +590,128 @@ public class DockerHubAccountImageDiscoveryServiceTests
                 await repositoriesTask.ConfigureAwait(false);
                 Assert.Contains(entry => entry.EventId.Id == 2097, logger.Entries, "Synchronization must log when Docker Hub account discovery is skipped because no user name is configured");
             }
+        }
+    }
+
+    /// <summary>
+    /// Verify a listed repository the user disabled stays disabled, without tag lookup, and is counted apart
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public Task DockerHubAccountImageDiscoveryServiceSynchronizeUserDisabledImageStaysDisabledAsync()
+    {
+        return AssertUserDecisionKeptAsync(ObservedImageStateReason.DisabledByUser);
+    }
+
+    /// <summary>
+    /// Verify a listed repository the user ignored is not created again, without tag lookup, and is counted apart
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public Task DockerHubAccountImageDiscoveryServiceSynchronizeIgnoredRepositoryIsNotRecreatedAsync()
+    {
+        return AssertUserDecisionKeptAsync(ObservedImageStateReason.Ignored);
+    }
+
+    /// <summary>
+    /// Verify a listed repository that was missing is enabled again at the time of the injected clock
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task DockerHubAccountImageDiscoveryServiceSynchronizeMissingImageIsEnabledAgainAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            await SeedDiscoveredAsync(database, "acme/api", ObservedImageStateReason.MissingFromAccount).ConfigureAwait(false);
+
+            var logger = await SynchronizeAsync(database, CreateListingClient("acme/api")).ConfigureAwait(false);
+
+            var (images, _) = await ReadStateAsync(database).ConfigureAwait(false);
+
+            Assert.AreEqual(ObservedImageStateReason.None, images[0].StateReason, "The reason must be cleared");
+            Assert.IsTrue(images[0].IsEnabled, "The image must be enabled");
+            Assert.AreEqual(_now, images[0].StateChangedAtUtc, "The state change must carry the time of the injected clock");
+            Assert.AreEqual(_now, images[0].UpdatedAtUtc, "The update must carry the time of the injected clock");
+            AssertCompletion(logger, "1 repositories, 1 synchronized images, 0 disabled images, 0 skipped repositories, and 0 repositories skipped as disabled or ignored");
+        }
+    }
+
+    /// <summary>
+    /// Verify an unlisted enabled image becomes missing and every other unlisted one stays unchanged
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task DockerHubAccountImageDiscoveryServiceSynchronizeUnlistedImagesKeepUserStateAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var enabled = await SeedDiscoveredAsync(database, "acme/enabled", ObservedImageStateReason.None).ConfigureAwait(false);
+            var disabled = await SeedDiscoveredAsync(database, "acme/disabled", ObservedImageStateReason.DisabledByUser).ConfigureAwait(false);
+            var ignored = await SeedDiscoveredAsync(database, "acme/ignored", ObservedImageStateReason.Ignored).ConfigureAwait(false);
+            var missing = await SeedDiscoveredAsync(database, "acme/missing", ObservedImageStateReason.MissingFromAccount).ConfigureAwait(false);
+
+            var logger = await SynchronizeAsync(database, CreateListingClient()).ConfigureAwait(false);
+
+            var (images, _) = await ReadStateAsync(database).ConfigureAwait(false);
+
+            var storedEnabled = images.Single(image => image.Id == enabled.Id);
+
+            Assert.AreEqual(ObservedImageStateReason.MissingFromAccount, storedEnabled.StateReason, "The enabled image must be recorded as missing");
+            Assert.IsFalse(storedEnabled.IsEnabled, "The missing image must not be enabled");
+            Assert.AreEqual(_now, storedEnabled.UpdatedAtUtc, "The change must carry the time of the injected clock");
+            AssertUnchanged(images.Single(image => image.Id == disabled.Id), disabled);
+            AssertUnchanged(images.Single(image => image.Id == ignored.Id), ignored);
+            AssertUnchanged(images.Single(image => image.Id == missing.Id), missing);
+            AssertCompletion(logger, "0 repositories, 0 synchronized images, 1 disabled images, 0 skipped repositories, and 0 repositories skipped as disabled or ignored");
+        }
+    }
+
+    /// <summary>
+    /// Verify a state the user sets while the tag lookup runs is kept
+    /// </summary>
+    /// <param name="seededReason">State before the run</param>
+    /// <param name="userReason">State set during the lookup</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow(ObservedImageStateReason.MissingFromAccount, ObservedImageStateReason.Ignored)]
+    [DataRow(ObservedImageStateReason.None, ObservedImageStateReason.DisabledByUser)]
+    public async Task DockerHubAccountImageDiscoveryServiceSynchronizeStateChangedDuringLookupIsKeptAsync(ObservedImageStateReason seededReason, ObservedImageStateReason userReason)
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var seeded = await SeedDiscoveredAsync(database, "acme/api", seededReason).ConfigureAwait(false);
+            var dockerHubClient = CreateListingClient("acme/api");
+
+            dockerHubClient.GetTagsAsync("docker.io", "acme/api", cancellationToken: CancellationToken.None)
+                           .Returns(async _ =>
+                                    {
+                                        var userContext = database.CreateDbContext();
+
+                                        await using (userContext.ConfigureAwait(false))
+                                        {
+                                            var observedImage = await userContext.ObservedImages.SingleAsync(entity => entity.Id == seeded.Id, CancellationToken.None).ConfigureAwait(false);
+
+                                            ObservedImageStates.Apply(observedImage, userReason).UpdatedAtUtc = _userChangeTime;
+
+                                            await userContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+                                        }
+
+                                        return CreateTagResult();
+                                    });
+
+            var logger = await SynchronizeAsync(database, dockerHubClient).ConfigureAwait(false);
+
+            var (images, _) = await ReadStateAsync(database).ConfigureAwait(false);
+
+            Assert.AreEqual(userReason, images[0].StateReason, "The state the user set must be kept");
+            Assert.IsFalse(images[0].IsEnabled, "The image must stay not enabled");
+            Assert.AreEqual(_userChangeTime, images[0].UpdatedAtUtc, "The run must not change the image");
+            AssertCompletion(logger, "1 repositories, 0 synchronized images, 0 disabled images, 0 skipped repositories, and 1 repositories skipped as disabled or ignored");
         }
     }
 

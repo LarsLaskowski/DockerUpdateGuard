@@ -733,15 +733,17 @@ internal static partial class ImageHostLoggingExtensions
     /// <param name="synchronizedImageCount">Synchronized image count</param>
     /// <param name="disabledImageCount">Disabled image count</param>
     /// <param name="skippedRepositoryCount">Skipped repository count</param>
+    /// <param name="userSkippedRepositoryCount">Count of repositories skipped because their image is disabled or ignored</param>
     [LoggerMessage(EventId = 2096,
                    Level = LogLevel.Information,
-                   Message = "Synchronized Docker Hub account {AccountName} with {RepositoryCount} repositories, {SynchronizedImageCount} synchronized images, {DisabledImageCount} disabled images, and {SkippedRepositoryCount} skipped repositories")]
+                   Message = "Synchronized Docker Hub account {AccountName} with {RepositoryCount} repositories, {SynchronizedImageCount} synchronized images, {DisabledImageCount} disabled images, {SkippedRepositoryCount} skipped repositories, and {UserSkippedRepositoryCount} repositories skipped as disabled or ignored")]
     public static partial void DockerHubAccountSynchronizationCompleted(this ILogger logger,
                                                                         string accountName,
                                                                         int repositoryCount,
                                                                         int synchronizedImageCount,
                                                                         int disabledImageCount,
-                                                                        int skippedRepositoryCount);
+                                                                        int skippedRepositoryCount,
+                                                                        int userSkippedRepositoryCount);
 
     /// <summary>
     /// Log that a registry tag listing stopped because the next-page link pointed to a different origin

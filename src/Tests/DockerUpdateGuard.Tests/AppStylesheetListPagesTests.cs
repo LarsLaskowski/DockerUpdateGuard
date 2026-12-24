@@ -23,6 +23,11 @@ public partial class AppStylesheetListPagesTests
     private const string TableContext = "@media (min-width: 960.02px)";
 
     /// <summary>
+    /// Media context of the narrow table layout below 1200 px
+    /// </summary>
+    private const string NarrowTableContext = "@media (min-width: 960.02px) and (max-width: 1199.98px)";
+
+    /// <summary>
     /// Media context of the one-row registration form, which starts at 960 px
     /// </summary>
     private const string RegisterRowContext = "@media (min-width: 960px)";
@@ -79,6 +84,20 @@ public partial class AppStylesheetListPagesTests
     #endregion // Fields
 
     #region Static methods
+
+    /// <summary>
+    /// Read the horizontal padding a rule's declarations give a cell
+    /// </summary>
+    /// <param name="declarations">Merged declarations</param>
+    /// <returns>Left and right padding, or null where none is set</returns>
+    private static (string? Left, string? Right) GetHorizontalPadding(Dictionary<string, string> declarations)
+    {
+        var shorthand = declarations.GetValueOrDefault("padding")?.Split(' ');
+        var fromShorthand = shorthand?[Math.Min(1, shorthand.Length - 1)];
+        var inline = declarations.GetValueOrDefault("padding-inline") ?? fromShorthand;
+
+        return (declarations.GetValueOrDefault("padding-left") ?? inline, declarations.GetValueOrDefault("padding-right") ?? inline);
+    }
 
     /// <summary>
     /// Match the value of a percentage width
@@ -230,8 +249,8 @@ public partial class AppStylesheetListPagesTests
     /// <param name="isSingle">Whether the widths are those of the single-instance modifier</param>
     [TestMethod]
     [TestCategory("AC10")]
-    [DataRow("my-images-table", 6, false)]
-    [DataRow("observed-images-table", 6, false)]
+    [DataRow("my-images-table", 7, false)]
+    [DataRow("observed-images-table", 7, false)]
     [DataRow("base-images-table", 5, false)]
     [DataRow("docker-instances-table", 8, false)]
     [DataRow("docker-instances-table", 5, true)]
@@ -304,8 +323,9 @@ public partial class AppStylesheetListPagesTests
     /// <param name="shares">Expected percentage shares in column order, comma separated</param>
     [TestMethod]
     [TestCategory("AC2")]
-    [DataRow("my-images-table", false, "name,image,scan,running,runtime,vulnerabilities", "14,20,15,12,13,26")]
-    [DataRow("observed-images-table", false, "name,image,scan,updates,runtime,vulnerabilities", "14,21,15,10,14,26")]
+    [TestCategory("AC16")]
+    [DataRow("my-images-table", false, "name,image,status,scan,running,runtime,vulnerabilities", "13,17,12.5,13,10,9,25.5")]
+    [DataRow("observed-images-table", false, "name,image,status,scan,updates,runtime,vulnerabilities", "13,18,12.5,13,8,10,25.5")]
     [DataRow("base-images-table", false, "base-image,parents,containers,observed,vulnerabilities", "19,28.2,23.7,11.1,18")]
     [DataRow("docker-instances-table", false, "name,endpoint,connection,scan,cpu,memory,network,containers", "10,13.5,12.5,14,10,10,18,12")]
     [DataRow("docker-instances-table", true, "name,endpoint,connection,scan,containers", "18,30,14,22,16")]
@@ -324,6 +344,42 @@ public partial class AppStylesheetListPagesTests
         }
 
         Assert.AreEqual(100.0, expected.Sum(), 0.001, "The planned shares must add up to the full width");
+    }
+
+    /// <summary>
+    /// Verify between 960.02 and 1199.98 px the cells of the two image tables have 8 px of inner padding
+    /// </summary>
+    /// <param name="tableClass">Class of the page's table</param>
+    [TestMethod]
+    [TestCategory("AC16")]
+    [DataRow("my-images-table")]
+    [DataRow("observed-images-table")]
+    public void AppStylesheetListPagesImageTablesNarrowPaddingBelow1200Px(string tableClass)
+    {
+        var cell = GetDeclarations(rule => rule.Context == NarrowTableContext
+                                           && rule.Entry.Contains($".{tableClass} ", StringComparison.Ordinal)
+                                           && rule.Entry.EndsWith(".mud-table-cell", StringComparison.Ordinal));
+        var (left, right) = GetHorizontalPadding(cell);
+
+        Assert.AreEqual("8px", left, $"The cells of {tableClass} must have 8 px of left padding between 960.02 and 1199.98 px");
+        Assert.AreEqual("8px", right, $"The cells of {tableClass} must have 8 px of right padding between 960.02 and 1199.98 px");
+    }
+
+    /// <summary>
+    /// Verify the status chip of the two image tables may wrap at its spaces
+    /// </summary>
+    /// <param name="tableClass">Class of the page's table</param>
+    [TestMethod]
+    [TestCategory("AC16")]
+    [DataRow("my-images-table")]
+    [DataRow("observed-images-table")]
+    public void AppStylesheetListPagesStatusChipMayWrap(string tableClass)
+    {
+        var chip = GetDeclarations(rule => IsTableOrTopLevel(rule.Context)
+                                           && rule.Entry.Contains(tableClass, StringComparison.Ordinal)
+                                           && rule.Entry.EndsWith(".dug-chip", StringComparison.Ordinal));
+
+        Assert.AreEqual("normal", chip.GetValueOrDefault("white-space"), $"The status chip of {tableClass} must be allowed to wrap");
     }
 
     /// <summary>

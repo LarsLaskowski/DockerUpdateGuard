@@ -269,8 +269,8 @@ Other proxies:
 
 These properties hold today and must be provided for by the deployment:
 
-- **No authentication or authorization.** Every page and every action (manual scans, tag selection, container
-  actions) is available to anyone who can reach port `8080`. The application must run behind a trusted perimeter: a
+- **No authentication or authorization.** Every page and every action (manual scans, tag selection, disabling,
+  enabling, deleting and restoring images, container actions) is available to anyone who can reach port `8080`. The application must run behind a trusted perimeter: a
   private network, a VPN or a reverse proxy that authenticates users.
 - **Enabling Portainer for a Docker instance lets anyone who reaches the UI start, stop and restart that instance's
   containers** through the configured Portainer credentials, with a confirmation and a recorded run (requester `UI`)

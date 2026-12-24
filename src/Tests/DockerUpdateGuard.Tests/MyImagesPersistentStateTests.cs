@@ -100,6 +100,47 @@ public class MyImagesPersistentStateTests
     }
 
     /// <summary>
+    /// Verify the ignored images persisted by the prerender are reused by the next render without another read
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    public async Task MyImagesPersistsIgnoredImages()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = Substitute.For<IApplicationViewService>();
+
+            viewService.GetDiscoveryObservedImagesAsync(Arg.Any<CancellationToken>())
+                       .Returns([]);
+            viewService.GetIgnoredObservedImagesAsync(Arg.Any<CancellationToken>())
+                       .Returns([
+                                    new IgnoredObservedImageData
+                                    {
+                                        Id = Guid.NewGuid(),
+                                        Name = "ignored-image",
+                                        Repository = "docker.io/company/ignored",
+                                    }
+                                ]);
+
+            RegisterServices(testContext, viewService);
+
+            var persistentState = testContext.GetPersistentComponentState();
+
+            testContext.Render<MyImages>();
+
+            persistentState.TriggerOnPersisting();
+
+            var restored = testContext.Render<MyImages>();
+
+            Assert.Contains("ignored-image", restored.Markup, "The second render must show the persisted ignored images");
+            await viewService.Received(1).GetIgnoredObservedImagesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Register the services required to render the page
     /// </summary>
     /// <param name="testContext">Test context</param>

@@ -92,6 +92,26 @@ public class ImageRegistrationService : IImageRegistrationService
 
     #endregion // Static methods
 
+    #region Methods
+
+    /// <summary>
+    /// Read the tracked images again, because the context of a page lives as long as its circuit and may hold values another context has changed since
+    /// </summary>
+    /// <param name="observedImages">Tracked images</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Task</returns>
+    private async Task ReloadAsync(List<ObservedImage> observedImages, CancellationToken cancellationToken)
+    {
+        foreach (var observedImage in observedImages)
+        {
+            await _dbContext.Entry(observedImage)
+                            .ReloadAsync(cancellationToken)
+                            .ConfigureAwait(false);
+        }
+    }
+
+    #endregion // Methods
+
     #region IImageRegistrationService
 
     /// <inheritdoc/>
@@ -130,6 +150,8 @@ public class ImageRegistrationService : IImageRegistrationService
                                                         .ToListAsync(cancellationToken)
                                                         .ConfigureAwait(false);
 
+        await ReloadAsync(candidates, cancellationToken).ConfigureAwait(false);
+
         candidates = [.. candidates.OrderBy(entity => entity.CreatedAtUtc).ThenBy(entity => entity.Id)];
 
         var ownImage = candidates.FirstOrDefault(entity => entity.Source == RegistrationSource.Discovery && entity.IsEnabled);
@@ -163,7 +185,7 @@ public class ImageRegistrationService : IImageRegistrationService
         {
             observedImage.Name = name;
             observedImage.Description = description;
-            observedImage.IsEnabled = true;
+            observedImage.SetState(ObservedImageStateReason.None, now);
             observedImage.UpdatedAtUtc = now;
         }
 

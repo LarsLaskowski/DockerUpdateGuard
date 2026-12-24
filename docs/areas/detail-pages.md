@@ -104,11 +104,19 @@ My Image detail (`/my-images/{id}`, tab `My Image Details`) and Observed Image d
 (*Layout* above); the differences are listed under *Differences between the image pages*.
 
 - **Header.** The breadcrumb `My Images / {image name}` or `Observed Images / {image name}`, the first part linking to
-  the list; the image name as the title; beside it the vulnerability chips of the
-  [vulnerability cell](list-pages.md#vulnerability-cell). Under the title the line `{image reference} · {scan status
+  the list; the image name as the title; beside it the status chip of
+  [List pages](list-pages.md#status-column) and the vulnerability chips of the
+  [vulnerability cell](list-pages.md#vulnerability-cell). The header's actions hold the state buttons of that column,
+  with the same confirmation and snackbar. Under the title the line `{image reference} · {scan status
   indicator}` follows with the start time of the latest scan (`yyyy-MM-dd HH:mm UTC`) when there is one: a never scanned
   image shows `NotScanned` without a time, a running scan its start time. There is no eyebrow, generic title, section
   description or summary card.
+- **State actions.** While one runs, the state buttons are disabled. After a delete the page opens the list of the
+  image's source (`/my-images` for an own image, `/observed-images` for a manual one), whichever address it was opened
+  under; otherwise it reloads. A failure shows `<Disabling|Enabling|Deleting|Restoring> the image failed: <fixed
+  reason>` in an error alert below the header. A failed reload keeps that message; after a successful action it shows
+  `Loading the image failed: <fixed reason>`, on both pages. An outcome that arrives for an earlier route neither
+  navigates nor shows an error.
 - **Details panel**, entries in order, an entry without a value left out:
   1. *Image*: the reference without digest and, as a muted line, the description when there is one.
   2. *Latest scan*: the scan status indicator, then muted lines with the start time and the stored scan message, each
@@ -145,7 +153,7 @@ My Image detail (`/my-images/{id}`, tab `My Image Details`) and Observed Image d
 | | My Image detail | Observed Image detail |
 | --- | --- | --- |
 | Breadcrumb | `My Images` | `Observed Images` |
-| Source chip before the vulnerability chips | none | neutral `Own image from Docker account` or `Manual image` |
+| Source chip before the status chip | none | neutral `Own image from Docker account` or `Manual image` |
 | *Running containers* | always | own images only |
 | *Vulnerability findings* | only with findings | always |
 | *Scan history* | only with scan runs | never |

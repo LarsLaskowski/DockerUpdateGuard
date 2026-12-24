@@ -1,10 +1,16 @@
 @page "/my-images"
+@using DockerUpdateGuard.Data.Entities
 
 <PageTitle>My Images</PageTitle>
 
 <MudStack Spacing="3" Class="page-shell">
     <PageHeader Title="My Images"
                 Description="Own images discovered from the configured Docker Hub account; running ones come first." />
+
+    @if (string.IsNullOrWhiteSpace(_errorMessage) == false)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true">@_errorMessage</MudAlert>
+    }
 
     @if (_images is null)
     {
@@ -30,6 +36,7 @@
                 <HeaderContent>
                     <MudTh Class="my-images-table__name">Name</MudTh>
                     <MudTh Class="my-images-table__image">Image</MudTh>
+                    <MudTh Class="my-images-table__status">Status</MudTh>
                     <MudTh Class="my-images-table__scan">Latest scan</MudTh>
                     <MudTh Class="my-images-table__running">Running</MudTh>
                     <MudTh Class="my-images-table__runtime">Base runtime</MudTh>
@@ -44,6 +51,16 @@
                         }
                     </MudTd>
                     <MudTd DataLabel="Image" Class="my-images-table__image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
+                    <MudTd DataLabel="Status" Class="my-images-table__status dug-list-table__stacked">
+                        <StatusChip Text="@ObservedImageStateFormatter.GetStatusText(context.StateReason)" Tone="@StatusToneFormatter.GetStatusTone(ObservedImageStateFormatter.GetStatusText(context.StateReason))" />
+                        <ObservedImageStateControl ObservedImageId="context.Id"
+                                                   Name="@context.Name"
+                                                   StateReason="context.StateReason"
+                                                   IsOwnImage="context.IsOwnImage"
+                                                   Disabled="_isBusy"
+                                                   BusyChanged="HandleStateBusyChanged"
+                                                   OnFinished="HandleStateActionFinishedAsync" />
+                    </MudTd>
                     <MudTd DataLabel="Latest scan" Class="my-images-table__scan dug-list-table__stacked">
                         <ScanStatusIndicator Status="@context.LatestScanStatus" />
                         @if (string.IsNullOrWhiteSpace(context.LatestScanMessage) == false)
@@ -83,5 +100,34 @@
                 </RowTemplate>
             </MudTable>
         </SectionPanel>
+    }
+
+    @if (_images is not null && _ignoredImages.Count > 0)
+    {
+        <details class="dug-panel dug-ignored">
+            <summary class="dug-ignored__summary">Ignored repositories (@_ignoredImages.Count)</summary>
+            <MudTable Items="_ignoredImages" Hover="true" Dense="false" Breakpoint="Breakpoint.Sm" Class="section-table dug-list-table ignored-images-table">
+                <HeaderContent>
+                    <MudTh>Name</MudTh>
+                    <MudTh>Repository</MudTh>
+                    <MudTh>Ignored</MudTh>
+                    <MudTh>Action</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Name">@context.Name</MudTd>
+                    <MudTd DataLabel="Repository">@context.Repository</MudTd>
+                    <MudTd DataLabel="Ignored">@(context.IgnoredAtUtc is DateTimeOffset ignoredAtUtc ? TimestampFormatter.Format(ignoredAtUtc) : "—")</MudTd>
+                    <MudTd DataLabel="Action">
+                        <ObservedImageStateControl ObservedImageId="context.Id"
+                                                   Name="@context.Name"
+                                                   StateReason="ObservedImageStateReason.Ignored"
+                                                   IsOwnImage="true"
+                                                   Disabled="_isBusy"
+                                                   BusyChanged="HandleStateBusyChanged"
+                                                   OnFinished="HandleStateActionFinishedAsync" />
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </details>
     }
 </MudStack>

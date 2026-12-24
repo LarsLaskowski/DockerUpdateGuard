@@ -2126,89 +2126,38 @@ public class RuntimeContainerScanOrchestratorTests
     [TestCategory("AC6")]
     public async Task RuntimeContainerScanOrchestratorScanAllAsyncLinksAliasSpelledContainerToOwnImageAsync()
     {
-        using (var database = new SqliteTestDatabase())
-        {
-            var dbContext = database.CreateDbContext();
+        var (finding, snapshotRepositoryId, imageRepositoryId) = await ScanAliasSpelledContainerAsync(ObservedImageStateReason.None).ConfigureAwait(false);
 
-            await using (dbContext.ConfigureAwait(false))
-            {
-                var optionsMonitor = new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions
-                                                                                      {
-                                                                                          DockerInstances = [
-                                                                                                                new DockerInstanceOptions
-                                                                                                                {
-                                                                                                                    Name = "Production",
-                                                                                                                    BaseUrl = "https://docker.example.test",
-                                                                                                                    Enabled = true,
-                                                                                                                },
-                                                                                                            ],
-                                                                                      });
-                var imageCatalogRepository = new ImageCatalogRepository(dbContext);
-                var dockerInstanceClient = Substitute.For<IDockerInstanceClient>();
-                var derivedBaseRuntimeDetector = new DerivedBaseRuntimeDetector();
-                var dotNetReleaseMetadataService = Substitute.For<IDotNetReleaseMetadataService>();
-                var nginxReleaseMetadataService = Substitute.For<INginxReleaseMetadataService>();
-                var registryMetadataService = Substitute.For<IRegistryMetadataService>();
-                var logger = new TestLogger<RuntimeContainerScanOrchestrator>();
-                var instanceDiscoveryService = new InstanceDiscoveryService(dbContext,
-                                                                            new TestLogger<InstanceDiscoveryService>(),
-                                                                            optionsMonitor);
-                var ownImageVersion = await imageCatalogRepository.GetOrCreateImageVersionAsync("docker.io",
-                                                                                                "company/api",
-                                                                                                "1.0.0",
-                                                                                                "sha256:current",
-                                                                                                cancellationToken: CancellationToken.None)
-                                                                  .ConfigureAwait(false);
+        Assert.AreEqual(imageRepositoryId,
+                        snapshotRepositoryId,
+                        "The container snapshot must be stored on the registry repository of the discovered image");
+        Assert.AreEqual("Own image uses an outdated .NET base runtime",
+                        finding.Summary,
+                        "An alias-spelled container reference must be linked to the own image and record the derived finding");
+        Assert.Contains(".NET 9.0.13",
+                        finding.Details ?? string.Empty,
+                        "The derived runtime finding must mention the detected .NET version");
+        Assert.Contains("9.0.15",
+                        finding.Details ?? string.Empty,
+                        "The derived runtime finding must mention the latest channel runtime");
+    }
 
-                dbContext.ObservedImages.Add(new ObservedImage
-                                             {
-                                                 Name = "Company API",
-                                                 CurrentImageVersionId = ownImageVersion.Id,
-                                                 Source = RegistrationSource.Discovery,
-                                             });
-                await dbContext.SaveChangesAsync(CancellationToken.None)
-                               .ConfigureAwait(false);
+    /// <summary>
+    /// Verify a finding of a container running an ignored image does not call it an own image
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC11")]
+    public async Task RuntimeContainerScanOrchestratorIgnoredOwnImageIsNotNamedOwnAsync()
+    {
+        var (finding, _, _) = await ScanAliasSpelledContainerAsync(ObservedImageStateReason.Ignored).ConfigureAwait(false);
 
-                ConfigureAliasSpelledContainerSubstitutes(dockerInstanceClient, dotNetReleaseMetadataService, registryMetadataService);
-
-                var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
-                                                                        dbContext,
-                                                                        dockerInstanceClient,
-                                                                        derivedBaseRuntimeDetector,
-                                                                        dotNetReleaseMetadataService,
-                                                                        nginxReleaseMetadataService,
-                                                                        imageCatalogRepository,
-                                                                        new ImageReferenceParser(),
-                                                                        instanceDiscoveryService,
-                                                                        logger,
-                                                                        optionsMonitor,
-                                                                        registryMetadataService,
-                                                                        CreateUpdateDetectionService(optionsMonitor));
-
-                await orchestrator.ScanAllAsync(ScanTriggerSource.Scheduled, CancellationToken.None)
-                                  .ConfigureAwait(false);
-
-                var finding = await dbContext.UpdateFindings.SingleAsync(entity => entity.Type == UpdateFindingType.DerivedBaseRuntimeUpdate, TestContext.CancellationToken)
-                                                            .ConfigureAwait(false);
-
-                var snapshot = await dbContext.ContainerSnapshots.Include(entity => entity.ImageVersion)
-                                                                 .SingleAsync(TestContext.CancellationToken)
-                                                                 .ConfigureAwait(false);
-
-                Assert.AreEqual(ownImageVersion.RegistryRepositoryId,
-                                snapshot.ImageVersion.RegistryRepositoryId,
-                                "The container snapshot must be stored on the registry repository of the discovered image");
-                Assert.AreEqual("Own image uses an outdated .NET base runtime",
-                                finding.Summary,
-                                "An alias-spelled container reference must be linked to the own image and record the derived finding");
-                Assert.Contains(".NET 9.0.13",
-                                finding.Details ?? string.Empty,
-                                "The derived runtime finding must mention the detected .NET version");
-                Assert.Contains("9.0.15",
-                                finding.Details ?? string.Empty,
-                                "The derived runtime finding must mention the latest channel runtime");
-            }
-        }
+        Assert.AreEqual("A linked image uses an outdated .NET base runtime",
+                        finding.Summary,
+                        "An ignored image must not be named an own image");
+        Assert.DoesNotContain("Rebuild and republish",
+                              finding.Details ?? string.Empty,
+                              "The details must not ask to rebuild an ignored image");
     }
 
     /// <summary>
@@ -3349,6 +3298,89 @@ public class RuntimeContainerScanOrchestratorTests
                                                     optionsMonitor,
                                                     registryMetadataService,
                                                     CreateUpdateDetectionService(optionsMonitor));
+    }
+
+    /// <summary>
+    /// Scan a container started from an alias-spelled reference of the discovered image in a state
+    /// </summary>
+    /// <param name="ownImageState">State of the discovered image</param>
+    /// <returns>Derived base-runtime finding, and the registry repositories of the snapshot and the discovered image</returns>
+    private async Task<(UpdateFinding Finding, Guid SnapshotRepositoryId, Guid ImageRepositoryId)> ScanAliasSpelledContainerAsync(ObservedImageStateReason ownImageState)
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var optionsMonitor = new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions
+                                                                                      {
+                                                                                          DockerInstances = [
+                                                                                                                new DockerInstanceOptions
+                                                                                                                {
+                                                                                                                    Name = "Production",
+                                                                                                                    BaseUrl = "https://docker.example.test",
+                                                                                                                    Enabled = true,
+                                                                                                                },
+                                                                                                            ],
+                                                                                      });
+                var imageCatalogRepository = new ImageCatalogRepository(dbContext);
+                var dockerInstanceClient = Substitute.For<IDockerInstanceClient>();
+                var derivedBaseRuntimeDetector = new DerivedBaseRuntimeDetector();
+                var dotNetReleaseMetadataService = Substitute.For<IDotNetReleaseMetadataService>();
+                var nginxReleaseMetadataService = Substitute.For<INginxReleaseMetadataService>();
+                var registryMetadataService = Substitute.For<IRegistryMetadataService>();
+                var logger = new TestLogger<RuntimeContainerScanOrchestrator>();
+                var instanceDiscoveryService = new InstanceDiscoveryService(dbContext,
+                                                                            new TestLogger<InstanceDiscoveryService>(),
+                                                                            optionsMonitor);
+                var ownImageVersion = await imageCatalogRepository.GetOrCreateImageVersionAsync("docker.io",
+                                                                                                "company/api",
+                                                                                                "1.0.0",
+                                                                                                "sha256:current",
+                                                                                                cancellationToken: CancellationToken.None)
+                                                                  .ConfigureAwait(false);
+
+                dbContext.ObservedImages.Add(new ObservedImage
+                                             {
+                                                 Name = "Company API",
+                                                 CurrentImageVersionId = ownImageVersion.Id,
+                                                 Source = RegistrationSource.Discovery,
+                                                 IsEnabled = ownImageState == ObservedImageStateReason.None,
+                                                 StateReason = ownImageState,
+                                             });
+                await dbContext.SaveChangesAsync(CancellationToken.None)
+                               .ConfigureAwait(false);
+
+                ConfigureAliasSpelledContainerSubstitutes(dockerInstanceClient, dotNetReleaseMetadataService, registryMetadataService);
+
+                var orchestrator = new RuntimeContainerScanOrchestrator(new ApplicationTelemetry(),
+                                                                        dbContext,
+                                                                        dockerInstanceClient,
+                                                                        derivedBaseRuntimeDetector,
+                                                                        dotNetReleaseMetadataService,
+                                                                        nginxReleaseMetadataService,
+                                                                        imageCatalogRepository,
+                                                                        new ImageReferenceParser(),
+                                                                        instanceDiscoveryService,
+                                                                        logger,
+                                                                        optionsMonitor,
+                                                                        registryMetadataService,
+                                                                        CreateUpdateDetectionService(optionsMonitor));
+
+                await orchestrator.ScanAllAsync(ScanTriggerSource.Scheduled, CancellationToken.None)
+                                  .ConfigureAwait(false);
+
+                var finding = await dbContext.UpdateFindings.SingleAsync(entity => entity.Type == UpdateFindingType.DerivedBaseRuntimeUpdate, TestContext.CancellationToken)
+                                                            .ConfigureAwait(false);
+
+                var snapshot = await dbContext.ContainerSnapshots.Include(entity => entity.ImageVersion)
+                                                                 .SingleAsync(TestContext.CancellationToken)
+                                                                 .ConfigureAwait(false);
+
+                return (finding, snapshot.ImageVersion.RegistryRepositoryId, ownImageVersion.RegistryRepositoryId);
+            }
+        }
     }
 
     #endregion // Methods

@@ -380,6 +380,9 @@ public class MappingTests
         Assert.AreEqual("NotSet=0, Trivy=1, DockerScout=2",
                         DescribeStoredNumbers<VulnerabilitySource>(),
                         "Vulnerability sources must not list the retired registry advisory and manual numbers 3 and 4");
+        Assert.AreEqual("None=0, DisabledByUser=1, MissingFromAccount=2, Ignored=3",
+                        DescribeStoredNumbers<ObservedImageStateReason>(),
+                        "Observed image state reasons must keep the numbers the database holds");
     }
 
     /// <summary>

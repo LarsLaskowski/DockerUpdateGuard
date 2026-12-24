@@ -174,4 +174,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0106](0106-the-vulnerability-findings-table-sizes-its-fixed-values-in-pixels.md) | The vulnerability findings table sizes its fixed values in pixels | Accepted | 2026-12-23 |
 | [0107](0107-the-detail-pages-reference-tables-keep-the-auto-layout-and-break-only-their-references.md) | The detail pages' reference tables keep the auto layout and break only their references | Accepted | 2026-12-23 |
 | [0108](0108-the-action-history-names-the-requester-under-the-request-time-to-fit-its-panel.md) | The action history names the requester under the request time to fit its panel | Accepted | 2026-12-23 |
+| [0109](0109-an-observed-image-records-why-it-is-not-tracked-beside-its-enabled-flag.md) | An observed image records why it is not tracked beside its enabled flag | Accepted | 2026-12-24 |
+| [0110](0110-the-image-lists-hold-the-status-and-its-actions-in-one-column-and-narrow-the-cell-padding-below-1200-px.md) | The image lists hold the status and its actions in one column and narrow the cell padding below 1200 px | Accepted | 2026-12-24 |
 <!-- project:end index -->

@@ -7,8 +7,27 @@ namespace DockerUpdateGuard.Components.Common;
 /// <summary>
 /// Shared view of the my image and observed image detail pages
 /// </summary>
-public partial class ImageDetailView
+public sealed partial class ImageDetailView : IDisposable
 {
+    #region Fields
+
+    /// <summary>
+    /// Indicates whether a state action runs
+    /// </summary>
+    private bool _isBusy;
+
+    /// <summary>
+    /// Indicates whether the view was disposed
+    /// </summary>
+    private bool _isDisposed;
+
+    /// <summary>
+    /// Current error message of a state action
+    /// </summary>
+    private string? _errorMessage;
+
+    #endregion // Fields
+
     #region Properties
 
     /// <summary>
@@ -36,6 +55,18 @@ public partial class ImageDetailView
     public EventCallback OnRescanned { get; set; }
 
     /// <summary>
+    /// Navigation manager
+    /// </summary>
+    [Inject]
+    public NavigationManager NavigationManager { get; set; } = null!;
+
+    /// <summary>
+    /// Logger
+    /// </summary>
+    [Inject]
+    public ILogger<ImageDetailView> Logger { get; set; } = null!;
+
+    /// <summary>
     /// Callback of the rescan control, which has no receiver so that the control may raise it from any thread
     /// </summary>
     private EventCallback RescannedCallback => new(null, (Func<Task>)ForwardRescannedAsync);
@@ -53,5 +84,61 @@ public partial class ImageDetailView
         return InvokeAsync(() => OnRescanned.InvokeAsync());
     }
 
+    /// <summary>
+    /// Disable the state buttons while an action runs and drop the message of an earlier one
+    /// </summary>
+    /// <param name="isBusy">Whether an action runs</param>
+    private void HandleBusyChanged(bool isBusy)
+    {
+        _isBusy = isBusy;
+
+        if (isBusy)
+        {
+            _errorMessage = null;
+        }
+    }
+
+    /// <summary>
+    /// Leave the page of a deleted image, otherwise reload it and show what failed
+    /// </summary>
+    /// <param name="routeKey">Route key of the image the action was started for</param>
+    /// <param name="result">Outcome of the action</param>
+    /// <returns>Task</returns>
+    private async Task HandleActionFinishedAsync(string routeKey, ObservedImageActionResult result)
+    {
+        if (_isDisposed || routeKey != RouteKey)
+        {
+            return;
+        }
+
+        if (result.Action == ObservedImageAction.Delete && result.ErrorMessage is null)
+        {
+            NavigationManager.NavigateTo(Detail.IsOwnImage ? "my-images" : "observed-images");
+
+            return;
+        }
+
+        _errorMessage = result.ErrorMessage;
+
+        var loadErrorMessage = await PageLoader.LoadAsync(() => OnRescanned.InvokeAsync(), Logger, "ReloadImageDetail", "Loading the image failed").ConfigureAwait(false);
+
+        await InvokeAsync(() =>
+                          {
+                              _errorMessage ??= loadErrorMessage;
+
+                              StateHasChanged();
+                          }).ConfigureAwait(false);
+    }
+
     #endregion // Methods
+
+    #region IDisposable
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        _isDisposed = true;
+    }
+
+    #endregion // IDisposable
 }

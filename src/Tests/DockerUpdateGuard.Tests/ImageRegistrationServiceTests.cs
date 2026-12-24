@@ -240,6 +240,28 @@ public partial class ImageRegistrationServiceTests
         }
     }
 
+    /// <summary>
+    /// Change the state of an image through a second context
+    /// </summary>
+    /// <param name="database">Database</param>
+    /// <param name="observedImageId">Image identifier</param>
+    /// <param name="stateReason">State to set</param>
+    /// <returns>Task</returns>
+    private static async Task ChangeStateElsewhereAsync(SqliteTestDatabase database, Guid observedImageId, ObservedImageStateReason stateReason)
+    {
+        var dbContext = database.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var observedImage = await dbContext.ObservedImages.SingleAsync(entity => entity.Id == observedImageId, CancellationToken.None)
+                                                              .ConfigureAwait(false);
+
+            ObservedImageStates.Apply(observedImage, stateReason);
+
+            await dbContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
     #endregion // Static methods
 
     #region Methods
@@ -715,6 +737,212 @@ public partial class ImageRegistrationServiceTests
     public Task ImageRegistrationServiceRegisterTooLongRepositoryIsRejectedBeforeCatalogAsync()
     {
         return AssertReferenceRejectedBeforeCatalogAsync($"docker.io/company/{new string('a', 293)}:1.0.0", "The repository must not be longer than 300 characters");
+    }
+
+    /// <summary>
+    /// Verify registering the reference of a disabled manual image clears its reason
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task ImageRegistrationServiceRegisterDisabledManualImageClearsReasonAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var imageVersion = await SeedVersionAsync(dbContext, "1.0.0", ImageVersionSource.ObservedImage).ConfigureAwait(false);
+                var seeded = await SeedImageAsync(dbContext, "old", imageVersion, RegistrationSource.Manual).ConfigureAwait(false);
+
+                ObservedImageStates.Apply(seeded, ObservedImageStateReason.DisabledByUser);
+
+                await dbContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+                await CreateService(dbContext, _secondRegistrationTime).RegisterAsync(CreateRequest("renamed", null, FirstReference), CancellationToken.None)
+                                                                       .ConfigureAwait(false);
+
+                var stored = await LoadImageAsync(dbContext, seeded.Id).ConfigureAwait(false);
+
+                Assert.IsTrue(stored.IsEnabled, "Registering the reference again must enable the image");
+                Assert.AreEqual(ObservedImageStateReason.None, stored.StateReason, "The reason must be cleared");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify a registration decides on the stored state when the image was disabled after an earlier registration on the same context
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task ImageRegistrationServiceRegisterAfterDisableElsewhereEnablesImageAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var first = await CreateService(dbContext, _firstRegistrationTime).RegisterAsync(CreateRequest("Company API", null, FirstReference), CancellationToken.None)
+                                                                                  .ConfigureAwait(false);
+
+                await ChangeStateElsewhereAsync(database, first.Id, ObservedImageStateReason.DisabledByUser).ConfigureAwait(false);
+
+                await CreateService(dbContext, _secondRegistrationTime).RegisterAsync(CreateRequest("Company API", null, FirstReference), CancellationToken.None)
+                                                                       .ConfigureAwait(false);
+
+                var stored = await LoadImageAsync(dbContext, first.Id).ConfigureAwait(false);
+
+                Assert.IsTrue(stored.IsEnabled, "The image disabled elsewhere must be enabled by the registration");
+                Assert.AreEqual(ObservedImageStateReason.None, stored.StateReason, "The reason must be cleared");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify an own image deactivated after it rejected a registration does not reject the next one of the same context
+    /// </summary>
+    /// <param name="stateReason">State set elsewhere</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow(ObservedImageStateReason.DisabledByUser)]
+    [DataRow(ObservedImageStateReason.Ignored)]
+    public async Task ImageRegistrationServiceRegisterAfterOwnImageDeactivatedElsewhereCreatesManualImageAsync(ObservedImageStateReason stateReason)
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var imageVersion = await SeedVersionAsync(dbContext, "1.0.0", ImageVersionSource.ObservedImage).ConfigureAwait(false);
+                var own = await SeedImageAsync(dbContext, "myuser/app", imageVersion, RegistrationSource.Discovery).ConfigureAwait(false);
+                var service = CreateService(dbContext, _secondRegistrationTime);
+
+                await Assert.ThrowsExactlyAsync<OwnImageAlreadyTrackedException>(() => service.RegisterAsync(CreateRequest("Mine", null, FirstReference), CancellationToken.None),
+                                                                                 "The enabled own image must reject the reference")
+                            .ConfigureAwait(false);
+                await ChangeStateElsewhereAsync(database, own.Id, stateReason).ConfigureAwait(false);
+
+                var registered = await service.RegisterAsync(CreateRequest("Mine", null, FirstReference), CancellationToken.None)
+                                              .ConfigureAwait(false);
+
+                Assert.AreEqual(RegistrationSource.Manual, registered.Source, "A manual image must be registered");
+                Assert.AreNotEqual(own.Id, registered.Id, "The own image must not be reused");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify an own image enabled after an earlier registration on the same context rejects the next one
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task ImageRegistrationServiceRegisterAfterOwnImageEnabledElsewhereIsRejectedAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var imageVersion = await SeedVersionAsync(dbContext, "1.0.0", ImageVersionSource.ObservedImage).ConfigureAwait(false);
+                var own = await SeedImageAsync(dbContext, "myuser/app", imageVersion, RegistrationSource.Discovery).ConfigureAwait(false);
+
+                ObservedImageStates.Apply(own, ObservedImageStateReason.DisabledByUser);
+
+                await dbContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+
+                var service = CreateService(dbContext, _secondRegistrationTime);
+
+                await service.RegisterAsync(CreateRequest("Mine", null, FirstReference), CancellationToken.None)
+                             .ConfigureAwait(false);
+                await ChangeStateElsewhereAsync(database, own.Id, ObservedImageStateReason.None).ConfigureAwait(false);
+
+                var exception = await Assert.ThrowsExactlyAsync<OwnImageAlreadyTrackedException>(() => service.RegisterAsync(CreateRequest("Mine", null, FirstReference), CancellationToken.None),
+                                                                                                 "The enabled own image must reject the reference")
+                                            .ConfigureAwait(false);
+
+                Assert.AreEqual(own.Id, exception.ObservedImageId, "The rejection must name the own image");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify a registration after the image was deleted through another context creates a new image
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task ImageRegistrationServiceRegisterAfterDeleteElsewhereCreatesNewImageAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var first = await CreateService(dbContext, _firstRegistrationTime).RegisterAsync(CreateRequest("Company API", null, FirstReference), CancellationToken.None)
+                                                                                  .ConfigureAwait(false);
+                var otherContext = database.CreateDbContext();
+
+                await using (otherContext.ConfigureAwait(false))
+                {
+                    await otherContext.ObservedImages.Where(entity => entity.Id == first.Id)
+                                                     .ExecuteDeleteAsync(CancellationToken.None)
+                                                     .ConfigureAwait(false);
+                }
+
+                var second = await CreateService(dbContext, _secondRegistrationTime).RegisterAsync(CreateRequest("Company API", null, FirstReference), CancellationToken.None)
+                                                                                    .ConfigureAwait(false);
+
+                var stored = await dbContext.ObservedImages.AsNoTracking()
+                                                           .SingleAsync(CancellationToken.None)
+                                                           .ConfigureAwait(false);
+
+                Assert.AreNotEqual(first.Id, second.Id, "The deleted image must not be reused");
+                Assert.AreEqual(second.Id, stored.Id, "The new image must be stored");
+                Assert.IsTrue(stored.IsEnabled, "The new image must be enabled");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify an ignored own image does not block registering its reference and stays unchanged
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task ImageRegistrationServiceRegisterIgnoredOwnReferenceCreatesManualImageAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var imageVersion = await SeedVersionAsync(dbContext, "1.0.0", ImageVersionSource.ObservedImage).ConfigureAwait(false);
+                var own = await SeedImageAsync(dbContext, "myuser/app", imageVersion, RegistrationSource.Discovery).ConfigureAwait(false);
+
+                ObservedImageStates.Apply(own, ObservedImageStateReason.Ignored);
+
+                await dbContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+
+                var registered = await CreateService(dbContext, _secondRegistrationTime).RegisterAsync(CreateRequest("Mine", null, FirstReference), CancellationToken.None)
+                                                                                        .ConfigureAwait(false);
+
+                var storedOwn = await LoadImageAsync(dbContext, own.Id).ConfigureAwait(false);
+
+                Assert.AreEqual(RegistrationSource.Manual, registered.Source, "A manual image must be registered");
+                Assert.AreNotEqual(own.Id, registered.Id, "The ignored own image must not be reused");
+                Assert.AreEqual(ObservedImageStateReason.Ignored, storedOwn.StateReason, "The own image must stay ignored");
+                Assert.IsFalse(storedOwn.IsEnabled, "The own image must stay not enabled");
+                Assert.AreEqual(_seedTime, storedOwn.UpdatedAtUtc, "The own image must not be touched");
+            }
+        }
     }
 
     #endregion // Methods

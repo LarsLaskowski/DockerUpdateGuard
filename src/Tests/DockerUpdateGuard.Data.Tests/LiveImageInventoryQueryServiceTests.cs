@@ -152,6 +152,38 @@ public class LiveImageInventoryQueryServiceTests
     }
 
     /// <summary>
+    /// Verify only the current versions of enabled observed images are live
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task LiveImageInventoryQueryServiceGetLiveImageVersionIdsExcludesDisabledObservedImagesAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var images = Enum.GetValues<ObservedImageStateReason>()
+                                 .Select(CreateObservedImage)
+                                 .ToList();
+
+                dbContext.ObservedImages.AddRange(images);
+
+                await dbContext.SaveChangesAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+                var queryService = new LiveImageInventoryQueryService(dbContext);
+
+                var liveImageVersionIds = await queryService.GetLiveImageVersionIdsAsync(TestContext.CancellationToken).ConfigureAwait(false);
+                var enabledVersionId = images.Single(image => image.IsEnabled).CurrentImageVersionId;
+
+                Assert.AreSequenceEqual([enabledVersionId], liveImageVersionIds.ToList(), "Disabled, missing and ignored images must not be live");
+            }
+        }
+    }
+
+    /// <summary>
     /// Verify snapshots without a runtime scan run fall back to the latest snapshot per container
     /// </summary>
     /// <returns>Task</returns>
@@ -262,4 +294,33 @@ public class LiveImageInventoryQueryServiceTests
     }
 
     #endregion // Methods
+
+    #region Static methods
+
+    /// <summary>
+    /// Create an observed image in a state, with its own repository and version
+    /// </summary>
+    /// <param name="stateReason">State reason</param>
+    /// <returns>Observed image</returns>
+    private static ObservedImage CreateObservedImage(ObservedImageStateReason stateReason)
+    {
+        return new ObservedImage
+               {
+                   Name = stateReason.ToString(),
+                   IsEnabled = stateReason == ObservedImageStateReason.None,
+                   StateReason = stateReason,
+                   CurrentImageVersion = new ImageVersion
+                                         {
+                                             RegistryRepository = new RegistryRepository
+                                                                  {
+                                                                      Registry = "docker.io",
+                                                                      Repository = $"company/{stateReason}",
+                                                                  },
+                                             Tag = "1.0.0",
+                                             Digest = $"sha256:{stateReason}",
+                                         },
+               };
+    }
+
+    #endregion // Static methods
 }

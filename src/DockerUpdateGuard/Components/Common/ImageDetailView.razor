@@ -6,6 +6,8 @@
     var listHref = isMyImage ? "/my-images" : "/observed-images";
     var imageNoun = isMyImage ? "image" : "own image";
     var chainNoun = isMyImage ? "image" : "observed image";
+    // A control of an earlier route keeps its own callback, so its late outcome is recognized
+    var renderedRouteKey = RouteKey;
 }
 
 <PageHeader Title="@Detail.Name">
@@ -17,6 +19,7 @@
         {
             <StatusChip Text="@(Detail.IsOwnImage ? "Own image from Docker account" : "Manual image")" Tone="StatusTone.Neutral" />
         }
+        <StatusChip Text="@ObservedImageStateFormatter.GetStatusText(Detail.StateReason)" Tone="@StatusToneFormatter.GetStatusTone(ObservedImageStateFormatter.GetStatusText(Detail.StateReason))" />
         <VulnerabilityStatusChips Status="@Detail.VulnerabilityAssessment.Status" SeveritySummary="Detail.VulnerabilityAssessment.SeveritySummary" />
     </TitleContent>
     <DescriptionContent>
@@ -25,7 +28,22 @@
             @($" {TimestampFormatter.Format(startedAtUtc)}")
         }
     </DescriptionContent>
+    <Actions>
+        <ObservedImageStateControl @key="RouteKey"
+                                   ObservedImageId="Detail.Id"
+                                   Name="@Detail.Name"
+                                   StateReason="Detail.StateReason"
+                                   IsOwnImage="Detail.IsOwnImage"
+                                   Disabled="_isBusy"
+                                   BusyChanged="HandleBusyChanged"
+                                   OnFinished="(ObservedImageActionResult result) => HandleActionFinishedAsync(renderedRouteKey, result)" />
+    </Actions>
 </PageHeader>
+
+@if (string.IsNullOrWhiteSpace(_errorMessage) == false)
+{
+    <MudAlert Severity="Severity.Error" Dense="true">@_errorMessage</MudAlert>
+}
 
 <div class="dug-detail">
     <aside class="dug-detail__aside">

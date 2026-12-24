@@ -163,7 +163,9 @@ public class DatabaseMigratorTests
 
         using (connection)
         {
+            // The snapshot is written for PostgreSQL, so SQLite reports pending model changes before any migration runs
             var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseSqlite(connection)
+                                                                                   .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning))
                                                                                    .Options;
             var databaseOptions = new DatabaseOptions();
             var dbContext = new DockerUpdateGuardDbContext(options);

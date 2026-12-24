@@ -5,6 +5,7 @@ using DockerUpdateGuard.Data.Queries;
 using DockerUpdateGuard.Data.Repositories;
 using DockerUpdateGuard.Images;
 using DockerUpdateGuard.Tests.Data;
+using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
 
 using Microsoft.EntityFrameworkCore;
@@ -751,6 +752,41 @@ public class ApplicationViewServiceDashboardTests
             Assert.Contains(typeof(RuntimeContainerResourceSample),
                             dbContext.RequestedEntityTypes,
                             "The recording must see the resource samples the Runtime Containers page reads");
+        }
+    }
+
+    /// <summary>
+    /// Verify the image counts and the runtime warnings leave out images that are not enabled
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task ApplicationViewServiceDashboardExcludesImagesThatAreNotEnabledAsync()
+    {
+        var dbContext = new DockerUpdateGuardDbContext(CreateOptions());
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var scanRun = AddScanRun(dbContext);
+
+            foreach (var stateReason in Enum.GetValues<ObservedImageStateReason>())
+            {
+                var manualVersion = await AddImageVersionAsync(dbContext, $"company/manual-{stateReason}", "1.0.0", $"sha256:manual-{stateReason}").ConfigureAwait(false);
+                var manualImage = AddObservedImage(dbContext, manualVersion, $"manual-{stateReason}", RegistrationSource.Manual);
+                var ownImage = await AddOwnImageWithAlertAsync(dbContext, scanRun, $"own-{stateReason}").ConfigureAwait(false);
+
+                ObservedImageStates.Apply(manualImage, stateReason);
+                ObservedImageStates.Apply(ownImage, stateReason);
+            }
+
+            await dbContext.SaveChangesAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            var dashboard = await CreateService(dbContext).GetDashboardAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.AreEqual(1, dashboard.ObservedImageCount, "Only the enabled manual image may be counted");
+            Assert.AreEqual(1, dashboard.MyImageCount, "Only the enabled own image may be counted");
+            Assert.AreEqual(1, dashboard.RuntimeWarningCount, "Only the enabled own image may warn");
+            Assert.AreSequenceEqual(["own-None"], dashboard.RuntimeWarnings.Select(entity => entity.Name).ToList(), "Only the enabled own image may be listed");
         }
     }
 

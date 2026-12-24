@@ -795,6 +795,56 @@ public class ImageScanOrchestratorTests
     }
 
     /// <summary>
+    /// Verify batch scans scan only the images that are enabled
+    /// </summary>
+    /// <param name="stateReason">State of the second image</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    [DataRow(ObservedImageStateReason.DisabledByUser)]
+    [DataRow(ObservedImageStateReason.MissingFromAccount)]
+    [DataRow(ObservedImageStateReason.Ignored)]
+    public async Task ImageScanOrchestratorScanAllAsyncSkipsImagesThatAreNotEnabledAsync(ObservedImageStateReason stateReason)
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var observedImageIds = await SeedObservedImagesAsync(database, TestContext.CancellationToken).ConfigureAwait(false);
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var notEnabled = await dbContext.ObservedImages.SingleAsync(entity => entity.Id == observedImageIds[1], TestContext.CancellationToken)
+                                                               .ConfigureAwait(false);
+
+                ObservedImageStates.Apply(notEnabled, stateReason);
+
+                await dbContext.SaveChangesAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+                var orchestrator = new ImageScanOrchestrator(new ApplicationTelemetry(),
+                                                             CreateBaseImageResolver(null),
+                                                             dbContext,
+                                                             Substitute.For<IDerivedBaseRuntimeDetector>(),
+                                                             Substitute.For<IDotNetReleaseMetadataService>(),
+                                                             Substitute.For<INginxReleaseMetadataService>(),
+                                                             new ImageCatalogRepository(dbContext),
+                                                             new ImageReferenceParser(),
+                                                             new TestLogger<ImageScanOrchestrator>(),
+                                                             CreateLabelledRegistryMetadataService([]));
+
+                await orchestrator.ScanAllAsync(ScanTriggerSource.Scheduled, TestContext.CancellationToken)
+                                  .ConfigureAwait(false);
+
+                var scanned = await dbContext.ScanRuns.AsNoTracking()
+                                                      .Select(scanRun => scanRun.ObservedImageId)
+                                                      .ToListAsync(TestContext.CancellationToken)
+                                                      .ConfigureAwait(false);
+
+                Assert.AreSequenceEqual([observedImageIds[0]], scanned, "Only the enabled image must be scanned");
+            }
+        }
+    }
+
+    /// <summary>
     /// Verify a scan for an observed image removed after listing is skipped without throwing
     /// </summary>
     /// <returns>Task</returns>

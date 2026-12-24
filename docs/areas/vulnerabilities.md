@@ -38,7 +38,7 @@ All keys live under `DockerUpdateGuard:Vulnerabilities`:
 
 ### What a refresh covers
 
-- A full refresh scans every **live** image version: the current image version of every observed image, the image
+- A full refresh scans every **live** image version: the current image version of every enabled observed image, the image
   versions of the most recent runtime container scan of each Docker instance (for an instance without such a scan,
   the latest snapshot of each container), and the recorded base images of all of these
   ([Base images](base-images.md)).

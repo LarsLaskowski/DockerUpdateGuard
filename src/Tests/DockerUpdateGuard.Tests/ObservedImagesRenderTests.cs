@@ -3,6 +3,7 @@ using Bunit;
 using DockerUpdateGuard.Components.Common;
 using DockerUpdateGuard.Components.Pages;
 using DockerUpdateGuard.Data.Entities;
+using DockerUpdateGuard.Images;
 using DockerUpdateGuard.Images.Data;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Tests.Data;
@@ -12,6 +13,8 @@ using DockerUpdateGuard.UI;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
+using MudBlazor;
 
 using NSubstitute;
 
@@ -37,7 +40,7 @@ public class ObservedImagesRenderTests
     /// <summary>
     /// Column heads in order
     /// </summary>
-    private static readonly string[] _columnHeads = ["Name", "Image", "Latest scan", "Updates", "Base runtime", "Vulnerabilities"];
+    private static readonly string[] _columnHeads = ["Name", "Image", "Status", "Latest scan", "Updates", "Base runtime", "Vulnerabilities"];
 
     /// <summary>
     /// Expected labels of the registration form in order
@@ -127,7 +130,7 @@ public class ObservedImagesRenderTests
     }
 
     /// <summary>
-    /// Verify the table has the six column heads in order
+    /// Verify the table has the seven column heads in order
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
@@ -140,7 +143,7 @@ public class ObservedImagesRenderTests
         {
             var page = testContext.Render<ObservedImages>();
 
-            Assert.AreSequenceEqual(_columnHeads, ListPageAssert.GetHeads(page), "The heads must be the six columns in order");
+            Assert.AreSequenceEqual(_columnHeads, ListPageAssert.GetHeads(page), "The heads must be the seven columns in order");
         }
     }
 
@@ -475,9 +478,181 @@ public class ObservedImagesRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify every row shows its status chip and, below it, the state buttons named after the image
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC12")]
+    public async Task ObservedImagesRenderStatusColumnShowsStateAndActions()
+    {
+        var images = ObservedImageActionAssert.CreateRowsOfEveryListedState(CreateImage);
+        var testContext = CreateContext(images);
+
+        await using (testContext)
+        {
+            var page = testContext.Render<ObservedImages>();
+
+            ObservedImageActionAssert.AssertStatusColumn(page);
+        }
+    }
+
+    /// <summary>
+    /// Verify every state button and the registration button are disabled while an action runs, and usable again after it and its reload
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC14")]
+    public async Task ObservedImagesActionDisablesButtonsWhileRunning()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = CreateReloadingViewService();
+
+            RegisterServices(testContext, viewService);
+
+            var managementService = testContext.AddManagementService();
+            var pending = new TaskCompletionSource();
+
+            managementService.DisableAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                             .Returns(pending.Task);
+
+            var page = testContext.Render<ObservedImages>();
+
+            await ObservedImageActionAssert.ClickAsync(page, "Disable alpha").ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.IsTrue(ObservedImageActionAssert.FindStateButtons(page).TrueForAll(button => button.HasAttribute("disabled")), "Every state button must be disabled while an action runs"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            Assert.HasCount(4, ObservedImageActionAssert.FindStateButtons(page), "Both rows must keep their buttons");
+            Assert.IsTrue(page.Find("button[type=submit]").HasAttribute("disabled"), "The registration button must be disabled while an action runs");
+
+            pending.SetResult();
+
+            await page.WaitForAssertionAsync(() => Assert.IsFalse(page.Find("button[type=submit]").HasAttribute("disabled"), "The registration button must be usable again"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.IsFalse(ObservedImageActionAssert.FindStateButtons(page).Exists(button => button.HasAttribute("disabled")), "Every state button must be usable again"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await viewService.Received(2).GetManualObservedImagesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify a delete confirmed after the list was reloaded by another row still runs
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC14")]
+    public async Task ObservedImagesDeleteConfirmedAfterReloadRuns()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = CreateReloadingViewService();
+
+            RegisterServices(testContext, viewService);
+
+            var managementService = testContext.AddManagementService();
+            var deletedId = (await viewService.GetManualObservedImagesAsync(CancellationToken.None).ConfigureAwait(false))[0].Id;
+            var page = testContext.Render<ObservedImages>();
+            var dialogs = testContext.Render<MudDialogProvider>();
+
+            await ObservedImageActionAssert.ClickAsync(page, "Delete alpha").ConfigureAwait(false);
+            await ObservedImageActionAssert.WaitForDialogAsync(dialogs).ConfigureAwait(false);
+
+            var otherRow = page.FindComponents<VulnerabilityListCell>()[1];
+
+            await page.InvokeAsync(() => otherRow.Instance.OnRescanned.InvokeAsync()).ConfigureAwait(false);
+            await ObservedImageActionAssert.AnswerDialogAsync(dialogs, "Delete").ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.HasCount(1, managementService.ReceivedCalls(), "The confirmed delete must run"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            await managementService.Received(1).DeleteAsync(deletedId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify a failed action shows its message in the page's alert, without the own image link of an earlier rejection, and reloads the list
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC14")]
+    public async Task ObservedImagesFailedActionShowsErrorWithoutOwnImageLinkAndReloads()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = CreateReloadingViewService();
+
+            RegisterServices(testContext, viewService);
+
+            var managementService = testContext.AddManagementService();
+
+            managementService.DisableAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                             .Returns(Task.FromException(new InvalidOperationException("secret text")));
+            testContext.Services.GetRequiredService<IImageRegistrationService>()
+                                .RegisterAsync(Arg.Any<ObservedImageRegistrationRequest>(), Arg.Any<CancellationToken>())
+                                .Returns(Task.FromException<ObservedImage>(new OwnImageAlreadyTrackedException("This image is already tracked as own image 'acme/api'.", Guid.NewGuid())));
+
+            var page = testContext.Render<ObservedImages>();
+            var inputs = page.FindAll("input");
+
+            await inputs[0].ChangeAsync(new ChangeEventArgs
+                                        {
+                                            Value = "Company API"
+                                        }).ConfigureAwait(false);
+            await inputs[1].ChangeAsync(new ChangeEventArgs
+                                        {
+                                            Value = "docker.io/company/api:1.0.0"
+                                        }).ConfigureAwait(false);
+            await page.Find("form").SubmitAsync().ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.Contains("Open own image", page.Markup, "The rejection must offer the own image"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            viewService.ClearReceivedCalls();
+
+            await ObservedImageActionAssert.ClickAsync(page, "Disable alpha").ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.Contains("Disabling the image failed: unexpected error", page.Markup, "The failure must show in the page's alert"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            Assert.DoesNotContain("Open own image", page.Markup, "The link of the earlier rejection must be gone");
+            Assert.DoesNotContain("secret text", page.Markup, "The exception text must not be shown");
+            Assert.HasCount(1, page.FindAll(".mud-alert"), "One alert must show");
+            await viewService.Received(1).GetManualObservedImagesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(false);
+        }
+    }
+
     #endregion // Methods
 
     #region Helper methods
+
+    /// <summary>
+    /// Create a view service that answers every load with new item instances of the same two images
+    /// </summary>
+    /// <returns>View service</returns>
+    private static IApplicationViewService CreateReloadingViewService()
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+        var first = CreateImage("alpha");
+        var second = CreateImage("beta");
+
+        viewService.GetManualObservedImagesAsync(Arg.Any<CancellationToken>())
+                   .Returns(_ => [Copy(first), Copy(second)]);
+
+        return viewService;
+    }
+
+    /// <summary>
+    /// Copy an image row
+    /// </summary>
+    /// <param name="source">Row</param>
+    /// <returns>New instance with the same identity</returns>
+    private static ObservedImageListItemData Copy(ObservedImageListItemData source)
+    {
+        var copy = CreateImage(source.Name);
+
+        copy.Id = source.Id;
+        copy.CurrentImageVersionId = source.CurrentImageVersionId;
+
+        return copy;
+    }
 
     /// <summary>
     /// Create a test context with the page's services and a list the view service returns
