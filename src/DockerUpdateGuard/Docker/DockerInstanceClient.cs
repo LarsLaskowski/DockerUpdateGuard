@@ -832,12 +832,12 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <summary>
     /// Read image inspect data from the Docker engine
     /// </summary>
-    /// <param name="httpClient">Docker HTTP client</param>
+    /// <param name="connection">Docker engine connection of the operation</param>
     /// <param name="imageReferenceOrId">Image reference or identifier</param>
     /// <param name="requestTimeoutSeconds">Configured request timeout in seconds</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Inspect result</returns>
-    private static async Task<ExternalOperationResult<DockerImageInspectData>> ReadImageInspectAsync(HttpClient httpClient,
+    private static async Task<ExternalOperationResult<DockerImageInspectData>> ReadImageInspectAsync(DockerEngineConnection connection,
                                                                                                      string imageReferenceOrId,
                                                                                                      int requestTimeoutSeconds,
                                                                                                      CancellationToken cancellationToken)
@@ -845,7 +845,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
         try
         {
             using var requestTimeoutSource = CreateRequestTimeoutCancellationTokenSource(requestTimeoutSeconds, cancellationToken);
-            using var response = await httpClient.GetAsync($"v1.41/images/{Uri.EscapeDataString(imageReferenceOrId)}/json", requestTimeoutSource.Token)
+            using var response = await connection.GetAsync($"images/{Uri.EscapeDataString(imageReferenceOrId)}/json", requestTimeoutSource.Token)
                                                  .ConfigureAwait(false);
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -885,12 +885,12 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <summary>
     /// Read image history data from the Docker engine
     /// </summary>
-    /// <param name="httpClient">Docker HTTP client</param>
+    /// <param name="connection">Docker engine connection of the operation</param>
     /// <param name="imageReferenceOrId">Image reference or identifier</param>
     /// <param name="requestTimeoutSeconds">Configured request timeout in seconds</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>History result</returns>
-    private static async Task<ExternalOperationResult<IReadOnlyList<DockerImageHistoryEntryData>>> ReadImageHistoryAsync(HttpClient httpClient,
+    private static async Task<ExternalOperationResult<IReadOnlyList<DockerImageHistoryEntryData>>> ReadImageHistoryAsync(DockerEngineConnection connection,
                                                                                                                          string imageReferenceOrId,
                                                                                                                          int requestTimeoutSeconds,
                                                                                                                          CancellationToken cancellationToken)
@@ -898,7 +898,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
         try
         {
             using var requestTimeoutSource = CreateRequestTimeoutCancellationTokenSource(requestTimeoutSeconds, cancellationToken);
-            using var response = await httpClient.GetAsync($"v1.41/images/{Uri.EscapeDataString(imageReferenceOrId)}/history", requestTimeoutSource.Token)
+            using var response = await connection.GetAsync($"images/{Uri.EscapeDataString(imageReferenceOrId)}/history", requestTimeoutSource.Token)
                                                  .ConfigureAwait(false);
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -976,12 +976,12 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <summary>
     /// Populate runtime containers with repository digests resolved from Docker image inspect
     /// </summary>
-    /// <param name="httpClient">Docker engine client</param>
+    /// <param name="connection">Docker engine connection of the operation</param>
     /// <param name="instanceOptions">Docker instance options</param>
     /// <param name="containers">Discovered containers</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Task</returns>
-    private async Task PopulateRepositoryDigestsAsync(HttpClient httpClient,
+    private async Task PopulateRepositoryDigestsAsync(DockerEngineConnection connection,
                                                       DockerInstanceOptions instanceOptions,
                                                       IReadOnlyList<RuntimeContainerDescriptor> containers,
                                                       CancellationToken cancellationToken)
@@ -995,7 +995,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
         foreach (var imageId in imageIds)
         {
-            digestsByImageId[imageId] = await GetRepositoryDigestsAsync(httpClient,
+            digestsByImageId[imageId] = await GetRepositoryDigestsAsync(connection,
                                                                         instanceOptions,
                                                                         imageId,
                                                                         cancellationToken).ConfigureAwait(false);
@@ -1016,19 +1016,19 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <summary>
     /// Read repository digests for a local Docker image; a failed inspect is logged and leaves only this image without digests
     /// </summary>
-    /// <param name="httpClient">Docker engine client</param>
+    /// <param name="connection">Docker engine connection of the operation</param>
     /// <param name="instanceOptions">Docker instance options</param>
     /// <param name="imageId">Local image identifier</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Repository digests, empty when the inspect failed</returns>
-    private async Task<IReadOnlyList<string>> GetRepositoryDigestsAsync(HttpClient httpClient,
+    private async Task<IReadOnlyList<string>> GetRepositoryDigestsAsync(DockerEngineConnection connection,
                                                                         DockerInstanceOptions instanceOptions,
                                                                         string imageId,
                                                                         CancellationToken cancellationToken)
     {
         try
         {
-            var inspectResult = await ReadImageInspectAsync(httpClient,
+            var inspectResult = await ReadImageInspectAsync(connection,
                                                             imageId,
                                                             instanceOptions.RequestTimeoutSeconds,
                                                             cancellationToken).ConfigureAwait(false);
@@ -1063,13 +1063,13 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <summary>
     /// Read the resource sample of one container; a failure leaves only this container out
     /// </summary>
-    /// <param name="httpClient">HTTP client of the instance</param>
+    /// <param name="connection">Docker engine connection of the operation</param>
     /// <param name="instanceOptions">Docker instance options</param>
     /// <param name="containerElement">Container element</param>
     /// <param name="containerId">Container identifier</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Resource descriptor, or null when the container was left out</returns>
-    private async Task<RuntimeContainerResourceDescriptor?> TryReadContainerSampleAsync(HttpClient httpClient,
+    private async Task<RuntimeContainerResourceDescriptor?> TryReadContainerSampleAsync(DockerEngineConnection connection,
                                                                                         DockerInstanceOptions instanceOptions,
                                                                                         JsonElement containerElement,
                                                                                         string containerId,
@@ -1080,7 +1080,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
         try
         {
             using var statsTimeoutSource = CreateRequestTimeoutCancellationTokenSource(instanceOptions.RequestTimeoutSeconds, cancellationToken);
-            using var statsResponse = await httpClient.GetAsync($"v1.41/containers/{Uri.EscapeDataString(containerId)}/stats?stream=false", statsTimeoutSource.Token)
+            using var statsResponse = await connection.GetAsync($"containers/{Uri.EscapeDataString(containerId)}/stats?stream=false", statsTimeoutSource.Token)
                                                       .ConfigureAwait(false);
 
             if (statsResponse.IsSuccessStatusCode == false)
@@ -1121,12 +1121,12 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
     /// <summary>
     /// Read the resource samples of the listed containers
     /// </summary>
-    /// <param name="httpClient">HTTP client</param>
+    /// <param name="connection">Docker engine connection of the operation</param>
     /// <param name="instanceOptions">Docker instance options</param>
     /// <param name="root">Root element of the container listing</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Resource samples or the failure when no container stats could be read</returns>
-    private async Task<ExternalOperationResult<IReadOnlyList<RuntimeContainerResourceDescriptor>>> ReadContainerSamplesAsync(HttpClient httpClient,
+    private async Task<ExternalOperationResult<IReadOnlyList<RuntimeContainerResourceDescriptor>>> ReadContainerSamplesAsync(DockerEngineConnection connection,
                                                                                                                              DockerInstanceOptions instanceOptions,
                                                                                                                              JsonElement root,
                                                                                                                              CancellationToken cancellationToken)
@@ -1150,7 +1150,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
             requestedCount++;
 
-            var sample = await TryReadContainerSampleAsync(httpClient, instanceOptions, containerElement, containerId, cancellationToken).ConfigureAwait(false);
+            var sample = await TryReadContainerSampleAsync(connection, instanceOptions, containerElement, containerId, cancellationToken).ConfigureAwait(false);
 
             if (sample is not null)
             {
@@ -1195,9 +1195,9 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
         try
         {
-            var httpClient = GetOrCreateHttpClient(instanceOptions, engineUri);
+            var connection = new DockerEngineConnection(GetOrCreateHttpClient(instanceOptions, engineUri));
             using var requestTimeoutSource = CreateRequestTimeoutCancellationTokenSource(instanceOptions.RequestTimeoutSeconds, cancellationToken);
-            using var response = await httpClient.GetAsync("v1.41/containers/json?all=1", requestTimeoutSource.Token)
+            using var response = await connection.GetAsync("containers/json?all=1", requestTimeoutSource.Token)
                                                  .ConfigureAwait(false);
 
             if (response.IsSuccessStatusCode == false)
@@ -1219,7 +1219,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
                                                                  .ConfigureAwait(false);
                 var containers = ParseContainers(jsonDocument.RootElement);
 
-                await PopulateRepositoryDigestsAsync(httpClient,
+                await PopulateRepositoryDigestsAsync(connection,
                                                      instanceOptions,
                                                      containers,
                                                      cancellationToken).ConfigureAwait(false);
@@ -1264,9 +1264,9 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
         try
         {
-            var httpClient = GetOrCreateHttpClient(instanceOptions, engineUri);
+            var connection = new DockerEngineConnection(GetOrCreateHttpClient(instanceOptions, engineUri));
             using var requestTimeoutSource = CreateRequestTimeoutCancellationTokenSource(instanceOptions.RequestTimeoutSeconds, cancellationToken);
-            using var response = await httpClient.GetAsync("v1.41/containers/json", requestTimeoutSource.Token)
+            using var response = await connection.GetAsync("containers/json", requestTimeoutSource.Token)
                                                  .ConfigureAwait(false);
 
             if (response.IsSuccessStatusCode == false)
@@ -1285,7 +1285,7 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
                 using var jsonDocument = await RemoteJsonDocument.ParseArrayAsync(responseStream, requestTimeoutSource.Token)
                                                                  .ConfigureAwait(false);
 
-                return await ReadContainerSamplesAsync(httpClient,
+                return await ReadContainerSamplesAsync(connection,
                                                        instanceOptions,
                                                        jsonDocument.RootElement,
                                                        cancellationToken).ConfigureAwait(false);
@@ -1327,9 +1327,9 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
         try
         {
-            var httpClient = GetOrCreateHttpClient(instanceOptions, engineUri);
+            var connection = new DockerEngineConnection(GetOrCreateHttpClient(instanceOptions, engineUri));
 
-            return await ReadImageInspectAsync(httpClient,
+            return await ReadImageInspectAsync(connection,
                                                imageReferenceOrId,
                                                instanceOptions.RequestTimeoutSeconds,
                                                cancellationToken).ConfigureAwait(false);
@@ -1366,9 +1366,9 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
         try
         {
-            var httpClient = GetOrCreateHttpClient(instanceOptions, engineUri);
+            var connection = new DockerEngineConnection(GetOrCreateHttpClient(instanceOptions, engineUri));
 
-            return await ReadImageHistoryAsync(httpClient,
+            return await ReadImageHistoryAsync(connection,
                                                imageReferenceOrId,
                                                instanceOptions.RequestTimeoutSeconds,
                                                cancellationToken).ConfigureAwait(false);
@@ -1402,9 +1402,9 @@ public sealed class DockerInstanceClient : IDockerInstanceClient, IDisposable
 
         try
         {
-            var httpClient = GetOrCreateHttpClient(instanceOptions, engineUri);
+            var connection = new DockerEngineConnection(GetOrCreateHttpClient(instanceOptions, engineUri));
             using var requestTimeoutSource = CreateRequestTimeoutCancellationTokenSource(instanceOptions.RequestTimeoutSeconds, cancellationToken);
-            using var response = await httpClient.GetAsync("v1.41/info", requestTimeoutSource.Token)
+            using var response = await connection.GetAsync("info", requestTimeoutSource.Token)
                                                  .ConfigureAwait(false);
 
             if (response.IsSuccessStatusCode == false)
