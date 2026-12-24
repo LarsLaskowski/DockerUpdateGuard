@@ -1,6 +1,6 @@
 # 0110: The image lists hold the status and its actions in one column and narrow the cell padding below 1200 px
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** List pages
 - **Source:** Issue #282

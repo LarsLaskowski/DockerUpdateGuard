@@ -1,6 +1,6 @@
 # 0109: An observed image records why it is not tracked beside its enabled flag
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Image catalog
 - **Source:** Issue #282
