@@ -96,7 +96,9 @@ public class RuntimeContainerTagSelectionService : IRuntimeContainerTagSelection
 
             selection.RegistryRepositoryId = latestSnapshot.ImageVersion.RegistryRepositoryId;
             selection.Tag = tag.Trim();
-            selection.Digest = string.IsNullOrWhiteSpace(digest) ? null : digest.Trim();
+
+            // The column is required and EF Core does not pass null to the value converter; empty is read back as null
+            selection.Digest = string.IsNullOrWhiteSpace(digest) ? string.Empty : digest.Trim();
             selection.SelectedAtUtc = _timeProvider.GetUtcNow();
 
             await _dbContext.SaveChangesAsync(cancellationToken)
