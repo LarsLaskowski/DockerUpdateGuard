@@ -462,6 +462,33 @@ public class MyImagesRenderTests
         }
     }
 
+    /// <summary>
+    /// Verify no ignored section is shown when no repository is ignored
+    /// </summary>
+    /// <param name="imageCount">Number of listed images</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    [DataRow(0)]
+    [DataRow(1)]
+    public async Task MyImagesRenderWithoutIgnoredImagesHidesSection(int imageCount)
+    {
+        var images = Enumerable.Range(0, imageCount).Select(index => CreateImage($"image-{index}", 0)).ToList();
+        var testContext = CreateContext(images, "acme");
+
+        await using (testContext)
+        {
+            var viewService = testContext.Services.GetRequiredService<IApplicationViewService>();
+
+            viewService.GetIgnoredObservedImagesAsync(Arg.Any<CancellationToken>())
+                       .Returns([]);
+
+            var page = testContext.Render<MyImages>();
+
+            Assert.IsEmpty(page.FindAll("details"), "Without ignored repositories no section may be shown");
+        }
+    }
+
     #endregion // Methods
 
     #region Helper methods

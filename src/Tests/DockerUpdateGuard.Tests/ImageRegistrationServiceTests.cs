@@ -871,5 +871,79 @@ public partial class ImageRegistrationServiceTests
         }
     }
 
+    /// <summary>
+    /// Verify a registration after the image was deleted through another context creates a new image
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task ImageRegistrationServiceRegisterAfterDeleteElsewhereCreatesNewImageAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var first = await CreateService(dbContext, _firstRegistrationTime).RegisterAsync(CreateRequest("Company API", null, FirstReference), CancellationToken.None)
+                                                                                  .ConfigureAwait(false);
+                var otherContext = database.CreateDbContext();
+
+                await using (otherContext.ConfigureAwait(false))
+                {
+                    await otherContext.ObservedImages.Where(entity => entity.Id == first.Id)
+                                                     .ExecuteDeleteAsync(CancellationToken.None)
+                                                     .ConfigureAwait(false);
+                }
+
+                var second = await CreateService(dbContext, _secondRegistrationTime).RegisterAsync(CreateRequest("Company API", null, FirstReference), CancellationToken.None)
+                                                                                    .ConfigureAwait(false);
+
+                var stored = await dbContext.ObservedImages.AsNoTracking()
+                                                           .SingleAsync(CancellationToken.None)
+                                                           .ConfigureAwait(false);
+
+                Assert.AreNotEqual(first.Id, second.Id, "The deleted image must not be reused");
+                Assert.AreEqual(second.Id, stored.Id, "The new image must be stored");
+                Assert.IsTrue(stored.IsEnabled, "The new image must be enabled");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify an ignored own image does not block registering its reference and stays unchanged
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task ImageRegistrationServiceRegisterIgnoredOwnReferenceCreatesManualImageAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dbContext = database.CreateDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                var imageVersion = await SeedVersionAsync(dbContext, "1.0.0", ImageVersionSource.ObservedImage).ConfigureAwait(false);
+                var own = await SeedImageAsync(dbContext, "myuser/app", imageVersion, RegistrationSource.Discovery).ConfigureAwait(false);
+
+                ObservedImageStates.Apply(own, ObservedImageStateReason.Ignored);
+
+                await dbContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+
+                var registered = await CreateService(dbContext, _secondRegistrationTime).RegisterAsync(CreateRequest("Mine", null, FirstReference), CancellationToken.None)
+                                                                                        .ConfigureAwait(false);
+
+                var storedOwn = await LoadImageAsync(dbContext, own.Id).ConfigureAwait(false);
+
+                Assert.AreEqual(RegistrationSource.Manual, registered.Source, "A manual image must be registered");
+                Assert.AreNotEqual(own.Id, registered.Id, "The ignored own image must not be reused");
+                Assert.AreEqual(ObservedImageStateReason.Ignored, storedOwn.StateReason, "The own image must stay ignored");
+                Assert.IsFalse(storedOwn.IsEnabled, "The own image must stay not enabled");
+                Assert.AreEqual(_seedTime, storedOwn.UpdatedAtUtc, "The own image must not be touched");
+            }
+        }
+    }
+
     #endregion // Methods
 }
