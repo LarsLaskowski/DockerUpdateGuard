@@ -180,6 +180,103 @@ public class RuntimeContainerTagSelectionServiceTests
     }
 
     /// <summary>
+    /// Verify clearing after a failed first save leaves the container without a pin
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC13")]
+    public async Task RuntimeContainerTagSelectionServiceClearAfterFailedSaveLeavesNoPinAsync()
+    {
+        var store = new PinViewStore();
+        var interceptor = new TagSelectionWriteFailingInterceptor();
+
+        await store.SeedAsync(TestContext.CancellationToken,
+                              new PinViewSeed
+                              {
+                                  PinTag = null
+                              }).ConfigureAwait(false);
+
+        var dbContext = store.CreateDbContext(interceptor);
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var service = CreateService(dbContext);
+
+            interceptor.IsArmed = true;
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => service.SaveSelectionAsync(store.DockerInstanceId, "container-a", "16.3", "sha256:163", TestContext.CancellationToken))
+                        .ConfigureAwait(false);
+            await service.ClearSelectionAsync(store.DockerInstanceId, "container-a", TestContext.CancellationToken).ConfigureAwait(false);
+
+            var pins = await store.ReadPinsAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsEmpty(pins, "Neither the failed save nor the clear may leave a pin");
+        }
+    }
+
+    /// <summary>
+    /// Verify clearing removes the pin of the container and no other
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC12")]
+    public async Task RuntimeContainerTagSelectionServiceClearRemovesPinOfContainerAsync()
+    {
+        var store = new PinViewStore();
+
+        await store.SeedAsync(TestContext.CancellationToken,
+                              new PinViewSeed(),
+                              new PinViewSeed
+                              {
+                                  ContainerId = "container-b"
+                              })
+                   .ConfigureAwait(false);
+
+        var dbContext = store.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            await CreateService(dbContext).ClearSelectionAsync(store.DockerInstanceId, "container-a", TestContext.CancellationToken)
+                                          .ConfigureAwait(false);
+
+            var pins = await store.ReadPinsAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.AreSequenceEqual(["container-b=16.3"], pins, "Only the cleared container may lose its pin");
+        }
+    }
+
+    /// <summary>
+    /// Verify pinning a container without a snapshot fails and stores nothing
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC13")]
+    public async Task RuntimeContainerTagSelectionServiceSaveUnknownContainerStoresNothingAsync()
+    {
+        var store = new PinViewStore();
+
+        await store.SeedAsync(TestContext.CancellationToken,
+                              new PinViewSeed
+                              {
+                                  PinTag = null
+                              }).ConfigureAwait(false);
+
+        var dbContext = store.CreateDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var service = CreateService(dbContext);
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => service.SaveSelectionAsync(store.DockerInstanceId, "unknown", "16.3", "sha256:163", TestContext.CancellationToken))
+                        .ConfigureAwait(false);
+
+            var pins = await store.ReadPinsAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsEmpty(pins, "No pin may be stored for a container that was never scanned");
+        }
+    }
+
+    /// <summary>
     /// Verify the effective target of a confirmed pin is the recommended tag and digest
     /// </summary>
     /// <returns>Task</returns>

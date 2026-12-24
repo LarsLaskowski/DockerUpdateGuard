@@ -38,7 +38,7 @@ public class ApplicationViewServicePinTests
     [TestCategory("AC4")]
     [TestCategory("AC12")]
     [DataRow("sha256:163", "sha256:new", false)]
-    [DataRow(null, "sha256:new", true)]
+    [DataRow("", "sha256:new", true)]
     public async Task ApplicationViewServiceMovedPinCandidateIsNotSelected(string? pinDigest, string candidateDigest, bool isSelected)
     {
         var detail = await ReadDetailAsync(new PinViewSeed
@@ -115,6 +115,24 @@ public class ApplicationViewServicePinTests
                                            }).ConfigureAwait(false);
 
         Assert.Contains(candidate => candidate.Tag == "16.3", detail.AvailableTagCandidates, "The pinned target must stay listed");
+    }
+
+    /// <summary>
+    /// Verify an older candidate is hidden after a failed scan of a container without a pin
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC12")]
+    public async Task ApplicationViewServiceFailedScanWithoutPinHidesOlderCandidate()
+    {
+        var detail = await ReadDetailAsync(new PinViewSeed
+                                           {
+                                               Status = UpdateAssessmentStatus.Failed,
+                                               Message = "The registry is unavailable",
+                                               PinTag = null
+                                           }).ConfigureAwait(false);
+
+        Assert.DoesNotContain(candidate => candidate.Tag == "16.3", detail.AvailableTagCandidates, "Without a pin an older tag is no available candidate");
     }
 
     /// <summary>
