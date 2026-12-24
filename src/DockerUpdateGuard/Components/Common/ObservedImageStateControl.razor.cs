@@ -126,7 +126,7 @@ public sealed partial class ObservedImageStateControl
     #region Methods
 
     /// <summary>
-    /// Start a state action; the click handler returns at once, so the page stays responsive while the dialog waits and the action runs
+    /// Start a state action without awaiting it, like the container actions; RunGuardedAsync logs what escapes it
     /// </summary>
     /// <param name="action">Action</param>
     private void StartAction(ObservedImageAction action)
@@ -189,9 +189,6 @@ public sealed partial class ObservedImageStateControl
         finally
         {
             await InvokeAsync(() => BusyChanged.InvokeAsync(false)).ConfigureAwait(false);
-
-            // The click handler returned long ago, so nothing else renders the control after the action
-            await InvokeAsync(StateHasChanged).ConfigureAwait(false);
         }
     }
 

@@ -188,7 +188,7 @@ auto-discovered via `ApplyConfigurationsFromAssembly`.
 | `RegistryRepository` | `(Registry, Repository)` pair; parent of all `ImageVersion` rows for that repository. | [Image catalog](areas/image-catalog.md) |
 | `ImageVersion` | Deduplicated `(repository, tag, digest)` node — the central catalog entity; carries a vulnerability-assessment rollup. | [Image catalog](areas/image-catalog.md) |
 | `ImageRelationship` | Edge from a child `ImageVersion` to its base `ImageVersion`, with type and `Depth` — the base-image dependency graph. | [Base images](areas/base-images.md) |
-| `ObservedImage` | A manually or discovery-registered "track this image" target; points at a `CurrentImageVersion`. | [Image catalog](areas/image-catalog.md) |
+| `ObservedImage` | A manually or discovery-registered "track this image" target; points at a `CurrentImageVersion` and records its state with the reason it is not tracked ([0109](decisions/0109-an-observed-image-records-why-it-is-not-tracked-beside-its-enabled-flag.md)). | [Image catalog](areas/image-catalog.md) |
 | `DockerInstance` | A configured Docker Engine endpoint; optionally has one `PortainerEndpoint`. | [Docker instances](areas/docker-instances.md) |
 | `PortainerEndpoint` | Portainer connection details for a `DockerInstance`. | [Container actions](areas/container-actions.md) |
 | `ContainerSnapshot` | A discovered container at a point in time, with its `UpdateAssessmentStatus`. | [Docker instances](areas/docker-instances.md) |
@@ -228,7 +228,7 @@ read/write intent, not by entity:
 
 ### 5.3 Migrations
 
-Current migrations, in order: `InitialCreate` → `Update1` → … → `Update7`
+Current migrations, in order: `InitialCreate` → `Update1` → … → `Update8`
 (latest). New migrations follow the `Update{N}` naming convention described
 in [AGENTS.md](../AGENTS.md#project-configuration); `Design\
 DockerUpdateGuardDbContextFactory` provides the design-time `DbContext` for
@@ -340,6 +340,11 @@ flowchart TD
   This covers images without a useful base-image label, at the cost of only
   recognizing the two runtimes it has explicit rules for
   ([Base images](areas/base-images.md)).
+- **`IObservedImageManagementService` (`ObservedImageManagementService`)**
+  holds the state changes a user makes to an observed image (disable, enable,
+  delete, restore) and starts the manual scan after enabling or restoring
+  ([Image catalog](areas/image-catalog.md#observed-images)). The UI resolves it
+  from a scope of its own per action.
 - **Scan guards.** `ImageScanOrchestrator`,
   `RuntimeContainerScanOrchestrator` and `VulnerabilityEnrichmentService`
   guard their subjects (observed image, Docker instance, image version, plus
@@ -465,7 +470,12 @@ Pages, routes and what each page shows or triggers are specified in
   history charts) shared by the Runtime Container detail, the Docker Instance
   detail and the Docker Instances list, the update findings, base image chain and scan history tables (the latter
   on My Image detail only, through `ImageDetailView`) and the
-  container cell shared by the detail pages and lists, `MessagePanel` of the
+  container cell shared by the detail pages and lists,
+  `ObservedImageStateControl`, the state buttons of an observed image with
+  their confirmation and feedback, used by both image lists and
+  `ImageDetailView`
+  ([decision 0109](decisions/0109-an-observed-image-records-why-it-is-not-tracked-beside-its-enabled-flag.md)),
+  `MessagePanel` of the
   error and not-found pages, the
   `ContainerActionConfirmation` dialog, the resource history chart (SVG paths
   from one path builder shared with the Runtime Containers list,

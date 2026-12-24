@@ -71,12 +71,13 @@ resource statistics, cleanup) leave no scan-run record and report only through l
 
 | Type | One run per | Started by |
 | --- | --- | --- |
-| `ObservedImage` | observed image scanned | the observed-image refresh (one run per enabled image), or registering an image in the UI |
+| `ObservedImage` | observed image scanned | the observed-image refresh (one run per enabled image), or registering, enabling or restoring an image in the UI |
 | `RuntimeContainer` | enabled Docker instance scanned | the runtime container refresh, or the manual update check in the UI |
 | `Vulnerability` | vulnerability refresh | the vulnerability refresh (one run for all live images), or a manual refresh or per-image rescan in the UI |
 
 - A run records its type, status, trigger, start time, completion time, an optional error message and the observed
-  image or Docker instance it concerns.
+  image or Docker instance it concerns. Deleting a manual observed image clears that reference, and *Scan History*
+  then shows no target.
 - Trigger is `Scheduled` for runs started by a background job and `Manual` for runs started from the UI. The stored
   values `Startup` and `Discovery` are reserved and not written today.
 - A run is stored with status `Running` before any work begins (an observed-image or runtime run whose first save
@@ -177,7 +178,7 @@ never cleaned up ([Container actions](container-actions.md#action-runs)).
 
 An image version is *live* when it is:
 
-- the current version of any observed image (enabled or disabled), or
+- the current version of any enabled observed image, or
 - running according to the most recent runtime container scan of any Docker instance (for an instance without a
   runtime scan, the most recent snapshot of each of its containers counts), or
 - a direct base image of one of the above.

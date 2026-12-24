@@ -212,14 +212,20 @@ go through its retry of transient HTTP failures.
 - Each repository becomes an observed image with source *discovery*, matched by registry and repository
   (case-insensitive). A repository whose `namespace/name` is outside the repository grammar
   ([Image catalog](image-catalog.md#image-references)) is skipped like one with a blank name. A new one is created
-  enabled; an existing one gets its name set to the repository (cut to 200 characters), its
-  description set to the Docker Hub description, its current version set to the tracked tag, and is enabled again.
-  The catalog entry is created as described in [Image catalog](image-catalog.md), with the tag's digest and push time.
-- Discovered observed images whose repository is no longer listed are disabled, never deleted; a listing item that is
-  not a JSON object is left out, so its repository counts as not listed.
+  enabled; an existing enabled or *Missing from account* one gets its name set to the repository (cut to 200
+  characters), its description set to the Docker Hub description, its current version set to the tracked tag, and is
+  enabled. The catalog entry is created as described in [Image catalog](image-catalog.md), with the tag's digest and
+  push time.
+- A listed repository whose image is *Disabled by user* or *Ignored* ([states](image-catalog.md#observed-images))
+  gets no tag lookup, no catalog write and no change. The state is read again after the tag lookup, so a decision made
+  while it ran is kept. The completion log counts these repositories apart from the skipped ones.
+- Enabled discovered images whose repository is no longer listed become *Missing from account*, never deleted; every
+  other unlisted one stays unchanged, its update time included. A listing item that is not a JSON object is left out,
+  so its repository counts as not listed.
 - A repository whose tag listing does not succeed or has no tags is skipped; its observed image keeps its state. When
   the account listing does not succeed, nothing changes.
-- All changes of a run are saved together at its end. Discovery does not scan; discovered images are scanned by the
+- The images that are no longer listed are saved first, then each synchronized repository on its own, so a run that
+  is aborted keeps what it has saved. Discovery does not scan; discovered images are scanned by the
   observed-image scan ([Scan engine](scan-engine.md)).
 
 ### Docker Hub request budget and parallelism

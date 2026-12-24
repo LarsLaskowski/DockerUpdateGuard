@@ -26,10 +26,14 @@ rely on them to see what is running, what was scanned and what needs attention.
 - Header `My Images`: `Own images discovered from the configured Docker Hub account; running ones come first.`. The panel
   title is the configured Docker Hub user name, trimmed, or `Images from Docker account` without one, also on the
   skeleton. The meta reads `{n} images · {r} running`, where `r` counts the images with at least one running container.
-- Columns: *Name* (link to the image, the description muted below it when there is one), *Image* (the reference), *Latest
+- Columns: *Name* (link to the image, the description muted below it when there is one), *Image* (the reference),
+  [*Status*](#status-column), *Latest
   scan* (indicator, the scan message muted below it when there is one), *Running* (`{n} containers`, `1 container`, or
   muted `Not running`), *Base runtime* (the alert summary in semibold high-severity text, or muted `No runtime
   warning`) and *Vulnerabilities* ([shared cell](#vulnerability-cell)).
+- With ignored images, also when the list is empty, a collapsed section `Ignored repositories ({n})` follows with the
+  columns *Name*, *Repository* (`registry/repository`), *Ignored* (the time in UTC) and *Action* (*Restore*), ordered
+  by name.
 
 ### Observed Images
 
@@ -41,10 +45,26 @@ rely on them to see what is running, what was scanned and what needs attention.
   below 600 px the button takes the full width. The formats hint stands muted below the row. Validation, the busy
   button, the error alert with its `Open own image` link and the move to the new image's page are described in
   [Web UI](web-ui.md#actions).
-- The panel `Manual images` has the meta `{n} images`. Its columns are *Name*, *Image* and *Latest scan* as on My
-  Images, *Updates* (the number of active update findings in medium weight, or `—`), *Base runtime* (the hint summary
+- The panel `Manual images` has the meta `{n} images`. Its columns are *Name*, *Image*, *Status* and *Latest scan*
+  as on My Images, *Updates* (the number of active update findings in medium weight, or `—`), *Base runtime* (the hint summary
   muted, or `—`) and *Vulnerabilities* (shared cell). An empty list or a failed load shows its text (without a frame of its own)
   or alert inside this panel, and the form stays usable.
+
+### Status column
+
+- The cell holds the chip `Enabled` (green), `Disabled` (neutral) or `Missing from account` (orange) and below it the
+  buttons: *Disable* on an enabled row, else *Enable*, and *Delete* in the error color; they wrap in one row and are
+  announced with the image name (`Disable web`). Ignored images are not listed.
+- *Delete* asks first in a dialog titled `Delete image?` with `Delete` and `Cancel`: for a manual image `Delete
+  '<name>'? Its scan history stays, findings are deactivated. This cannot be undone.`, for an own image `Delete
+  '<name>'? It will be ignored by the Docker Hub account discovery until you restore it.` Without the confirmation
+  nothing runs; a confirmed delete runs also when the list was reloaded while the dialog was open.
+- *Disable* shows the snackbar `'<name>' is disabled and will no longer be scanned`. Names are rendered as text.
+- While an action runs, all state buttons of the page, and on Observed Images the registration button, are disabled.
+- A failure shows `<Disabling|Enabling|Deleting|Restoring> the image failed: <fixed reason>` in an error alert above
+  the panels (on Observed Images the registration form's alert, without the `Open own image` link), and the data is
+  reloaded. A failed reload keeps that message; after a successful action it shows the page's load message instead
+  ([Web UI](web-ui.md#limits-and-errors)).
 
 ### Base Images
 
@@ -157,14 +177,16 @@ rely on them to see what is running, what was scanned and what needs attention.
   tables of My Images, Observed Images, Base Images, Docker Instances and Scan History are fixed-layout and never
   wider than their panel, with the columns in fixed shares; from 960 px the Vulnerabilities field is 260 px and the
   select 150 px wide.
-- The shares, in column order, are: My Images 14 / 20 / 15 / 12 / 13 / 26 %; Observed Images 14 / 21 / 15 / 10 / 14 /
-  26 %; Base Images 19 / 28.2 / 23.7 / 11.1 / 18 %; Docker Instances 10 / 13.5 / 12.5 / 14 / 10 / 10 / 18 / 12 %
+- The shares, in column order, are: My Images 13 / 17 / 12.5 / 13 / 10 / 9 / 25.5 %; Observed Images 13 / 18 / 12.5 /
+  13 / 8 / 10 / 25.5 %; Base Images 19 / 28.2 / 23.7 / 11.1 / 18 %; Docker Instances 10 / 13.5 / 12.5 / 14 / 10 / 10 / 18 / 12 %
   (single instance 18 / 30 / 14 / 22 / 16 %); Scan History 18 / 14 / 11.5 / 16.5 / 13 / 27 %. Every column is at
   least as wide as its head's longest word and its longest fixed value at a 961 px window, outer padding included, so
-  the shares differ from the proportions of #458 on all five tables.
+  the shares differ from the proportions of #458 on all five tables. Between 960.02 and 1199.98 px the inner cell
+  padding of My Images and Observed Images is 8 px.
 - Long values, such as a package name, an image reference with a digest, a stored error or an endpoint, break anywhere
   and wrap inside their cell or card instead of widening the page. Heads and values of these tables break anywhere at every width instead of overlapping
-  the next cell; only chips and each Docker Instances network rate stay on one line.
+  the next cell; only chips and each Docker Instances network rate stay on one line, except the status chip of the two image lists,
+  which may wrap at its spaces.
 
 ## Limits and errors
 
@@ -173,6 +195,8 @@ rely on them to see what is running, what was scanned and what needs attention.
 
 ## Related decisions
 
+- [`decisions/0110-the-image-lists-hold-the-status-and-its-actions-in-one-column-and-narrow-the-cell-padding-below-1200-px.md`](../decisions/0110-the-image-lists-hold-the-status-and-its-actions-in-one-column-and-narrow-the-cell-padding-below-1200-px.md)
+  — one status column holds the chip and its actions, with narrower padding below 1200 px.
 - [`decisions/0088-list-table-columns-are-sized-for-their-longest-fixed-value-at-a-961-px-window.md`](../decisions/0088-list-table-columns-are-sized-for-their-longest-fixed-value-at-a-961-px-window.md)
   — the column shares follow the longest head word and fixed value, not #458's proportions.
 - [`decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md`](../decisions/0082-the-runtime-container-list-names-the-highest-active-severity-and-keeps-a-failed-checks-status-beside-it.md)

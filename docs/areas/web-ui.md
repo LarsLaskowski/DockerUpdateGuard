@@ -98,14 +98,15 @@ to read the state the other areas compute and to start manual scans; it computes
 
 | Action | Where | Effect |
 | --- | --- | --- |
-| Register and scan | Observed Images | Registers an image from name (trimmed), image reference and optional description ([Image catalog](image-catalog.md)), scans it immediately as a manual observed-image scan and opens its detail page; a reference already tracked as an enabled own image is rejected with an `Open own image` link to that image and starts no scan |
+| Register and scan | Observed Images | Registers an image from name (trimmed), image reference and optional description ([Image catalog](image-catalog.md)), scans it immediately as a manual observed-image scan and opens its detail page |
 | Check image updates | Runtime Containers | Runs a manual runtime container scan of all enabled Docker instances |
 | Refresh vulnerabilities | Scan History, shown only when vulnerability scanning is enabled | Runs a manual vulnerability refresh of all live images; the page also shows when the next scheduled refresh is expected |
 | Rescan (per image) | Observed Images, My Images, Runtime Containers, and the Runtime Container, My Image and Observed Image detail pages (text button `Rescan`, without its own last-check line) | Runs a manual vulnerability refresh of that one image version; with it the time of the last check or "Never scanned"; the button is announced as `Rescan vulnerabilities` |
 | Select / Clear selection | Runtime Container detail | Stores or removes a manual tag preference for that container ([Update detection](update-detection.md)); it does not change or redeploy the container |
+| Disable / Enable / Delete / Restore | Image lists and detail pages | [Image catalog](image-catalog.md#observed-images), [List pages](list-pages.md#status-column) |
 | Start / Stop / Restart | Runtime Container detail, *Container actions* section | Starts, stops or restarts that container through Portainer after a confirmation, and records the action as an action run ([Container actions](container-actions.md)) |
 
-- Every action runs while the user waits: its button is disabled and shows progress until the action has finished,
+- Every action runs while the user waits: its button is disabled and shows progress (not state buttons) until the action has finished,
   and the page then reloads its data. Starting the same action twice from one page is not possible while it runs.
 - Manual scans are recorded as scan runs with trigger `Manual` ([Scan engine](scan-engine.md)).
 - The per-image rescan is offered even when vulnerability scanning is disabled; it then completes without doing
@@ -114,12 +115,11 @@ to read the state the other areas compute and to start manual scans; it computes
   200 characters or a reference part longer than its stored limit before anything is sent, at the field and in the
   form's validation summary. A registration rejected because the reference is already tracked as an own image shows
   `Registration failed: This image is already tracked as own image '<name>'.` with an `Open own image` link to
-  `/my-images/{id}`; no other failure shows that link.
+  `/my-images/{id}` and starts no scan; no other failure shows that link.
 - The expected time of the next scheduled vulnerability refresh is an estimate: the start of the most recent
   vulnerability run of any trigger plus `VulnerabilityRefreshIntervalMinutes`, or "shortly (no run recorded yet)".
 - The UI offers no redeploy of stacks or update of services
-  ([#474](https://github.com/LarsLaskowski/DockerUpdateGuard/issues/474)) and no way to edit configuration, delete
-  images or enable and disable them.
+  ([#474](https://github.com/LarsLaskowski/DockerUpdateGuard/issues/474)) and no way to edit configuration.
 
 ### Container actions section
 
@@ -162,7 +162,7 @@ to read the state the other areas compute and to start manual scans; it computes
 
 ### Refresh without reload
 
-- After a manual scan, registration or rescan finishes, every open dashboard in every browser
+- After a manual scan, registration, rescan or state action finishes, every open dashboard in every browser
   session connected to the same application process reloads its data without a page reload.
 - Scheduled background runs do not send this signal: their results become visible when a page is opened or
   navigated to again. No page polls the server.
@@ -173,7 +173,7 @@ The page `/` opens with the headline sentence `{updates}, {runtime warnings} and
 only the parts with a count above 0 appear, joined with `, ` and ` and `, and `needs` stands for a single part of count
 1. The parts are colored (updates and runtime warnings orange, vulnerabilities red), the rest of the sentence is not;
 with no count at all the headline reads `Everything is up to date.`. Below it the sub line
-`{n} protected assets on {m} Docker instances · last activity {time}` sums manual observed images, own images and current
+`{n} protected assets on {m} Docker instances · last activity {time}` sums enabled manual and own images and current
 containers, and shows the start of the newest recorded scan run in UTC (`no scans yet` without one); a single asset or
 instance uses the singular. The vulnerability configuration hint follows.
 
@@ -183,7 +183,7 @@ Each count is the number of the entries it counts, not of findings:
 | ----- | ------ | ------ | ----- | ------ |
 | Updates available | Current containers with the update state `Update available` | 5 | Container name, instance name, container id | `{n} more in Runtime Containers`, else `Open Runtime Containers` |
 | Vulnerabilities | Distinct active advisories that affect at least one current container; the severity bar counts the same advisories | 4 | Severity, CVSS score (none last), affected containers, advisory id | `{n} more in Vulnerabilities`, else `Open Vulnerabilities` |
-| Own base runtime warnings | Own images (source Discovery) with a base runtime alert | 5 | Name | `{n} more in My Images` when more exist, else none |
+| Own base runtime warnings | Enabled own images with a base runtime alert | 5 | Name | `{n} more in My Images` when more exist, else none |
 | Last 10 scans | The ten newest scan runs | 10 | Newest first | `Open scan history` |
 
 A panel without an entry shows no count and its empty text (`No updates available.`, `No vulnerabilities in running
@@ -282,6 +282,7 @@ never their values.
   | Clear selection | `Clearing the tag selection failed` | `ClearTagSelection` |
   | Start / Stop / Restart | `Container action failed` | `ContainerAction` |
   | Register and scan | `Registration failed` | `RegisterObservedImage` |
+  | Disable / Enable / Delete / Restore | `<verb> the image failed` | `{action}ObservedImage` |
   | Refresh vulnerabilities | `Vulnerability refresh failed` | `VulnerabilityRefresh` |
 
   An action that Portainer or a check rejects is not a page error but an outcome: its message is shown in the outcome
@@ -360,8 +361,8 @@ never their values.
 
 ## Not here
 
-- The shared layout, the navigation and the version line in [Layout and navigation](layout-navigation.md).
-- The layout and contents of the list pages in [List pages](list-pages.md).
+- Shared layout, navigation and version line: [Layout and navigation](layout-navigation.md).
+- Page layouts: [List pages](list-pages.md), [Detail pages](detail-pages.md).
 - How update states, recommended tags, tag candidates and manual tag preferences are evaluated in
   [Update detection](update-detection.md).
 - Image registration rules and reference formats in [Image catalog](image-catalog.md).
@@ -371,6 +372,5 @@ never their values.
 - Container discovery and resource values in [Docker instances](docker-instances.md).
 - Scan runs, schedules and retention in [Scan engine](scan-engine.md).
 - Container actions through Portainer in [Container actions](container-actions.md).
-- Detail page layouts: [Detail pages](detail-pages.md).
 - Error and status-code middleware, HTTPS and the missing authentication in
   [Hosting and configuration](hosting.md).
