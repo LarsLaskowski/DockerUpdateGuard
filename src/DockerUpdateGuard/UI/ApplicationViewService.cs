@@ -2,6 +2,7 @@ using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.Data;
 using DockerUpdateGuard.Data.Entities;
 using DockerUpdateGuard.Data.Queries;
+using DockerUpdateGuard.Images;
 using DockerUpdateGuard.Images.Data;
 using DockerUpdateGuard.Images.Helper;
 using DockerUpdateGuard.Images.Interfaces;
@@ -354,22 +355,6 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     }
 
     /// <summary>
-    /// Create the tag candidates that are available for the runtime image of a container snapshot
-    /// </summary>
-    /// <param name="mappedUpdateFindings">Mapped update findings of the container snapshot</param>
-    /// <param name="latestSnapshot">Latest container snapshot</param>
-    /// <returns>Available tag candidates</returns>
-    private static List<TagCandidateViewData> CreateAvailableTagCandidates(List<UpdateFindingViewData> mappedUpdateFindings, ContainerSnapshot latestSnapshot)
-    {
-        return TagCandidateViewHelper.FilterRuntimeAvailableTagCandidates(TagCandidateViewHelper.FilterVisibleTagCandidates(mappedUpdateFindings.SelectMany(entity => entity.TagCandidates)
-                                                                                                                                                .OrderByDescending(entity => entity.IsRecommended)
-                                                                                                                                                .ThenBy(entity => entity.Tag, StringComparer.OrdinalIgnoreCase)),
-                                                                          latestSnapshot.ImageVersion.Tag,
-                                                                          latestSnapshot.ResolvedVersionTag,
-                                                                          latestSnapshot.ImageVersion.PublishedAtUtc);
-    }
-
-    /// <summary>
     /// Apply the base image and vulnerability data of an image version to a runtime container detail
     /// </summary>
     /// <param name="detail">Runtime container detail</param>
@@ -566,6 +551,10 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
 
         var latestFindings = await LoadLatestUpdateFindingsAsync(latestSnapshotIds, cancellationToken).ConfigureAwait(false);
         var tagCandidatesBySnapshot = GroupTagCandidatesBySnapshot(latestFindings);
+        var pins = await _dbContext.RuntimeContainerTagSelections.AsNoTracking()
+                                                                 .ToDictionaryAsync(entity => CreateContainerKey(entity.DockerInstanceId, entity.ContainerId),
+                                                                                    cancellationToken)
+                                                                 .ConfigureAwait(false);
 
         var runtimeImageVersionIds = latestSnapshots.Select(entity => entity.ImageVersionId)
                                                     .Distinct()
@@ -578,7 +567,8 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                                                    resourceHistories,
                                                                                    tagCandidatesBySnapshot,
                                                                                    baseImageRelationshipsByChildVersion,
-                                                                                   activeVulnerabilityFindingLookup))
+                                                                                   activeVulnerabilityFindingLookup,
+                                                                                   pins))
                                      .OrderByDescending(entity => entity.LinkedObservedImageId.HasValue)
                                      .ThenBy(entity => entity.DockerInstanceName)
                                      .ThenBy(entity => entity.ContainerName)
@@ -1123,11 +1113,11 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     /// </summary>
     /// <param name="entity">Update finding entity</param>
     /// <param name="recommendedImageVersions">Recommended image versions by identifier</param>
-    /// <param name="manualSelection">Manual selection of container tag</param>
+    /// <param name="currentPin">Pin of the current repository, if any</param>
     /// <returns>Update finding view data</returns>
     private UpdateFindingViewData MapUpdateFinding(UpdateFinding entity,
                                                    Dictionary<Guid, ImageVersion> recommendedImageVersions,
-                                                   RuntimeContainerTagSelection? manualSelection)
+                                                   RuntimeContainerTagSelection? currentPin)
     {
         ImageVersion? recommendedImageVersion = null;
 
@@ -1144,11 +1134,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                                                                                            PublishedAtUtc = candidate.PublishedAtUtc,
                                                                                                                            Reason = candidate.Reason,
                                                                                                                            IsRecommended = candidate.IsRecommended,
-                                                                                                                           IsSelected = manualSelection is not null
-                                                                                                                                        && string.Equals(candidate.Tag, manualSelection.Tag, StringComparison.OrdinalIgnoreCase)
-                                                                                                                                        && string.Equals(candidate.Digest ?? string.Empty,
-                                                                                                                                                         manualSelection.Digest ?? string.Empty,
-                                                                                                                                                         StringComparison.OrdinalIgnoreCase),
+                                                                                                                           IsSelected = PinViewHelper.IsPinnedCandidate(candidate, currentPin),
                                                                                                                        }));
 
         TagCandidateViewHelper.PopulateResolvedVersionTags(tagCandidates);
@@ -1355,13 +1341,15 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     /// <param name="tagCandidatesBySnapshot">Tag candidates by container snapshot identifier</param>
     /// <param name="baseImageRelationshipsByChildVersion">Base image relationships by child image version identifier</param>
     /// <param name="activeVulnerabilityFindingLookup">Active vulnerability severity summaries by image version identifier</param>
+    /// <param name="pins">Pins by container key</param>
     /// <returns>Runtime container list item</returns>
     private RuntimeContainerListItemData MapRuntimeContainerListItem(ContainerSnapshot entity,
                                                                      Dictionary<string, ObservedImage> ownImagesByRepository,
                                                                      Dictionary<string, IReadOnlyList<ResourceUsagePointViewData>> resourceHistories,
                                                                      Dictionary<Guid, List<TagCandidateViewData>> tagCandidatesBySnapshot,
                                                                      Dictionary<Guid, IReadOnlyList<BaseImageRelationshipData>> baseImageRelationshipsByChildVersion,
-                                                                     Dictionary<Guid, VulnerabilitySeveritySummaryViewData> activeVulnerabilityFindingLookup)
+                                                                     Dictionary<Guid, VulnerabilitySeveritySummaryViewData> activeVulnerabilityFindingLookup,
+                                                                     Dictionary<string, RuntimeContainerTagSelection> pins)
     {
         var dockerInstance = entity.DockerInstance;
         var imageVersion = entity.ImageVersion;
@@ -1374,6 +1362,8 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         resourceHistories.TryGetValue(CreateContainerKey(entity.DockerInstanceId, entity.ContainerId), out var resourceUsageHistory);
         tagCandidatesBySnapshot.TryGetValue(entity.Id, out var tagCandidates);
         baseImageRelationshipsByChildVersion.TryGetValue(entity.ImageVersionId, out var baseImageRelationships);
+
+        pins.TryGetValue(CreateContainerKey(entity.DockerInstanceId, entity.ContainerId), out var pin);
 
         var currentResourceUsage = GetCurrentResourceUsage(resourceUsageHistory);
         var baseImageVulnerabilitySummary = VulnerabilityViewMapper.SummarizeBaseImageVulnerabilities(baseImageRelationships);
@@ -1395,6 +1385,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    UpdateState = FormatUpdateAssessmentStatus(entity.UpdateAssessmentStatus),
                    UpdateSummary = entity.UpdateAssessmentMessage,
                    AvailableUpdateVersionTag = availableUpdateVersionTag,
+                   IsPinned = ContainerPinAssessment.IsForCurrentImage(ContainerPinAssessment.GetState(pin, entity)),
                    PortainerAvailable = dockerInstance.PortainerEndpoint is not null && dockerInstance.PortainerEndpoint.IsEnabled,
                    ActiveVulnerabilityFindingCount = VulnerabilityViewMapper.GetSummaryOrEmpty(activeVulnerabilityFindingLookup, entity.ImageVersionId).TotalCount,
                    VulnerabilitySeveritySummary = VulnerabilityViewMapper.GetSummaryOrEmpty(activeVulnerabilityFindingLookup, entity.ImageVersionId),
@@ -1699,7 +1690,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    BaseImages = baseImages ?? [],
                    ActiveBaseImageVulnerabilityFindingCount = baseImageVulnerabilitySummary.ActiveFindingCount,
                    BaseImageVulnerabilitySummary = baseImageVulnerabilitySummary.Summary,
-                   UpdateFindings = [.. combinedUpdateFindings.Select(entity => MapUpdateFinding(entity, recommendedImageVersions, manualSelection: null))],
+                   UpdateFindings = [.. combinedUpdateFindings.Select(entity => MapUpdateFinding(entity, recommendedImageVersions, currentPin: null))],
                    BaseRuntimeAlertSummary = baseRuntimeAlert?.Summary,
                    BaseRuntimeAlertDetails = baseRuntimeAlert?.Details,
                    VulnerabilityAssessment = vulnerabilityAssessmentDetail.Assessment,
@@ -1723,6 +1714,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     {
         return await _dbContext.ContainerSnapshots.Include(entity => entity.DockerInstance.PortainerEndpoint)
                                                   .Include(entity => entity.ImageVersion.RegistryRepository)
+                                                  .Include(entity => entity.ScanRun)
                                                   .AsNoTracking()
                                                   .OrderByDescending(entity => entity.RecordedAtUtc)
                                                   .FirstOrDefaultAsync(entity => entity.DockerInstanceId == dockerInstanceId
@@ -1748,22 +1740,18 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     }
 
     /// <summary>
-    /// Load the manual tag selection of a container for the repository of its snapshot
+    /// Load the pin of a container with the repository it was made for
     /// </summary>
-    /// <param name="latestSnapshot">Latest container snapshot</param>
     /// <param name="dockerInstanceId">ID of the Docker instance</param>
     /// <param name="containerId">Container identifier</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Manual tag selection, or null when none exists</returns>
-    private async Task<RuntimeContainerTagSelection?> LoadManualTagSelectionAsync(ContainerSnapshot latestSnapshot,
-                                                                                  Guid dockerInstanceId,
-                                                                                  string containerId,
-                                                                                  CancellationToken cancellationToken)
+    /// <returns>Pin, or null when none exists</returns>
+    private async Task<RuntimeContainerTagSelection?> LoadManualTagSelectionAsync(Guid dockerInstanceId, string containerId, CancellationToken cancellationToken)
     {
-        return await _dbContext.RuntimeContainerTagSelections.AsNoTracking()
+        return await _dbContext.RuntimeContainerTagSelections.Include(entity => entity.RegistryRepository)
+                                                             .AsNoTracking()
                                                              .SingleOrDefaultAsync(entity => entity.DockerInstanceId == dockerInstanceId
-                                                                                             && entity.ContainerId == containerId
-                                                                                             && entity.RegistryRepositoryId == latestSnapshot.ImageVersion.RegistryRepositoryId,
+                                                                                             && entity.ContainerId == containerId,
                                                                                    cancellationToken)
                                                              .ConfigureAwait(false);
     }
@@ -1838,13 +1826,11 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     {
         var updateFindings = await LoadContainerSnapshotUpdateFindingsAsync(latestSnapshot.Id, cancellationToken).ConfigureAwait(false);
         var recommendedImageVersions = await LoadRecommendedImageVersionsAsync(updateFindings, cancellationToken).ConfigureAwait(false);
-        var manualSelection = await LoadManualTagSelectionAsync(latestSnapshot,
-                                                                dockerInstanceId,
-                                                                containerId,
-                                                                cancellationToken).ConfigureAwait(false);
+        var manualSelection = await LoadManualTagSelectionAsync(dockerInstanceId, containerId, cancellationToken).ConfigureAwait(false);
+        var currentPin = PinViewHelper.SelectCurrentPin(manualSelection, latestSnapshot);
         var vulnerabilityFindings = await LoadSortedVulnerabilityFindingsAsync(latestSnapshot.ImageVersionId, cancellationToken).ConfigureAwait(false);
         var baseImageRelationshipsByChildVersion = await LoadBaseImageRelationshipsByChildVersionAsync([latestSnapshot.ImageVersionId], cancellationToken).ConfigureAwait(false);
-        var mappedUpdateFindings = updateFindings.Select(entity => MapUpdateFinding(entity, recommendedImageVersions, manualSelection))
+        var mappedUpdateFindings = updateFindings.Select(entity => MapUpdateFinding(entity, recommendedImageVersions, currentPin))
                                                  .ToList();
         var registryRepository = latestSnapshot.ImageVersion.RegistryRepository;
         var ownImagesByRepository = await LoadOwnImagesByRepositoryAsync(cancellationToken).ConfigureAwait(false);
@@ -1896,7 +1882,8 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                                                                         ObservedImage? linkedObservedImage,
                                                                         UpdateFinding? baseRuntimeAlert)
     {
-        var availableTagCandidates = CreateAvailableTagCandidates(mappedUpdateFindings, latestSnapshot);
+        var currentPin = PinViewHelper.SelectCurrentPin(manualSelection, latestSnapshot);
+        var availableTagCandidates = PinViewHelper.CreateAvailableTagCandidates(mappedUpdateFindings, latestSnapshot, currentPin);
         var resolvedVersionTag = string.IsNullOrWhiteSpace(latestSnapshot.ResolvedVersionTag) == false
                                      ? latestSnapshot.ResolvedVersionTag
                                      : TagCandidateViewHelper.ResolveResolvedVersionTag(latestSnapshot.ImageVersion.Tag,
@@ -1929,11 +1916,17 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    AvailableUpdateVersionTag = availableUpdateVersionTag,
                    ManualSelectionImage = manualSelection is null
                                               ? null
-                                              : FormatImageReference(latestSnapshot.ImageVersion.RegistryRepository.Registry,
-                                                                     latestSnapshot.ImageVersion.RegistryRepository.Repository,
+                                              : FormatImageReference(manualSelection.RegistryRepository.Registry,
+                                                                     manualSelection.RegistryRepository.Repository,
                                                                      manualSelection.Tag,
                                                                      manualSelection.Digest),
                    ManualSelectionAtUtc = manualSelection?.SelectedAtUtc,
+                   PinState = ContainerPinAssessment.GetState(manualSelection, latestSnapshot),
+                   PinnedRepository = manualSelection is null
+                                          ? null
+                                          : $"{manualSelection.RegistryRepository.Registry}/{manualSelection.RegistryRepository.Repository}",
+                   CurrentDigest = latestSnapshot.ImageVersion.Digest,
+                   CanPinCurrentTag = PinViewHelper.CanPinCurrentTag(latestSnapshot.ImageVersion, currentPin),
                    AvailableTagCandidates = availableTagCandidates,
                    UpdateFindings = mappedUpdateFindings,
                    BaseRuntimeAlertSummary = baseRuntimeAlert?.Summary,
