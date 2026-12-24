@@ -94,7 +94,7 @@ when both tags are equal (ordinal), else one `GetTagAsync` with the container's 
 *not found* go into the evaluation; every other answer is P5: snapshot *Failed*, message `Pinned: <registry message>`
 (also the scan run's message), logged with the existing `RuntimeContainerRegistryEvaluationIncomplete`, findings kept.
 `ApplyUpdateAssessment` prefixes the message when `IsPinned`. `PopulateResolvedVersionTags` sets the available version
-for a pinned result with a recommended tag, falling back to that tag. Candidates store `Reason ?? Summary`. 
+for a pinned result with a recommended tag, falling back to that tag. Candidates store `Reason ?? Summary`.
 
 **State of a pin.** `ContainerPinAssessment.GetState` is the only place that derives it, from the pin and the latest
 snapshot: no pin `None`; other repository `OtherRepository`; `NotChecked` when the snapshot has no scan run, the pin
