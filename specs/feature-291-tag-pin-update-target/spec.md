@@ -1,7 +1,7 @@
 # Spec: A pinned tag is the update target of a runtime container
 
 Source: Issue #291
-Status: Draft
+Status: Approved by Lead
 
 ## Problem
 
