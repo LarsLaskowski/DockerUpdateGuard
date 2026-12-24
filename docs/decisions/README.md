@@ -179,4 +179,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0111](0111-a-pinned-tag-replaces-the-update-target-and-the-major-upgrade-policy.md) | A pinned tag replaces the update target and the major-upgrade policy | Proposed | 2026-12-24 |
 | [0112](0112-a-pin-moves-to-the-direct-replacement-of-its-container-by-name.md) | A pin moves to the direct replacement of its container, by name | Proposed | 2026-12-24 |
 | [0113](0113-the-state-of-a-pin-is-derived-from-the-latest-snapshot.md) | The state of a pin is derived from the latest snapshot | Proposed | 2026-12-24 |
+| [0114](0114-a-pinned-findings-other-candidates-show-their-reason-only-in-the-available-tag-candidates-panel.md) | A pinned finding's other candidates show their reason only in the Available tag candidates panel | Proposed | 2026-12-24 |
 <!-- project:end index -->
