@@ -30,5 +30,10 @@ internal sealed class RuntimeContainerScanContext
     /// </summary>
     public IReadOnlySet<string> OwnRepositoryKeys { get; init; } = null!;
 
+    /// <summary>
+    /// Pins of the Docker instance by container identifier
+    /// </summary>
+    public IReadOnlyDictionary<string, RuntimeContainerTagSelection> Pins { get; set; } = new Dictionary<string, RuntimeContainerTagSelection>();
+
     #endregion // Properties
 }
