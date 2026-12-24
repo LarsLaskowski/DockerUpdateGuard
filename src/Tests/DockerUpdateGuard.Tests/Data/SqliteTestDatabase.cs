@@ -67,6 +67,22 @@ internal sealed class SqliteTestDatabase : IDisposable
     }
 
     /// <summary>
+    /// Create a database context that can order by timestamps; every context of the database must then be of this kind
+    /// </summary>
+    /// <returns>Database context sharing the same database</returns>
+    public SortableTimestampDbContext CreateSortableTimestampDbContext()
+    {
+        var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseSqlite(_connection)
+                                                                               .EnableSensitiveDataLogging()
+                                                                               .Options;
+        var dbContext = new SortableTimestampDbContext(options);
+
+        dbContext.Database.EnsureCreated();
+
+        return dbContext;
+    }
+
+    /// <summary>
     /// Create a database context that can be forced to fail when persisting changes
     /// </summary>
     /// <returns>Fault-injecting database context sharing the same database</returns>

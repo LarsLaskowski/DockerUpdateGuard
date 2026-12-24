@@ -1,5 +1,7 @@
 using DockerUpdateGuard.Data;
 using DockerUpdateGuard.Data.Entities;
+using DockerUpdateGuard.Data.Repositories;
+using DockerUpdateGuard.Tests.Data;
 using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
 
@@ -277,6 +279,38 @@ public class RuntimeContainerTagSelectionServiceTests
     }
 
     /// <summary>
+    /// Verify pinning without a digest stores the tag on a relational database and reads back without a digest
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    public async Task RuntimeContainerTagSelectionServiceSaveWithoutDigestStoresPinAsync()
+    {
+        using (var database = new SqliteTestDatabase())
+        {
+            var dockerInstanceId = await SeedScannedContainerAsync(database, "container-a").ConfigureAwait(false);
+            var dbContext = database.CreateSortableTimestampDbContext();
+
+            await using (dbContext.ConfigureAwait(false))
+            {
+                await CreateService(dbContext).SaveSelectionAsync(dockerInstanceId, "container-a", "16.3", null, TestContext.CancellationToken)
+                                              .ConfigureAwait(false);
+            }
+
+            var readContext = database.CreateSortableTimestampDbContext();
+
+            await using (readContext.ConfigureAwait(false))
+            {
+                var pin = await readContext.RuntimeContainerTagSelections.AsNoTracking()
+                                                                         .SingleAsync(TestContext.CancellationToken)
+                                                                         .ConfigureAwait(false);
+
+                Assert.AreEqual("16.3", pin.Tag, "The tag must be stored although the digest is unknown");
+                Assert.IsNull(pin.Digest, "A pin without a digest must read back without one");
+            }
+        }
+    }
+
+    /// <summary>
     /// Verify the effective target of a confirmed pin is the recommended tag and digest
     /// </summary>
     /// <returns>Task</returns>
@@ -374,6 +408,47 @@ public class RuntimeContainerTagSelectionServiceTests
                             PinTag = null
                         },
                };
+    }
+
+    /// <summary>
+    /// Store a Docker instance with the snapshot of one scanned container
+    /// </summary>
+    /// <param name="database">Database</param>
+    /// <param name="containerId">Container identifier</param>
+    /// <returns>Docker instance identifier</returns>
+    private static async Task<Guid> SeedScannedContainerAsync(SqliteTestDatabase database, string containerId)
+    {
+        var dbContext = database.CreateSortableTimestampDbContext();
+
+        await using (dbContext.ConfigureAwait(false))
+        {
+            var dockerInstance = new DockerInstance
+                                 {
+                                     Name = "Production",
+                                     EndpointUri = "https://docker.example.test",
+                                     ConnectionKind = DockerConnectionKind.Https,
+                                 };
+            var imageVersion = await new ImageCatalogRepository(dbContext).GetOrCreateImageVersionAsync("docker.io",
+                                                                                                        "library/postgres",
+                                                                                                        "16.4",
+                                                                                                        "sha256:run",
+                                                                                                        cancellationToken: CancellationToken.None)
+                                                                          .ConfigureAwait(false);
+
+            dbContext.ContainerSnapshots.Add(new ContainerSnapshot
+                                             {
+                                                 DockerInstance = dockerInstance,
+                                                 ImageVersionId = imageVersion.Id,
+                                                 ContainerId = containerId,
+                                                 Name = containerId,
+                                                 Status = ContainerRuntimeStatus.Running,
+                                                 IsRunning = true,
+                                             });
+
+            await dbContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+
+            return dockerInstance.Id;
+        }
     }
 
     /// <summary>
