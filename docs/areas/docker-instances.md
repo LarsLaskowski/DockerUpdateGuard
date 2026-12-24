@@ -56,9 +56,19 @@ on the snapshots and samples it produces.
 - A connection whose creation failed (for example because the client certificate could not be loaded) is not kept in
   the pool; the next operation for that instance tries to create it again. A working pooled connection keeps the
   certificate it loaded: a file renewed under the same path is read only when that pool entry is rebuilt.
-- Engine requests use the Docker Engine API version `v1.41` path prefix.
-- Engine requests are not retried; a failed request fails that operation (the shared retry of outbound HTTP described
-  in [Integration failures](integration-failures.md#retry-of-transient-http-failures) does not apply to Engine connections).
+- Each Engine operation (discovery with its image inspects, resource sampling with its stats calls, image inspect,
+  image history, host memory) starts with the Docker Engine API version path prefix `v1.41`. Only when its first request
+  is answered `400` does it request `/version`, without a version prefix, and read the Engine's `ApiVersion` (newest)
+  and `MinAPIVersion` (oldest). Versions have the form `major.minor` and compare by number; a missing or unreadable
+  `MinAPIVersion` counts as no minimum.
+- The supported range is 1.24 to 1.57. The version is 1.41 raised to the Engine's minimum, then lowered to the Engine's
+  newest version. When it differs from 1.41, the refused request is sent once more under it and so is every later
+  request of the operation. The next operation starts with 1.41 again.
+- The `400` stays the operation's answer when that version is 1.41, or when `/version` answers non-success, a body that
+  is no valid JSON object or no readable `ApiVersion`.
+- Apart from this one repetition, Engine requests are not retried; a failed request fails that operation (the shared
+  retry of outbound HTTP described in [Integration failures](integration-failures.md#retry-of-transient-http-failures)
+  does not apply to Engine connections).
 
 ### TLS options
 
@@ -84,6 +94,8 @@ on the snapshots and samples it produces.
 
 - `RequestTimeoutSeconds` (1–300, default 15) bounds each single Engine request (container list, each image inspect,
   each image history, each stats call, host info) separately; it is not a budget for a whole scan.
+- A first request refused with `400`, the `/version` request and the repetition ([Transports](#transports)) share one
+  such time limit.
 - A request that exceeds it ends as *failed* with a message naming the instance and the timeout; a stats call that
   exceeds it only leaves its container out of the round (see [Resource statistics](#resource-statistics)), and an
   image inspect of discovery that exceeds it only leaves the digest of that image's containers empty. Cancellation of the
@@ -219,6 +231,10 @@ on the snapshots and samples it produces.
   `Docker image inspect failed for 'Production': The client certificate of Docker instance 'Production' could not be loaded: the file does not exist`.
 - These messages name the configured path (validation only) and the instance name; they never contain file contents,
   certificate fields or the underlying error text.
+- When `/version` after a refused request ([Transports](#transports)) shows no common API version, the operation sends
+  no further request and ends *failed* with `no common API version: the engine's newest is older than 1.24` or
+  `no common API version: the engine's oldest is newer than 1.57` inside the operation's message, for example
+  `Docker container discovery failed for 'Production': no common API version: the engine's oldest is newer than 1.57`.
 - Every Engine operation reports its outcome as a status (*succeeded*, *not configured*, *unsupported*, *not found*,
   *failed*) instead of throwing; the shared failure model is described in [Integration failures](integration-failures.md).
 - A non-success Engine answer is reported as *failed* with the instance name, the HTTP status code and the bounded excerpt of the
@@ -261,6 +277,8 @@ on the snapshots and samples it produces.
   a Docker Engine stats or image inspect answer that is not a JSON object is an invalid response.
 - [0075](../decisions/0075-a-docker-engine-container-list-or-image-history-that-is-not-a-json-array-is-an-invalid-response.md):
   a Docker Engine container list or image history that is not a JSON array is an invalid response.
+- [0115](../decisions/0115-docker-engine-operations-negotiate-the-api-version-and-keep-1-41-where-the-engine-supports-it.md):
+  Docker Engine operations negotiate the API version and keep 1.41 where the Engine supports it.
 
 ## Not here
 
