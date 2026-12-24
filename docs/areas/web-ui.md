@@ -20,7 +20,7 @@ to read the state the other areas compute and to start manual scans; it computes
 - When the first load of the Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
   Vulnerabilities or Scan History page fails, the page shows an error alert in place of its loading skeleton
   (on Observed Images inside the *Manual images* section, the registration form stays usable) until a later load
-  succeeds. A page whose load needs two answers (Docker Instances, Scan History) shows no part of its data when
+  succeeds. A page whose load needs two answers (My Images, Docker Instances, Scan History) shows no data when
   either fails. A reload that fails after a successful load keeps what is shown.
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process.
@@ -293,7 +293,7 @@ never their values.
 
 - A failed first load of a list page or the dashboard shows one error alert `<prefix>: <reason>` with the fixed
   reason in place of the skeleton, no empty-state note and no rows, and is logged like a user action (event ID
-  4000). A failed reload after a successful load is logged and shows nothing. The layout's load is logged the same
+  4000). A later failed reload is logged and shows nothing, except after a [state action](list-pages.md#status-column). The layout's load is logged the same
   way and shows no text: `LoadNavigation` (the *Base Images* entry).
 
   | Page load | Prefix | Logged action |
