@@ -26,7 +26,8 @@ internal static class ContainerPinAssessment
     /// <returns>True when the snapshot was evaluated with a pin</returns>
     public static bool IsEvaluatedWithPin(ContainerSnapshot snapshot)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return snapshot.UpdateAssessmentStatus != UpdateAssessmentStatus.Failed
+               && snapshot.UpdateAssessmentMessage?.StartsWith(MessagePrefix, StringComparison.Ordinal) == true;
     }
 
     /// <summary>
@@ -36,7 +37,8 @@ internal static class ContainerPinAssessment
     /// <returns>True when the pin belongs to the repository of the current image</returns>
     public static bool IsForCurrentImage(ContainerPinState state)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return state != ContainerPinState.None
+               && state != ContainerPinState.OtherRepository;
     }
 
     /// <summary>
@@ -47,7 +49,31 @@ internal static class ContainerPinAssessment
     /// <returns>State of the pin</returns>
     public static ContainerPinState GetState(RuntimeContainerTagSelection? pin, ContainerSnapshot snapshot)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (pin is null)
+        {
+            return ContainerPinState.None;
+        }
+
+        if (pin.RegistryRepositoryId != snapshot.ImageVersion.RegistryRepositoryId)
+        {
+            return ContainerPinState.OtherRepository;
+        }
+
+        if (snapshot.ScanRun is null
+            || pin.SelectedAtUtc > snapshot.ScanRun.StartedAtUtc
+            || IsEvaluatedWithPin(snapshot) == false)
+        {
+            return ContainerPinState.NotChecked;
+        }
+
+        if (snapshot.UpdateAssessmentStatus != UpdateAssessmentStatus.ManualReviewRequired)
+        {
+            return ContainerPinState.Applies;
+        }
+
+        return snapshot.AvailableUpdateVersionTag is null
+                   ? ContainerPinState.TagMissing
+                   : ContainerPinState.TagMoved;
     }
 
     #endregion // Static methods

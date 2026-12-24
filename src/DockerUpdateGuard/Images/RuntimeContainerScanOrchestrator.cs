@@ -276,9 +276,14 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
                                               UpdateEvaluationStatus.Unknown => UpdateAssessmentStatus.NoTagData,
                                               _ => UpdateAssessmentStatus.NotEvaluated,
                                           };
-        snapshot.UpdateAssessmentMessage = string.IsNullOrWhiteSpace(evaluation.Details)
-                                               ? evaluation.Summary
-                                               : $"{evaluation.Summary} {evaluation.Details}";
+
+        var message = string.IsNullOrWhiteSpace(evaluation.Details)
+                          ? evaluation.Summary
+                          : $"{evaluation.Summary} {evaluation.Details}";
+
+        snapshot.UpdateAssessmentMessage = evaluation.IsPinned
+                                               ? $"{ContainerPinAssessment.MessagePrefix}{message}"
+                                               : message;
     }
 
     /// <summary>
@@ -313,13 +318,30 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
                                                                                         currentImage.Digest,
                                                                                         versionCandidates)
                                           ?? carriedResolvedVersionTag;
-        snapshot.AvailableUpdateVersionTag = evaluation.Status == UpdateEvaluationStatus.UpdateAvailable
-                                             && string.IsNullOrWhiteSpace(evaluation.RecommendedTag) == false
-                                                 ? VersionTagResolutionHelper.ResolveDisplayVersionTag(evaluation.RecommendedTag,
-                                                                                                       evaluation.RecommendedDigest,
-                                                                                                       versionCandidates,
-                                                                                                       snapshot.ResolvedVersionTag ?? currentImage.Tag)
-                                                 : null;
+
+        var showsAvailableVersion = evaluation.IsPinned
+                                    || evaluation.Status == UpdateEvaluationStatus.UpdateAvailable;
+
+        if (showsAvailableVersion == false
+            || string.IsNullOrWhiteSpace(evaluation.RecommendedTag))
+        {
+            snapshot.AvailableUpdateVersionTag = null;
+
+            return;
+        }
+
+        var displayVersionTag = VersionTagResolutionHelper.ResolveDisplayVersionTag(evaluation.RecommendedTag,
+                                                                                    evaluation.RecommendedDigest,
+                                                                                    versionCandidates,
+                                                                                    snapshot.ResolvedVersionTag ?? currentImage.Tag);
+
+        // A pinned target without a resolvable version is shown as the pinned tag itself
+        if (evaluation.IsPinned)
+        {
+            displayVersionTag ??= evaluation.RecommendedTag;
+        }
+
+        snapshot.AvailableUpdateVersionTag = displayVersionTag;
     }
 
     /// <summary>
@@ -839,6 +861,11 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
     {
         var finalStatus = ScanRunStatus.Succeeded;
 
+        scanContext.Pins = await ContainerPinLoader.LoadAsync(_dbContext,
+                                                              scanContext.DockerInstance.Id,
+                                                              containers,
+                                                              cancellationToken).ConfigureAwait(false);
+
         foreach (var container in containers)
         {
             var containerFailureMessage = await ProcessContainerAsync(scanContext,
@@ -889,10 +916,10 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
     /// <param name="parsedReference">Parsed runtime image reference</param>
     /// <param name="inspectData">Inspect data of the running image</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Tag metadata of the running image, if any, and the repository tags result</returns>
-    private async Task<(DockerHubTagData? CurrentTagData, ExternalOperationResult<IReadOnlyList<DockerHubTagData>> TagsResult)> LoadContainerTagDataAsync(ImageReference parsedReference,
-                                                                                                                                                          DockerImageInspectData? inspectData,
-                                                                                                                                                          CancellationToken cancellationToken)
+    /// <returns>Lookup result of the running tag and the repository tags result</returns>
+    private async Task<RuntimeContainerTagData> LoadContainerTagDataAsync(ImageReference parsedReference,
+                                                                          DockerImageInspectData? inspectData,
+                                                                          CancellationToken cancellationToken)
     {
         var currentTagResult = await _registryMetadataService.GetTagAsync(parsedReference,
                                                                           inspectData?.OperatingSystem,
@@ -910,7 +937,91 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
                                                                      cancellationToken)
                                                        .ConfigureAwait(false);
 
-        return (currentTagData, tagsResult);
+        return new RuntimeContainerTagData
+               {
+                   CurrentTagResult = currentTagResult,
+                   TagsResult = tagsResult,
+               };
+    }
+
+    /// <summary>
+    /// Look up the pinned tag of a container and add the pin to the tag data
+    /// </summary>
+    /// <param name="pin">Pin that applies to the container</param>
+    /// <param name="parsedReference">Parsed runtime image reference</param>
+    /// <param name="inspectData">Inspect data of the running image</param>
+    /// <param name="tagData">Tag data of the container</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Lookup result when the lookup failed, otherwise null</returns>
+    private async Task<ExternalOperationResult<DockerHubTagData>?> LoadPinDataAsync(RuntimeContainerTagSelection pin,
+                                                                                    ImageReference parsedReference,
+                                                                                    DockerImageInspectData? inspectData,
+                                                                                    RuntimeContainerTagData tagData,
+                                                                                    CancellationToken cancellationToken)
+    {
+        var pinnedTagResult = tagData.CurrentTagResult;
+
+        if (string.Equals(pin.Tag, parsedReference.Tag, StringComparison.Ordinal) == false)
+        {
+            var pinnedReference = new ImageReference
+                                  {
+                                      Registry = parsedReference.Registry,
+                                      Repository = parsedReference.Repository,
+                                      Tag = pin.Tag,
+                                  };
+
+            pinnedTagResult = await _registryMetadataService.GetTagAsync(pinnedReference,
+                                                                         inspectData?.OperatingSystem,
+                                                                         inspectData?.Architecture,
+                                                                         cancellationToken)
+                                                            .ConfigureAwait(false);
+        }
+
+        var registryTag = pinnedTagResult.Status == ExternalOperationStatus.Succeeded
+                              ? pinnedTagResult.Data
+                              : null;
+
+        if (registryTag is null
+            && pinnedTagResult.Status != ExternalOperationStatus.NotFound)
+        {
+            return pinnedTagResult;
+        }
+
+        tagData.Pin = new UpdatePinData
+                      {
+                          Tag = pin.Tag,
+                          Digest = pin.Digest,
+                          PinnedAtUtc = pin.SelectedAtUtc,
+                          RegistryTag = registryTag,
+                      };
+
+        return null;
+    }
+
+    /// <summary>
+    /// Apply the assessment of a runtime container whose pinned tag could not be looked up
+    /// </summary>
+    /// <param name="snapshot">Container snapshot</param>
+    /// <param name="dockerInstanceName">Docker instance name</param>
+    /// <param name="imageReference">Runtime image reference</param>
+    /// <param name="pinnedTagResult">Result of the pinned tag lookup</param>
+    /// <returns>Failure message describing why the container could not be evaluated</returns>
+    private string ApplyFailedPinLookup(ContainerSnapshot snapshot,
+                                        string dockerInstanceName,
+                                        string imageReference,
+                                        ExternalOperationResult<DockerHubTagData> pinnedTagResult)
+    {
+        var failureMessage = $"{ContainerPinAssessment.MessagePrefix}{pinnedTagResult.Message ?? $"Unable to evaluate runtime image '{imageReference}'"}";
+
+        snapshot.UpdateAssessmentStatus = UpdateAssessmentStatus.Failed;
+        snapshot.UpdateAssessmentMessage = failureMessage;
+
+        _logger.RuntimeContainerRegistryEvaluationIncomplete(dockerInstanceName,
+                                                             imageReference,
+                                                             pinnedTagResult.Status,
+                                                             failureMessage);
+
+        return failureMessage;
     }
 
     /// <summary>
@@ -936,9 +1047,10 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
         var inspectData = await GetCurrentImageInspectDataAsync(scanContext.ConfiguredInstance,
                                                                 container,
                                                                 cancellationToken).ConfigureAwait(false);
-        var (currentTagData, tagsResult) = await LoadContainerTagDataAsync(parsedReference,
-                                                                           inspectData,
-                                                                           cancellationToken).ConfigureAwait(false);
+        var tagData = await LoadContainerTagDataAsync(parsedReference,
+                                                      inspectData,
+                                                      cancellationToken).ConfigureAwait(false);
+        var tagsResult = tagData.TagsResult;
 
         var repositoryTags = tagsResult.Status == ExternalOperationStatus.Succeeded
                                  ? tagsResult.Data
@@ -948,15 +1060,14 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
 
         if (repositoryTags is not null)
         {
-            evaluated = true;
-
-            await EvaluateContainerUpdateAsync(scanContext.ScanRun,
-                                               snapshot,
-                                               imageVersion,
-                                               parsedReference,
-                                               repositoryTags,
-                                               currentTagData,
-                                               cancellationToken).ConfigureAwait(false);
+            failureMessage = await EvaluateListedTagsAsync(scanContext,
+                                                           snapshot,
+                                                           imageVersion,
+                                                           parsedReference,
+                                                           inspectData,
+                                                           tagData,
+                                                           cancellationToken).ConfigureAwait(false);
+            evaluated = failureMessage is null;
         }
         else
         {
@@ -965,11 +1076,11 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
                                                        parsedReference.FullReference,
                                                        tagsResult,
                                                        out evaluated);
+        }
 
-            if (evaluated == false)
-            {
-                KeepActiveFindings(previousFindings, snapshot);
-            }
+        if (evaluated == false)
+        {
+            KeepActiveFindings(previousFindings, snapshot);
         }
 
         if (evaluated)
@@ -998,26 +1109,72 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
     }
 
     /// <summary>
+    /// Evaluate a runtime container whose repository listed its tags, with its pin when one applies
+    /// </summary>
+    /// <param name="scanContext">Context of the instance scan</param>
+    /// <param name="snapshot">Container snapshot</param>
+    /// <param name="imageVersion">Current image version</param>
+    /// <param name="parsedReference">Parsed runtime image reference</param>
+    /// <param name="inspectData">Inspect data of the running image</param>
+    /// <param name="tagData">Tag data of the container</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Failure message when the pinned tag could not be looked up, otherwise null</returns>
+    private async Task<string?> EvaluateListedTagsAsync(RuntimeContainerScanContext scanContext,
+                                                        ContainerSnapshot snapshot,
+                                                        ImageVersion imageVersion,
+                                                        ImageReference parsedReference,
+                                                        DockerImageInspectData? inspectData,
+                                                        RuntimeContainerTagData tagData,
+                                                        CancellationToken cancellationToken)
+    {
+        if (scanContext.Pins.TryGetValue(snapshot.ContainerId, out var pin)
+            && pin.RegistryRepositoryId == imageVersion.RegistryRepositoryId)
+        {
+            var failedPinLookup = await LoadPinDataAsync(pin,
+                                                         parsedReference,
+                                                         inspectData,
+                                                         tagData,
+                                                         cancellationToken).ConfigureAwait(false);
+
+            if (failedPinLookup is not null)
+            {
+                return ApplyFailedPinLookup(snapshot,
+                                            scanContext.DockerInstance.Name,
+                                            parsedReference.FullReference,
+                                            failedPinLookup);
+            }
+        }
+
+        await EvaluateContainerUpdateAsync(scanContext.ScanRun,
+                                           snapshot,
+                                           imageVersion,
+                                           parsedReference,
+                                           tagData,
+                                           cancellationToken).ConfigureAwait(false);
+
+        return null;
+    }
+
+    /// <summary>
     /// Evaluate the available repository tags of a runtime container and persist the resulting finding
     /// </summary>
     /// <param name="scanRun">Owning scan run</param>
     /// <param name="snapshot">Container snapshot</param>
     /// <param name="imageVersion">Current image version</param>
     /// <param name="parsedReference">Parsed runtime image reference</param>
-    /// <param name="repositoryTags">Repository tags reported by the registry</param>
-    /// <param name="currentTagData">Tag metadata of the running image</param>
+    /// <param name="tagData">Tag data and pin of the container, with a successful repository listing</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Task</returns>
     private async Task EvaluateContainerUpdateAsync(ScanRun scanRun,
                                                     ContainerSnapshot snapshot,
                                                     ImageVersion imageVersion,
                                                     ImageReference parsedReference,
-                                                    IReadOnlyList<DockerHubTagData> repositoryTags,
-                                                    DockerHubTagData? currentTagData,
+                                                    RuntimeContainerTagData tagData,
                                                     CancellationToken cancellationToken)
     {
+        var currentTagData = tagData.CurrentTagData;
         var availableTags = MergeCurrentTagMetadata(parsedReference,
-                                                    repositoryTags,
+                                                    tagData.TagsResult.Data ?? [],
                                                     currentTagData);
 
         availableTags = FilterAvailableTags(parsedReference,
@@ -1032,7 +1189,7 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
             imageVersion.PublishedAtUtc = currentTagData.PublishedAtUtc;
         }
 
-        var evaluation = _updateDetectionService.Evaluate(parsedReference, availableTags);
+        var evaluation = _updateDetectionService.Evaluate(parsedReference, availableTags, tagData.Pin);
         var carriedResolvedVersionTag = await GetPreviousResolvedVersionTagAsync(snapshot.DockerInstanceId,
                                                                                  snapshot.ContainerId,
                                                                                  imageVersion.Id,
@@ -1317,9 +1474,11 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
                                           Rank = candidate.Index + 1,
                                           IsRecommended = string.Equals(candidate.Value.Tag,
                                                                         evaluation.RecommendedTag,
-                                                                        StringComparison.OrdinalIgnoreCase),
+                                                                        evaluation.IsPinned
+                                                                            ? StringComparison.Ordinal
+                                                                            : StringComparison.OrdinalIgnoreCase),
                                           PublishedAtUtc = candidate.Value.PublishedAtUtc,
-                                          Reason = evaluation.Summary,
+                                          Reason = candidate.Value.Reason ?? evaluation.Summary,
                                       });
         }
 
