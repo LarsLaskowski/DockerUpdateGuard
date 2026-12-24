@@ -1599,7 +1599,8 @@ public class RuntimeContainerScanOrchestrator : IRuntimeContainerScanOrchestrato
     private async Task<IReadOnlySet<string>> LoadOwnRepositoryKeysAsync(CancellationToken cancellationToken)
     {
         var observedImages = await _dbContext.ObservedImages.Include(entity => entity.CurrentImageVersion.RegistryRepository)
-                                                            .Where(entity => entity.Source == RegistrationSource.Discovery)
+                                                            .Where(entity => entity.Source == RegistrationSource.Discovery
+                                                                             && entity.StateReason != ObservedImageStateReason.Ignored)
                                                             .ToListAsync(cancellationToken)
                                                             .ConfigureAwait(false);
         var repositoryKeys = observedImages.Select(entity => CreateRepositoryKey(entity.CurrentImageVersion.RegistryRepository.Registry,

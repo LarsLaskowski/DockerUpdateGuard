@@ -18,6 +18,11 @@ public sealed partial class MyImages : IDisposable
     /// </summary>
     private const string MyImagesStateKey = "MyImages.List";
 
+    /// <summary>
+    /// Persistent-state key for the prerendered ignored image list
+    /// </summary>
+    private const string IgnoredImagesStateKey = "MyImages.Ignored";
+
     #endregion // Constants
 
     #region Fields
@@ -31,6 +36,21 @@ public sealed partial class MyImages : IDisposable
     /// Discovery-owned observed-image list
     /// </summary>
     private IReadOnlyList<ObservedImageListItemData>? _images;
+
+    /// <summary>
+    /// Ignored image list
+    /// </summary>
+    private IReadOnlyList<IgnoredObservedImageData> _ignoredImages = [];
+
+    /// <summary>
+    /// Indicates whether a state action runs
+    /// </summary>
+    private bool _isBusy;
+
+    /// <summary>
+    /// Current error message of a state action
+    /// </summary>
+    private string? _errorMessage;
 
     /// <summary>
     /// Configured Docker Hub user name, or null when not set
@@ -108,13 +128,14 @@ public sealed partial class MyImages : IDisposable
         if (_images is not null)
         {
             PersistentState.PersistAsJson(MyImagesStateKey, _images);
+            PersistentState.PersistAsJson(IgnoredImagesStateKey, _ignoredImages);
         }
 
         return Task.CompletedTask;
     }
 
     /// <summary>
-    /// Load the discovery-owned image list
+    /// Load the discovery-owned and the ignored image lists
     /// </summary>
     /// <returns>Task</returns>
     private async Task LoadAsync()
@@ -122,7 +143,14 @@ public sealed partial class MyImages : IDisposable
         var images = await ViewService.GetDiscoveryObservedImagesAsync()
                                       .ConfigureAwait(false);
 
-        await InvokeAsync(() => _images = images).ConfigureAwait(false);
+        var ignoredImages = await ViewService.GetIgnoredObservedImagesAsync()
+                                             .ConfigureAwait(false);
+
+        await InvokeAsync(() =>
+                          {
+                              _images = images;
+                              _ignoredImages = ignoredImages;
+                          }).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -134,6 +162,39 @@ public sealed partial class MyImages : IDisposable
         DashboardRefreshState.NotifyChanged();
 
         await LoadAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Disable the buttons while a state action runs and drop the message of an earlier one
+    /// </summary>
+    /// <param name="isBusy">Whether an action runs</param>
+    private void HandleStateBusyChanged(bool isBusy)
+    {
+        _isBusy = isBusy;
+
+        if (isBusy)
+        {
+            _errorMessage = null;
+        }
+    }
+
+    /// <summary>
+    /// Show what a state action failed with and reload the lists
+    /// </summary>
+    /// <param name="result">Outcome of the action</param>
+    /// <returns>Task</returns>
+    private async Task HandleStateActionFinishedAsync(ObservedImageActionResult result)
+    {
+        _errorMessage = result.ErrorMessage;
+
+        var loadErrorMessage = await PageLoader.LoadAsync(LoadAsync, Logger, "LoadMyImages", "Loading the images failed").ConfigureAwait(false);
+
+        await InvokeAsync(() =>
+                          {
+                              _errorMessage ??= loadErrorMessage;
+
+                              StateHasChanged();
+                          }).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -161,6 +222,12 @@ public sealed partial class MyImages : IDisposable
             && restoredImages is not null)
         {
             _images = restoredImages;
+
+            if (PersistentState.TryTakeFromJson<IReadOnlyList<IgnoredObservedImageData>>(IgnoredImagesStateKey, out var restoredIgnoredImages)
+                && restoredIgnoredImages is not null)
+            {
+                _ignoredImages = restoredIgnoredImages;
+            }
 
             return;
         }

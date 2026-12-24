@@ -36,7 +36,8 @@ public class LiveImageInventoryQueryService : ILiveImageInventoryQueryService
     /// <inheritdoc/>
     public async Task<IReadOnlySet<Guid>> GetLiveImageVersionIdsAsync(CancellationToken cancellationToken = default)
     {
-        var observedImageVersionIds = await _dbContext.ObservedImages.Select(entity => entity.CurrentImageVersionId)
+        var observedImageVersionIds = await _dbContext.ObservedImages.Where(entity => entity.IsEnabled)
+                                                                     .Select(entity => entity.CurrentImageVersionId)
                                                                      .ToListAsync(cancellationToken)
                                                                      .ConfigureAwait(false);
         var currentSnapshots = await CurrentContainerSnapshotQuery.GetCurrentContainerSnapshotsAsync(_dbContext, cancellationToken).ConfigureAwait(false);

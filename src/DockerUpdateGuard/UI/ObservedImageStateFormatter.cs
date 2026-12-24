@@ -16,7 +16,13 @@ internal static class ObservedImageStateFormatter
     /// <returns>Status text</returns>
     public static string GetStatusText(ObservedImageStateReason stateReason)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return stateReason switch
+               {
+                   ObservedImageStateReason.None => "Enabled",
+                   ObservedImageStateReason.DisabledByUser => "Disabled",
+                   ObservedImageStateReason.MissingFromAccount => "Missing from account",
+                   _ => "Ignored",
+               };
     }
 
     #endregion // Static methods

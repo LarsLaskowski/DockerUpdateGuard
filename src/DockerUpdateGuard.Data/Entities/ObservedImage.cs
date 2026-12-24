@@ -76,8 +76,6 @@ public class ObservedImage
 
     #region Methods
 
-    // Skeleton: removed with the implementation
-#pragma warning disable CA1822, S2325
     /// <summary>
     /// Set the state of the image, keeping the enabled flag and the reason in step
     /// </summary>
@@ -85,9 +83,18 @@ public class ObservedImage
     /// <param name="changedAtUtc">Timestamp of the change</param>
     public void SetState(ObservedImageStateReason stateReason, DateTimeOffset changedAtUtc)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var isEnabled = stateReason == ObservedImageStateReason.None;
+
+        if (StateReason == stateReason && IsEnabled == isEnabled)
+        {
+            return;
+        }
+
+        StateReason = stateReason;
+        IsEnabled = isEnabled;
+        StateChangedAtUtc = changedAtUtc;
+        UpdatedAtUtc = changedAtUtc;
     }
-#pragma warning restore CA1822, S2325
 
     #endregion // Methods
 }

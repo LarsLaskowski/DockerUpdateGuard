@@ -1,1 +1,40 @@
-@* Skeleton: the markup is added with the implementation *@
+@using DockerUpdateGuard.Data.Entities
+
+<div class="dug-state-actions">
+    @if (StateReason == ObservedImageStateReason.Ignored)
+    {
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Default"
+                   Size="Size.Small"
+                   aria-label="@($"Restore {Name}")"
+                   Disabled="@Disabled"
+                   OnClick="() => StartAction(ObservedImageAction.Restore)">Restore</MudButton>
+    }
+    else
+    {
+        @if (StateReason == ObservedImageStateReason.None)
+        {
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       Size="Size.Small"
+                       aria-label="@($"Disable {Name}")"
+                       Disabled="@Disabled"
+                       OnClick="() => StartAction(ObservedImageAction.Disable)">Disable</MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       Size="Size.Small"
+                       aria-label="@($"Enable {Name}")"
+                       Disabled="@Disabled"
+                       OnClick="() => StartAction(ObservedImageAction.Enable)">Enable</MudButton>
+        }
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Error"
+                   Size="Size.Small"
+                   aria-label="@($"Delete {Name}")"
+                   Disabled="@Disabled"
+                   OnClick="() => StartAction(ObservedImageAction.Delete)">Delete</MudButton>
+    }
+</div>

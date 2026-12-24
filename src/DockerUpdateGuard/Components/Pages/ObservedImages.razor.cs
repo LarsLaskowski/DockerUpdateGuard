@@ -204,6 +204,40 @@ public sealed partial class ObservedImages : IDisposable
     }
 
     /// <summary>
+    /// Disable the buttons while a state action runs and drop the message of an earlier attempt
+    /// </summary>
+    /// <param name="isBusy">Whether an action runs</param>
+    private void HandleStateBusyChanged(bool isBusy)
+    {
+        _isBusy = isBusy;
+
+        if (isBusy)
+        {
+            _errorMessage = null;
+            _ownImageId = null;
+        }
+    }
+
+    /// <summary>
+    /// Show what a state action failed with and reload the list
+    /// </summary>
+    /// <param name="result">Outcome of the action</param>
+    /// <returns>Task</returns>
+    private async Task HandleStateActionFinishedAsync(ObservedImageActionResult result)
+    {
+        _errorMessage = result.ErrorMessage;
+
+        var loadErrorMessage = await PageLoader.LoadAsync(LoadAsync, Logger, "LoadObservedImages", "Loading the observed images failed").ConfigureAwait(false);
+
+        await InvokeAsync(() =>
+                          {
+                              _errorMessage ??= loadErrorMessage;
+
+                              StateHasChanged();
+                          }).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Load the page data and keep the message of a failed load
     /// </summary>
     /// <returns>Task</returns>

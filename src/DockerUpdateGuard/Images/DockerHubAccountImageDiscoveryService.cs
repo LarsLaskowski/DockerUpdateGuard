@@ -5,6 +5,7 @@ using DockerUpdateGuard.Data;
 using DockerUpdateGuard.Data.Entities;
 using DockerUpdateGuard.Data.Repositories;
 using DockerUpdateGuard.DockerHub;
+using DockerUpdateGuard.Images.Enums;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Infrastructure;
 
@@ -54,13 +55,10 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
     /// </summary>
     private readonly IOptionsMonitor<DockerUpdateGuardOptions> _optionsMonitor;
 
-    // Skeleton: removed with the implementation
-#pragma warning disable S4487
     /// <summary>
     /// Time provider
     /// </summary>
     private readonly TimeProvider _timeProvider;
-#pragma warning restore S4487
 
     #endregion // Fields
 
@@ -153,24 +151,33 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
     }
 
     /// <summary>
-    /// Disable the discovered observed images that no longer match a discovered repository
+    /// Record the enabled discovered observed images that no longer match a discovered repository as missing from the account
     /// </summary>
     /// <param name="existingObservedImages">Existing discovered observed images</param>
     /// <param name="discoveredRepositories">Discovered repository paths</param>
+    /// <param name="changedAtUtc">Timestamp of the change</param>
     /// <returns>Number of observed images that were enabled before</returns>
-    private static int DisableObsoleteObservedImages(List<ObservedImage> existingObservedImages, HashSet<string> discoveredRepositories)
+    private static int MarkMissingObservedImages(List<ObservedImage> existingObservedImages, HashSet<string> discoveredRepositories, DateTimeOffset changedAtUtc)
     {
-        var obsoleteObservedImages = existingObservedImages.Where(entity => MatchesRepository(entity, discoveredRepositories) == false)
-                                                           .ToList();
-        var disabledImageCount = obsoleteObservedImages.Count(entity => entity.IsEnabled);
+        var missingObservedImages = existingObservedImages.Where(entity => entity.IsEnabled && MatchesRepository(entity, discoveredRepositories) == false)
+                                                          .ToList();
 
-        foreach (var obsoleteObservedImage in obsoleteObservedImages)
+        foreach (var missingObservedImage in missingObservedImages)
         {
-            obsoleteObservedImage.IsEnabled = false;
-            obsoleteObservedImage.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            missingObservedImage.SetState(ObservedImageStateReason.MissingFromAccount, changedAtUtc);
         }
 
-        return disabledImageCount;
+        return missingObservedImages.Count;
+    }
+
+    /// <summary>
+    /// Determine whether the user decided not to track an observed image
+    /// </summary>
+    /// <param name="observedImage">Observed image, if the repository has one</param>
+    /// <returns>True when the image is disabled or ignored by the user</returns>
+    private static bool IsUserDecision(ObservedImage? observedImage)
+    {
+        return observedImage?.StateReason is ObservedImageStateReason.DisabledByUser or ObservedImageStateReason.Ignored;
     }
 
     /// <summary>
@@ -216,15 +223,71 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
     #region Methods
 
     /// <summary>
-    /// Create or update the observed image of a discovered Docker Hub repository
+    /// Synchronize one discovered repository and save it, unless the user disabled or ignored its image
     /// </summary>
     /// <param name="repository">Discovered Docker Hub repository</param>
     /// <param name="existingObservedImages">Observed images, extended when a new image is created</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>True when the repository was synchronized, false when it was skipped</returns>
-    private async Task<bool> SynchronizeRepositoryAsync(DockerHubRepositoryData repository,
-                                                        List<ObservedImage> existingObservedImages,
-                                                        CancellationToken cancellationToken)
+    /// <returns>Outcome of the synchronization</returns>
+    private async Task<RepositorySynchronizationOutcome> SynchronizeRepositoryAsync(DockerHubRepositoryData repository,
+                                                                                    List<ObservedImage> existingObservedImages,
+                                                                                    CancellationToken cancellationToken)
+    {
+        var existingObservedImage = existingObservedImages.SingleOrDefault(entity => MatchesRepository(entity,
+                                                                                                       repository.Registry,
+                                                                                                       repository.Repository));
+
+        if (IsUserDecision(existingObservedImage))
+        {
+            return RepositorySynchronizationOutcome.SkippedByUserDecision;
+        }
+
+        var selectedTag = await LoadTrackedTagAsync(repository, cancellationToken).ConfigureAwait(false);
+
+        if (selectedTag is null)
+        {
+            return RepositorySynchronizationOutcome.Skipped;
+        }
+
+        var imageVersionTask = _imageCatalogRepository.GetOrCreateImageVersionAsync(repository.Registry,
+                                                                                    repository.Repository,
+                                                                                    selectedTag.Tag,
+                                                                                    selectedTag.Digest,
+                                                                                    selectedTag.PublishedAtUtc,
+                                                                                    JsonSerializer.Serialize(selectedTag),
+                                                                                    cancellationToken);
+        var imageVersion = await imageVersionTask.ConfigureAwait(false);
+
+        if (existingObservedImage is not null)
+        {
+            // The lookups take a while, so the user may have decided about the image in the meantime
+            await _dbContext.Entry(existingObservedImage)
+                            .ReloadAsync(cancellationToken)
+                            .ConfigureAwait(false);
+
+            if (IsUserDecision(existingObservedImage))
+            {
+                return RepositorySynchronizationOutcome.SkippedByUserDecision;
+            }
+        }
+
+        imageVersion.Source = ImageVersionSource.ObservedImage;
+
+        ApplyRepository(repository, imageVersion, existingObservedImage, existingObservedImages);
+
+        await _dbContext.SaveChangesAsync(cancellationToken)
+                        .ConfigureAwait(false);
+
+        return RepositorySynchronizationOutcome.Synchronized;
+    }
+
+    /// <summary>
+    /// Look up the tag that should be tracked for a repository and log why there is none
+    /// </summary>
+    /// <param name="repository">Discovered Docker Hub repository</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Selected tag data, or null when the repository is skipped</returns>
+    private async Task<DockerHubTagData?> LoadTrackedTagAsync(DockerHubRepositoryData repository, CancellationToken cancellationToken)
     {
         var tagsResult = await _dockerHubClient.GetTagsAsync(repository.Registry,
                                                              repository.Repository,
@@ -238,7 +301,7 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
                                                                      tagsResult.Status,
                                                                      tagsResult.Message);
 
-            return false;
+            return null;
         }
 
         var selectedTag = SelectTrackedTag(tagsResult.Data);
@@ -248,50 +311,43 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
             _logger.DockerHubAccountSynchronizationRepositorySkipped(repository.Repository,
                                                                      ExternalOperationStatus.Unknown,
                                                                      "No non-empty repository tags were returned");
-
-            return false;
         }
 
-        var imageVersionTask = _imageCatalogRepository.GetOrCreateImageVersionAsync(repository.Registry,
-                                                                                    repository.Repository,
-                                                                                    selectedTag.Tag,
-                                                                                    selectedTag.Digest,
-                                                                                    selectedTag.PublishedAtUtc,
-                                                                                    JsonSerializer.Serialize(selectedTag),
-                                                                                    cancellationToken);
-        var imageVersion = await imageVersionTask.ConfigureAwait(false);
-        var existingObservedImage = existingObservedImages.SingleOrDefault(entity => MatchesRepository(entity,
-                                                                                                       repository.Registry,
-                                                                                                       repository.Repository));
+        return selectedTag;
+    }
 
-        imageVersion.Source = ImageVersionSource.ObservedImage;
+    /// <summary>
+    /// Create the observed image of a discovered repository, or update and enable the existing one
+    /// </summary>
+    /// <param name="repository">Discovered Docker Hub repository</param>
+    /// <param name="imageVersion">Image version of the tracked tag</param>
+    /// <param name="existingObservedImage">Observed image of the repository, if any</param>
+    /// <param name="existingObservedImages">Observed images, extended when a new image is created</param>
+    private void ApplyRepository(DockerHubRepositoryData repository,
+                                 ImageVersion imageVersion,
+                                 ObservedImage? existingObservedImage,
+                                 List<ObservedImage> existingObservedImages)
+    {
+        var now = _timeProvider.GetUtcNow();
 
         if (existingObservedImage is null)
         {
             existingObservedImage = new ObservedImage
                                     {
-                                        Name = ResponseBodyExcerpt.CutToLength(repository.Repository, MaxObservedImageNameLength) ?? string.Empty,
-                                        Description = NormalizeDescription(repository.Description),
-                                        CurrentImageVersionId = imageVersion.Id,
-                                        IsEnabled = true,
                                         Source = RegistrationSource.Discovery,
+                                        CreatedAtUtc = now,
                                     };
 
             existingObservedImages.Add(existingObservedImage);
 
             _dbContext.ObservedImages.Add(existingObservedImage);
-
-            return true;
         }
 
         existingObservedImage.Name = ResponseBodyExcerpt.CutToLength(repository.Repository, MaxObservedImageNameLength) ?? string.Empty;
         existingObservedImage.Description = NormalizeDescription(repository.Description);
         existingObservedImage.CurrentImageVersionId = imageVersion.Id;
-        existingObservedImage.IsEnabled = true;
-        existingObservedImage.Source = RegistrationSource.Discovery;
-        existingObservedImage.UpdatedAtUtc = DateTimeOffset.UtcNow;
-
-        return true;
+        existingObservedImage.SetState(ObservedImageStateReason.None, now);
+        existingObservedImage.UpdatedAtUtc = now;
     }
 
     #endregion // Methods
@@ -341,35 +397,30 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
                                                      .ToListAsync(cancellationToken)
                                                      .ConfigureAwait(false);
 
-        var disabledImageCount = DisableObsoleteObservedImages(existingObservedImages, discoveredRepositories);
-        var synchronizedImageCount = 0;
-        var skippedRepositoryCount = 0;
-
-        foreach (var repository in repositories)
-        {
-            var synchronized = await SynchronizeRepositoryAsync(repository,
-                                                                existingObservedImages,
-                                                                cancellationToken).ConfigureAwait(false);
-
-            if (synchronized)
-            {
-                synchronizedImageCount++;
-            }
-            else
-            {
-                skippedRepositoryCount++;
-            }
-        }
+        var disabledImageCount = MarkMissingObservedImages(existingObservedImages, discoveredRepositories, _timeProvider.GetUtcNow());
 
         await _dbContext.SaveChangesAsync(cancellationToken)
                         .ConfigureAwait(false);
+
+        var outcomes = new List<RepositorySynchronizationOutcome>();
+
+        foreach (var repository in repositories)
+        {
+            outcomes.Add(await SynchronizeRepositoryAsync(repository,
+                                                          existingObservedImages,
+                                                          cancellationToken).ConfigureAwait(false));
+        }
+
+        var synchronizedImageCount = outcomes.Count(outcome => outcome == RepositorySynchronizationOutcome.Synchronized);
+        var skippedRepositoryCount = outcomes.Count(outcome => outcome == RepositorySynchronizationOutcome.Skipped);
+        var userSkippedRepositoryCount = outcomes.Count(outcome => outcome == RepositorySynchronizationOutcome.SkippedByUserDecision);
 
         _logger.DockerHubAccountSynchronizationCompleted(accountName,
                                                          repositories.Count,
                                                          synchronizedImageCount,
                                                          disabledImageCount,
                                                          skippedRepositoryCount,
-                                                         0);
+                                                         userSkippedRepositoryCount);
     }
 
     #endregion // IDockerHubAccountImageDiscoveryService

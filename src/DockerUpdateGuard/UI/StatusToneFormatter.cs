@@ -34,6 +34,9 @@ internal static class StatusToneFormatter
                                                                               ["Restarting"] = StatusTone.Warning,
                                                                               ["Exited"] = StatusTone.Neutral,
                                                                               ["Dead"] = StatusTone.Neutral,
+                                                                              ["Enabled"] = StatusTone.Success,
+                                                                              ["Disabled"] = StatusTone.Neutral,
+                                                                              ["Missing from account"] = StatusTone.Warning,
                                                                           };
 
     #endregion // Fields

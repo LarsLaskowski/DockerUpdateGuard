@@ -833,7 +833,8 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     private async Task<Dictionary<string, ObservedImage>> LoadOwnImagesByRepositoryAsync(CancellationToken cancellationToken)
     {
         var observedImages = await _dbContext.ObservedImages.Include(entity => entity.CurrentImageVersion.RegistryRepository)
-                                                            .Where(entity => entity.Source == RegistrationSource.Discovery)
+                                                            .Where(entity => entity.Source == RegistrationSource.Discovery
+                                                                             && entity.StateReason != ObservedImageStateReason.Ignored)
                                                             .AsNoTracking()
                                                             .ToListAsync(cancellationToken)
                                                             .ConfigureAwait(false);
@@ -1332,7 +1333,8 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     /// <returns>Affected image view data</returns>
     private VulnerabilityOverviewAffectedImageData CreateAffectedImage(ImageVersion imageVersion)
     {
-        var observedImage = imageVersion.ObservedImages.OrderBy(entity => entity.Name, StringComparer.OrdinalIgnoreCase)
+        var observedImage = imageVersion.ObservedImages.Where(entity => entity.StateReason != ObservedImageStateReason.Ignored)
+                                                       .OrderBy(entity => entity.Name, StringComparer.OrdinalIgnoreCase)
                                                        .FirstOrDefault();
 
         return new VulnerabilityOverviewAffectedImageData
@@ -1439,6 +1441,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     private async Task<List<ObservedImage>> LoadObservedImagesAsync(RegistrationSource? source, CancellationToken cancellationToken)
     {
         var observedImagesQuery = _dbContext.ObservedImages.Include(entity => entity.CurrentImageVersion.RegistryRepository)
+                                                           .Where(entity => entity.StateReason != ObservedImageStateReason.Ignored)
                                                            .AsNoTracking();
 
         if (source.HasValue)
@@ -1504,6 +1507,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    Id = entity.Id,
                    Name = entity.Name,
                    Description = entity.Description,
+                   StateReason = entity.StateReason,
                    CurrentImageVersionId = entity.CurrentImageVersionId,
                    ImageReference = _imageReferenceParser.Format(entity.CurrentImageVersion),
                    LatestScanStatus = GetLatestObservedScanStatus(entity.Id),
@@ -1583,7 +1587,8 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     {
         return await _dbContext.ObservedImages.Include(entity => entity.CurrentImageVersion.RegistryRepository)
                                               .AsNoTracking()
-                                              .SingleOrDefaultAsync(entity => entity.Id == observedImageId, cancellationToken)
+                                              .SingleOrDefaultAsync(entity => entity.Id == observedImageId && entity.StateReason != ObservedImageStateReason.Ignored,
+                                                                    cancellationToken)
                                               .ConfigureAwait(false);
     }
 
@@ -1684,6 +1689,7 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
                    Id = observedImage.Id,
                    Name = observedImage.Name,
                    Description = observedImage.Description,
+                   StateReason = observedImage.StateReason,
                    ImageReference = _imageReferenceParser.Format(observedImage.CurrentImageVersion),
                    ImageVersionId = observedImage.CurrentImageVersionId,
                    LatestScanStatus = latestScanRun?.Status.ToString() ?? "NotScanned",
@@ -2037,7 +2043,9 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     private async Task<(int TotalCount, List<DashboardRuntimeWarningItemData> Items)> LoadDashboardRuntimeWarningsAsync(IReadOnlyList<ContainerSnapshot> latestSnapshots,
                                                                                                                         CancellationToken cancellationToken)
     {
-        var observedImages = await LoadObservedImagesAsync(RegistrationSource.Discovery, cancellationToken).ConfigureAwait(false);
+        var trackedImages = await LoadObservedImagesAsync(RegistrationSource.Discovery, cancellationToken).ConfigureAwait(false);
+        var observedImages = trackedImages.Where(entity => entity.IsEnabled)
+                                          .ToList();
         var latestSnapshotIds = latestSnapshots.Select(entity => entity.Id)
                                                .ToList();
         var repositoryKeyBySnapshotId = latestSnapshots.ToDictionary(entity => entity.Id,
@@ -2072,8 +2080,8 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         return await ExecuteSerializedAsync(async () =>
                                             {
                                                 var recentScans = await GetScanHistoryCoreAsync(10, cancellationToken).ConfigureAwait(false);
-                                                var observedImageCount = await _dbContext.ObservedImages.CountAsync(entity => entity.Source == RegistrationSource.Manual, cancellationToken).ConfigureAwait(false);
-                                                var myImageCount = await _dbContext.ObservedImages.CountAsync(entity => entity.Source == RegistrationSource.Discovery, cancellationToken).ConfigureAwait(false);
+                                                var observedImageCount = await ObservedImageStateQueries.CountEnabledAsync(_dbContext, RegistrationSource.Manual, cancellationToken).ConfigureAwait(false);
+                                                var myImageCount = await ObservedImageStateQueries.CountEnabledAsync(_dbContext, RegistrationSource.Discovery, cancellationToken).ConfigureAwait(false);
                                                 var dockerInstanceCount = await _dbContext.DockerInstances.CountAsync(cancellationToken).ConfigureAwait(false);
                                                 var latestRuntimeContainerSnapshots = await GetLatestContainerSnapshotsAsync(cancellationToken).ConfigureAwait(false);
                                                 var sharedBaseImages = await GetSharedBaseImageEntriesAsync(latestRuntimeContainerSnapshots, cancellationToken).ConfigureAwait(false);
@@ -2262,9 +2270,9 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
     }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<IgnoredObservedImageData>> GetIgnoredObservedImagesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<IgnoredObservedImageData>> GetIgnoredObservedImagesAsync(CancellationToken cancellationToken = default)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return await ExecuteSerializedAsync(() => ObservedImageStateQueries.LoadIgnoredAsync(_dbContext, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     #endregion // IApplicationViewService

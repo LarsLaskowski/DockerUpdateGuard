@@ -1466,6 +1466,13 @@ a {
     .vulnerability-findings-table .vulnerability-findings-table__status {
         width: 112px;
     }
+
+    .my-images-table .mud-table-head .mud-table-cell,
+    .my-images-table .mud-table-body .mud-table-cell,
+    .observed-images-table .mud-table-head .mud-table-cell,
+    .observed-images-table .mud-table-body .mud-table-cell {
+        padding-inline: 8px;
+    }
 }
 
 @media (min-width: 960.02px) {
@@ -1908,6 +1915,29 @@ a {
     font-weight: 500;
 }
 
+.my-images-table .my-images-table__status .dug-chip,
+.observed-images-table .observed-images-table__status .dug-chip {
+    white-space: normal;
+}
+
+.dug-state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.my-images-table .my-images-table__status .dug-state-actions,
+.observed-images-table .observed-images-table__status .dug-state-actions {
+    margin-top: 6px;
+}
+
+.dug-ignored__summary {
+    padding: 14px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 .base-images-table .base-images-table__reference {
     font-weight: 600;
 }
@@ -2008,51 +2038,59 @@ a {
 
 @media (min-width: 960.02px) {
     .my-images-table .my-images-table__name {
-        width: 14%;
-    }
-
-    .my-images-table .my-images-table__image {
-        width: 20%;
-    }
-
-    .my-images-table .my-images-table__scan {
-        width: 15%;
-    }
-
-    .my-images-table .my-images-table__running {
-        width: 12%;
-    }
-
-    .my-images-table .my-images-table__runtime {
         width: 13%;
     }
 
-    .my-images-table .my-images-table__vulnerabilities {
-        width: 26%;
+    .my-images-table .my-images-table__image {
+        width: 17%;
     }
 
-    .observed-images-table .observed-images-table__name {
-        width: 14%;
+    .my-images-table .my-images-table__status {
+        width: 12.5%;
     }
 
-    .observed-images-table .observed-images-table__image {
-        width: 21%;
+    .my-images-table .my-images-table__scan {
+        width: 13%;
     }
 
-    .observed-images-table .observed-images-table__scan {
-        width: 15%;
-    }
-
-    .observed-images-table .observed-images-table__updates {
+    .my-images-table .my-images-table__running {
         width: 10%;
     }
 
+    .my-images-table .my-images-table__runtime {
+        width: 9%;
+    }
+
+    .my-images-table .my-images-table__vulnerabilities {
+        width: 25.5%;
+    }
+
+    .observed-images-table .observed-images-table__name {
+        width: 13%;
+    }
+
+    .observed-images-table .observed-images-table__image {
+        width: 18%;
+    }
+
+    .observed-images-table .observed-images-table__status {
+        width: 12.5%;
+    }
+
+    .observed-images-table .observed-images-table__scan {
+        width: 13%;
+    }
+
+    .observed-images-table .observed-images-table__updates {
+        width: 8%;
+    }
+
     .observed-images-table .observed-images-table__runtime {
-        width: 14%;
+        width: 10%;
     }
 
     .observed-images-table .observed-images-table__vulnerabilities {
-        width: 26%;
+        width: 25.5%;
     }
 
     .base-images-table .base-images-table__base-image {

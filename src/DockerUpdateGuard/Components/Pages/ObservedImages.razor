@@ -91,6 +91,7 @@
                 <HeaderContent>
                     <MudTh Class="observed-images-table__name">Name</MudTh>
                     <MudTh Class="observed-images-table__image">Image</MudTh>
+                    <MudTh Class="observed-images-table__status">Status</MudTh>
                     <MudTh Class="observed-images-table__scan">Latest scan</MudTh>
                     <MudTh Class="observed-images-table__updates">Updates</MudTh>
                     <MudTh Class="observed-images-table__runtime">Base runtime</MudTh>
@@ -105,6 +106,16 @@
                         }
                     </MudTd>
                     <MudTd DataLabel="Image" Class="observed-images-table__image">@ImageReferenceFormatter.GetReference(context.ImageReference)</MudTd>
+                    <MudTd DataLabel="Status" Class="observed-images-table__status dug-list-table__stacked">
+                        <StatusChip Text="@ObservedImageStateFormatter.GetStatusText(context.StateReason)" Tone="@StatusToneFormatter.GetStatusTone(ObservedImageStateFormatter.GetStatusText(context.StateReason))" />
+                        <ObservedImageStateControl ObservedImageId="context.Id"
+                                                   Name="@context.Name"
+                                                   StateReason="context.StateReason"
+                                                   IsOwnImage="context.IsOwnImage"
+                                                   Disabled="_isBusy"
+                                                   BusyChanged="HandleStateBusyChanged"
+                                                   OnFinished="HandleStateActionFinishedAsync" />
+                    </MudTd>
                     <MudTd DataLabel="Latest scan" Class="observed-images-table__scan dug-list-table__stacked">
                         <ScanStatusIndicator Status="@context.LatestScanStatus" />
                         @if (string.IsNullOrWhiteSpace(context.LatestScanMessage) == false)
