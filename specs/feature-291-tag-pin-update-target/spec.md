@@ -39,8 +39,8 @@ pinned tag); neither the major-upgrade policy nor version order nor variant fami
 - S5: Given the pinned tag was deleted, when a scan runs, then P4 asks for a review and the pin stays.
 - S6: Given a pin, when the user clicks `Clear pin`, then the next scan evaluates the container normally.
 - S7: Given a pinned container that is replaced by a new container of the same name on the same Docker instance (the
-  usual way to update an image), when the next scan runs, then the pin has moved to the new container, with its date,
-  and is used for its evaluation. *(Depends on the open question Q1.)*
+  usual way to update an image), when the first scan finds the new container and no longer the old one, then
+  the pin has moved to the new container, with its date, and is used for its evaluation.
 - S8: The detail page shows `Pinned target: <reference>, pinned <date and time>.` or `Pinned target: none.`, then
   `Pinning a tag takes effect with the next runtime scan; it does not change or redeploy the container.`, and a chip
   with the state of the pin: `Pin applies` (P1, P2), `Pinned tag moved` (P3), `Pinned tag missing` (P4), `Pin does not
@@ -69,7 +69,7 @@ pinned tag); neither the major-upgrade policy nor version order nor variant fami
   are currently stored for this container. Clear the pin to see newer tags after the next runtime scan.`
 - E11: For S7: when the old container is still discovered under another name, its pin stays with it; a pin the new
   container already has wins; of several earlier pinned containers of that name the most recent pin moves. A
-  replacement under another name (a Swarm task) starts without a pin. *(Q1)*
+  replacement under another name (a Swarm task) starts without a pin.
 - E12: Saving or clearing fails: `Saving the pin failed: <reason>` or `Clearing the pin failed: <reason>`, the page
   stays usable, the stored pin is unchanged.
 
@@ -116,7 +116,7 @@ pinned tag); neither the major-upgrade policy nor version order nor variant fami
 - AC15: The query for the effective update target returns the recommended tag and digest in P2 and nothing in P1, P3,
   P4, P5, for a pin of another repository, for one not checked yet, and without a pin (S10).
 - AC16: The first scan that finds a replacement container of the same name moves the pin to it, unchanged, and
-  evaluates with it; the cases of E11 behave as stated there (S7, E11, N5). *(Q1)*
+  evaluates with it; the cases of E11 behave as stated there (S7, E11, N5).
 - AC17: The database model has no pending change, and a selection stored before the upgrade is evaluated as a pin (N4).
 
 ## Out of scope
@@ -136,9 +136,10 @@ pinned tag); neither the major-upgrade policy nor version order nor variant fami
   shows that the tag moved.
 - Does the `Pinned: ` prefix also apply to P5? Answered: yes, in front of the registry's message, so a list shows
   which lookup failed.
-- Q1: Does a pin follow a container that is replaced by a new one of the same name? The pin is stored per container ID,
-  and every image update replaces the container and its ID, so a pin is otherwise lost by the very update it
-  recommends. S7, E11 and AC16 describe the recommended answer "yes, by name".
+- Does a pin follow a container that is replaced by a new one of the same name? The pin is stored per container ID, and
+  every image update replaces the container and its ID. Answered: yes, by name (Product Manager): the first scan that
+  finds the replacement, with the old container gone, moves the pin to it unchanged, without a migration; a
+  replacement under another name starts without a pin (S7, E11, AC16).
 
 ## Area documents
 
