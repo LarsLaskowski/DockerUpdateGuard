@@ -52,6 +52,23 @@ public class StatusToneFormatterTests
     }
 
     /// <summary>
+    /// Verify the status texts of observed images map to the tone of their chip
+    /// </summary>
+    /// <param name="status">Status text</param>
+    /// <param name="expectedTone">Expected tone</param>
+    [TestMethod]
+    [TestCategory("AC12")]
+    [DataRow("Enabled", StatusTone.Success)]
+    [DataRow("Disabled", StatusTone.Neutral)]
+    [DataRow("Missing from account", StatusTone.Warning)]
+    public void StatusToneFormatterGetStatusToneObservedImageStateReturnsTone(string status, StatusTone expectedTone)
+    {
+        var tone = StatusToneFormatter.GetStatusTone(status);
+
+        Assert.AreEqual(expectedTone, tone, $"Status '{status}' must map to {expectedTone}");
+    }
+
+    /// <summary>
     /// Verify status values in mixed letter case map to their tone
     /// </summary>
     [TestMethod]

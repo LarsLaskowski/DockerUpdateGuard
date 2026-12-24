@@ -36,7 +36,7 @@ public class MyImagesRenderTests
     /// <summary>
     /// Column heads in order
     /// </summary>
-    private static readonly string[] _columnHeads = ["Name", "Image", "Latest scan", "Running", "Base runtime", "Vulnerabilities"];
+    private static readonly string[] _columnHeads = ["Name", "Image", "Status", "Latest scan", "Running", "Base runtime", "Vulnerabilities"];
 
     #endregion // Fields
 
@@ -125,7 +125,7 @@ public class MyImagesRenderTests
     }
 
     /// <summary>
-    /// Verify the table has the six column heads in order
+    /// Verify the table has the seven column heads in order
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
@@ -138,7 +138,7 @@ public class MyImagesRenderTests
         {
             var page = testContext.Render<MyImages>();
 
-            Assert.AreSequenceEqual(_columnHeads, ListPageAssert.GetHeads(page), "The heads must be the six columns in order");
+            Assert.AreSequenceEqual(_columnHeads, ListPageAssert.GetHeads(page), "The heads must be the seven columns in order");
         }
     }
 
@@ -383,6 +383,82 @@ public class MyImagesRenderTests
                                .ToList();
 
             Assert.AreSequenceEqual(["Scan finished with warnings", "The base runtime is outdated"], messages, "The scan message and the runtime alert must carry the message class");
+        }
+    }
+
+    /// <summary>
+    /// Verify every row shows its status chip and, below it, the state buttons named after the image
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC12")]
+    public async Task MyImagesRenderStatusColumnShowsStateAndActions()
+    {
+        var images = ObservedImageActionAssert.CreateRowsOfEveryListedState(name => CreateImage(name, 0));
+        var testContext = CreateContext(images, "acme");
+
+        await using (testContext)
+        {
+            var page = testContext.Render<MyImages>();
+
+            ObservedImageActionAssert.AssertStatusColumn(page);
+        }
+    }
+
+    /// <summary>
+    /// Verify the collapsed section lists the ignored repositories with their time and a Restore button that restores and reloads, also next to an empty list
+    /// </summary>
+    /// <param name="imageCount">Number of listed images</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    [DataRow(0)]
+    [DataRow(1)]
+    public async Task MyImagesRenderIgnoredSectionListsRepositories(int imageCount)
+    {
+        var images = Enumerable.Range(0, imageCount).Select(index => CreateImage($"image-{index}", 0)).ToList();
+        var testContext = CreateContext(images, "acme");
+
+        await using (testContext)
+        {
+            var managementService = testContext.AddManagementService();
+            var viewService = testContext.Services.GetRequiredService<IApplicationViewService>();
+            var ignoredId = Guid.NewGuid();
+            IReadOnlyList<IgnoredObservedImageData> ignored = [
+                                                                  new IgnoredObservedImageData
+                                                                  {
+                                                                      Id = ignoredId,
+                                                                      Name = "alpha",
+                                                                      Repository = "docker.io/acme/alpha",
+                                                                      IgnoredAtUtc = new DateTimeOffset(2026, 3, 5, 14, 0, 0, TimeSpan.FromHours(2)),
+                                                                  },
+                                                                  new IgnoredObservedImageData
+                                                                  {
+                                                                      Id = Guid.NewGuid(),
+                                                                      Name = "beta",
+                                                                      Repository = "docker.io/acme/beta",
+                                                                  },
+                                                              ];
+
+            viewService.GetIgnoredObservedImagesAsync(Arg.Any<CancellationToken>())
+                       .Returns(ignored);
+
+            var page = testContext.Render<MyImages>();
+            var section = page.Find("details");
+            var rows = section.QuerySelectorAll("tbody tr").ToList();
+            var heads = section.QuerySelectorAll("thead th").Select(head => head.TextContent.Trim()).Take(3).ToList();
+            var firstCells = rows[0].QuerySelectorAll("td").Select(cell => cell.TextContent.Trim()).Take(3).ToList();
+
+            Assert.AreEqual("Ignored repositories (2)", section.QuerySelector("summary")?.TextContent.Trim(), "The section must count the repositories");
+            Assert.IsFalse(section.HasAttribute("open"), "The section must be collapsed");
+            Assert.AreSequenceEqual(["Name", "Repository", "Ignored"], heads, "The table must carry its heads");
+            Assert.HasCount(2, rows, "Every ignored repository must have a row");
+            Assert.AreSequenceEqual(["alpha", "docker.io/acme/alpha", "2026-03-05 12:00 UTC"], firstCells, "The row must show name, repository and the time in UTC");
+
+            await ObservedImageActionAssert.ClickAsync(page, "Restore alpha").ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.HasCount(2, viewService.ReceivedCalls().Where(call => call.GetMethodInfo().Name == nameof(IApplicationViewService.GetIgnoredObservedImagesAsync)).ToList(), "The restore must reload the ignored images"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+
+            await managementService.Received(1).RestoreAsync(ignoredId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
         }
     }
 

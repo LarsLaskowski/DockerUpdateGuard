@@ -8,6 +8,10 @@ using DockerUpdateGuard.Tests.Data;
 using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
 
+using Microsoft.Extensions.DependencyInjection;
+
+using MudBlazor;
+
 using NSubstitute;
 
 namespace DockerUpdateGuard.Tests;
@@ -46,7 +50,7 @@ public class MyImageDetailRenderTests
             Assert.AreEqual("My Images", link?.TextContent.Trim(), "The breadcrumb must start with the list link");
             Assert.AreEqual("/my-images", link?.GetAttribute("href"), "The breadcrumb link must point to the list");
             Assert.AreEqual("My Images / Company API", ImageDetailPageHelper.Normalize(breadcrumb.TextContent), "The breadcrumb must end with the image name");
-            Assert.AreEqual("Critical:critical", ImageDetailPageHelper.DescribeChips(page.Find(".dug-page-header__title-row")), "The title row must show the vulnerability chips of the list cell and no source chip");
+            Assert.AreEqual("Enabled:success,Critical:critical", ImageDetailPageHelper.DescribeChips(page.Find(".dug-page-header__title-row")), "The title row must show the status chip and the vulnerability chips of the list cell and no source chip");
             Assert.AreEqual("docker.io/company/api:1.0.0 · Succeeded 2026-03-05 12:00 UTC", ImageDetailPageHelper.Normalize(description.TextContent), "The line must show the reference, the scan status and the scan start");
             Assert.IsTrue(indicator?.ClassList.Contains("dug-status--success"), "The scan status must be an indicator of its tone");
         }
@@ -578,6 +582,57 @@ public class MyImageDetailRenderTests
             var panel = ImageDetailPageHelper.FindPanel(page, "Running containers");
 
             DetailPageAssert.AssertCellsCarryingClass(panel, "dug-date-column", "Container");
+        }
+    }
+
+    /// <summary>
+    /// Verify the title row shows the status chip before the vulnerability chips, and the header's actions the buttons of the state
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC13")]
+    public async Task MyImageDetailHeaderShowsStateAndActions()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = ImageDetailPageHelper.CreateDetail(true);
+
+            detail.StateReason = ObservedImageStateReason.DisabledByUser;
+            detail.VulnerabilityAssessment = ImageDetailPageHelper.CreateAssessment();
+
+            var page = Render(testContext, detail);
+            var actions = page.Find(".dug-page-header__actions");
+
+            Assert.AreEqual("Disabled:neutral,Critical:critical", ImageDetailPageHelper.DescribeChips(page.Find(".dug-page-header__title-row")), "The status chip must stand before the vulnerability chips");
+            Assert.AreEqual("Enable,Delete", string.Join(",", actions.QuerySelectorAll("button").Select(button => button.TextContent.Trim())), "The actions must offer the buttons of the state");
+        }
+    }
+
+    /// <summary>
+    /// Verify a confirmed delete moves to the My Images list
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC13")]
+    public async Task MyImageDetailDeleteNavigatesToList()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            testContext.AddManagementService();
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+
+            var detail = ImageDetailPageHelper.CreateDetail(true);
+            var page = Render(testContext, detail);
+            var dialogs = testContext.Render<MudDialogProvider>();
+
+            await ObservedImageActionAssert.ClickAsync(page, $"Delete {detail.Name}").ConfigureAwait(false);
+            await ObservedImageActionAssert.AnswerDialogAsync(dialogs, "Delete").ConfigureAwait(false);
+
+            await ObservedImageActionAssert.AssertNavigatesAsync(page, testContext, "my-images").ConfigureAwait(false);
         }
     }
 

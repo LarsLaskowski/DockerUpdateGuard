@@ -10,6 +10,8 @@ using DockerUpdateGuard.UI;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using MudBlazor;
+
 using NSubstitute;
 
 namespace DockerUpdateGuard.Tests;
@@ -50,7 +52,7 @@ public class ObservedImageDetailRenderTests
             Assert.AreEqual("Observed Images", link?.TextContent.Trim(), "The breadcrumb must start with the list link");
             Assert.AreEqual("/observed-images", link?.GetAttribute("href"), "The breadcrumb link must point to the list");
             Assert.AreEqual("Observed Images / Company API", ImageDetailPageHelper.Normalize(breadcrumb.TextContent), "The breadcrumb must end with the image name");
-            Assert.AreEqual($"{sourceText}:neutral,Critical:critical", ImageDetailPageHelper.DescribeChips(page.Find(".dug-page-header__title-row")), "The neutral source chip must precede the vulnerability chips");
+            Assert.AreEqual($"{sourceText}:neutral,Enabled:success,Critical:critical", ImageDetailPageHelper.DescribeChips(page.Find(".dug-page-header__title-row")), "The neutral source chip must precede the vulnerability chips");
             Assert.AreEqual("docker.io/company/api:1.0.0 · Succeeded 2026-03-05 12:00 UTC", ImageDetailPageHelper.Normalize(page.Find("p.dug-page-header__description").TextContent), "The line must show the reference, the scan status and the scan start");
             Assert.IsEmpty(page.FindAll(".mud-chip"), "The source must not be a MudBlazor chip");
         }
@@ -459,6 +461,139 @@ public class ObservedImageDetailRenderTests
 
             Assert.AreSequenceEqual(expected, texts, "Only the scan message must show, without guidance");
         }
+    }
+
+    /// <summary>
+    /// Verify the title row shows the status chip between the source chip and the vulnerability chips, and the header's actions the buttons of the state
+    /// </summary>
+    /// <param name="stateReason">State of the image</param>
+    /// <param name="chip">Expected status chip text and tone</param>
+    /// <param name="buttonTexts">Expected buttons, comma separated</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC13")]
+    [DataRow(ObservedImageStateReason.None, "Enabled:success", "Disable,Delete")]
+    [DataRow(ObservedImageStateReason.DisabledByUser, "Disabled:neutral", "Enable,Delete")]
+    [DataRow(ObservedImageStateReason.MissingFromAccount, "Missing from account:warning", "Enable,Delete")]
+    public async Task ObservedImageDetailHeaderShowsStateAndActions(ObservedImageStateReason stateReason, string chip, string buttonTexts)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = ImageDetailPageHelper.CreateDetail(false);
+
+            detail.StateReason = stateReason;
+            detail.VulnerabilityAssessment = ImageDetailPageHelper.CreateAssessment();
+
+            var page = Render(testContext, detail);
+            var actions = page.Find(".dug-page-header__actions");
+
+            Assert.AreEqual($"Manual image:neutral,{chip},Critical:critical", ImageDetailPageHelper.DescribeChips(page.Find(".dug-page-header__title-row")), "The status chip must stand after the source chip");
+            Assert.AreEqual(buttonTexts, string.Join(",", actions.QuerySelectorAll("button").Select(button => button.TextContent.Trim())), "The actions must offer the buttons of the state");
+        }
+    }
+
+    /// <summary>
+    /// Verify a confirmed delete moves to the list of the image's source, whichever page it was opened under
+    /// </summary>
+    /// <param name="isOwnImage">Whether the image is an own image</param>
+    /// <param name="expectedPath">Expected path of the list</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC13")]
+    [DataRow(false, "observed-images")]
+    [DataRow(true, "my-images")]
+    public async Task ObservedImageDetailDeleteNavigatesToList(bool isOwnImage, string expectedPath)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            testContext.AddManagementService();
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+
+            var detail = ImageDetailPageHelper.CreateDetail(isOwnImage);
+            var page = Render(testContext, detail);
+            var dialogs = testContext.Render<MudDialogProvider>();
+
+            await ObservedImageActionAssert.ClickAsync(page, $"Delete {detail.Name}").ConfigureAwait(false);
+            await ObservedImageActionAssert.AnswerDialogAsync(dialogs, "Delete").ConfigureAwait(false);
+
+            await ObservedImageActionAssert.AssertNavigatesAsync(page, testContext, expectedPath).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Verify a failed action keeps its message when the reload fails too
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC14")]
+    public async Task ObservedImageDetailFailedActionAndReloadKeepsActionMessage()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = ImageDetailPageHelper.CreateDetail(false);
+            var managementService = testContext.AddManagementService();
+
+            managementService.DisableAsync(detail.Id, Arg.Any<CancellationToken>())
+                             .Returns(Task.FromException(new InvalidOperationException("secret text")));
+
+            var page = RenderWithFailingReload(testContext, detail);
+
+            await ObservedImageActionAssert.ClickAsync(page, $"Disable {detail.Name}").ConfigureAwait(false);
+            await ObservedImageActionAssert.AssertAlertAsync(page, "Disabling the image failed: unexpected error").ConfigureAwait(false);
+
+            Assert.DoesNotContain("Loading the image failed", page.Markup, "The action's message must stay");
+            Assert.DoesNotContain("secret", page.Markup, "No exception text may show");
+        }
+    }
+
+    /// <summary>
+    /// Verify a failed reload after a successful action shows the page's load message
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC14")]
+    public async Task ObservedImageDetailFailedReloadAfterActionShowsLoadMessage()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = ImageDetailPageHelper.CreateDetail(false);
+
+            testContext.AddManagementService();
+
+            var page = RenderWithFailingReload(testContext, detail);
+
+            await ObservedImageActionAssert.ClickAsync(page, $"Disable {detail.Name}").ConfigureAwait(false);
+            await ObservedImageActionAssert.AssertAlertAsync(page, "Loading the image failed: unexpected error").ConfigureAwait(false);
+
+            Assert.DoesNotContain("secret", page.Markup, "No exception text may show");
+        }
+    }
+
+    /// <summary>
+    /// Render the page for a detail whose second load fails
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="detail">Detail of the first load</param>
+    /// <returns>Rendered page</returns>
+    private static IRenderedComponent<ObservedImageDetail> RenderWithFailingReload(BunitContext testContext, ObservedImageDetailViewData detail)
+    {
+        var viewService = Substitute.For<IApplicationViewService>();
+
+        viewService.GetObservedImageDetailAsync(detail.Id, Arg.Any<CancellationToken>())
+                   .Returns(_ => Task.FromResult<ObservedImageDetailViewData?>(detail),
+                            _ => Task.FromException<ObservedImageDetailViewData?>(new InvalidOperationException("secret reload")));
+        ImageDetailPageHelper.RegisterServices(testContext, viewService, null, null);
+        testContext.Services.AddSingleton(new DashboardRefreshState());
+
+        return testContext.Render<ObservedImageDetail>(parameters => parameters.Add(page => page.ObservedImageId, detail.Id));
     }
 
     /// <summary>
