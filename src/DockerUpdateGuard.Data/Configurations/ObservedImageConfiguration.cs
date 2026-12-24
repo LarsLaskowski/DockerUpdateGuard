@@ -31,6 +31,9 @@ public class ObservedImageConfiguration : IEntityTypeConfiguration<ObservedImage
         builder.Property(entity => entity.Source)
                .IsRequired();
 
+        builder.Property(entity => entity.StateReason)
+               .IsRequired();
+
         builder.Property(entity => entity.CreatedAtUtc)
                .IsRequired();
 

@@ -54,6 +54,14 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
     /// </summary>
     private readonly IOptionsMonitor<DockerUpdateGuardOptions> _optionsMonitor;
 
+    // Skeleton: removed with the implementation
+#pragma warning disable S4487
+    /// <summary>
+    /// Time provider
+    /// </summary>
+    private readonly TimeProvider _timeProvider;
+#pragma warning restore S4487
+
     #endregion // Fields
 
     #region Constructors
@@ -66,17 +74,20 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
     /// <param name="imageCatalogRepository">Image catalog repository</param>
     /// <param name="logger">Logger</param>
     /// <param name="optionsMonitor">Options monitor</param>
+    /// <param name="timeProvider">Time provider</param>
     public DockerHubAccountImageDiscoveryService(DockerUpdateGuardDbContext dbContext,
                                                  IDockerHubClient dockerHubClient,
                                                  IImageCatalogRepository imageCatalogRepository,
                                                  ILogger<DockerHubAccountImageDiscoveryService> logger,
-                                                 IOptionsMonitor<DockerUpdateGuardOptions> optionsMonitor)
+                                                 IOptionsMonitor<DockerUpdateGuardOptions> optionsMonitor,
+                                                 TimeProvider timeProvider)
     {
         _dbContext = dbContext;
         _dockerHubClient = dockerHubClient;
         _imageCatalogRepository = imageCatalogRepository;
         _logger = logger;
         _optionsMonitor = optionsMonitor;
+        _timeProvider = timeProvider;
     }
 
     #endregion // Constructors
@@ -357,7 +368,8 @@ public class DockerHubAccountImageDiscoveryService : IDockerHubAccountImageDisco
                                                          repositories.Count,
                                                          synchronizedImageCount,
                                                          disabledImageCount,
-                                                         skippedRepositoryCount);
+                                                         skippedRepositoryCount,
+                                                         0);
     }
 
     #endregion // IDockerHubAccountImageDiscoveryService

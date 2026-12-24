@@ -1,3 +1,5 @@
+using DockerUpdateGuard.Data.Entities;
+
 namespace DockerUpdateGuard.UI;
 
 /// <summary>
@@ -16,6 +18,11 @@ public class ObservedImageListItemData
     /// Observed image name
     /// </summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Reason why the image is not enabled
+    /// </summary>
+    public ObservedImageStateReason StateReason { get; set; }
 
     /// <summary>
     /// Observed image description

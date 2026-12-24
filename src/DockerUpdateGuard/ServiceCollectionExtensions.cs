@@ -156,6 +156,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInstanceDiscoveryService, InstanceDiscoveryService>();
         services.AddScoped<IDockerHubAccountImageDiscoveryService, DockerHubAccountImageDiscoveryService>();
         services.AddScoped<IImageScanOrchestrator, ImageScanOrchestrator>();
+        services.AddScoped<IObservedImageManagementService, ObservedImageManagementService>();
         services.AddScoped<IRuntimeContainerScanOrchestrator, RuntimeContainerScanOrchestrator>();
         services.AddScoped<IResourceStatisticsCollector, ResourceStatisticsCollector>();
         services.AddScoped<IVulnerabilityEnrichmentService, VulnerabilityEnrichmentService>();

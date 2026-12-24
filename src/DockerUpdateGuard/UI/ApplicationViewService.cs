@@ -2261,6 +2261,12 @@ public sealed class ApplicationViewService : IApplicationViewService, IDisposabl
         return await ExecuteSerializedAsync(() => GetVulnerabilityOverviewCoreAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<IgnoredObservedImageData>> GetIgnoredObservedImagesAsync(CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
     #endregion // IApplicationViewService
 
     #region IDisposable

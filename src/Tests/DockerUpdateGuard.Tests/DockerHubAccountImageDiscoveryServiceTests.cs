@@ -180,7 +180,8 @@ public class DockerHubAccountImageDiscoveryServiceTests
                                                                         dockerHubClient,
                                                                         imageCatalogRepository,
                                                                         logger,
-                                                                        optionsMonitor);
+                                                                        optionsMonitor,
+                                                                        TimeProvider.System);
 
                 await service.SynchronizeAccountImagesAsync(CancellationToken.None)
                              .ConfigureAwait(false);
@@ -294,7 +295,8 @@ public class DockerHubAccountImageDiscoveryServiceTests
                                                                         dockerHubClient,
                                                                         imageCatalogRepository,
                                                                         new TestLogger<DockerHubAccountImageDiscoveryService>(),
-                                                                        optionsMonitor);
+                                                                        optionsMonitor,
+                                                                        TimeProvider.System);
 
                 await service.SynchronizeAccountImagesAsync(CancellationToken.None)
                              .ConfigureAwait(false);
@@ -331,7 +333,8 @@ public class DockerHubAccountImageDiscoveryServiceTests
                                                                         dockerHubClient,
                                                                         new ImageCatalogRepository(dbContext),
                                                                         logger,
-                                                                        new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions()));
+                                                                        new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions()),
+                                                                        TimeProvider.System);
 
                 await service.SynchronizeAccountImagesAsync(CancellationToken.None)
                              .ConfigureAwait(false);
@@ -371,7 +374,8 @@ public class DockerHubAccountImageDiscoveryServiceTests
                                                                         dockerHubClient,
                                                                         new ImageCatalogRepository(dbContext),
                                                                         logger,
-                                                                        new TestOptionsMonitor<DockerUpdateGuardOptions>(options));
+                                                                        new TestOptionsMonitor<DockerUpdateGuardOptions>(options),
+                                                                        TimeProvider.System);
 
                 await service.SynchronizeAccountImagesAsync(CancellationToken.None)
                              .ConfigureAwait(false);

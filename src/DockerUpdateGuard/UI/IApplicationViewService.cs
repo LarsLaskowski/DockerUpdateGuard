@@ -110,5 +110,12 @@ public interface IApplicationViewService
     /// <returns>Vulnerability overview items sorted by severity, CVSS score, and affected image count</returns>
     Task<IReadOnlyList<VulnerabilityOverviewItemData>> GetVulnerabilityOverviewAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Read the ignored observed images, ordered by name
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Ignored observed images</returns>
+    Task<IReadOnlyList<IgnoredObservedImageData>> GetIgnoredObservedImagesAsync(CancellationToken cancellationToken = default);
+
     #endregion // Methods
 }
