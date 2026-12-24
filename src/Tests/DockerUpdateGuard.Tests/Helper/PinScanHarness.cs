@@ -93,6 +93,15 @@ internal sealed class PinScanHarness : IDisposable
     public Dictionary<string, Func<Task>> LookupActions { get; } = [];
 
     /// <summary>
+    /// Answer of every image inspection
+    /// </summary>
+    public ExternalOperationResult<DockerImageInspectData> Inspection { get; set; } = ExternalOperationResult.Succeeded(new DockerImageInspectData
+                                                                                                                        {
+                                                                                                                            OperatingSystem = "linux",
+                                                                                                                            Architecture = "arm64",
+                                                                                                                        });
+
+    /// <summary>
     /// Tag lookups as repository, tag, operating system and architecture
     /// </summary>
     public List<string> Lookups { get; } = [];
@@ -378,11 +387,7 @@ internal sealed class PinScanHarness : IDisposable
         client.DiscoverContainersAsync(Arg.Any<DockerInstanceOptions>(), Arg.Any<CancellationToken>())
               .Returns(_ => ExternalOperationResult.Succeeded(_containers));
         client.InspectImageAsync(Arg.Any<DockerInstanceOptions>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-              .Returns(ExternalOperationResult.Succeeded(new DockerImageInspectData
-                                                         {
-                                                             OperatingSystem = "linux",
-                                                             Architecture = "arm64",
-                                                         }));
+              .Returns(_ => Inspection);
         client.GetImageHistoryAsync(Arg.Any<DockerInstanceOptions>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
               .Returns(ExternalOperationResult.NotFound<IReadOnlyList<DockerImageHistoryEntryData>>("No history"));
 

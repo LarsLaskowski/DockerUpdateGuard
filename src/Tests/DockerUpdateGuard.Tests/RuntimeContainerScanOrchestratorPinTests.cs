@@ -495,6 +495,73 @@ public class RuntimeContainerScanOrchestratorPinTests
     }
 
     /// <summary>
+    /// Verify the pin applies when the lookup of the running tag does not succeed
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task RuntimeContainerScanOrchestratorPinnedContainerWithoutRunningTagDataAppliesPinAsync()
+    {
+        using (var harness = new PinScanHarness())
+        {
+            harness.TagResults.Remove($"{PinScanHarness.Postgres}:16.4");
+
+            await harness.SeedPinAsync(Database, PinScanHarness.Postgres, "16.3", "sha256:163", TestContext.CancellationToken);
+
+            await harness.ScanAsync(TestContext.CancellationToken, PinScanHarness.CreateContainer(Database, "db"));
+
+            var snapshot = await harness.ReadSnapshotAsync(Database, TestContext.CancellationToken);
+
+            Assert.AreEqual(UpdateAssessmentStatus.UpdateAvailable, snapshot.UpdateAssessmentStatus, "The pinned tag stays the target without the running tag's data");
+            Assert.AreEqual("16.3", snapshot.AvailableUpdateVersionTag, "The pinned tag is the available version");
+        }
+    }
+
+    /// <summary>
+    /// Verify the pinned tag is looked up without a platform when the running image cannot be inspected
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task RuntimeContainerScanOrchestratorPinnedLookupWithoutInspectDataSendsNoPlatformAsync()
+    {
+        using (var harness = new PinScanHarness())
+        {
+            harness.Inspection = ExternalOperationResult.NotFound<Docker.DockerImageInspectData>("No such image");
+
+            await harness.SeedPinAsync(Database, PinScanHarness.Postgres, "16.3", "sha256:163", TestContext.CancellationToken);
+
+            await harness.ScanAsync(TestContext.CancellationToken, PinScanHarness.CreateContainer(Database, "db"));
+
+            Assert.Contains($"{PinScanHarness.Postgres}:16.3||", harness.Lookups, "Without inspect data the pinned lookup names no platform");
+        }
+    }
+
+    /// <summary>
+    /// Verify a failed pinned lookup without a message names the image that could not be evaluated
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task RuntimeContainerScanOrchestratorPinnedTagLookupFailureWithoutMessageNamesImageAsync()
+    {
+        using (var harness = new PinScanHarness())
+        {
+            harness.TagResults[$"{PinScanHarness.Postgres}:16.3"] = ExternalOperationResult.Failed<DockerHub.DockerHubTagData>(null!);
+
+            await harness.SeedPinAsync(Database, PinScanHarness.Postgres, "16.3", "sha256:163", TestContext.CancellationToken);
+
+            await harness.ScanAsync(TestContext.CancellationToken, PinScanHarness.CreateContainer(Database, "db"));
+
+            var snapshot = await harness.ReadSnapshotAsync(Database, TestContext.CancellationToken);
+
+            Assert.AreEqual($"Pinned: Unable to evaluate runtime image 'docker.io/{PinScanHarness.Postgres}:16.4@sha256:run'",
+                            snapshot.UpdateAssessmentMessage,
+                            "A failure without a message still says which image could not be evaluated");
+        }
+    }
+
+    /// <summary>
     /// Verify the first scan of a replacement moves the predecessor's pin and evaluates with it
     /// </summary>
     /// <returns>Task</returns>
