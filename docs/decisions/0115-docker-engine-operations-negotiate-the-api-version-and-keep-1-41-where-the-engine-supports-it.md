@@ -1,6 +1,6 @@
 # 0115: Docker Engine operations negotiate the API version and keep 1.41 where the Engine supports it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Docker instances
 - **Source:** Issue #749

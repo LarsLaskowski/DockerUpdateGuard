@@ -180,5 +180,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0112](0112-a-pin-moves-to-the-direct-replacement-of-its-container-by-name.md) | A pin moves to the direct replacement of its container, by name | Accepted | 2026-12-24 |
 | [0113](0113-the-state-of-a-pin-is-derived-from-the-latest-snapshot.md) | The state of a pin is derived from the latest snapshot | Accepted | 2026-12-24 |
 | [0114](0114-a-pinned-findings-other-candidates-show-their-reason-only-in-the-available-tag-candidates-panel.md) | A pinned finding's other candidates show their reason only in the Available tag candidates panel | Accepted | 2026-12-24 |
-| [0115](0115-docker-engine-operations-negotiate-the-api-version-and-keep-1-41-where-the-engine-supports-it.md) | Docker Engine operations negotiate the API version and keep 1.41 where the Engine supports it | Proposed | 2026-12-24 |
+| [0115](0115-docker-engine-operations-negotiate-the-api-version-and-keep-1-41-where-the-engine-supports-it.md) | Docker Engine operations negotiate the API version and keep 1.41 where the Engine supports it | Accepted | 2026-12-24 |
 <!-- project:end index -->
