@@ -102,7 +102,7 @@ to read the state the other areas compute and to start manual scans; it computes
 | Check image updates | Runtime Containers | Runs a manual runtime container scan of all enabled Docker instances |
 | Refresh vulnerabilities | Scan History, shown only when vulnerability scanning is enabled | Runs a manual vulnerability refresh of all live images; the page also shows when the next scheduled refresh is expected |
 | Rescan (per image) | Observed Images, My Images, Runtime Containers, and the Runtime Container, My Image and Observed Image detail pages (text button `Rescan`, without its own last-check line) | Runs a manual vulnerability refresh of that one image version; with it the time of the last check or "Never scanned"; the button is announced as `Rescan vulnerabilities` |
-| Select / Clear selection | Runtime Container detail | Stores or removes a manual tag preference for that container ([Update detection](update-detection.md)); it does not change or redeploy the container |
+| Pin current tag / Pin / Clear pin | Runtime Container detail | Stores or removes the [pinned tag](update-detection.md#pinned-tag); it does not change or redeploy the container |
 | Disable / Enable / Delete / Restore | Image lists and detail pages | [Image catalog](image-catalog.md#observed-images), [List pages](list-pages.md#status-column) |
 | Start / Stop / Restart | Runtime Container detail, *Container actions* section | Starts, stops or restarts that container through Portainer after a confirmation, and records the action as an action run ([Container actions](container-actions.md)) |
 
@@ -156,7 +156,7 @@ to read the state the other areas compute and to start manual scans; it computes
   does not stop the action.
 - A confirmation given after the page moved to another container sends and records nothing. While an action of the
   earlier container still runs, the new container's buttons are disabled and none shows progress. The outcome or
-  failure of an action, confirmation or tag selection that ends after such a move is not shown (an action's run is in
+  failure of an action, confirmation or pin change that ends after such a move is not shown (an action's run is in
   its container's history).
 - Messages of Portainer or the action are rendered HTML-encoded.
 
@@ -278,8 +278,8 @@ never their values.
   | --- | --- | --- |
   | Rescan (per image) | `Vulnerability rescan failed` | `VulnerabilityRescan` |
   | Check image updates | `Update check failed` | `UpdateCheck` |
-  | Select | `Saving the tag selection failed` | `SaveTagSelection` |
-  | Clear selection | `Clearing the tag selection failed` | `ClearTagSelection` |
+  | Pin current tag, Pin | `Saving the pin failed` | `SaveTagSelection` |
+  | Clear pin | `Clearing the pin failed` | `ClearTagSelection` |
   | Start / Stop / Restart | `Container action failed` | `ContainerAction` |
   | Register and scan | `Registration failed` | `RegisterObservedImage` |
   | Disable / Enable / Delete / Restore | `<verb> the image failed` | `{action}ObservedImage` |
@@ -363,7 +363,7 @@ never their values.
 
 - Shared layout, navigation and version line: [Layout and navigation](layout-navigation.md).
 - Page layouts: [List pages](list-pages.md), [Detail pages](detail-pages.md).
-- How update states, recommended tags, tag candidates and manual tag preferences are evaluated in
+- How update states, recommended tags, tag candidates and pins are evaluated in
   [Update detection](update-detection.md).
 - Image registration rules and reference formats in [Image catalog](image-catalog.md).
 - Base image chains, shared base images and derived runtime hints in [Base images](base-images.md).

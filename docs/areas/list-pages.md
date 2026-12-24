@@ -4,7 +4,8 @@
 
 The layout and contents of the list pages My Images, Observed Images, Base Images, Docker Instances, Scan History and
 Vulnerabilities: header, panels, columns and cell variants, the registration form, the memory meter, the single-instance
-panel, the shared vulnerability cell and the cards up to 960 px. Runtime Containers uses the shared cell too. Users
+panel, the shared vulnerability cell and the cards up to 960 px. Runtime Containers uses the shared cell too and has
+the pin marker. Users
 rely on them to see what is running, what was scanned and what needs attention.
 
 ## Behavior
@@ -20,6 +21,12 @@ rely on them to see what is running, what was scanned and what needs attention.
   text in a panel, with no meta text and no table. A failed first load shows the alert of
   [Web UI](web-ui.md#limits-and-errors) in place of the skeleton.
 - A count in a meta text is singular for one (`1 image`, `1 container`).
+
+### Runtime Containers
+
+- The *Update* column holds the update status chip, then the chip `Pinned` (info tone) when the container's
+  [pin](update-detection.md#pinned-tag) belongs to the repository of its current image, whatever the latest scan found,
+  then the available version when one is known.
 
 ### My Images
 
