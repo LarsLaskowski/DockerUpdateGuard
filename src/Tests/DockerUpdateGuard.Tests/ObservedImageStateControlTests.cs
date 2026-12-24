@@ -40,6 +40,15 @@ public class ObservedImageStateControlTests
 
     #endregion // Fields
 
+    #region Properties
+
+    /// <summary>
+    /// Context for the tests
+    /// </summary>
+    public Microsoft.VisualStudio.TestTools.UnitTesting.TestContext TestContext { get; set; }
+
+    #endregion // Properties
+
     #region Methods
 
     /// <summary>
@@ -72,8 +81,9 @@ public class ObservedImageStateControlTests
             Assert.IsEmpty(harness.ManagementService.ReceivedCalls(), "Nothing may run before the confirmation");
 
             await ObservedImageActionAssert.AnswerDialogAsync(harness.Dialogs, "Delete").ConfigureAwait(false);
-            await harness.Control.WaitForAssertionAsync(() => Assert.HasCount(1, harness.Results, "The outcome must be reported"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await WaitForCompletionAsync(harness.Completion).ConfigureAwait(false);
 
+            Assert.HasCount(1, harness.Results, "The outcome must be reported");
             await harness.ManagementService.Received(1).DeleteAsync(_imageId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
             Assert.AreEqual(ObservedImageAction.Delete, harness.Results[0].Action, "The outcome must name the action");
             Assert.IsNull(harness.Results[0].ErrorMessage, "A successful action must report no error");
@@ -120,6 +130,7 @@ public class ObservedImageStateControlTests
 
             await ObservedImageActionAssert.ClickAsync(harness.Control, "Disable web").ConfigureAwait(false);
             await harness.Snackbars.WaitForAssertionAsync(() => Assert.Contains("'web' is disabled and will no longer be scanned", string.Concat(harness.Snackbars.Nodes.Select(node => node.TextContent)), "The snackbar must confirm the disable"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await WaitForCompletionAsync(harness.Completion).ConfigureAwait(false);
 
             await harness.ManagementService.Received(1).DisableAsync(_imageId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
             Assert.AreSequenceEqual([true, false], harness.BusyStates, "The action must be framed by the busy state");
@@ -206,7 +217,9 @@ public class ObservedImageStateControlTests
                 await ObservedImageActionAssert.AnswerDialogAsync(harness.Dialogs, "Delete").ConfigureAwait(false);
             }
 
-            await harness.Control.WaitForAssertionAsync(() => Assert.AreSequenceEqual([true, false], harness.BusyStates, "The busy state must end after a failure"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await WaitForCompletionAsync(harness.Completion).ConfigureAwait(false);
+
+            Assert.AreSequenceEqual([true, false], harness.BusyStates, "The busy state must end after a failure");
 
             var result = harness.Results.Single();
 
@@ -218,6 +231,16 @@ public class ObservedImageStateControlTests
                 Assert.HasCount(1, ObservedImageActionAssert.FindStateButtons(harness.Control), "An ignored image offers Restore only");
             }
         }
+    }
+
+    /// <summary>
+    /// Wait until the action has ended its busy state, whether or not the control renders again
+    /// </summary>
+    /// <param name="completion">Completion signal of the harness</param>
+    /// <returns>Task</returns>
+    private Task WaitForCompletionAsync(Task completion)
+    {
+        return completion.WaitAsync(TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds), TestContext.CancellationToken);
     }
 
     #endregion // Methods
@@ -245,14 +268,15 @@ public class ObservedImageStateControlTests
     /// <param name="stateReason">State of the image</param>
     /// <param name="isOwnImage">Whether the image is an own image</param>
     /// <returns>Rendered parts and records</returns>
-    private static (IRenderedComponent<ObservedImageStateControl> Control, IRenderedComponent<MudDialogProvider> Dialogs, IRenderedComponent<MudSnackbarProvider> Snackbars, IObservedImageManagementService ManagementService, List<bool> BusyStates, List<ObservedImageActionResult> Results) Render(BunitContext testContext,
-                                                                                                                                                                                                                                                                                                       string name,
-                                                                                                                                                                                                                                                                                                       ObservedImageStateReason stateReason,
-                                                                                                                                                                                                                                                                                                       bool isOwnImage)
+    private static (IRenderedComponent<ObservedImageStateControl> Control, IRenderedComponent<MudDialogProvider> Dialogs, IRenderedComponent<MudSnackbarProvider> Snackbars, IObservedImageManagementService ManagementService, List<bool> BusyStates, List<ObservedImageActionResult> Results, Task Completion) Render(BunitContext testContext,
+                                                                                                                                                                                                                                                                                                                        string name,
+                                                                                                                                                                                                                                                                                                                        ObservedImageStateReason stateReason,
+                                                                                                                                                                                                                                                                                                                        bool isOwnImage)
     {
         var managementService = testContext.AddManagementService();
         var busyStates = new List<bool>();
         var results = new List<ObservedImageActionResult>();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         testContext.Services.AddSingleton(new DashboardRefreshState());
 
@@ -262,10 +286,20 @@ public class ObservedImageStateControlTests
                                                                                             .Add(component => component.Name, name)
                                                                                             .Add(component => component.StateReason, stateReason)
                                                                                             .Add(component => component.IsOwnImage, isOwnImage)
-                                                                                            .Add(component => component.BusyChanged, EventCallback.Factory.Create<bool>(busyStates, busyStates.Add))
+                                                                                            .Add(component => component.BusyChanged, EventCallback.Factory.Create<bool>(busyStates, RecordBusyState))
                                                                                             .Add(component => component.OnFinished, EventCallback.Factory.Create<ObservedImageActionResult>(results, results.Add)));
 
-        return (control, dialogs, snackbars, managementService, busyStates, results);
+        return (control, dialogs, snackbars, managementService, busyStates, results, completion.Task);
+
+        void RecordBusyState(bool isBusy)
+        {
+            busyStates.Add(isBusy);
+
+            if (isBusy == false)
+            {
+                completion.TrySetResult();
+            }
+        }
     }
 
     #endregion // Static methods
