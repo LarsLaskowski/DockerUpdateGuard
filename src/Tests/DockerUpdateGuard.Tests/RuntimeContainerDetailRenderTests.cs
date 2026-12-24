@@ -5,6 +5,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DockerUpdateGuard.Data.Entities;
+using DockerUpdateGuard.Images.Enums;
 using DockerUpdateGuard.Portainer.Data;
 using DockerUpdateGuard.Portainer.Interfaces;
 using DockerUpdateGuard.Tests.Helper;
@@ -416,9 +417,10 @@ public class RuntimeContainerDetailRenderTests
             var panel = FindPanel(component, "Available tag candidates");
             var lead = Normalize(panel.QuerySelector(".dug-panel__lead")?.TextContent ?? string.Empty);
 
-            Assert.Contains("Manual tag preference: none.", lead, "The lead must say that no preference is stored");
-            Assert.Contains("Selecting a tag stores a preference; it does not change or redeploy the container.", lead, "The lead must explain what selecting does");
-            Assert.IsNull(FindButton(panel, "Clear selection"), "No clear button must show without a preference");
+            Assert.Contains("Pinned target: none.", lead, "The lead must say that no tag is pinned");
+            Assert.Contains("Pinning a tag takes effect with the next runtime scan; it does not change or redeploy the container.", lead, "The lead must explain what pinning does");
+            Assert.IsNull(FindButton(panel, "Clear pin"), "No clear button must show without a pin");
+            Assert.IsNull(FindButton(panel, "Pin current tag"), "The running tag must not be offered when it cannot be pinned");
             Assert.IsEmpty(component.FindAll(".dug-panel__title").Where(title => title.TextContent.Trim() == "Manual tag preference"), "The separate preference section must be gone");
         }
     }
@@ -461,21 +463,22 @@ public class RuntimeContainerDetailRenderTests
 
             detail.ManualSelectionImage = "docker.io/company/api:2.0.0";
             detail.ManualSelectionAtUtc = new DateTimeOffset(2026, 11, 23, 23, 27, 0, TimeSpan.FromHours(2));
+            detail.PinState = ContainerPinState.Applies;
             detail.AvailableTagCandidates = [CreateCandidate("2.0.0", isSelected: true), CreateCandidate("2.1.0")];
 
             var component = Render(testContext, detail);
             var panel = FindPanel(component, "Available tag candidates");
             var rows = panel.QuerySelectorAll("tbody tr").ToList();
-            var selectedChip = rows[0].QuerySelectorAll("[data-label='Tag'] .dug-chip").SingleOrDefault(chip => chip.TextContent.Trim() == "Selected");
+            var selectedChip = rows[0].QuerySelectorAll("[data-label='Tag'] .dug-chip").SingleOrDefault(chip => chip.TextContent.Trim() == "Pinned");
 
-            Assert.Contains("Manual tag preference: docker.io/company/api:2.0.0, saved 2026-11-23 21:27 UTC.", Normalize(panel.QuerySelector(".dug-panel__lead")?.TextContent ?? string.Empty), "The lead must name the stored preference and its save time");
-            Assert.AreEqual("Clear selection", panel.QuerySelector(".dug-panel__header button")?.TextContent.Trim(), "The header button must clear the selection");
+            Assert.Contains("Pinned target: docker.io/company/api:2.0.0, pinned 2026-11-23 21:27 UTC.", Normalize(panel.QuerySelector(".dug-panel__lead")?.TextContent ?? string.Empty), "The lead must name the pinned target and when it was pinned");
+            Assert.AreEqual("Clear pin", panel.QuerySelector(".dug-panel__header button")?.TextContent.Trim(), "The header button must clear the pin");
             Assert.HasCount(2, rows, "Both candidates must show");
-            Assert.IsNotNull(selectedChip, "The stored preference must carry the selected chip");
-            Assert.Contains("dug-chip--info", selectedChip.ClassName ?? string.Empty, "The selected chip must have the info tone");
-            Assert.IsNull(rows[1].QuerySelectorAll("[data-label='Tag'] .dug-chip").FirstOrDefault(chip => chip.TextContent.Trim() == "Selected"), "Only the stored preference must be selected");
-            Assert.AreEqual("Saved", rows[0].QuerySelector("[data-label='Action'] button")?.TextContent.Trim(), "The stored preference must offer Saved");
-            Assert.AreEqual("Select", rows[1].QuerySelector("[data-label='Action'] button")?.TextContent.Trim(), "Another candidate must offer Select");
+            Assert.IsNotNull(selectedChip, "The pinned candidate must carry the pinned chip");
+            Assert.Contains("dug-chip--info", selectedChip.ClassName ?? string.Empty, "The pinned chip must have the info tone");
+            Assert.IsNull(rows[1].QuerySelectorAll("[data-label='Tag'] .dug-chip").FirstOrDefault(chip => chip.TextContent.Trim() == "Pinned"), "Only the pinned candidate must carry the chip");
+            Assert.AreEqual("Pinned", rows[0].QuerySelector("[data-label='Action'] button")?.TextContent.Trim(), "The pinned candidate must read Pinned");
+            Assert.AreEqual("Pin", rows[1].QuerySelector("[data-label='Action'] button")?.TextContent.Trim(), "Another candidate must offer Pin");
         }
     }
 
@@ -494,13 +497,112 @@ public class RuntimeContainerDetailRenderTests
             var detail = CreateDetail();
 
             detail.ManualSelectionImage = "docker.io/company/api:9.9.9";
+            detail.PinState = ContainerPinState.Applies;
             detail.AvailableTagCandidates = [CreateCandidate("2.1.0")];
 
             var component = Render(testContext, detail);
             var panel = FindPanel(component, "Available tag candidates");
 
             Assert.Contains("docker.io/company/api:9.9.9", panel.QuerySelector(".dug-panel__lead")?.TextContent ?? string.Empty, "The lead must name the stored preference");
-            Assert.IsEmpty(panel.QuerySelectorAll("tbody .dug-chip").Where(chip => chip.TextContent.Trim() == "Selected"), "No candidate must carry the selected chip");
+            Assert.IsEmpty(panel.QuerySelectorAll("tbody .dug-chip").Where(chip => chip.TextContent.Trim() == "Pinned"), "No candidate must carry the pinned chip");
+        }
+    }
+
+    /// <summary>
+    /// Verify the candidates panel shows the pinned target, the note on the next scan and the chip of each pin state
+    /// </summary>
+    /// <param name="state">State of the pin</param>
+    /// <param name="chipText">Text of the state chip, null without one</param>
+    /// <param name="tone">Tone of the state chip</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC11")]
+    [DataRow(ContainerPinState.Applies, "Pin applies", "info")]
+    [DataRow(ContainerPinState.TagMoved, "Pinned tag moved", "warning")]
+    [DataRow(ContainerPinState.TagMissing, "Pinned tag missing", "warning")]
+    [DataRow(ContainerPinState.OtherRepository, "Pin does not apply", "neutral")]
+    [DataRow(ContainerPinState.NotChecked, "Pin not checked yet", "neutral")]
+    public async Task RuntimeContainerDetailRenderShowsPinLineAndStateChip(ContainerPinState state, string chipText, string tone)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.ManualSelectionImage = "ghcr.io/acme/other:2.0.0";
+            detail.ManualSelectionAtUtc = new DateTimeOffset(2026, 11, 23, 21, 27, 0, TimeSpan.Zero);
+            detail.PinnedRepository = "ghcr.io/acme/other";
+            detail.PinState = state;
+
+            var panel = FindPanel(Render(testContext, detail), "Available tag candidates");
+            var text = Normalize(panel.TextContent);
+            var chip = panel.QuerySelectorAll(".dug-chip").SingleOrDefault(element => element.TextContent.Trim() == chipText);
+
+            Assert.Contains("Pinned target: ghcr.io/acme/other:2.0.0, pinned 2026-11-23 21:27 UTC.", text, "The pinned target must be named");
+            Assert.Contains("Pinning a tag takes effect with the next runtime scan; it does not change or redeploy the container.", text, "The note on the next scan must show");
+            Assert.IsNotNull(chip, $"The state chip must show: {chipText}");
+            Assert.Contains($"dug-chip--{tone}", chip.ClassName ?? string.Empty, "The state chip must have its tone");
+            Assert.AreEqual(state == ContainerPinState.OtherRepository,
+                            text.Contains("Pin for ghcr.io/acme/other does not apply to the current image", StringComparison.Ordinal),
+                            "Only a pin of another repository must say that it does not apply");
+        }
+    }
+
+    /// <summary>
+    /// Verify the candidates panel offers to pin the running tag, to clear the pin and to pin each candidate
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC12")]
+    public async Task RuntimeContainerDetailRenderShowsPinButtons()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.ManualSelectionImage = "docker.io/company/api:2.0.0";
+            detail.PinState = ContainerPinState.Applies;
+            detail.CanPinCurrentTag = true;
+            detail.AvailableTagCandidates = [CreateCandidate("2.0.0", isSelected: true), CreateCandidate("2.1.0")];
+
+            var panel = FindPanel(Render(testContext, detail), "Available tag candidates");
+            var headerButtons = panel.QuerySelectorAll(".dug-panel__header button").Select(button => button.TextContent.Trim()).ToList();
+            var rowButtons = panel.QuerySelectorAll("tbody [data-label='Action'] button").Select(button => button.TextContent.Trim()).ToList();
+
+            Assert.AreSequenceEqual(["Pin current tag", "Clear pin"], headerButtons, "The header must offer pinning the running tag and clearing the pin");
+            Assert.AreSequenceEqual(["Pinned", "Pin"], rowButtons, "Each candidate must read Pinned or offer Pin");
+        }
+    }
+
+    /// <summary>
+    /// Verify an empty candidate list names Clear pin only while the pin belongs to the current image
+    /// </summary>
+    /// <param name="state">State of the pin</param>
+    /// <param name="expected">Text of the empty list</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC12")]
+    [DataRow(ContainerPinState.Applies, "No tag candidates are currently stored for this container. Clear the pin to see newer tags after the next runtime scan.")]
+    [DataRow(ContainerPinState.TagMissing, "No tag candidates are currently stored for this container. Clear the pin to see newer tags after the next runtime scan.")]
+    [DataRow(ContainerPinState.OtherRepository, "No tag candidates are currently stored for this container.")]
+    [DataRow(ContainerPinState.None, "No tag candidates are currently stored for this container.")]
+    public async Task RuntimeContainerDetailRenderWithPinWithoutCandidatesNamesClearPin(ContainerPinState state, string expected)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var detail = CreateDetail();
+
+            detail.PinState = state;
+            detail.ManualSelectionImage = state == ContainerPinState.None ? null : "docker.io/company/api:2.0.0";
+
+            var panel = FindPanel(Render(testContext, detail), "Available tag candidates");
+
+            Assert.AreEqual(expected, Normalize(panel.QuerySelector(".empty-state-panel")?.TextContent ?? string.Empty), "The empty list text must follow the pin state");
         }
     }
 
@@ -745,7 +847,7 @@ public class RuntimeContainerDetailRenderTests
             var component = Render(testContext, detail);
             var markup = component.Markup;
 
-            Assert.Contains("saved 2026-11-23 21:27 UTC", markup, "The saved tag selection time must be shown in UTC");
+            Assert.Contains("pinned 2026-11-23 21:27 UTC", markup, "The pin time must be shown in UTC");
             Assert.Contains("2026-11-23 08:05 UTC", markup, "The check history recording time must be shown in UTC");
         }
     }
