@@ -39,5 +39,10 @@ public class UpdateEvaluationResult
     /// </summary>
     public IReadOnlyList<UpdateCandidateData> Candidates { get; set; } = [];
 
+    /// <summary>
+    /// Was the result evaluated with a pinned tag?
+    /// </summary>
+    public bool IsPinned { get; set; }
+
     #endregion // Properties
 }

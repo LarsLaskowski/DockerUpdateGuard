@@ -18,5 +18,14 @@ public interface IUpdateDetectionService
     /// <returns>Evaluation result</returns>
     UpdateEvaluationResult Evaluate(ImageReference currentImage, IReadOnlyList<DockerHubTagData> availableTags);
 
+    /// <summary>
+    /// Evaluate update state for a concrete image reference with an optional pinned tag
+    /// </summary>
+    /// <param name="currentImage">Current image reference</param>
+    /// <param name="availableTags">Available tags</param>
+    /// <param name="pin">Pinned tag, null without a pin</param>
+    /// <returns>Evaluation result</returns>
+    UpdateEvaluationResult Evaluate(ImageReference currentImage, IReadOnlyList<DockerHubTagData> availableTags, UpdatePinData? pin);
+
     #endregion // Methods
 }

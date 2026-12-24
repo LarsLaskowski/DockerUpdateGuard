@@ -990,5 +990,11 @@ public class UpdateDetectionService : IUpdateDetectionService
                    ?? CreateReviewOrUpToDateResult(currentImage, currentTagData, orderedTags);
     }
 
+    /// <inheritdoc/>
+    public UpdateEvaluationResult Evaluate(ImageReference currentImage, IReadOnlyList<DockerHubTagData> availableTags, UpdatePinData? pin)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+
     #endregion // IUpdateDetectionService
 }
