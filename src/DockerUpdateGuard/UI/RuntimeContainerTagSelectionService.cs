@@ -17,6 +17,15 @@ public class RuntimeContainerTagSelectionService : IRuntimeContainerTagSelection
     /// </summary>
     private readonly DockerUpdateGuardDbContext _dbContext;
 
+#pragma warning disable S4487
+    // Skeleton: removed with the implementation
+
+    /// <summary>
+    /// Clock of the pin timestamps
+    /// </summary>
+    private readonly TimeProvider _timeProvider;
+#pragma warning restore S4487
+
     #endregion // Fields
 
     #region Constructors
@@ -25,9 +34,11 @@ public class RuntimeContainerTagSelectionService : IRuntimeContainerTagSelection
     /// Constructor
     /// </summary>
     /// <param name="dbContext">Database context</param>
-    public RuntimeContainerTagSelectionService(DockerUpdateGuardDbContext dbContext)
+    /// <param name="timeProvider">Time provider</param>
+    public RuntimeContainerTagSelectionService(DockerUpdateGuardDbContext dbContext, TimeProvider timeProvider)
     {
         _dbContext = dbContext;
+        _timeProvider = timeProvider;
     }
 
     #endregion // Constructors
@@ -96,6 +107,12 @@ public class RuntimeContainerTagSelectionService : IRuntimeContainerTagSelection
 
         await _dbContext.SaveChangesAsync(cancellationToken)
                         .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public Task<ContainerUpdateTargetData?> GetEffectiveTargetAsync(Guid dockerInstanceId, string containerId, CancellationToken cancellationToken = default)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
     }
 
     #endregion // IRuntimeContainerTagSelectionService

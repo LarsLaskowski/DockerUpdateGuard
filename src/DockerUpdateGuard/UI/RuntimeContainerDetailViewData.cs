@@ -1,3 +1,5 @@
+using DockerUpdateGuard.Images.Enums;
+
 namespace DockerUpdateGuard.UI;
 
 /// <summary>
@@ -106,6 +108,26 @@ public class RuntimeContainerDetailViewData
     /// Timestamp when the manual selection was made
     /// </summary>
     public DateTimeOffset? ManualSelectionAtUtc { get; set; }
+
+    /// <summary>
+    /// State of the pinned tag
+    /// </summary>
+    public ContainerPinState PinState { get; set; }
+
+    /// <summary>
+    /// Repository the tag was pinned for
+    /// </summary>
+    public string? PinnedRepository { get; set; }
+
+    /// <summary>
+    /// Digest of the running image
+    /// </summary>
+    public string? CurrentDigest { get; set; }
+
+    /// <summary>
+    /// Can the running tag be pinned?
+    /// </summary>
+    public bool CanPinCurrentTag { get; set; }
 
     /// <summary>
     /// Available tag candidates
