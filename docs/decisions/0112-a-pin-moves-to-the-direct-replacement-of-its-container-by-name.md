@@ -1,6 +1,6 @@
 # 0112: A pin moves to the direct replacement of its container, by name
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Update detection
 - **Source:** Issue #291

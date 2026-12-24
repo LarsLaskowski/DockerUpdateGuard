@@ -1,6 +1,6 @@
 # 0111: A pinned tag replaces the update target and the major-upgrade policy
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Update detection
 - **Source:** Issue #291

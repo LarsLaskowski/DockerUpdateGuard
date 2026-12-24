@@ -176,8 +176,8 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0108](0108-the-action-history-names-the-requester-under-the-request-time-to-fit-its-panel.md) | The action history names the requester under the request time to fit its panel | Accepted | 2026-12-23 |
 | [0109](0109-an-observed-image-records-why-it-is-not-tracked-beside-its-enabled-flag.md) | An observed image records why it is not tracked beside its enabled flag | Accepted | 2026-12-24 |
 | [0110](0110-the-image-lists-hold-the-status-and-its-actions-in-one-column-and-narrow-the-cell-padding-below-1200-px.md) | The image lists hold the status and its actions in one column and narrow the cell padding below 1200 px | Accepted | 2026-12-24 |
-| [0111](0111-a-pinned-tag-replaces-the-update-target-and-the-major-upgrade-policy.md) | A pinned tag replaces the update target and the major-upgrade policy | Proposed | 2026-12-24 |
-| [0112](0112-a-pin-moves-to-the-direct-replacement-of-its-container-by-name.md) | A pin moves to the direct replacement of its container, by name | Proposed | 2026-12-24 |
-| [0113](0113-the-state-of-a-pin-is-derived-from-the-latest-snapshot.md) | The state of a pin is derived from the latest snapshot | Proposed | 2026-12-24 |
-| [0114](0114-a-pinned-findings-other-candidates-show-their-reason-only-in-the-available-tag-candidates-panel.md) | A pinned finding's other candidates show their reason only in the Available tag candidates panel | Proposed | 2026-12-24 |
+| [0111](0111-a-pinned-tag-replaces-the-update-target-and-the-major-upgrade-policy.md) | A pinned tag replaces the update target and the major-upgrade policy | Accepted | 2026-12-24 |
+| [0112](0112-a-pin-moves-to-the-direct-replacement-of-its-container-by-name.md) | A pin moves to the direct replacement of its container, by name | Accepted | 2026-12-24 |
+| [0113](0113-the-state-of-a-pin-is-derived-from-the-latest-snapshot.md) | The state of a pin is derived from the latest snapshot | Accepted | 2026-12-24 |
+| [0114](0114-a-pinned-findings-other-candidates-show-their-reason-only-in-the-available-tag-candidates-panel.md) | A pinned finding's other candidates show their reason only in the Available tag candidates panel | Accepted | 2026-12-24 |
 <!-- project:end index -->

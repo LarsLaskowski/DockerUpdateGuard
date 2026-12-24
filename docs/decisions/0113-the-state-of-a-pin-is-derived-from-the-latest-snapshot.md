@@ -1,6 +1,6 @@
 # 0113: The state of a pin is derived from the latest snapshot
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Update detection
 - **Source:** Issue #291

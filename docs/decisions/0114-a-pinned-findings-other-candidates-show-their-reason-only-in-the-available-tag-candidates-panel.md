@@ -1,6 +1,6 @@
 # 0114: A pinned finding's other candidates show their reason only in the Available tag candidates panel
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Detail pages
 - **Source:** Issue #291
