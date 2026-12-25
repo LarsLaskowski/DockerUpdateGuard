@@ -215,3 +215,65 @@ No change: `README.md` and `appsettings.json` (no new key), `INSTALL.md` (links 
 ## Out of scope / follow-ups
 
 - Repeating the timed-out scan as soon as the download ends: the issue asks for the next scan to use it.
+
+## Security notes
+
+### Security plan review, issue #760 (mode `plan`)
+
+Reviewed `plan.md` and record 0117 at 07c5aad, against `TrivyVulnerabilityProvider.cs`, `TrivyScanDirectory.cs`, `ProcessRunner.cs`, `ResponseBodyExcerpt.cs`, the Dockerfile, the area documents and the Trivy v0.76.2 source.
+
+**Result:** no blocking findings, four non-blocking.
+
+**Tier:** `standard` is correct. The credential control (error output withheld when `TrivyBaseUrl` contains `@`) moves unchanged to `TrivyErrorOutput`. No other guard, permission, exposure or build trust changes.
+
+#### Findings
+
+1. `[NON-BLOCKING]` **An unremovable leftover can reach the install.**
+   - Approach 3 and event 3436 log a failed removal of `<staging>`, but the plan does not say what `Create` does next.
+   - If it continues, a partial `trivy-java.db` from a killed run could survive next to the freshly copied, current `metadata.json`. Trivy would then exit 0 without downloading (`isNewDB` reads the metadata only), and `TryInstall` would move the partial DB over the good one.
+   - This is unlikely, because a file that cannot be deleted usually cannot be renamed either. The result would be an unusable DB marked as current.
+   - Fix: add to Approach 3 "When the leftover cannot be removed, `Create` throws and the download fails as in AC6; no process starts." At service start (AC8), logging alone is enough.
+   - Recommendation: fix now
+
+2. `[NON-BLOCKING]` **Scans on an outdated Java DB succeed without saying so, possibly for a long time.**
+   - On a connection too slow for the 2-hour limit, every failed download is followed by another request. Most scans then run with `TRIVY_SKIP_JAVA_DB_UPDATE=true` and report success on an ever older DB, so Java archives missing from it can go unidentified. Today those scans fail visibly.
+   - Record 0117 accepts the old data, but neither it nor the documentation list says this can persist or how an operator notices.
+   - Fix: have the planned `DOCKER.md` and `vulnerabilities.md` texts say that while downloads keep failing (warnings 3433 to 3435), Java scans can succeed on an outdated Java DB and miss newer Java archives, and that the manual command fixes this.
+   - Recommendation: fix now
+
+3. `[NON-BLOCKING]` **A security area is touched but not listed.**
+   - The plan adds a user-visible failure message (AC11) and moves the code that decides which remote error text a result may carry (Approach 5). That is *Failure messages and remote text* in `.squad/project.md`.
+   - I covered it in this review: the AC11 text is fixed, and the match on standard error only selects it, so no remote text or user info gets through.
+   - Fix: add the area to *Security areas touched*.
+   - Recommendation: fix now
+
+4. `[NON-BLOCKING]` **The planned telemetry sentence is incomplete for event 3435.**
+   - The plan extends the sentence about the scan directory's warning, whose message "can name a path in that directory". Event 3435 also covers a failed process start, and that exception's message can name the configured executable and the working directory.
+   - Fix: name both in the `telemetry.md` sentence.
+   - Recommendation: fix now
+
+#### Checked, no finding
+
+- **Command line:** the arguments are constants, so no image reference or remote text reaches them. `ProcessRunner` uses `ArgumentList` without a shell.
+- **Download-only path (fact 3):** `initJavaDB` returns `SkipScan` before the server address is used, and `validateArgs` accepts a missing target. The path does not contact the Trivy server.
+- **Facts 4 to 6:** confirmed in `pkg/javadb/client.go`, `pkg/oci/artifact.go` and `pkg/downloader/download.go`. I compared the first two with the v0.76.2 tag using `curl … | diff -`, and they are identical.
+- **Facts 7 and 8:** the error text is in `Updater.Update`. `log.Fatal` in the tag's `pkg/log/logger.go` sets the output to `os.Stderr` even when the logger is disabled. I read this and did not run a Trivy binary.
+- **Credentials:** the download gets no server address from the application, and AC12 keeps the withholding rule. An empty string for a null URL is safe.
+- **Forced downloads by a scanned image:** `ContainsJavaDbDownload` looks only at Trivy's own download location, and AC3 limits the service to one process.
+- **Container:** user, permissions and network destinations are unchanged. The higher disk or tmpfs peak is in the documentation list.
+
+#### Measurement: recursive delete and links
+
+The plan's claim that .NET's recursive delete does not follow links holds. I ran a scratch `net11.0` console program with `dotnet run -- <scratchpad>/sec-del/data`. It calls `Directory.Delete(path, true)` and `File.Move(src, dst, true)`. Output:
+
+```
+nested: staging exists=False victim kept=True
+toplevel: no exception
+toplevel: link exists=False victim kept=True
+dangling: DirectoryNotFoundException
+file: DirectoryNotFoundException
+move over link: victim content=x dst is link=False
+```
+
+- Links inside `<staging>`, and `<staging>` itself being a link, are removed without touching the target. The overwriting move replaces a link instead of writing through it.
+- A dangling link or a plain file at `<staging>` throws `DirectoryNotFoundException`, an `IOException`. The fix for finding 1 covers that case too.
