@@ -89,6 +89,8 @@ assembly runs unparallelized). To see a download end they yield (`Task.Yield`, a
    channel until the stopping token ends it. The flag is cleared in a `finally` after the staging directory is
    disposed. Resource bound: one process at a time, observed through the calls `IProcessRunner` receives.
    Every exception except the host's cancellation is caught and logged.
+   `StartAsync` skips the clean-up when `TRIVY_CACHE_DIR` is blank; a failed clean-up never stops the host's start. The
+   AC9 test starts the service without the variable.
 3. **Staging.** `TrivyJavaDbStaging` owns `<staging>`, a fixed name inside the cache directory: inside the
    cache because a rename needs the same file system (a volume may be mounted there).
    Trivy gets it as its cache directory, so its delete-and-unpack (fact 6) never touches the DB that scans read.
