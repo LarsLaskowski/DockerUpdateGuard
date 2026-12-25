@@ -6,7 +6,7 @@ The image runs the DockerUpdateGuard web UI and background workers. It connects 
 - one or more Docker Engine endpoints for runtime discovery and resource sampling
 - optional Docker Hub, Portainer, Trivy, and OTLP endpoints
 
-The image bundles the Trivy CLI. When `Provider=Trivy` is configured, image scans run through `trivy image` in client mode against `<TrivyBaseUrl>`, passed to the CLI as `TRIVY_SERVER` in its environment: the CLI pulls the image and analyzes the layers the server has no result for, and the server keeps those results and the vulnerability database. Keep the server's `/root/.cache` in a volume: a server that loses it downloads the database again, and every layer is analyzed again. The bundled CLI's cache directory, `/tmp/trivy` (configurable via the `TRIVY_CACHE_DIR` environment variable), holds no scan results, only Trivy's Java DB once an image with Java archives is analyzed, and needs no volume ([details](docs/areas/hosting.md#container-image)).
+The image bundles the Trivy CLI. When `Provider=Trivy` is configured, image scans run through `trivy image` in client mode against `<TrivyBaseUrl>`, passed to the CLI as `TRIVY_SERVER` in its environment: the CLI pulls the image and analyzes the layers the server has no result for, and the server keeps those results and the vulnerability database. Keep the server's `/root/.cache` in a volume: a server that loses it downloads the database again, and every layer is analyzed again. The bundled CLI's cache directory, `/tmp/trivy` (configurable via the `TRIVY_CACHE_DIR` environment variable), holds no scan results, only Trivy's Java DB once an image with Java archives is analyzed (during a background download of it also the directory `dockerupdateguard-java-db`), and needs no volume ([details](docs/areas/hosting.md#container-image)).
 
 The container listens on port `8080`.
 
@@ -102,7 +102,7 @@ Common mounts for containerized deployments:
 | `/var/run/docker.sock` | Required for Linux host Docker Engine access through the Unix socket |
 | `/app/appsettings.json` (mount file) | Application configuration (appsettings.json) |
 | `/app/certs` (directory) | Optional: CA certificates to trust (`.crt`/`.pem`) and client certificates for TLS-secured Docker engine access |
-| `/tmp/trivy` (volume) | Optional: keeps Trivy's Java DB (about 1.6 GB, 2026-12-22) when the container is recreated; must be writable for the running UID |
+| `/tmp/trivy` (volume) | Optional: keeps Trivy's Java DB (about 1.6 GB, up to about 4.2 GB while a background download replaces it, 2026-12-22) when the container is recreated; must be writable for the running UID |
 
 A new named volume belongs to `root` and the image's user cannot write it, so scans of Java images fail with
 `mkdir /tmp/trivy/java-db: permission denied`. Give it to the running UID before the first use:
@@ -110,6 +110,9 @@ A new named volume belongs to `root` and the image's user cannot write it, so sc
 ```bash
 docker run --rm -v dockerupdateguard-trivy-client-cache:/cache alpine chown 64000:0 /cache
 ```
+
+With a UID that cannot write there, every [background download of the Java DB](#trivy-scan-timed-out-after-n-seconds)
+fails with a warning in the log, while a scan that timed out during the download names only the time-out.
 
 Then add `-v dockerupdateguard-trivy-client-cache:/tmp/trivy` to the `docker run` command of DockerUpdateGuard.
 
@@ -236,19 +239,27 @@ was fetching or unpacking its Java DB (see below). Trivy gets the same value as 
 - Keep the Trivy server's `/root/.cache` in a volume (the compose files use `dockerupdateguard-trivy-cache`). A server
   that lost it has every layer analyzed again.
 - Raise `DockerUpdateGuard:Vulnerabilities:RequestTimeoutSeconds` (default `120`, at most `300`).
-- Images with Java archives need Trivy's Java DB (about 1.0 GB to download, 1.6 GB unpacked, 2026-12-22). A killed
-  download keeps no Java DB, so the next scan starts it over. Fetch it without the scan's time limit:
+- Images with Java archives need Trivy's Java DB (about 1.0 GB to download, 1.6 GB unpacked, 2026-12-22). After a
+  scan timed out while downloading it, the application downloads it itself in the background, for at most 2 hours, and
+  a later scan uses it; repeat the scan or wait for the next refresh. A scan that starts meanwhile does not update the
+  Java DB; when it needs one and there is none yet, it fails with `Trivy scan not possible yet: Trivy's Java DB is
+  being downloaded in the background`.
+  - While these downloads keep failing (warnings in the log), Java scans with an outdated Java DB can succeed on it
+    and miss newer Java archives, until the command below or a completed download renews it.
+- When the connection is too slow for that limit (about 1.0 GB in 2 hours needs about 1.1 Mbit/s), or to fetch the
+  Java DB before a first scan needs it, run the download without a time limit:
 
   ```shell
   docker exec dockerupdateguard trivy image --download-java-db-only
   ```
 
-  - No time limit of the application applies to this command. Run it while no vulnerability scan runs. If it fails, run
-    it again.
+  - No time limit of the application applies to this command. Run it while no vulnerability scan and no background
+    download runs: it writes straight into the Java DB that they use. If it fails, run it again.
   - It downloads only when the Java DB is missing or out of date (after about three days), so a run before that changes
     nothing.
   - Repeating it, for example by a scheduled job on the host, makes timeouts rarer but does not rule them out: a Java
-    scan that starts after the Java DB went out of date and before the next run downloads it itself and can time out.
+    scan that starts after the Java DB went out of date and before the next run downloads it itself and can time out,
+    which then starts a background download.
   - `docker exec` does not see the certificates mounted in `/app/certs`. Where the download needs them, pass the
     `SSL_CERT_DIR` value from the container's start log with `-e`
     (`docker exec -e SSL_CERT_DIR=<value> dockerupdateguard ...`).

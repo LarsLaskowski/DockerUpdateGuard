@@ -138,8 +138,10 @@ Dependabot does not read the images of the Dockerfile (it names them through bui
 `TRIVY_IMAGE` build argument in `src/DockerUpdateGuard/Dockerfile`, pinned by digest) and the compose Trivy servers are
 updated by hand, together. Decision records
 [0015](decisions/0015-the-trivy-scan-target-follows-an-end-of-options-marker.md),
-[0016](decisions/0016-the-bundled-trivy-skips-its-update-check-and-telemetry.md) and
-[0116](decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md) rest on measurements of the bundled
+[0016](decisions/0016-the-bundled-trivy-skips-its-update-check-and-telemetry.md),
+[0116](decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md) and
+[0117](decisions/0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md)
+rest on measurements and the source of the bundled
 version, so every new version is measured again before it is bundled, and the results go into the pull request:
 
 1. Take the digest of the new version's multi-arch image index (`docker buildx imagetools inspect
@@ -174,7 +176,13 @@ version, so every new version is measured again before it is bundled, and the re
    to `check.trivy.dev`, so the observation is known to see it.
 6. With `TRIVY_CACHE_DIR` and `TMPDIR` set to empty directories, run `trivy image --download-java-db-only` and kill it
    (SIGKILL) during the download: the only file under `TMPDIR` is `trivy-*/oci-download-*/javadb.tar.gz`. Run it again
-   to the end: exit 0, `java-db` in the cache directory, `TMPDIR` empty.
+   to the end: exit 0, `java-db` in the cache directory, `TMPDIR` empty. Then check what the background download
+   relies on ([Vulnerabilities](areas/vulnerabilities.md#trivy)):
+   - with a cache directory that holds only that current `java-db/metadata.json`, the same command downloads nothing;
+   - against a reachable Trivy server, a scan of an image with Java archives with `TRIVY_SKIP_JAVA_DB_UPDATE=true` and
+     an empty cache directory exits non-zero and its error output names `--skip-java-db-update`;
+   - `tar tzf` on the Java DB archive (pull it with `oras pull` from the repository Trivy's log names) lists
+     `trivy-java.db` before `metadata.json`.
 7. Change together: the `TRIVY_IMAGE` default and the version in its comment in the Dockerfile, the
    `aquasec/trivy:<version>` image of both Trivy servers in `docs/docker-compose.trivy.yml` and
    `docs/docker-compose.full.yml` (client and server stay on one version), and the bundled version named in

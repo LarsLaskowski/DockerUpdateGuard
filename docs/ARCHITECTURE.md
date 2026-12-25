@@ -95,8 +95,9 @@ composition root, which in order:
    `TransientHttpRetryHandler` as their outbound message handler; the Docker Hub and OCI registry clients also
    send through `RequestDeadlineHandler`, outside the retry handler.
 5. Registers the integration clients, domain/orchestration services, the
-   UI facade (`IApplicationViewService`), and all 7 background jobs
-   (`AddHostedService<T>()`) — see §6 to §8.
+   UI facade (`IApplicationViewService`), all 7 scheduled background jobs
+   and the on-request download of Trivy's Java DB (`AddHostedService`) — see
+   §6 to §8.
 
 `Program.cs` then adds MudBlazor (`AddMudServices()`) and Razor Components
 with **Interactive Server** rendering — Blazor Server only, no WebAssembly or
@@ -252,7 +253,7 @@ in [Integration failures](areas/integration-failures.md).
 | `DockerHubClient` (`DockerHub\`) | Docker Hub REST API **and** the OCI Distribution v2 API (`registry-1.docker.io`); implements both `IDockerHubClient` and the generic `IRegistryMetadataClient`, because Docker Hub is both a metadata API and an OCI registry. | [Registries](areas/registries.md) |
 | `OciRegistryClient` (`Images\`) | Any other OCI Distribution v2 registry. | [Registries](areas/registries.md) |
 | `PortainerClient` (`Portainer\`) | Portainer REST API (API key or JWT login): the capability check with the verified environment, the container lookup by ID and the start, stop and restart of a container, all answered as `ExternalOperationResult`; each request runs under its own deadline on the injected `TimeProvider`, a stop or restart under 300 seconds plus the request timeout ([0037](decisions/0037-stop-and-restart-requests-wait-up-to-300-seconds-beyond-the-request-timeout.md)). The one exception: the environment list requested after an unknown configured environment shares the deadline of the environment check ([0103](decisions/0103-an-unknown-portainer-environment-lists-the-available-ones.md)). | [Container actions](areas/container-actions.md) |
-| `TrivyVulnerabilityProvider` (`Vulnerabilities\`) | Trivy CLI (external process via `IProcessRunner`), client mode against a Trivy server. | [Vulnerabilities](areas/vulnerabilities.md) |
+| `TrivyVulnerabilityProvider` (`Vulnerabilities\`) | Trivy CLI (external process via `IProcessRunner`), client mode against a Trivy server; after a scan timed out on Trivy's Java DB, `TrivyJavaDbDownloadBackgroundService` downloads it through the same CLI. | [Vulnerabilities](areas/vulnerabilities.md) |
 | `DockerScoutVulnerabilityProvider` (`Vulnerabilities\`) | Docker Scout / Docker Hub HTTP API through the named client `DockerScout`; checks the digest of an image reference against the tag through `IRegistryMetadataService` in a scope of its own ([0031](decisions/0031-docker-scout-assesses-a-digest-only-while-its-tag-still-points-to-it.md)). | [Vulnerabilities](areas/vulnerabilities.md) |
 | `DefaultVulnerabilityProvider` (`Vulnerabilities\`) | — (no-op fallback selected by `IVulnerabilityProviderResolver` when scanning is disabled). | [Vulnerabilities](areas/vulnerabilities.md) |
 
@@ -384,6 +385,12 @@ so neither the job nor the host stops
 | `ResourceStatisticsRefreshBackgroundService` | Samples Docker instance/container CPU/memory/network usage. |
 | `VulnerabilityRefreshBackgroundService` | Refreshes CVE findings via the resolved `IVulnerabilityProvider`. |
 | `ScanCleanupBackgroundService` | Repairs stale `Running` scan rows on startup, then purges history past retention. |
+
+Beside them runs `TrivyJavaDbDownloadBackgroundService` (`Vulnerabilities\`), a
+plain `BackgroundService` without an interval: it downloads Trivy's Java DB
+when the Trivy provider requests it through `ITrivyJavaDbDownload`, one
+download at a time, and writes no scan run
+([Vulnerabilities](areas/vulnerabilities.md#trivy)).
 
 Intervals and their configuration keys, the dynamic own-image interval that
 stretches with the number of observed images to stay within the Docker Hub

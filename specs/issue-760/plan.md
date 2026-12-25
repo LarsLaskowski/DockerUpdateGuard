@@ -63,7 +63,7 @@ Trivy sources are read at tag v0.76.2 (the bundled version), `trivy-java-db` at 
 | AC9 | `TrivyJavaDbDownloadBackgroundServiceRequestWithoutCacheDirectoryStartsNothingAsync` | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
 | AC10 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncSkipsJavaDbUpdateOnlyWhileDownloadRunsAsync` (rows: running, not running) | `TrivyVulnerabilityProviderJavaDbDownloadTests.cs` |
 | AC11 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncMissingJavaDbDuringDownloadNamesItAsync` (rows: URL without and with `@`); `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncOtherErrorKeepsExitCodeMessageAsync` (rows: same error without the variable, other error with it) | `TrivyVulnerabilityProviderJavaDbDownloadTests.cs` |
-| AC12 | `TrivyJavaDbDownloadBackgroundServiceNonZeroExitLogsErrorExcerptAsync` (rows: over-long line with a control character, URL with `@`, empty output) | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
+| AC12 | `TrivyJavaDbDownloadBackgroundServiceNonZeroExitLogsErrorExcerptAsync` (rows: over-long line with a control character, URL with `@`, empty output, URL null: the excerpt is logged, warning 3434) | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
 | AC13 | `ServiceCollectionExtensionsAddDockerUpdateGuardHostRegistersOneTrivyJavaDbDownload` | `ServiceCollectionExtensionsTests.cs` |
 
 Guards and the input only each rejects: the running check at the request (AC3, second request while the runner's task is

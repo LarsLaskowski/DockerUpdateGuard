@@ -112,13 +112,15 @@ Every exported signal carries the same resource:
   names, local image IDs, repository names and the Docker Hub account name taken from remote answers, with their control characters
   replaced, [Integration failures](integration-failures.md#remote-text-fields)), configured base
   URLs with any user info replaced by `***`, the Docker Hub account name, HTTP methods and status codes, the scheme,
-  host and port of a rejected next-page link (cut to 300 characters), the bounded excerpt of a remote error response (like the rejected origin, Docker Scout's unknown severity value and Trivy's error messages, with its control characters replaced; [Integration failures](integration-failures.md#excerpts-of-remote-text)), counts, durations, error messages from external tools (Trivy's only
-  for a `TrivyBaseUrl` without `@`, [Vulnerabilities](vulnerabilities.md#trivy)) and, on the error entries of failed
+  host and port of a rejected next-page link (cut to 300 characters), the bounded excerpt of a remote error response (like the rejected origin, Docker Scout's unknown severity value and Trivy's error messages, with its control characters replaced; [Integration failures](integration-failures.md#excerpts-of-remote-text)), counts, durations, error messages from external tools (Trivy's, of a scan and of the
+  Java DB download, only for a `TrivyBaseUrl` without `@`, [Vulnerabilities](vulnerabilities.md#trivy)) and, on the error entries of failed
   integration calls, scan steps and user actions, the exception with its message, which can name a registry, Docker or
   database host. The warning of a failed interval lookup of a background job carries the exception too: its message
   can name the database host or hold the configuration validation failures (key names, configured instance names, a
   client certificate path). The warning about a Trivy scan's temporary directory that could not be removed carries the
-  exception too: its message can name a path in that directory. Retry log
+  exception too: its message can name a path in that directory. So do the warnings of a failed Java DB download (3435)
+  and of its staging directory that could not be removed (3436): their messages can name a path in Trivy's cache
+  directory and, when the process cannot be started, the configured executable and the working directory. Retry log
   lines carry the request URL without its user info and query string.
 - A JSON parse failure of a remote answer, a token payload, the .NET release index or Trivy's report is logged with a
   fixed message, never the parser's: `Remote JSON is not valid at line <l>, byte <b> (counted from 0)`, with the
