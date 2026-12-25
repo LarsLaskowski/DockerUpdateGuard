@@ -243,3 +243,48 @@ Approved without blocking findings. The four notes are all fixed now, none becom
 ## Out of scope / follow-ups
 
 - Repeating the timed-out scan as soon as the download ends: the issue asks for the next scan to use it.
+
+## Security notes
+
+### Security plan review, issue #760, round 2 (mode `plan`, delta 07c5aad..12b7cb6)
+
+**Result:** all four of my findings are resolved. The revision adds no blocking finding and two small non-blocking ones. Tier `standard` still holds.
+
+#### My earlier findings
+
+1. **Unremovable leftover: resolved.** `Create` now throws and no process starts (AC8, Approach 3).
+   - A plain file at `<staging>` tests an unusable staging directory.
+   - The plan says openly that a directory resisting deletion has no unit test, and assigns that check to the Reviewer.
+2. **Success on an outdated Java DB: resolved.** It is in the plans for `vulnerabilities.md` and `DOCKER.md`, and in record 0117.
+3. **Missing security area: resolved.** *Failure messages and remote text* is listed.
+4. **Telemetry sentence for 3435: resolved.** It names the executable and the working directory.
+
+#### Changes from the challenge
+
+- **AC6, metadata move fails:** safe. The new DB is complete because Trivy exited 0. Old or missing metadata only leads to another download.
+- **AC8, clean-up in `StartAsync`:** safe apart from finding 1 below. No request can be processed before the leftover is gone.
+- **Archive order:** confirmed. I read the `trivy-java-db` `Makefile` (branch `main`) with `curl` and `grep`. Line 26 is `tar cvzf $(CACHE_DIR)/db/javadb.tar.gz -C $(CACHE_DIR)/db/ trivy-java.db metadata.json`. I did not download a published archive.
+
+#### New findings
+
+1. `[NON-BLOCKING]` **`StartAsync` has no stated behavior without `TRIVY_CACHE_DIR`.**
+   - Only `Request()` checks for a blank value (Approach 2). The clean-up now runs in `StartAsync`, where an exception stops the host from starting. In `ExecuteAsync`, the plan's rule that every exception is caught and logged covered it.
+   - Outside the image nothing sets the variable (fact 10). Building the path from null throws `ArgumentNullException`, and an empty value gives a path relative to the working directory.
+   - Fix: add to Approach 2 "`StartAsync` skips the clean-up when `TRIVY_CACHE_DIR` is blank; a failed clean-up never stops the host's start." Let the AC9 test start the service without the variable.
+   - Recommendation: fix now
+
+2. `[NON-BLOCKING, verbatim]` **Record 0117 names the wrong source for the archive order.**
+   - *Consequences* says the order rests on "the source of Trivy v0.76.2". It is set by the build of `trivy-java-db`, which publishes archives independently of Trivy releases, so it can change without a Trivy update.
+   - The background download does not depend on the order, because it installs only after exit code 0. The order matters only for a scan killed while unpacking straight into `java-db`.
+   - Replace the bullet that starts "The staging layout" with:
+
+   ```
+   - The staging layout, the use of `metadata.json` and the error text of a scan without a Java DB rest on the source of
+     Trivy v0.76.2; a Trivy update checks them again ([CONTRIBUTING](../CONTRIBUTING.md#updating-the-bundled-trivy)). If the
+     text changes, the general exit code message appears and nothing else breaks.
+   - A scan killed while it unpacks the Java DB leaves no current metadata beside half a database, because `metadata.json`
+     comes after the database in the archive. The build of `trivy-java-db` sets that order, independently of Trivy's
+     version; the background download does not depend on it.
+   ```
+
+   - Recommendation: fix now

@@ -44,8 +44,10 @@ without updating the Java DB. The behavior is stated in [Vulnerabilities](../are
   documentation say so, until the operator's command renews it.
 - The cache directory needs room for the archive and both databases during a download, in memory when it lies on a tmpfs.
 - Without `TRIVY_CACHE_DIR`, which the container image sets, the application downloads nothing and logs why.
-- The staging layout, the use of `metadata.json`, its place after the database in Trivy's archive (so a killed unpacking
-  never leaves current metadata beside half a database) and the error text of a scan without a Java DB rest on the source of
+- The staging layout, the use of `metadata.json` and the error text of a scan without a Java DB rest on the source of
   Trivy v0.76.2; a Trivy update checks them again ([CONTRIBUTING](../CONTRIBUTING.md#updating-the-bundled-trivy)). If the
   text changes, the general exit code message appears and nothing else breaks.
+- A scan killed while it unpacks the Java DB leaves no current metadata beside half a database, because `metadata.json`
+  comes after the database in the archive. The build of `trivy-java-db` sets that order, independently of Trivy's
+  version; the background download does not depend on it.
 - An application killed during a download leaves the staging directory, which its next start removes.
