@@ -1,6 +1,6 @@
 # 0117: The Java DB is downloaded in the background into a staging directory after a scan timed out on it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Area:** Vulnerabilities
 - **Source:** Issue #760
