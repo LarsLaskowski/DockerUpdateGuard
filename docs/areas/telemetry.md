@@ -120,8 +120,9 @@ Every exported signal carries the same resource:
   client certificate path). The warning about a Trivy scan's temporary directory that could not be removed carries the
   exception too: its message can name a path in that directory. So do the warnings of a failed Java DB download (3435)
   and of its staging directory that could not be removed (3436): their messages can name a path in Trivy's cache
-  directory and, when the process cannot be started, the configured executable and the working directory. Retry log
-  lines carry the request URL without its user info and query string.
+  directory, when the process cannot be started the configured executable and the working directory, and after an
+  invalid configuration reload the configuration validation failures (as above). Retry log lines carry the request URL
+  without its user info and query string.
 - A JSON parse failure of a remote answer, a token payload, the .NET release index or Trivy's report is logged with a
   fixed message, never the parser's: `Remote JSON is not valid at line <l>, byte <b> (counted from 0)`, with the
   parser's line and byte position in invariant digits, or `Remote JSON is not valid` when the position is unknown. The

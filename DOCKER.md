@@ -111,10 +111,10 @@ A new named volume belongs to `root` and the image's user cannot write it, so sc
 docker run --rm -v dockerupdateguard-trivy-client-cache:/cache alpine chown 64000:0 /cache
 ```
 
+Then add `-v dockerupdateguard-trivy-client-cache:/tmp/trivy` to the `docker run` command of DockerUpdateGuard.
+
 With a UID that cannot write there, every [background download of the Java DB](#trivy-scan-timed-out-after-n-seconds)
 fails with a warning in the log, while a scan that timed out during the download names only the time-out.
-
-Then add `-v dockerupdateguard-trivy-client-cache:/tmp/trivy` to the `docker run` command of DockerUpdateGuard.
 
 Client certificates
 
