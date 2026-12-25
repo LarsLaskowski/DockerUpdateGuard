@@ -113,14 +113,22 @@ scan run:
   cancelled; on a timeout and a cancellation the killed Trivy process has exited before. Trivy follows `TMPDIR` on Unix
   only: on Windows its temporary files stay outside this directory, so they are not removed with it and a timeout does
   not name the Java DB.
+- A scan that starts while the background download of the Java DB (below) is requested or running also gets
+  `TRIVY_SKIP_JAVA_DB_UPDATE=true`, so it uses the Java DB that is there, however old, and downloads none. When there
+  is none and the scan needs it, Trivy exits non-zero with an error output that names `--skip-java-db-update`; the
+  result is then *failed*, "Trivy scan not possible yet: Trivy's Java DB is being downloaded in the background" (also
+  for a `TrivyBaseUrl` with an `@`), logged as warning 3428 without Trivy's error text. Any other scan does not get the
+  variable from the application, and any other error of a scan that got it is reported as usual.
 - Besides the Trivy server, the Trivy process contacts only the Docker Engine at `/var/run/docker.sock` (Trivy reads
   the image from it first when the socket is mounted there) and the registries, including Trivy's Java DB repository
   when an image contains Java archives; the container image switches off Trivy's update check and telemetry
   ([Hosting](hosting.md#container-image)).
 - The client downloads no vulnerability database. Its cache directory (`TRIVY_CACHE_DIR`,
-  [Hosting](hosting.md#container-image)) receives only Trivy's Java DB (`java-db`), when an analyzed layer holds a
-  `.jar`, `.war`, `.ear` or `.par` file: about 1.0 GB to download and 1.6 GB unpacked (2026-12-22). An outdated Java DB
-  is fetched again by a scan that needs it, at most once a day. A failed download or write fails the scan.
+  [Hosting](hosting.md#container-image)) receives Trivy's Java DB (`java-db`) and, during a background download, its
+  staging directory `dockerupdateguard-java-db`. A scan that starts while no background download runs fetches the Java
+  DB when an analyzed layer holds a `.jar`, `.war`, `.ear` or `.par` file and none is there: about 1.0 GB to download
+  and 1.6 GB unpacked (2026-12-22). An outdated Java DB is fetched again by such a scan, at most once a day. A failed
+  download or write fails the scan.
 - The target is `<repository>:<tag>` for `docker.io` images and `<registry>/<repository>:<tag>` otherwise, followed by
   `@<digest>` when the digest is known.
 - The process gets `RequestTimeoutSeconds` plus 10 seconds. When that passes, the process and its children are killed
@@ -129,8 +137,32 @@ scan run:
   downloaded and unpacked), the message is "Trivy scan timed out after N seconds while Trivy was downloading its Java
   DB"; [`DOCKER.md`](../../DOCKER.md#trivy-scan-timed-out-after-n-seconds) tells how to fetch it without the scan's time
   limit. Two causes of a long scan are a server that lost
-  its cache, so that every layer is analyzed again, and a Java DB download; a killed download keeps no Java DB, so the
-  next attempt starts it over.
+  its cache, so that every layer is analyzed again, and a Java DB download; a scan killed while downloading keeps no
+  Java DB from it, so the application then downloads it in the background (below).
+- **Background download of the Java DB**
+  ([0117](../decisions/0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md)):
+  - A scan that times out with such an unfinished download requests it; its own result stays as above. One download
+    runs at a time: a request while one is requested or running is ignored.
+  - It needs `TRIVY_CACHE_DIR`, which the container image sets. Without it nothing is started and each request logs
+    warning 3437, which names the variable.
+  - It runs `image --download-java-db-only --quiet` with the configured executable and a fixed limit of 2 hours (about
+    1.0 GB in that time needs about 1.1 Mbit/s). Of the environment it sets `TRIVY_CACHE_DIR` to the staging directory
+    `dockerupdateguard-java-db` inside the cache directory and `TMPDIR` to `tmp` below it.
+  - The staging directory is created anew; a leftover is removed first, also when the application starts. When both
+    `java-db/trivy-java.db` and `java-db/metadata.json` exist, the metadata is copied into it, so Trivy downloads only
+    when the Java DB is missing or out of date.
+  - While Trivy runs, the Java DB that scans read stays unchanged. After exit code 0 a downloaded `trivy-java.db` is
+    moved into `java-db`, then its `metadata.json`; without a new database nothing changes. The staging directory is
+    removed when the download ends.
+  - A download that times out (warning 3433), exits non-zero (3434, with the exit code and the error excerpt of a scan,
+    below) or fails with an error, a staging directory that cannot be prepared and a failed move included (3435),
+    leaves the database as it was; only when moving the metadata fails, the new database stays without it. A staging
+    directory that cannot be removed is warning 3436; while one is left that cannot be removed, no download starts. The
+    next timeout on the Java DB requests a new download.
+  - Stopping the application cancels a running download: Trivy is killed and the staging directory removed.
+  - While downloads keep failing (warnings 3433 to 3435), Java scans with an outdated Java DB can succeed on it and
+    miss newer Java archives, until the [manual command](../../DOCKER.md#trivy-scan-timed-out-after-n-seconds) or a
+    completed download renews it.
 - A non-zero exit code whose error output contains `MANIFEST_UNKNOWN`, `manifest unknown`, or both `manifest` and
   `not found` (any case) means the image is gone from the registry: *unavailable*, "The image is no longer available
   in the registry. The tag was likely re-published with a newer digest, leaving this version orphaned." Any other
@@ -279,6 +311,8 @@ The dashboard shows at most one hint about the vulnerability configuration:
   assesses a digest only while its tag still points to it.
 - [0116](../decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md):
   each Trivy scan gets its own temporary directory, and the Java DB stays with the scan.
+- [0117](../decisions/0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md):
+  the Java DB is downloaded in the background into a staging directory after a scan timed out on it.
 
 ## Not here
 

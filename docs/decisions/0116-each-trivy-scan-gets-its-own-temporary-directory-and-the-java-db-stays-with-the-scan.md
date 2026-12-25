@@ -19,7 +19,8 @@ time went into, and each attempt left Trivy's temporary directory, whose random 
    Java DB download by its file there; the operator can run the download alone in the container (chosen)** — small, and
    safe with parallel scans. On a slow connection the operator repeats the command when the Java DB is out of date.
 2. **The application downloads the Java DB in the background after such a timeout** — no manual step, but needs a limit
-   of its own, single flight, shutdown handling and protection against a scan that unpacks at the same time.
+   of its own, single flight, shutdown handling and protection against a scan that unpacks at the same time. Built
+   later, in addition to option 1: [0117](0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md).
 3. **Let the scan run on while the download is in progress** — a stalled connection would block the refresh and a manual
    rescan for each Java image.
 4. **Raise the maximum of `RequestTimeoutSeconds`** — every hung scan would get the same long limit, and the cause would
@@ -43,4 +44,6 @@ behavior is stated in [Vulnerabilities](../areas/vulnerabilities.md#trivy).
   run still downloads it itself.
 - `TMPDIR` works on Unix only; on Windows neither the clean-up nor the recognition applies.
 - When the application itself is killed during a scan, that scan's directory stays until the container is recreated.
-- Option 2 can be added later without changing this decision's clean-up.
+- Option 2 was added by [0117](0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md)
+  without changing this decision's clean-up: a scan still downloads the Java DB itself first, and its timeout starts the
+  background download.

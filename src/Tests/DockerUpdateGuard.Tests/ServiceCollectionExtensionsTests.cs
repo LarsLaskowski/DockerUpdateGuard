@@ -372,6 +372,37 @@ public class ServiceCollectionExtensionsTests
     }
 
     /// <summary>
+    /// Verify the background download of the Java DB is one instance, reached through its interface and run as a hosted service
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC13")]
+    public void ServiceCollectionExtensionsAddDockerUpdateGuardHostRegistersOneTrivyJavaDbDownload()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                                                                             {
+                                                                                 ["DockerUpdateGuard:ConnectionString"] = "Host=database;Database=dug;Username=test;Password=test",
+                                                                                 ["Telemetry:EnableLogging"] = "true",
+                                                                                 ["Telemetry:EnableMetrics"] = "false",
+                                                                                 ["Telemetry:EnableTracing"] = "false",
+                                                                             })
+                                                      .Build();
+        var services = new ServiceCollection();
+
+        services.AddDockerUpdateGuardHost(configuration);
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        var download = serviceProvider.GetRequiredService<ITrivyJavaDbDownload>();
+        var hostedDownloads = serviceProvider.GetServices<IHostedService>()
+                                             .OfType<TrivyJavaDbDownloadBackgroundService>()
+                                             .ToArray();
+
+        var hostedDownload = Assert.ContainsSingle(hostedDownloads, "The Java DB download must run as one hosted service");
+
+        Assert.AreSame(hostedDownload, download, "The requested download must be the instance that runs as hosted service");
+    }
+
+    /// <summary>
     /// Verify the resolved options carry the Docker instance names trimmed of surrounding whitespace
     /// </summary>
     [TestMethod]

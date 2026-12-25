@@ -24,6 +24,9 @@ The host runs exactly seven recurring background jobs, all in the application pr
 | Vulnerability refresh | Re-assess the vulnerabilities of all live images ([Vulnerabilities](vulnerabilities.md)) | `VulnerabilityRefreshIntervalMinutes` | 180 min | 1–10080 |
 | Scan cleanup | Repair unfinished runs and purge old data (see *Retention and cleanup*) | `CleanupIntervalMinutes` | 720 min | 1–10080 |
 
+The download of Trivy's Java DB is not one of them: it runs on request, without an interval and without a scan run
+([Vulnerabilities](vulnerabilities.md#trivy)).
+
 - The jobs start after the startup sequence of [Hosting and configuration](hosting.md) has completed (database
   reachable, migrations applied).
 - Every job except scan cleanup runs once immediately when it starts and then waits one interval between runs.
