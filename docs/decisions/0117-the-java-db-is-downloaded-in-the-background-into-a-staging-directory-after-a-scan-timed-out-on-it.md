@@ -39,10 +39,13 @@ without updating the Java DB. The behavior is stated in [Vulnerabilities](../are
 
 - The operator's command is needed only where the connection is too slow even for the background limit.
 - The scan that triggers the download still fails, and without any Java DB so do the Java scans until it is done. With
-  an outdated one they succeed on the old data.
+  an outdated one they succeed on the old data. On a connection too slow even for the background limit this lasts: such
+  scans report success but can miss Java archives newer than the database, and only the log's warnings and the
+  documentation say so, until the operator's command renews it.
 - The cache directory needs room for the archive and both databases during a download, in memory when it lies on a tmpfs.
 - Without `TRIVY_CACHE_DIR`, which the container image sets, the application downloads nothing and logs why.
-- The staging layout, the use of `metadata.json` and the error text of a scan without a Java DB rest on the source of
+- The staging layout, the use of `metadata.json`, its place after the database in Trivy's archive (so a killed unpacking
+  never leaves current metadata beside half a database) and the error text of a scan without a Java DB rest on the source of
   Trivy v0.76.2; a Trivy update checks them again ([CONTRIBUTING](../CONTRIBUTING.md#updating-the-bundled-trivy)). If the
   text changes, the general exit code message appears and nothing else breaks.
 - An application killed during a download leaves the staging directory, which its next start removes.

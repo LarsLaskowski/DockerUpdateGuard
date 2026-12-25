@@ -2,7 +2,8 @@
 
 Source: Issue #760
 Tier: standard — a new background download and a changed scan environment; no security control is created, changed or removed.
-Security areas touched: External process execution, Logging and telemetry of external data, Container image and runtime user (what the application writes under `/tmp/trivy`)
+Security areas touched: External process execution, Failure messages and remote text, Logging and telemetry of external data, Container image and runtime user (what the application writes under `/tmp/trivy`)
+Plan size: thirteen criteria over a new service, its file handling and the scan path, plus eight documents to keep true; the accepted review notes added about 230 words.
 
 ## Problem / root cause
 
@@ -38,9 +39,9 @@ Trivy sources are read at tag v0.76.2 (the bundled version), `trivy-java-db` at 
 - AC3: From the request until the download has ended and `<staging>` is removed, the download counts as running and further requests start no process; a request after that starts a new one.
 - AC4: While the process runs, the files in `<cache>/java-db` stay unchanged. After exit code 0 with a new DB in `<staging>/java-db`, `<cache>/java-db` (created if missing) holds the new `trivy-java.db` and `metadata.json`, and `<staging>` is gone.
 - AC5: When `<cache>/java-db` holds both files, `<staging>/java-db/metadata.json` is a copy of the current one at the start; with only one of them nothing is copied. Exit code 0 without a new `trivy-java.db` in `<staging>` leaves `<cache>/java-db` unchanged and logs that the DB is up to date.
-- AC6: A download that times out, exits non-zero, cannot be started or throws leaves `<cache>/java-db` unchanged, removes `<staging>`, logs one warning, and a later request starts a new download.
+- AC6: A download that times out, exits non-zero, cannot be started or throws before the first file is moved leaves `<cache>/java-db` unchanged; when moving `metadata.json` fails, the new `trivy-java.db` stays without its new metadata. Each case removes `<staging>`, logs one warning, and a later request starts a new download.
 - AC7: Stopping the host cancels a running download; the stop completes after the runner has returned and `<staging>` is removed, without a warning.
-- AC8: A `<staging>` left behind by a killed application is removed when the service starts and before a download starts.
+- AC8: A `<staging>` left behind by a killed application is removed before the service's start completes and before a download starts. When `<staging>` cannot be prepared, no process starts and the download fails as in AC6.
 - AC9: Without `TRIVY_CACHE_DIR` a request starts no process, does not count as running and logs one warning that names the variable.
 - AC10: A scan that starts while the download is running gets `TRIVY_SKIP_JAVA_DB_UPDATE=true`; any other scan does not get the variable.
 - AC11: When a scan with that variable exits non-zero and its standard error contains `--skip-java-db-update`, the result is *failed* with `Trivy scan not possible yet: Trivy's Java DB is being downloaded in the background`, also for a `TrivyBaseUrl` with an `@`. The same error of a scan without the variable, and another error of a scan with it, keep `Trivy exited with code X: …`.
@@ -56,9 +57,9 @@ Trivy sources are read at tag v0.76.2 (the bundled version), `trivy-java-db` at 
 | AC3 | `TrivyJavaDbDownloadBackgroundServiceRequestWhileRunningStartsNoSecondProcessAsync` | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
 | AC4 | `TrivyJavaDbDownloadBackgroundServiceCompletedDownloadReplacesJavaDbAsync` (rows: old DB present, no `java-db`) | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
 | AC5 | `TrivyJavaDbDownloadBackgroundServiceCurrentJavaDbKeepsFilesAsync`; `TrivyJavaDbDownloadBackgroundServiceIncompleteJavaDbCopiesNoMetadataAsync` (rows: only metadata, only DB) | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
-| AC6 | `TrivyJavaDbDownloadBackgroundServiceFailedDownloadKeepsJavaDbAndAcceptsNextRequestAsync` (rows: timeout, non-zero exit, start failure, `IOException`; each writes a partial `trivy-java.db` into staging first) | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
+| AC6 | `TrivyJavaDbDownloadBackgroundServiceFailedDownloadKeepsJavaDbAndAcceptsNextRequestAsync` (rows: timeout, non-zero exit, start failure, `IOException` of the runner; each writes a partial `trivy-java.db` into staging first); `TrivyJavaDbDownloadBackgroundServiceFailedMetadataMoveKeepsNewJavaDbAsync` (a directory named `metadata.json` in `<cache>/java-db`) | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
 | AC7 | `TrivyJavaDbDownloadBackgroundServiceStopCancelsDownloadAndRemovesStagingAsync` | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
-| AC8 | `TrivyJavaDbDownloadBackgroundServiceStartRemovesLeftoverStagingAsync`; `TrivyJavaDbDownloadBackgroundServiceRequestReplacesLeftoverStagingAsync` (leftover created after the start) | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
+| AC8 | `TrivyJavaDbDownloadBackgroundServiceStartRemovesLeftoverStagingAsync`; `TrivyJavaDbDownloadBackgroundServiceRequestReplacesLeftoverStagingAsync` (leftover created after `StartAsync` returned); `TrivyJavaDbDownloadBackgroundServiceUnusableStagingStartsNoProcessAsync` (a plain file at `<staging>`) | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
 | AC9 | `TrivyJavaDbDownloadBackgroundServiceRequestWithoutCacheDirectoryStartsNothingAsync` | `TrivyJavaDbDownloadBackgroundServiceTests.cs` |
 | AC10 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncSkipsJavaDbUpdateOnlyWhileDownloadRunsAsync` (rows: running, not running) | `TrivyVulnerabilityProviderJavaDbDownloadTests.cs` |
 | AC11 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncMissingJavaDbDuringDownloadNamesItAsync` (rows: URL without and with `@`); `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncOtherErrorKeepsExitCodeMessageAsync` (rows: same error without the variable, other error with it) | `TrivyVulnerabilityProviderJavaDbDownloadTests.cs` |
@@ -68,12 +69,13 @@ Trivy sources are read at tag v0.76.2 (the bundled version), `trivy-java-db` at 
 Guards and the input only each rejects: the running check at the request (AC3, second request while the runner's task is
 open); the both-files check before the metadata copy (AC5, second test); the existence check of the new DB before the
 install (AC5, first test); the exit code and timeout checks before it (AC6, partial DB in staging); the variable check
-before the text match (AC11, second test, first row).
+before the text match (AC11, second test, first row). No unit test arranges a directory that resists deletion (the tests
+may run as root): the Reviewer checks that `Create` does not catch that exception.
 
 The service tests use the substituted `IProcessRunner`, whose answer a `TaskCompletionSource` holds open, and wait on
 signals, never on the clock. They set `TRIVY_CACHE_DIR` to a temporary directory and restore it in `finally` (the
-assembly runs unparallelized). To see a download end they wait until `IsRunning` is false, bounded by the test's
-cancellation token.
+assembly runs unparallelized). To see a download end they yield (`Task.Yield`, as
+`Helper/ScanLockObserver.cs`) until `IsRunning` is false, bounded by the test's cancellation token.
 
 ## Approach
 
@@ -82,7 +84,8 @@ cancellation token.
 2. **Service.** `TrivyJavaDbDownloadBackgroundService` is a plain `BackgroundService`, not a
    `ScheduledBackgroundService` (it has no interval). `Request()` returns with the AC9 warning when `TRIVY_CACHE_DIR` is
    blank; otherwise it sets the running flag with `Interlocked.CompareExchange` and, only when it was unset, writes to a
-   bounded channel of capacity 1. `ExecuteAsync` first removes a leftover staging directory (AC8), then reads the
+   bounded channel of capacity 1. The overridden `StartAsync` removes a leftover staging directory before it calls
+   the base method (`ExecuteAsync` runs detached, so nothing could wait for a removal there); `ExecuteAsync` reads the
    channel until the stopping token ends it. The flag is cleared in a `finally` after the staging directory is
    disposed. Resource bound: one process at a time, observed through the calls `IProcessRunner` receives.
    Every exception except the host's cancellation is caught and logged.
@@ -91,6 +94,8 @@ cancellation token.
    Trivy gets it as its cache directory, so its delete-and-unpack (fact 6) never touches the DB that scans read.
    `Create` removes a leftover, creates the directories and copies `metadata.json` when both current files exist: Trivy
    then decides itself whether a download is due, and a late request from a scan that started earlier costs nothing.
+   When the leftover cannot be removed, `Create` throws and no process starts: a partial DB in it beside current metadata
+   would otherwise be installed. `RemoveLeftover` at the start only logs that (3436).
    `TryInstall` returns false when staging holds no `trivy-java.db`; otherwise it moves the DB, then the metadata, each
    with overwrite. A scan with the old file open keeps reading it (Unix). `metadata.json` last: an
    interruption between the two only leads to another download.
@@ -104,17 +109,16 @@ cancellation token.
    timed out, 3434 non-zero exit, 3435 failed with exception, 3436 staging directory not removed, 3437
    `TRIVY_CACHE_DIR` not set (all warnings).
 
-The limit of 2 hours is a constant: 1.0 GB in that time needs about 1.1 Mbit/s. The only new user-visible
-output is the AC11 message, shown where every scan message is.
+The limit of 2 hours is a constant: 1.0 GB in that time needs about 1.1 Mbit/s. The AC11 message is
+shown where every scan message is.
 
 Early draft PR: no
 
 ## Options considered
 
-Chosen: a staging directory, while scans go on without a Java DB update. Record 0117 weighs it against downloading
-straight into the cache directory (a scan could read half a DB), holding scans back meanwhile (one slow download would
-stop every refresh for hours), leaving scans unchanged (they compete for the connection), a configurable limit and a
-scheduled download.
+Chosen: a staging directory, while scans go on without a Java DB update. Rejected, with reasons in record 0117:
+downloading straight into the cache directory, holding scans back meanwhile, leaving scans unchanged, a configurable
+limit, a scheduled download.
 
 ## Affected projects and types
 
@@ -141,7 +145,7 @@ scheduled download.
 `TrivyJavaDbStaging` is tested through the service. The options' `TrivyBaseUrl` may be null when the service reads it
 after a reload; the service passes an empty string then. The skeleton holds the registration and the moved
 `GetExcerpt` for real, and `ExecuteAsync` waits for the stopping token instead of throwing (a throwing hosted service
-would stop the host in other tests); so the AC13 test is deferred to step 6.
+would stop the host in other tests); the `StartAsync` override comes with the implementation; the AC13 test is deferred to step 6.
 
 ## Test files
 
@@ -156,17 +160,19 @@ Files no unit test can cover: none.
 
 ## Areas
 
-- `docs/areas/vulnerabilities.md` (+330 words): *Trivy*, *Limits and errors*, *Related decisions*.
+- `docs/areas/vulnerabilities.md` (+390 words): *Trivy*, *Limits and errors*, *Related decisions*.
 - `docs/areas/hosting.md` (+90 words): *Container image*.
 - `docs/areas/scan-engine.md` (+35 words): *Background jobs*.
-- `docs/areas/telemetry.md` (+35 words): *Credentials and external data*.
+- `docs/areas/telemetry.md` (+45 words): *Credentials and external data*.
 
 ## Documentation updates
 
 All by the Dev:
 
 - `docs/areas/vulnerabilities.md`: the background download (trigger, single run, limit and the connection speed it needs,
-  staging directory, install, failure, shutdown, `TRIVY_CACHE_DIR` required, scans meanwhile, AC11 message) and 0117.
+  staging directory, install, failure, shutdown, `TRIVY_CACHE_DIR` required, scans meanwhile, AC11 message) and 0117;
+  while downloads keep failing (warnings 3433 to 3435), Java scans can succeed on an outdated Java DB and miss newer Java
+  archives, until the manual command or a completed download renews it.
   Sentences that become untrue or incomplete: the cache directory "receives
   only Trivy's Java DB"; "An outdated Java DB is fetched again by a scan that needs it"; "a killed download keeps no
   Java DB, so the next attempt starts it over"; the description of the scan's environment (the skip variable).
@@ -177,16 +183,20 @@ All by the Dev:
 - `docs/areas/scan-engine.md`: the seven recurring jobs stay seven; add that the Java DB download runs on request,
   without interval and scan run, linking Vulnerabilities.
 - `docs/areas/telemetry.md`: the sentence on the scan directory's warning also covers the download's warnings 3435 and
-  3436; Trivy's error message includes the download's.
+  3436, whose exception can name a path in the cache directory and, when the process cannot be started, the configured
+  executable and the working directory; Trivy's error message includes the download's.
 - `docs/ARCHITECTURE.md`: §3 step 5 ("all 7 background jobs") and §8 name the on-request service beside the seven
   scheduled jobs; the client table row of `TrivyVulnerabilityProvider` names it.
 - `DOCKER.md`, *"Trivy scan timed out after N seconds"*: the application now downloads the DB itself after such a
   timeout and a later scan uses it; the AC11 message; the manual command remains for a connection slower than the limit
   or a first use without waiting; correct "the next scan starts it over" and the note on repeating the command. The
-  volume row for `/tmp/trivy` gets the peak size.
+  volume row for `/tmp/trivy` gets the peak size. Also: the warning on outdated Java DBs as in `vulnerabilities.md`; the
+  manual command must not run during a background download either, since it writes straight into `java-db`; the
+  introduction's "only Trivy's Java DB" also holds the staging directory; at the volume's ownership note, a UID that
+  cannot write there makes every background download fail with a log warning while the scan names only the time-out.
 - `docs/CONTRIBUTING.md`, *Updating the bundled Trivy*: add 0117 to the records that rest on the version; step 6 also
   checks facts 5 to 7 (a cache directory with only a current `metadata.json` downloads nothing; a Java scan with
-  `TRIVY_SKIP_JAVA_DB_UPDATE=true` and no DB fails with the text of fact 7).
+  `TRIVY_SKIP_JAVA_DB_UPDATE=true` and no DB fails with the text of fact 7; `tar tzf` lists `trivy-java.db` before `metadata.json` in the archive).
 - `.squad/project.md (+4 words)`, *External process execution*, reported by the Dev as exact text: add
   `Vulnerabilities/TrivyJavaDbDownloadBackgroundService.cs` and `Vulnerabilities/TrivyJavaDbStaging.cs`.
 
@@ -212,101 +222,24 @@ No change: `README.md` and `appsettings.json` (no new key), `INSTALL.md` (links 
 - `docs/decisions/0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md` (Proposed)
 - `docs/decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md`, unreleased, edited in place: option 2 and *Consequences* point to 0117.
 
+## Challenge
+
+1. Archive order: accepted. Record 0117 (*Consequences*) and step 6 of the CONTRIBUTING section name it.
+2. Start clean-up: accepted. It moves into `StartAsync`, so it is done when the start returns (AC8, Approach 2); the
+   tests wait with `Task.Yield`.
+3. AC6 against Approach 3: accepted. AC6 now separates a failure before the first move from one between the moves, with a
+   test of its own that also pins the order of the moves.
+4. `DOCKER.md`: accepted, all three places are in *Documentation updates*.
+
+## Security review
+
+Approved without blocking findings. The four notes are all fixed now, none becomes an issue:
+
+1. Unremovable leftover: `Create` throws and no process starts (AC8, Approach 3).
+2. Success on an outdated Java DB: stated in `vulnerabilities.md`, `DOCKER.md` and record 0117.
+3. *Failure messages and remote text* is listed under *Security areas touched*.
+4. The `telemetry.md` sentence names the executable and the working directory.
+
 ## Out of scope / follow-ups
 
 - Repeating the timed-out scan as soon as the download ends: the issue asks for the next scan to use it.
-
-## Security notes
-
-### Security plan review, issue #760 (mode `plan`)
-
-Reviewed `plan.md` and record 0117 at 07c5aad, against `TrivyVulnerabilityProvider.cs`, `TrivyScanDirectory.cs`, `ProcessRunner.cs`, `ResponseBodyExcerpt.cs`, the Dockerfile, the area documents and the Trivy v0.76.2 source.
-
-**Result:** no blocking findings, four non-blocking.
-
-**Tier:** `standard` is correct. The credential control (error output withheld when `TrivyBaseUrl` contains `@`) moves unchanged to `TrivyErrorOutput`. No other guard, permission, exposure or build trust changes.
-
-#### Findings
-
-1. `[NON-BLOCKING]` **An unremovable leftover can reach the install.**
-   - Approach 3 and event 3436 log a failed removal of `<staging>`, but the plan does not say what `Create` does next.
-   - If it continues, a partial `trivy-java.db` from a killed run could survive next to the freshly copied, current `metadata.json`. Trivy would then exit 0 without downloading (`isNewDB` reads the metadata only), and `TryInstall` would move the partial DB over the good one.
-   - This is unlikely, because a file that cannot be deleted usually cannot be renamed either. The result would be an unusable DB marked as current.
-   - Fix: add to Approach 3 "When the leftover cannot be removed, `Create` throws and the download fails as in AC6; no process starts." At service start (AC8), logging alone is enough.
-   - Recommendation: fix now
-
-2. `[NON-BLOCKING]` **Scans on an outdated Java DB succeed without saying so, possibly for a long time.**
-   - On a connection too slow for the 2-hour limit, every failed download is followed by another request. Most scans then run with `TRIVY_SKIP_JAVA_DB_UPDATE=true` and report success on an ever older DB, so Java archives missing from it can go unidentified. Today those scans fail visibly.
-   - Record 0117 accepts the old data, but neither it nor the documentation list says this can persist or how an operator notices.
-   - Fix: have the planned `DOCKER.md` and `vulnerabilities.md` texts say that while downloads keep failing (warnings 3433 to 3435), Java scans can succeed on an outdated Java DB and miss newer Java archives, and that the manual command fixes this.
-   - Recommendation: fix now
-
-3. `[NON-BLOCKING]` **A security area is touched but not listed.**
-   - The plan adds a user-visible failure message (AC11) and moves the code that decides which remote error text a result may carry (Approach 5). That is *Failure messages and remote text* in `.squad/project.md`.
-   - I covered it in this review: the AC11 text is fixed, and the match on standard error only selects it, so no remote text or user info gets through.
-   - Fix: add the area to *Security areas touched*.
-   - Recommendation: fix now
-
-4. `[NON-BLOCKING]` **The planned telemetry sentence is incomplete for event 3435.**
-   - The plan extends the sentence about the scan directory's warning, whose message "can name a path in that directory". Event 3435 also covers a failed process start, and that exception's message can name the configured executable and the working directory.
-   - Fix: name both in the `telemetry.md` sentence.
-   - Recommendation: fix now
-
-#### Checked, no finding
-
-- **Command line:** the arguments are constants, so no image reference or remote text reaches them. `ProcessRunner` uses `ArgumentList` without a shell.
-- **Download-only path (fact 3):** `initJavaDB` returns `SkipScan` before the server address is used, and `validateArgs` accepts a missing target. The path does not contact the Trivy server.
-- **Facts 4 to 6:** confirmed in `pkg/javadb/client.go`, `pkg/oci/artifact.go` and `pkg/downloader/download.go`. I compared the first two with the v0.76.2 tag using `curl … | diff -`, and they are identical.
-- **Facts 7 and 8:** the error text is in `Updater.Update`. `log.Fatal` in the tag's `pkg/log/logger.go` sets the output to `os.Stderr` even when the logger is disabled. I read this and did not run a Trivy binary.
-- **Credentials:** the download gets no server address from the application, and AC12 keeps the withholding rule. An empty string for a null URL is safe.
-- **Forced downloads by a scanned image:** `ContainsJavaDbDownload` looks only at Trivy's own download location, and AC3 limits the service to one process.
-- **Container:** user, permissions and network destinations are unchanged. The higher disk or tmpfs peak is in the documentation list.
-
-#### Measurement: recursive delete and links
-
-The plan's claim that .NET's recursive delete does not follow links holds. I ran a scratch `net11.0` console program with `dotnet run -- <scratchpad>/sec-del/data`. It calls `Directory.Delete(path, true)` and `File.Move(src, dst, true)`. Output:
-
-```
-nested: staging exists=False victim kept=True
-toplevel: no exception
-toplevel: link exists=False victim kept=True
-dangling: DirectoryNotFoundException
-file: DirectoryNotFoundException
-move over link: victim content=x dst is link=False
-```
-
-- Links inside `<staging>`, and `<staging>` itself being a link, are removed without touching the target. The overwriting move replaces a link instead of writing through it.
-- A dangling link or a plain file at `<staging>` throws `DirectoryNotFoundException`, an `IOException`. The fix for finding 1 covers that case too.
-
-## Challenge notes
-
-Plan challenge, issue #760 (`/home/user/DockerUpdateGuard/specs/issue-760/plan.md`)
-
-The plan holds up: no major objections. I read the Trivy v0.76.2 and `trivy-java-db` sources (not a running Trivy) and the repository code. Facts 1 to 11 are correct. For facts 4 and 8 I read only the code the plan names. The four constructor call sites are complete, and event ids 3428 and 3430 to 3437 are unused.
-
-I looked hardest at one case: the triggering scan is killed while it unpacks, not while it downloads. `ContainsJavaDbDownload` is also true then. AC5 would be wrong if that left a current `metadata.json` beside half a database: Trivy would report "up to date" and the broken database would stay. It does not happen. The archive holds `trivy-java.db` before `metadata.json` (`trivy-java-db` Makefile, `db-compress`; the first entry of today's published layer is `trivy-java.db`, 1,614,950,400 bytes). A killed unpack therefore leaves only the database file, and AC5's both-files check forces a full download.
-
-**Minor objections (for *Challenge notes*)**
-
-1. **Lead/Dev: record that archive order.** The both-files check of AC5 is safe only because Trivy's archive unpacks `metadata.json` last, and neither the plan nor record 0117 says so.
-   - Add it to the 0117 consequence that begins "The staging layout, the use of `metadata.json` and the error text …".
-   - Add it to step 6 of *Updating the bundled Trivy* in `docs/CONTRIBUTING.md`: `tar tzf javadb.tar.gz` lists `trivy-java.db` before `metadata.json`.
-   - Minor because the behavior is right for the bundled version.
-
-2. **Dev/Tester: make the start clean-up of AC8 observable.** `BackgroundService.StartAsync` runs `ExecuteAsync` through `Task.Run` and returns at once (current dotnet/runtime source), so a clean-up at the top of `ExecuteAsync` has no signal a test can wait for.
-   - `…StartRemovesLeftoverStagingAsync` could then check too early.
-   - `…RequestReplacesLeftoverStagingAsync` could create its leftover before the start clean-up runs. It would then pass without the clean-up before the download.
-   - Either call `RemoveLeftover` in an overridden `StartAsync` before `base.StartAsync`, or have both tests first wait, bounded by the cancellation token, until a leftover placed before the start is gone.
-   - Bounded waits, including the one on `IsRunning`, use `Task.Yield` as `src/Tests/DockerUpdateGuard.Tests/Helper/ScanLockObserver.cs:26` does. `docs/UNIT_TESTS.md` (*Time in tests*) forbids waiting with `Task.Delay` for time to pass.
-   - Minor because only the call's place or the test's wait changes.
-
-3. **Tester/Reviewer: AC6 contradicts Approach step 3 (changes AC6).** AC6 says a download that "throws leaves `<cache>/java-db` unchanged". Approach step 3 accepts an interruption between the two moves, which leaves a new `trivy-java.db` with the old or no `metadata.json`.
-   - Read AC6 as "a failure before the first file is moved leaves `<cache>/java-db` unchanged; a failure between the two moves leaves the new database without its new metadata, which only leads to another download".
-   - The `IOException` row of the test belongs to the runner call, not the install.
-   - Minor because the resulting behavior is harmless and already intended.
-
-4. **Dev: three more places in `DOCKER.md` become incomplete.** The plan lists only the time-out entry and the volume row.
-   - Line 9: the cache directory "holds no scan results, only Trivy's Java DB". It now also holds the staging directory during a download.
-   - Lines 107–108: with a volume the running UID cannot write, the staging directory cannot be created either. Each background download then fails with a warning in the log while the scan message still names only the time-out. Say so there.
-   - Time-out entry, "Run it while no vulnerability scan runs": the manual command writes straight into `java-db`, so it should also not run while a background download is running.
-   - Minor because these are document details.
