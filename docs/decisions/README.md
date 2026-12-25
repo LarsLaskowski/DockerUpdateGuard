@@ -182,4 +182,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0114](0114-a-pinned-findings-other-candidates-show-their-reason-only-in-the-available-tag-candidates-panel.md) | A pinned finding's other candidates show their reason only in the Available tag candidates panel | Accepted | 2026-12-24 |
 | [0115](0115-docker-engine-operations-negotiate-the-api-version-and-keep-1-41-where-the-engine-supports-it.md) | Docker Engine operations negotiate the API version and keep 1.41 where the Engine supports it | Accepted | 2026-12-24 |
 | [0116](0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md) | Each Trivy scan gets its own temporary directory, and the Java DB stays with the scan | Accepted | 2026-12-25 |
+| [0117](0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md) | The Java DB is downloaded in the background into a staging directory after a scan timed out on it | Proposed | 2026-12-25 |
 <!-- project:end index -->
