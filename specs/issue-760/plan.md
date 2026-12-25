@@ -277,3 +277,36 @@ move over link: victim content=x dst is link=False
 
 - Links inside `<staging>`, and `<staging>` itself being a link, are removed without touching the target. The overwriting move replaces a link instead of writing through it.
 - A dangling link or a plain file at `<staging>` throws `DirectoryNotFoundException`, an `IOException`. The fix for finding 1 covers that case too.
+
+## Challenge notes
+
+Plan challenge, issue #760 (`/home/user/DockerUpdateGuard/specs/issue-760/plan.md`)
+
+The plan holds up: no major objections. I read the Trivy v0.76.2 and `trivy-java-db` sources (not a running Trivy) and the repository code. Facts 1 to 11 are correct. For facts 4 and 8 I read only the code the plan names. The four constructor call sites are complete, and event ids 3428 and 3430 to 3437 are unused.
+
+I looked hardest at one case: the triggering scan is killed while it unpacks, not while it downloads. `ContainsJavaDbDownload` is also true then. AC5 would be wrong if that left a current `metadata.json` beside half a database: Trivy would report "up to date" and the broken database would stay. It does not happen. The archive holds `trivy-java.db` before `metadata.json` (`trivy-java-db` Makefile, `db-compress`; the first entry of today's published layer is `trivy-java.db`, 1,614,950,400 bytes). A killed unpack therefore leaves only the database file, and AC5's both-files check forces a full download.
+
+**Minor objections (for *Challenge notes*)**
+
+1. **Lead/Dev: record that archive order.** The both-files check of AC5 is safe only because Trivy's archive unpacks `metadata.json` last, and neither the plan nor record 0117 says so.
+   - Add it to the 0117 consequence that begins "The staging layout, the use of `metadata.json` and the error text …".
+   - Add it to step 6 of *Updating the bundled Trivy* in `docs/CONTRIBUTING.md`: `tar tzf javadb.tar.gz` lists `trivy-java.db` before `metadata.json`.
+   - Minor because the behavior is right for the bundled version.
+
+2. **Dev/Tester: make the start clean-up of AC8 observable.** `BackgroundService.StartAsync` runs `ExecuteAsync` through `Task.Run` and returns at once (current dotnet/runtime source), so a clean-up at the top of `ExecuteAsync` has no signal a test can wait for.
+   - `…StartRemovesLeftoverStagingAsync` could then check too early.
+   - `…RequestReplacesLeftoverStagingAsync` could create its leftover before the start clean-up runs. It would then pass without the clean-up before the download.
+   - Either call `RemoveLeftover` in an overridden `StartAsync` before `base.StartAsync`, or have both tests first wait, bounded by the cancellation token, until a leftover placed before the start is gone.
+   - Bounded waits, including the one on `IsRunning`, use `Task.Yield` as `src/Tests/DockerUpdateGuard.Tests/Helper/ScanLockObserver.cs:26` does. `docs/UNIT_TESTS.md` (*Time in tests*) forbids waiting with `Task.Delay` for time to pass.
+   - Minor because only the call's place or the test's wait changes.
+
+3. **Tester/Reviewer: AC6 contradicts Approach step 3 (changes AC6).** AC6 says a download that "throws leaves `<cache>/java-db` unchanged". Approach step 3 accepts an interruption between the two moves, which leaves a new `trivy-java.db` with the old or no `metadata.json`.
+   - Read AC6 as "a failure before the first file is moved leaves `<cache>/java-db` unchanged; a failure between the two moves leaves the new database without its new metadata, which only leads to another download".
+   - The `IOException` row of the test belongs to the runner call, not the install.
+   - Minor because the resulting behavior is harmless and already intended.
+
+4. **Dev: three more places in `DOCKER.md` become incomplete.** The plan lists only the time-out entry and the volume row.
+   - Line 9: the cache directory "holds no scan results, only Trivy's Java DB". It now also holds the staging directory during a download.
+   - Lines 107–108: with a volume the running UID cannot write, the staging directory cannot be created either. Each background download then fails with a warning in the log while the scan message still names only the time-out. Say so there.
+   - Time-out entry, "Run it while no vulnerability scan runs": the manual command writes straight into `java-db`, so it should also not run while a background download is running.
+   - Minor because these are document details.
