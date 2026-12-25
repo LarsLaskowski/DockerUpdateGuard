@@ -36,8 +36,11 @@ behavior is stated in [Vulnerabilities](../areas/vulnerabilities.md#trivy).
 
 ## Consequences
 
-- The recognition rests on Trivy's file layout, read in the source of v0.76.2. If a later version changes it, the general
-  timeout message appears again and nothing else breaks.
+- The recognition rests on Trivy's file layout, read in the source of v0.76.2 and measured with that version. If a later
+  version changes it, the general timeout message appears again and nothing else breaks. A Trivy update repeats the
+  measurement ([CONTRIBUTING](../CONTRIBUTING.md#updating-the-bundled-trivy)).
+- A repeated download command makes timeouts rarer, not impossible: a Java scan between the Java DB's expiry and the next
+  run still downloads it itself.
 - `TMPDIR` works on Unix only; on Windows neither the clean-up nor the recognition applies.
 - When the application itself is killed during a scan, that scan's directory stays until the container is recreated.
 - Option 2 can be added later without changing this decision's clean-up.

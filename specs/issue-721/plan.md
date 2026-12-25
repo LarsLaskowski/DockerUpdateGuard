@@ -2,7 +2,7 @@
 
 Source: Issue #721
 Tier: standard — the outcome message, the environment and the clean-up of the Trivy process change; no security control is created, changed or removed.
-Security areas touched: External process execution (Trivy's environment and its temporary files)
+Security areas touched: External process execution (Trivy's environment and its temporary files); Failure messages and remote text (two new fixed reasons); Logging and telemetry of external data (warnings 3426 and 3427)
 
 ## Problem / root cause
 
@@ -44,7 +44,7 @@ source and the design stays.
   `Trivy scan timed out after <N> seconds while Trivy was downloading its Java DB`, `<N>` being `RequestTimeoutSeconds`,
   and logs warning 3426 instead of 3424.
 - AC4: Any other timeout keeps `Trivy scan timed out after <N> seconds` and warning 3424, also when a file
-  `javadb.tar.gz` lies elsewhere in the scan's directory.
+  `javadb.tar.gz` lies elsewhere in the scan's directory, and when that directory cannot be read.
 - AC5: When the caller cancels, `ProcessRunner` throws only after the killed process has exited.
 - AC6: When the directory cannot be created, no process starts and the result is *failed*, `Trivy scan failed: the
   temporary directory of the scan could not be created`.
@@ -58,13 +58,13 @@ source and the design stays.
 | AC1 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncPassesOwnTemporaryDirectoryPerScanAsync` (two scans, two directories; checked inside the fake runner) | `TrivyVulnerabilityProviderScanDirectoryTests.cs` |
 | AC2 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncRemovesTemporaryDirectoryAsync` (one row per ending; the fake runner leaves nested files) | `TrivyVulnerabilityProviderScanDirectoryTests.cs` |
 | AC3 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncWhenJavaDbDownloadTimesOutNamesItAsync` | `TrivyVulnerabilityProviderScanDirectoryTests.cs` |
-| AC4 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncWhenOtherTimeoutKeepsMessageAsync` (rows: empty directory; `trivy-1/analyzer-composite-1/javadb.tar.gz`, which only the `oci-download-*` condition rejects; `trivy-1/oci-download-1/other.tar.gz`) | `TrivyVulnerabilityProviderScanDirectoryTests.cs` |
+| AC4 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncWhenOtherTimeoutKeepsMessageAsync` (rows: empty directory; `trivy-1/analyzer-composite-1/javadb.tar.gz`, which only the `oci-download-*` condition rejects; `trivy-1/oci-download-1/other.tar.gz`; the fake runner deletes the scan's directory and returns a timed-out result, which only the `catch` of `ContainsJavaDbDownload` turns into the general message) | `TrivyVulnerabilityProviderScanDirectoryTests.cs` |
 | AC5 | `ProcessRunnerRunAsyncWhenCancelledThrowsAfterProcessExitedAsync` (Linux; the child writes its PID, then sleeps; after the throw `/proc/<pid>` is gone) | `ProcessRunnerTests.cs` |
 | AC6 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncWhenTemporaryDirectoryCannotBeCreatedReturnsFailedAsync` (Linux; `TMPDIR` names a missing directory, restored in `finally`; the tests do not run in parallel) | `TrivyVulnerabilityProviderScanDirectoryTests.cs` |
 | AC7 | `TrivyVulnerabilityProviderGetVulnerabilitiesAsyncWhenTemporaryDirectoryCannotBeRemovedKeepsResultAsync` (the fake runner deletes the directory itself, so the removal throws `DirectoryNotFoundException`) | `TrivyVulnerabilityProviderScanDirectoryTests.cs` |
 | AC8 | check: the Reviewer compares the `DOCKER.md` entry with facts 5, 6 and 8 and with M1's result | — |
 
-AC4 pins behavior that holds today, so it is deferred to step 6. AC5 depends on a race in today's code: the Tester
+AC4 pins behavior that holds today, so it is deferred to step 6; its last row is written against the implementation. AC5 depends on a race in today's code: the Tester
 states in how many of 30 runs it fails before the fix, and it must pass in all 30 after it.
 
 ## Approach
@@ -74,7 +74,8 @@ states in how many of 30 runs it fails before the fix, and it must pass in all 3
   since `FailureReason` would call an `IOException` "connection failed". `Dispose` deletes recursively (a symbolic link
   is removed, never followed) and logs 3427 on the same two exceptions.
 - `ContainsJavaDbDownload` looks at exactly `trivy-*/oci-download-*/javadb.tar.gz`, so files Trivy extracts from an
-  untrusted image do not count. If a later Trivy renames them, the general timeout message comes back.
+  untrusted image do not count. It catches `IOException` and `UnauthorizedAccessException` and returns `false`; the
+  provider's general `catch` would otherwise report the timeout as "connection failed". If a later Trivy renames them, the general timeout message comes back.
 - The provider creates the directory inside its `try`, in a `using` block, so it is removed before the failure is mapped
   and before a cancellation leaves the method. The run and the mapping of its result move into a private method and the
   timeout result into another, which keeps `GetVulnerabilitiesAsync` shorter than today (RH2008).
@@ -137,6 +138,7 @@ No existing signature changes. Files no unit test can cover: none.
 
 - `docs/areas/vulnerabilities.md (+110 words)`
 - `docs/areas/hosting.md (+20 words)`
+- `docs/areas/telemetry.md (+25 words)`
 
 ## Documentation updates
 
@@ -148,12 +150,25 @@ Owner: the Dev, against the code as built.
 - `docs/areas/hosting.md`, *Container image*: "A killed scan leaves its `/tmp/trivy-<number>` directory behind" is no
   longer true; the scan's files lie in its own directory under `/tmp`, removed when the scan ends, and stay only when the
   application itself is killed, until the container is recreated.
+- `docs/areas/telemetry.md`, *Credentials and external data*, directly after "client certificate path).": "The warning
+  about a Trivy scan's temporary directory that could not be removed carries the exception too: its message can name a
+  path in that directory."
 - `DOCKER.md`, *"Trivy scan timed out after N seconds"*: drop the leftover sentence; name AC3's message; add
-  `docker exec dockerupdateguard trivy image --download-java-db-only` with: no time limit of the application applies; run
-  it while no vulnerability scan runs; the Java DB goes out of date after about three days, and the next Java scan then
-  downloads it again, so on a slow connection the command is repeated (by a scheduled job on the host, say); `docker exec`
-  does not see certificates mounted in `/app/certs`, so where the download needs them pass the `SSL_CERT_DIR` value from
-  the container's start log with `-e`. The volume hint stays.
+  `docker exec dockerupdateguard trivy image --download-java-db-only` with:
+  - no time limit of the application applies; run it while no vulnerability scan runs;
+  - it downloads only when the Java DB is missing or out of date (after about three days), so a run before that changes
+    nothing;
+  - repeating it, by a scheduled job on the host for example, makes timeouts rarer but does not rule them out: a Java
+    scan that starts after the Java DB went out of date and before the next run downloads it itself and can time out;
+  - `docker exec` does not see certificates mounted in `/app/certs`; where the download needs them, pass the
+    `SSL_CERT_DIR` value from the container's start log with `-e`.
+
+  The volume hint stays. `TRIVY_SKIP_JAVA_DB_UPDATE` is not mentioned: nobody has run it with v0.76.2.
+- `docs/CONTRIBUTING.md`, *Updating the bundled Trivy*: name record 0116 beside 0015 and 0016 as resting on measurements
+  of the bundled version; after step 5 insert a step that repeats M1 (with `TRIVY_CACHE_DIR` and `TMPDIR` set to empty
+  directories, kill `trivy image --download-java-db-only` during the download: the only file is
+  `trivy-*/oci-download-*/javadb.tar.gz` under `TMPDIR`; run it to the end: exit 0, `java-db` in the cache, `TMPDIR`
+  empty); today's step 6 becomes step 7.
 - `.squad/project.md (+1 words)`, *Security areas*, *External process execution*: add
   `Vulnerabilities/TrivyScanDirectory.cs` (the Dev reports the text, the orchestrator writes it).
 
@@ -161,7 +176,7 @@ The documented command is a single line: a failed or interrupted run leaves no h
 DB (fact 5), and running it again starts over.
 
 Checked without a hit: `docs/ARCHITECTURE.md` (its Trivy sentences name `TRIVY_SERVER` only for the address),
-`docs/areas/integration-failures.md`, `docs/areas/telemetry.md`, `INSTALL.md` (links the `DOCKER.md` entry, whose heading
+`docs/areas/integration-failures.md`, `INSTALL.md` (links the `DOCKER.md` entry, whose heading
 stays), `README.md`, `docs/UNIT_TESTS.md`.
 
 ## Architecture check
@@ -189,62 +204,24 @@ only. Trivy stays an external process behind `IProcessRunner`. No guarantee chan
   `trivy image --download-java-db-only` whenever the Java DB is out of date. The application could run that download
   itself, once at a time and with a limit of its own, and let the next scan use the result (option 2 of record 0116).
 
-## Security notes
+## Challenge
 
-Plan review, issue #721, `specs/issue-721/plan.md` at 19afc6380e6fe4d3e2fdcb513e7a213fd209bb24.
+No major objection. The three minor ones are accepted:
 
-**Result:** no blocking findings, two non-blocking ones. Tier `standard` is right: no security control is created, changed or removed. Server-address handling, the `--` marker and the fixed failure reasons stay as they are.
+1. `ContainsJavaDbDownload` on an unreadable directory: it returns `false` (*Approach*); AC4 and its test cover it.
+2. `docs/CONTRIBUTING.md` missed record 0116: added to *Documentation updates*, with a step that repeats M1.
+3. The `DOCKER.md` text overstated a scheduled job: it now says when the command downloads and that a Java scan can still
+   time out. `TRIVY_SKIP_JAVA_DB_UPDATE` is left out, as it was not measured.
 
-### What I checked
+## Security review
 
-**Trivy source** (I cloned v0.76.2, commit 3f6334d223b52188324af3b9923b4249cd206652):
-- Facts 3, 4, 6 and 8 hold (`pkg/x/os/os.go`, `pkg/oci/artifact.go`, `pkg/commands/app.go` `validateArgs`, `pkg/commands/artifact/run.go` `initJavaDB`, `pkg/javadb/client.go`).
-- For fact 2, I confirmed only that `Update` uses `context.Background()`. I did not re-read the `--timeout` transport path.
-- I did not re-check fact 5 (archive order).
-- I did not repeat M1. Its log entry agrees with the source.
+Approved with two non-blocking findings, both fixed in this plan rather than filed, since each is part of this change:
 
-**Can an untrusted image influence the directory?**
-- On the image-scan paths I read, files are created under names Trivy chooses: `analyzer-file-*`, `cached-file-*`, `jar-inner-*`, `docker-export-*`, `rpmdb-*/Packages`. Layer files are named by diff ID.
-- Copies of image files are set to 0600 rather than the image's mode (`pkg/fanal/analyzer/fs.go`, `CopyFileToTemp`).
-- I found no way for image content to produce `trivy-*/oci-download-*/javadb.tar.gz`. Even if it could, only the wording of the message would change.
+1. *Security areas touched* missed two areas: the header names *Failure messages and remote text* and *Logging and
+   telemetry of external data*. The tier stays `standard`.
+2. `docs/areas/telemetry.md` lists which log entries carry an exception: added to *Areas* and *Documentation updates* with
+   Security's sentence.
 
-**Directory mode and symbolic links.** I measured this with a scratch .NET 11 program that calls `Directory.CreateTempSubdirectory`, adds a file link, a directory link and a dangling link, then calls `Directory.Delete(path, true)`.
-- Run as root with `dotnet out/m.dll <scratch>/r1`, and as UID 65534 with `setpriv --reuid 65534 --regid 65534 --clear-groups /usr/lib/dotnet/dotnet /tmp/m65534/out/m.dll /tmp/m65534`.
-- Output as UID 65534 (root gave the same mode and link result):
-```
-/tmp/dockerupdateguard-trivy-SEeOe6 mode=UserExecute, UserWrite, UserRead
-dir exists=False victim file kept=True
-UnauthorizedAccessException: Access to the path '/tmp/dockerupdateguard-trivy-XjDCXs/ro/evil<ESC>[31m<LF>name' is denied.
-```
-- Mode 0700 and "a symbolic link is removed, never followed" are therefore confirmed.
-- The last line comes from a read-only subdirectory I made on purpose. It shows the exception type AC7 catches, and that its message names the path (finding 2).
-
-**Process handling.** Waiting for the exit after the kill closes the window in which Trivy could still write during the removal. The timeout branch already waits the same way.
-
-**Documented command.** `docker exec dockerupdateguard trivy image --download-java-db-only` runs as the container's configured user and gets the image's `TRIVY_CACHE_DIR`, `TRIVY_SKIP_VERSION_CHECK` and `TRIVY_DISABLE_TELEMETRY`. It needs no secret. The entrypoint does print the `SSL_CERT_DIR` value to the start log, as the plan says.
-
-### Findings
-
-1. **[NON-BLOCKING] `plan.md`, header *Security areas touched*: two touched areas are missing.**
-   - *Logging and telemetry of external data*: `.squad/project.md` names the `*Logging.cs` files there. The plan adds events 3426 (carries the image reference) and 3427 (carries an exception) to `TrivyVulnerabilityProviderLogging.cs`.
-   - *Failure messages and remote text*: AC3 and AC6 add texts that reach a result, one of them through `ReportableException`.
-   - I reviewed both areas here. The texts are fixed apart from the configured number, and 3426 carries the same data as 3424, so the tier does not change.
-   - Smallest fix, replacing the header line:
-     `Security areas touched: External process execution (Trivy's environment and its temporary files); Failure messages and remote text (two new fixed reasons); Logging and telemetry of external data (warnings 3426 and 3427)`
-
-   Recommendation: fix now
-
-2. **[NON-BLOCKING, verbatim] `docs/areas/telemetry.md`, *Credentials and external data*: this change makes the list incomplete, but the plan lists the file under "Checked without a hit".**
-   - The list says which log entries carry an exception with its message: the error entries of failed calls, plus the interval-lookup warning, named explicitly. Warning 3427 would be a second such warning.
-   - Its message names a local path (measured above). It holds no credential, and I found no image-controlled file name that could reach it, so logging the exception is acceptable.
-   - Smallest fix: add `docs/areas/telemetry.md` to the plan's *Areas* and *Documentation updates*, and insert this directly after "client certificate path).":
-```
-The warning about a Trivy scan's temporary directory that could not be removed carries the exception
-  too: its message can name a path in that directory.
-```
-
-   Recommendation: fix now
-
-### Observation, no change required
-
-If `TRIVY_CACHE_DIR` is unset and Go finds no user cache directory (neither `HOME` nor `XDG_CACHE_HOME` set), Trivy puts its cache under `os.TempDir()` (`pkg/cache/dir.go`). With this plan that is the per-scan directory, so the Java DB would be discarded after every scan. The shipped image sets `TRIVY_CACHE_DIR` and is not affected.
+Security's observation needs no change: without `TRIVY_CACHE_DIR` and without a user cache directory Trivy would put its
+cache into the scan's directory; the image sets `TRIVY_CACHE_DIR`. Security measured mode 0700 and that the recursive
+delete removes a symbolic link without following it.
