@@ -139,6 +139,8 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IProcessRunner, ProcessRunner>();
         services.AddSingleton<DefaultVulnerabilityProvider>();
         services.AddSingleton<DockerScoutVulnerabilityProvider>();
+        services.AddSingleton<TrivyJavaDbDownloadBackgroundService>();
+        services.AddSingleton<ITrivyJavaDbDownload>(serviceProvider => serviceProvider.GetRequiredService<TrivyJavaDbDownloadBackgroundService>());
         services.AddSingleton<TrivyVulnerabilityProvider>();
         services.AddSingleton<IVulnerabilityProviderResolver, VulnerabilityProviderResolver>();
 
@@ -170,6 +172,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<ResourceStatisticsRefreshBackgroundService>();
         services.AddHostedService<VulnerabilityRefreshBackgroundService>();
         services.AddHostedService<ScanCleanupBackgroundService>();
+        services.AddHostedService(serviceProvider => serviceProvider.GetRequiredService<TrivyJavaDbDownloadBackgroundService>());
     }
 
     #endregion // Methods
