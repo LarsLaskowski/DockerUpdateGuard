@@ -84,7 +84,7 @@ public class TrivyJavaDbDownloadBackgroundServiceTests
     private static TrivyJavaDbDownloadBackgroundService CreateService(IProcessRunner processRunner,
                                                                       TestLogger<TrivyJavaDbDownloadBackgroundService> logger,
                                                                       string executable = "",
-                                                                      string trivyBaseUrl = "http://trivy.local:4954")
+                                                                      string? trivyBaseUrl = "http://trivy.local:4954")
     {
         var optionsMonitor = new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions
                                                                               {
@@ -708,9 +708,10 @@ public class TrivyJavaDbDownloadBackgroundServiceTests
     [TestCategory("AC12")]
     [Timeout(TestTimeoutMilliseconds, CooperativeCancellation = true)]
     [DataRow(LongLineOutput, "http://trivy.local:4954", "a b{x}…")]
+    [DataRow(LongLineOutput, null, "a b{x}…")]
     [DataRow(UserInfoOutput, "https://user:secret@trivy:4954", "error output withheld because TrivyBaseUrl may carry credentials")]
     [DataRow(EmptyOutput, "http://trivy.local:4954", "no error output")]
-    public async Task TrivyJavaDbDownloadBackgroundServiceNonZeroExitLogsErrorExcerptAsync(string outputKind, string trivyBaseUrl, string expectedExcerpt)
+    public async Task TrivyJavaDbDownloadBackgroundServiceNonZeroExitLogsErrorExcerptAsync(string outputKind, string? trivyBaseUrl, string expectedExcerpt)
     {
         using var cache = new TrivyCacheDirectoryScope();
 
