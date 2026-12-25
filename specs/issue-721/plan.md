@@ -23,7 +23,7 @@ Trivy rows were read in the v0.76.2 source (the bundled version), shallow clone 
 | 4 | While the Java DB is downloaded and unpacked, `trivy-<n>/oci-download-<n>/javadb.tar.gz` exists; it is removed afterwards | `pkg/oci/artifact.go`, `download` (deferred `RemoveAll` after the unpacking); file name: `trivy-java-db` `.github/workflows/cron.yml` and the measurement in #721 | confirmed |
 | 5 | A kill while unpacking leaves no Java DB that Trivy takes for complete | the archive holds `trivy-java.db` before `metadata.json` (`trivy-java-db` `Makefile`); without metadata `Update` downloads again | confirmed |
 | 6 | `trivy image --download-java-db-only` needs no image argument and no server, fetches only the Java DB into `TRIVY_CACHE_DIR` and exits 0 | `pkg/commands/app.go`, `validateArgs`; `pkg/commands/artifact/run.go`, `initJavaDB` (returns `SkipScan` before the vulnerability DB) | confirmed |
-| 7 | The command of fact 6 runs as read, end to end | to verify: M1 below, orchestrator, before Security's plan review | unverified |
+| 7 | The command of fact 6 runs as read, end to end | M1 below, run by the orchestrator: (a) and (b) as described | confirmed |
 | 8 | An outdated Java DB is fetched again: past its next-update time (Trivy logs "cached for 3 days") and not downloaded within the last day | `pkg/javadb/client.go`, `isNewDB`, `Update` | confirmed |
 | 9 | On the caller's cancellation `ProcessRunner` kills the process but throws without waiting for its exit, so files could still be written while they are removed (related defect) | `ProcessRunner.RunAsync`, second `catch` | confirmed |
 | 10 | The files this plan changes carry no analyzer diagnostic today | *Analyzer gate* in a scratch worktree with the five existing files touched: 0 | confirmed |
