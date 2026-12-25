@@ -72,6 +72,8 @@ MSTest with **NSubstitute** (`Substitute.For<T>()`) for collaborators that cross
 - `TimeoutHttpMessageHandler` (`Helper/`) — an endpoint that never answers
 - `ConcurrencyTrackingHttpMessageHandler` (`Helper/`) — an endpoint that records concurrent requests
 - `ConcurrencyTrackingVulnerabilityProvider` (`Helper/`) — a vulnerability provider that records concurrent scans
+- `ProcessRunnerSubstitute` (`Helper/`) — a substituted process runner whose answer a test builds per call
+- `TrivyCacheDirectoryScope` (`Helper/`) — Trivy's cache directory: a temporary directory named by `TRIVY_CACHE_DIR` for the scope
 - `CountingHttpContent`, `ByteCountingHttpContent`, `CountingReadStream` (`Helper/`) — request and response bodies
 - `TestImageCatalogRepository` (`Helper/`) — the image catalog repository, without persistence
 - `TestScheduledBackgroundService`, `TestScanCleanupBackgroundService`, `TestOwnImageBaseRefreshBackgroundService` (`Helper/`) — the background job base, the cleanup job and the observed-image refresh
