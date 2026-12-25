@@ -1,3 +1,5 @@
+using DockerUpdateGuard.Infrastructure;
+
 namespace DockerUpdateGuard.Vulnerabilities;
 
 /// <summary>
@@ -5,14 +7,50 @@ namespace DockerUpdateGuard.Vulnerabilities;
 /// </summary>
 internal sealed class TrivyScanDirectory : IDisposable
 {
+    #region Constants
+
+    /// <summary>
+    /// Start of the name of every scan directory
+    /// </summary>
+    private const string DirectoryPrefix = "dockerupdateguard-trivy-";
+
+    /// <summary>
+    /// Failure reason reported when the directory cannot be created
+    /// </summary>
+    private const string NotCreatedReason = "the temporary directory of the scan could not be created";
+
+    #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Logger
+    /// </summary>
+    private readonly ILogger _logger;
+
+    #endregion // Fields
+
+    #region Constructors
+
+    /// <summary>
+    /// Constructor
+    /// </summary>
+    /// <param name="fullPath">Full path of the created directory</param>
+    /// <param name="logger">Logger</param>
+    private TrivyScanDirectory(string fullPath, ILogger logger)
+    {
+        FullPath = fullPath;
+        _logger = logger;
+    }
+
+    #endregion // Constructors
+
     #region Properties
 
     /// <summary>
     /// Full path of the directory
     /// </summary>
-#pragma warning disable CA1822, S2325 // Skeleton: removed with the implementation
-    public string FullPath => throw new InvalidOperationException("Skeleton: not implemented");
-#pragma warning restore CA1822, S2325
+    public string FullPath { get; }
 
     #endregion // Properties
 
@@ -25,7 +63,14 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// <returns>Scan directory</returns>
     public static TrivyScanDirectory Create(ILogger logger)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        try
+        {
+            return new TrivyScanDirectory(Directory.CreateTempSubdirectory(DirectoryPrefix).FullName, logger);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ReportableException(NotCreatedReason, ex);
+        }
     }
 
     #endregion // Static methods
@@ -35,13 +80,21 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// <summary>
     /// Determine whether the directory holds the archive of an unfinished Java DB download
     /// </summary>
-    /// <returns>True when the Java DB archive is present</returns>
-#pragma warning disable CA1822, S2325 // Skeleton: removed with the implementation
+    /// <returns>True when the Java DB archive is present, false when it is not or the directory cannot be read</returns>
     public bool ContainsJavaDbDownload()
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        try
+        {
+            // Only Trivy's own download location counts, not files it extracts from the scanned image
+            return Directory.EnumerateDirectories(FullPath, "trivy-*")
+                            .SelectMany(trivyDirectory => Directory.EnumerateDirectories(trivyDirectory, "oci-download-*"))
+                            .Any(downloadDirectory => File.Exists(Path.Combine(downloadDirectory, "javadb.tar.gz")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
-#pragma warning restore CA1822, S2325
 
     #endregion // Methods
 
@@ -50,7 +103,14 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        // Skeleton: removed with the implementation
+        try
+        {
+            Directory.Delete(FullPath, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.TrivyScanDirectoryNotRemoved(FullPath, ex);
+        }
     }
 
     #endregion // IDisposable
