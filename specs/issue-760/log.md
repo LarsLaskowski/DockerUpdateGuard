@@ -26,3 +26,5 @@ are quoted in full.
 | 2026-12-25 14:16 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/areas/telemetry.md:121; [NON-BLOCKING, verbatim] DOCKER.md:114-117 (rewrapped) |
 | 2026-12-25 14:17 | 7 Gate stamp | Orchestrator | PASS on 7d753fe4523540a08c6ee5f86f4fb3998ec31faf (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
 | 2026-12-25 14:17 | 7 Gate stamp | Orchestrator | PASS on 60d40f01e2254f1a894ebb20723908bfda54bf43 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-25 14:17 | 9 PR approval | Lead | RESULT: APPROVED — both Dev deviations accepted (channel carries the cache directory; Create removes staging after a failed preparation), coverage gaps confirmed; no follow-ups (opus/medium · 56,805 tokens · 5 tool uses · 16 s · 6 in · 1,905 out · 81,423 cache read · 41,897 cache write · 131,947 weighted) |
+| 2026-12-25 14:18 | 10 Triage skipped | Orchestrator | no follow-up issues |
