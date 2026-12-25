@@ -229,16 +229,30 @@ for this. Instead, either:
 ### "Trivy scan timed out after N seconds"
 
 The scan took longer than `DockerUpdateGuard:Vulnerabilities:RequestTimeoutSeconds` plus 10 seconds, and the Trivy
-process was killed. Trivy gets the same value as its own `--timeout`, so a slow scan can also fail with
+process was killed. When the message ends in `while Trivy was downloading its Java DB`, the time ran out while Trivy
+was fetching or unpacking its Java DB (see below). Trivy gets the same value as its own `--timeout`, so a slow scan can also fail with
 `Trivy exited with code X: ...`.
 
 - Keep the Trivy server's `/root/.cache` in a volume (the compose files use `dockerupdateguard-trivy-cache`). A server
   that lost it has every layer analyzed again.
 - Raise `DockerUpdateGuard:Vulnerabilities:RequestTimeoutSeconds` (default `120`, at most `300`).
-- For images with Java archives, the scan may be downloading Trivy's Java DB (about 1.0 GB, 1.6 GB unpacked,
-  2026-12-22). A killed download keeps no Java DB, so the next attempt starts over, and leaves its
-  `/tmp/trivy-<number>` directory in the container. A [volume on `/tmp/trivy`](#volumes-and-mounts) keeps a completed download when the
-  container is recreated.
+- Images with Java archives need Trivy's Java DB (about 1.0 GB to download, 1.6 GB unpacked, 2026-12-22). A killed
+  download keeps no Java DB, so the next scan starts it over. Fetch it without the scan's time limit:
+
+  ```shell
+  docker exec dockerupdateguard trivy image --download-java-db-only
+  ```
+
+  - No time limit of the application applies to this command. Run it while no vulnerability scan runs. If it fails, run
+    it again.
+  - It downloads only when the Java DB is missing or out of date (after about three days), so a run before that changes
+    nothing.
+  - Repeating it, for example by a scheduled job on the host, makes timeouts rarer but does not rule them out: a Java
+    scan that starts after the Java DB went out of date and before the next run downloads it itself and can time out.
+  - `docker exec` does not see the certificates mounted in `/app/certs`. Where the download needs them, pass the
+    `SSL_CERT_DIR` value from the container's start log with `-e`
+    (`docker exec -e SSL_CERT_DIR=<value> dockerupdateguard ...`).
+- A [volume on `/tmp/trivy`](#volumes-and-mounts) keeps a completed download when the container is recreated.
 
 ### "Bad Request - Invalid Hostname"
 

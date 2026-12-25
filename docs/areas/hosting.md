@@ -235,7 +235,9 @@ Other proxies:
   fail until it is given to that UID (`chown 64000:0` for the default user).
 - `/tmp` also takes the temporary files of a scan, among them the Java DB download (about 1.0 GB), which is still there
   while the database is unpacked; without a volume on `/tmp/trivy` that is about 2.6 GB (2026-12-22), in memory when
-  `/tmp` is a tmpfs. A killed scan leaves its `/tmp/trivy-<number>` directory behind.
+  `/tmp` is a tmpfs. A scan's files lie in a directory of its own under `/tmp`
+  ([Vulnerabilities](vulnerabilities.md#trivy)), removed when the scan ends; it stays behind when the application itself
+  is killed during the scan or the removal fails.
 - The image sets `TRIVY_SKIP_VERSION_CHECK=true` and `TRIVY_DISABLE_TELEMETRY=true`, so Trivy sends no update check
   or usage data to `check.trivy.dev` and contacts only the Trivy server, the Docker Engine at `/var/run/docker.sock`
   when it is mounted there, and the registries, including Trivy's Java DB repository when an image contains Java

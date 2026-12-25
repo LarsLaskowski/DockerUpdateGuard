@@ -106,6 +106,13 @@ scan run:
   process environment, added to the environment inherited from the application (an inherited `TRIVY_SERVER` is
   replaced), so it does not stand on the command line, where every user who can see the process could read the user
   info.
+- Every scan also gets a temporary directory of its own, `dockerupdateguard-trivy-<random>` in the application's
+  temporary directory, passed to the process as `TMPDIR`
+  ([0116](../decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md)).
+  It is removed with everything in it when the scan call ends, whether the scan succeeded, failed, timed out or was
+  cancelled; on a timeout and a cancellation the killed Trivy process has exited before. Trivy follows `TMPDIR` on Unix
+  only: on Windows its temporary files stay outside this directory, so they are not removed with it and a timeout does
+  not name the Java DB.
 - Besides the Trivy server, the Trivy process contacts only the Docker Engine at `/var/run/docker.sock` (Trivy reads
   the image from it first when the socket is mounted there) and the registries, including Trivy's Java DB repository
   when an image contains Java archives; the container image switches off Trivy's update check and telemetry
@@ -117,7 +124,11 @@ scan run:
 - The target is `<repository>:<tag>` for `docker.io` images and `<registry>/<repository>:<tag>` otherwise, followed by
   `@<digest>` when the digest is known.
 - The process gets `RequestTimeoutSeconds` plus 10 seconds. When that passes, the process and its children are killed
-  and the result is *failed*, "Trivy scan timed out after N seconds". Two causes of a long scan are a server that lost
+  and the result is *failed*, "Trivy scan timed out after N seconds". When the scan's temporary directory then holds the
+  archive of an unfinished Java DB download (`trivy-*/oci-download-*/javadb.tar.gz`, there while the database is
+  downloaded and unpacked), the message is "Trivy scan timed out after N seconds while Trivy was downloading its Java
+  DB"; [`DOCKER.md`](../../DOCKER.md#trivy-scan-timed-out-after-n-seconds) tells how to fetch it without the scan's time
+  limit. Two causes of a long scan are a server that lost
   its cache, so that every layer is analyzed again, and a Java DB download; a killed download keeps no Java DB, so the
   next attempt starts it over.
 - A non-zero exit code whose error output contains `MANIFEST_UNKNOWN`, `manifest unknown`, or both `manifest` and
@@ -217,7 +228,11 @@ The dashboard shows at most one hint about the vulnerability configuration:
   *failed* with a message ([Integration failures](integration-failures.md#outcomes)). An unexpected error inside a provider call becomes *failed*
   with `Trivy scan failed: <reason>` or `Docker Scout scan failed: <reason>`, where `<reason>` is a fixed reason
   ([Integration failures](integration-failures.md#fixed-failure-reasons)); a Trivy process that cannot be started reads `Trivy
-  scan failed: the Trivy executable could not be started`. Cancellation is not converted.
+  scan failed: the Trivy executable could not be started`. When the temporary directory of a Trivy scan cannot be
+  created, no process starts and the result is *failed*, `Trivy scan failed: the temporary directory of the scan could
+  not be created`. Cancellation is not converted.
+- A temporary directory of a Trivy scan that cannot be removed is only logged as a warning; the scan's result stays as
+  it is.
 - An unexpected error during a refresh ends the scan run *failed* with `Vulnerability refresh failed: <reason>`; work
   saved before stays saved, and the changes of the step that was aborted, by an error or a cancellation, are discarded
   before the run's final state is saved ([decision 0041](../decisions/0041-an-aborted-vulnerability-refresh-discards-its-unsaved-changes-before-the-runs-final-save.md)).
@@ -262,6 +277,9 @@ The dashboard shows at most one hint about the vulnerability configuration:
   save of one image version does not stop the vulnerability refresh.
 - [0031](../decisions/0031-docker-scout-assesses-a-digest-only-while-its-tag-still-points-to-it.md): Docker Scout
   assesses a digest only while its tag still points to it.
+
+- [0116](../decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md):
+  each Trivy scan gets its own temporary directory, and the Java DB stays with the scan.
 
 ## Not here
 
