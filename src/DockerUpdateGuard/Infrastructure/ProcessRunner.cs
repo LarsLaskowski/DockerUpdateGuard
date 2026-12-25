@@ -57,19 +57,20 @@ public class ProcessRunner : IProcessRunner
                     await process.WaitForExitAsync(timeoutSource.Token)
                                  .ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested == false)
-                {
-                    timedOut = true;
-
-                    process.Kill(true);
-                    await process.WaitForExitAsync(CancellationToken.None)
-                                 .ConfigureAwait(false);
-                }
                 catch (OperationCanceledException)
                 {
                     process.Kill(true);
 
-                    throw;
+                    // Wait before a cancellation is passed on, so the caller can rely on the process being gone
+                    await process.WaitForExitAsync(CancellationToken.None)
+                                 .ConfigureAwait(false);
+
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+
+                    timedOut = true;
                 }
             }
 

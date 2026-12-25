@@ -117,7 +117,8 @@ Every exported signal carries the same resource:
   integration calls, scan steps and user actions, the exception with its message, which can name a registry, Docker or
   database host. The warning of a failed interval lookup of a background job carries the exception too: its message
   can name the database host or hold the configuration validation failures (key names, configured instance names, a
-  client certificate path). Retry log
+  client certificate path). The warning about a Trivy scan's temporary directory that could not be removed carries the
+  exception too: its message can name a path in that directory. Retry log
   lines carry the request URL without its user info and query string.
 - A JSON parse failure of a remote answer, a token payload, the .NET release index or Trivy's report is logged with a
   fixed message, never the parser's: `Remote JSON is not valid at line <l>, byte <b> (counted from 0)`, with the

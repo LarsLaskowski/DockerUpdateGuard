@@ -137,8 +137,9 @@ Dependabot does not read the images of the Dockerfile (it names them through bui
 `aquasec/trivy` of the example compose files alone (`.github/dependabot.yml`), so the Trivy CLI the image bundles (the
 `TRIVY_IMAGE` build argument in `src/DockerUpdateGuard/Dockerfile`, pinned by digest) and the compose Trivy servers are
 updated by hand, together. Decision records
-[0015](decisions/0015-the-trivy-scan-target-follows-an-end-of-options-marker.md) and
-[0016](decisions/0016-the-bundled-trivy-skips-its-update-check-and-telemetry.md) rest on measurements of the bundled
+[0015](decisions/0015-the-trivy-scan-target-follows-an-end-of-options-marker.md),
+[0016](decisions/0016-the-bundled-trivy-skips-its-update-check-and-telemetry.md) and
+[0116](decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md) rest on measurements of the bundled
 version, so every new version is measured again before it is bundled, and the results go into the pull request:
 
 1. Take the digest of the new version's multi-arch image index (`docker buildx imagetools inspect
@@ -171,7 +172,10 @@ version, so every new version is measured again before it is bundled, and the re
    them, watching the process's DNS lookups and connections: the first reaches no destination other than those
    [Hosting](areas/hosting.md#container-image) lists, and never `check.trivy.dev`; the control run shows the request
    to `check.trivy.dev`, so the observation is known to see it.
-6. Change together: the `TRIVY_IMAGE` default and the version in its comment in the Dockerfile, the
+6. With `TRIVY_CACHE_DIR` and `TMPDIR` set to empty directories, run `trivy image --download-java-db-only` and kill it
+   (SIGKILL) during the download: the only file under `TMPDIR` is `trivy-*/oci-download-*/javadb.tar.gz`. Run it again
+   to the end: exit 0, `java-db` in the cache directory, `TMPDIR` empty.
+7. Change together: the `TRIVY_IMAGE` default and the version in its comment in the Dockerfile, the
    `aquasec/trivy:<version>` image of both Trivy servers in `docs/docker-compose.trivy.yml` and
    `docs/docker-compose.full.yml` (client and server stay on one version), and the bundled version named in
    [Hosting](areas/hosting.md#container-image) and in records 0005, 0015 and 0016: in place while a record is
