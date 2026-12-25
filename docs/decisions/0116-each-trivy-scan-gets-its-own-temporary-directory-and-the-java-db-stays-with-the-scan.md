@@ -1,6 +1,6 @@
 # 0116: Each Trivy scan gets its own temporary directory, and the Java DB stays with the scan
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Area:** Vulnerabilities
 - **Source:** Issue #721
