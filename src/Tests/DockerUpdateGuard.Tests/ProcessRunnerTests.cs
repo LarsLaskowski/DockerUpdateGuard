@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using DockerUpdateGuard.Infrastructure;
 
 namespace DockerUpdateGuard.Tests;
@@ -16,6 +18,56 @@ public class ProcessRunnerTests
     public TestContext TestContext { get; set; }
 
     #endregion // Properties
+
+    #region Static methods
+
+    /// <summary>
+    /// Determine whether the process holds at least the given resident memory
+    /// </summary>
+    /// <param name="processId">Process id</param>
+    /// <param name="kilobytes">Resident memory in kB</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>True when the resident memory is reached</returns>
+    private static async Task<bool> HoldsResidentMemoryAsync(string processId, long kilobytes, CancellationToken cancellationToken)
+    {
+        var lines = await File.ReadAllLinesAsync($"/proc/{processId}/status", cancellationToken)
+                              .ConfigureAwait(false);
+
+        return lines.Where(line => line.StartsWith("VmRSS:", StringComparison.Ordinal))
+                    .Any(line => long.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^2], CultureInfo.InvariantCulture) >= kilobytes);
+    }
+
+    /// <summary>
+    /// Wait until the child process has written its complete process id line and filled its memory, or the run has ended
+    /// </summary>
+    /// <param name="processIdFile">File the child writes its process id to</param>
+    /// <param name="run">Run of the child process</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Process id, or null when the run ended without one</returns>
+    private static async Task<string?> WaitForProcessIdAsync(string processIdFile, Task run, CancellationToken cancellationToken)
+    {
+        while (run.IsCompleted == false)
+        {
+            if (File.Exists(processIdFile))
+            {
+                var content = await File.ReadAllTextAsync(processIdFile, cancellationToken)
+                                        .ConfigureAwait(false);
+
+                if (content.EndsWith('\n')
+                    && await HoldsResidentMemoryAsync(content.Trim(), 250_000, cancellationToken).ConfigureAwait(false))
+                {
+                    return content.Trim();
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(5), cancellationToken)
+                      .ConfigureAwait(false);
+        }
+
+        return null;
+    }
+
+    #endregion // Static methods
 
     #region Methods
 
@@ -106,6 +158,50 @@ public class ProcessRunnerTests
         Assert.AreEqual("environmentVariables",
                         exception.ParamName,
                         "The exception must name the null parameter");
+    }
+
+    /// <summary>
+    /// Verify a cancellation by the caller is only thrown once the killed process has exited
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [OSCondition(OperatingSystems.Linux)]
+    public async Task ProcessRunnerRunAsyncWhenCancelledThrowsAfterProcessExitedAsync()
+    {
+        var runner = new ProcessRunner();
+        var directory = Directory.CreateTempSubdirectory("dug-test-");
+
+        try
+        {
+            using var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+
+            var processIdFile = Path.Combine(directory.FullName, "pid");
+            var run = runner.RunAsync("sh",
+                                      ["-c", "echo $$ > \"$1\"; exec dd if=/dev/zero of=/dev/null bs=256M status=none", "sh", processIdFile],
+                                      new Dictionary<string, string>(),
+                                      TimeSpan.FromSeconds(30),
+                                      cancellationTokenSource.Token);
+            var processId = await WaitForProcessIdAsync(processIdFile, run, TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsNotNull(processId, "The child process must be running before the cancellation");
+
+            // Looked at on the thread that completes the run, because a killed process is gone a moment later anyway
+            var processLeftWhenThrown = run.ContinueWith(_ => Directory.Exists($"/proc/{processId}"),
+                                                         CancellationToken.None,
+                                                         TaskContinuationOptions.ExecuteSynchronously,
+                                                         TaskScheduler.Default);
+
+            await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
+            await Assert.ThrowsAsync<OperationCanceledException>(() => run, "The cancellation of the caller must be propagated")
+                        .ConfigureAwait(false);
+
+            Assert.IsFalse(await processLeftWhenThrown.ConfigureAwait(false), "The killed process must have exited when the cancellation is thrown");
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
     }
 
     #endregion // Methods
