@@ -277,7 +277,6 @@ The dashboard shows at most one hint about the vulnerability configuration:
   save of one image version does not stop the vulnerability refresh.
 - [0031](../decisions/0031-docker-scout-assesses-a-digest-only-while-its-tag-still-points-to-it.md): Docker Scout
   assesses a digest only while its tag still points to it.
-
 - [0116](../decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md):
   each Trivy scan gets its own temporary directory, and the Java DB stays with the scan.
 

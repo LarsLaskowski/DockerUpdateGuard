@@ -204,5 +204,26 @@ public class ProcessRunnerTests
         }
     }
 
+    /// <summary>
+    /// Verify a run that exceeds its timeout is killed and reported as timed out
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public async Task ProcessRunnerRunAsyncWhenTimeoutPassesReportsTimedOutAsync()
+    {
+        var runner = new ProcessRunner();
+
+        var result = await runner.RunAsync("sleep",
+                                           ["30"],
+                                           new Dictionary<string, string>(),
+                                           TimeSpan.Zero,
+                                           TestContext.CancellationToken)
+                                 .ConfigureAwait(false);
+
+        Assert.IsTrue(result.TimedOut, "A run that exceeds its timeout must be reported as timed out");
+        Assert.AreNotEqual(0, result.ExitCode, "The process must have been killed");
+    }
+
     #endregion // Methods
 }
