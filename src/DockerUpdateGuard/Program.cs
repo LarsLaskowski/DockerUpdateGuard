@@ -27,13 +27,7 @@ public static partial class Program
 
         var app = builder.Build();
 
-        if (app.Environment.IsDevelopment() == false)
-        {
-            app.UseExceptionHandler("/error", createScopeForErrors: true);
-            app.UseHsts();
-            app.UseHttpsRedirection();
-        }
-
+        app.UseDockerUpdateGuardRequestPipeline();
         app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
         app.UseAntiforgery();
         app.MapStaticAssets();

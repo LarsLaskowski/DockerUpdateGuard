@@ -12,6 +12,7 @@ using DockerUpdateGuard.UI;
 using DockerUpdateGuard.Vulnerabilities;
 using DockerUpdateGuard.Vulnerabilities.Interfaces;
 
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -72,8 +73,22 @@ public static class ServiceCollectionExtensions
         services.AddDockerUpdateGuardTelemetry(configuration);
         AddOutboundHttpClients(services, applicationOptions);
         AddApplicationServices(services);
+        DisablePlatformForwardedHeaders(services, applicationOptions.ForwardedHeaders);
 
         return services;
+    }
+
+    /// <summary>
+    /// Stop the pass the platform adds for <c>ASPNETCORE_FORWARDEDHEADERS_ENABLED</c> while the application runs its own
+    /// </summary>
+    /// <param name="services">Service collection</param>
+    /// <param name="trust">Forwarded headers settings</param>
+    private static void DisablePlatformForwardedHeaders(IServiceCollection services, ForwardedHeaderTrustOptions trust)
+    {
+        if (trust.Enabled)
+        {
+            services.PostConfigure<ForwardedHeadersOptions>(options => options.ForwardedHeaders = ForwardedHeaders.None);
+        }
     }
 
     /// <summary>

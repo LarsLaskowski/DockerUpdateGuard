@@ -379,6 +379,67 @@ public class DockerUpdateGuardOptionsValidator : IValidateOptions<DockerUpdateGu
     }
 
     /// <summary>
+    /// Validate the forwarded headers settings; an invalid value is not repeated, and only the need for a trusted sender depends on the switch
+    /// </summary>
+    /// <param name="options">Forwarded headers settings</param>
+    /// <param name="failures">Failure list</param>
+    private static void ValidateForwardedHeaderOptions(ForwardedHeaderTrustOptions options, List<string> failures)
+    {
+        const string sectionKey = $"{DockerUpdateGuardOptions.SectionName}:ForwardedHeaders";
+
+        if (options.Enabled
+            && options.KnownProxies.Count == 0
+            && options.KnownNetworks.Count == 0)
+        {
+            failures.Add($"'{sectionKey}:KnownProxies' or '{sectionKey}:KnownNetworks' must be configured when forwarded headers are enabled");
+        }
+
+        ValidateEntries(options.KnownProxies,
+                        entry => ForwardedHeaderEntryParser.TryParseAddress(entry, out _),
+                        $"{sectionKey}:KnownProxies",
+                        "must be an IP address",
+                        failures);
+        ValidateEntries(options.KnownNetworks,
+                        entry => ForwardedHeaderEntryParser.TryParseNetwork(entry, out _),
+                        $"{sectionKey}:KnownNetworks",
+                        "must be a network in CIDR notation without host bits",
+                        failures);
+        ValidateRange(options.ForwardLimit,
+                      1,
+                      10,
+                      $"{sectionKey}:ForwardLimit",
+                      failures);
+        ValidateEntries(options.AllowedHosts,
+                        ForwardedHeaderEntryParser.IsSingleHost,
+                        $"{sectionKey}:AllowedHosts",
+                        "must name a host without scheme, port or path",
+                        failures);
+    }
+
+    /// <summary>
+    /// Validate each entry of a list and name an invalid one by its position
+    /// </summary>
+    /// <param name="entries">Configured entries</param>
+    /// <param name="isValid">Check of one entry</param>
+    /// <param name="listKey">Configuration path of the list</param>
+    /// <param name="requirement">Requirement an invalid entry misses</param>
+    /// <param name="failures">Failure list</param>
+    private static void ValidateEntries(IList<string> entries,
+                                        Func<string, bool> isValid,
+                                        string listKey,
+                                        string requirement,
+                                        List<string> failures)
+    {
+        for (var index = 0; index < entries.Count; index++)
+        {
+            if (isValid(entries[index]) == false)
+            {
+                failures.Add($"'{listKey}:{index}' {requirement}");
+            }
+        }
+    }
+
+    /// <summary>
     /// Validate that a value falls within an inclusive range
     /// </summary>
     /// <param name="value">Value to validate</param>
@@ -601,6 +662,7 @@ public class DockerUpdateGuardOptionsValidator : IValidateOptions<DockerUpdateGu
         ValidateVulnerabilityOptions(options.Vulnerabilities, failures);
         ValidateScanningOptions(options.Scanning, failures);
         ValidateDockerInstances(options.DockerInstances, failures);
+        ValidateForwardedHeaderOptions(options.ForwardedHeaders, failures);
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
