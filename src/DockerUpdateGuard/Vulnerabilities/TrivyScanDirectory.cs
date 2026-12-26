@@ -1,3 +1,4 @@
+using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.Infrastructure;
 
 namespace DockerUpdateGuard.Vulnerabilities;
@@ -76,6 +77,19 @@ internal sealed class TrivyScanDirectory : IDisposable
     #endregion // Static methods
 
     #region Methods
+
+    /// <summary>
+    /// Write the Docker configuration with the credentials of one registry into the scan's directory
+    /// </summary>
+    /// <param name="registry">Registry as it stands in the scan target</param>
+    /// <param name="credential">Credentials of the registry</param>
+    /// <returns>Full path of the directory that holds the Docker configuration</returns>
+#pragma warning disable CA1822, S2325 // Skeleton: removed with the implementation
+    public string WriteDockerConfiguration(string registry, TrivyRegistryCredentialOptions credential)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
+    }
+#pragma warning restore CA1822, S2325 // Skeleton: removed with the implementation
 
     /// <summary>
     /// Determine whether the directory holds the archive of an unfinished Java DB download

@@ -23,9 +23,15 @@ internal static class TrivyErrorOutput
     /// </summary>
     /// <param name="standardError">Captured standard error output</param>
     /// <param name="trivyBaseUrl">Configured Trivy server base URL</param>
+    /// <param name="hasRegistryCredentials">Whether the process got registry credentials</param>
     /// <returns>Error excerpt, withheld when the base URL contains an @ because Trivy may repeat its user info</returns>
-    public static string GetExcerpt(string standardError, string trivyBaseUrl)
+    public static string GetExcerpt(string standardError, string trivyBaseUrl, bool hasRegistryCredentials)
     {
+        if (hasRegistryCredentials)
+        {
+            throw new InvalidOperationException("Skeleton: not implemented");
+        }
+
         var lastLine = standardError.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                                     .LastOrDefault();
 
