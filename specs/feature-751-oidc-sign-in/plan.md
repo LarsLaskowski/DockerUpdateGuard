@@ -121,7 +121,8 @@ deadline. Challenge: `/_blazor` gets 401 with the status pages switched off for 
 could not be read goes to `/error`, not to the provider; otherwise the return address goes through `ReturnAddress`, and
 any failure is logged and redirected to `/error`. `ReturnAddress` keeps an address only when it starts with one `/`, its
 second character is neither `/` nor `\`, and it has no control character (browsers drop tabs and line breaks, so
-`/<tab>/host` is another site). `OnRemoteFailure` logs and redirects to `/error`. `GetUserInformationAsync` catches
+`/<tab>/host` is another site). `OnRemoteFailure` logs and redirects to `/error`; the platform
+sends it every exception of the callback, so the override catches none. `GetUserInformationAsync` catches
 everything but the browser's own abort and keeps the ID token's claims. `OnTicketReceived` first signs the cookie scheme
 out (fact 8; when the former session cannot be read then, `/error` and no new session, else its pages would go on), then
 replaces the user by `SignInPrincipal.Create`: `sub` and the resolved name only.
@@ -265,7 +266,8 @@ member changes; the page tests register their orchestrators in the container and
 
 *Image build check* (`.squad/stack.md`) for the new packages and pages: the Dev, at the end of G2 and of G3.
 
-Files no unit test can cover: none (`Program.cs` only calls tested extensions).
+Files no unit test can cover: `Program.cs` (the private `Main`; its two changed lines only call tested extensions, and the
+run of AC13 starts it).
 
 ## Areas
 
