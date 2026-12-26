@@ -1,6 +1,6 @@
 # 0118: Private registry credentials reach Trivy through a Docker configuration of the scan
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Area:** Vulnerabilities
 - **Source:** Issue #171
