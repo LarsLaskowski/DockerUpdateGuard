@@ -86,6 +86,13 @@ public class SignInHandlerTests
                     harness.Clock.Advance(TimeSpan.FromHours(1));
                 }
                 break;
+
+            case CallbackFailure.MetadataUnloadable:
+                {
+                    await harness.StartAsync(harness.CancellationToken);
+                    harness.Provider.Availability = ProviderAvailability.Down;
+                }
+                break;
         }
 
         return callbackAddress;
@@ -257,6 +264,7 @@ public class SignInHandlerTests
     [DataRow(nameof(CallbackFailure.Replayed))]
     [DataRow(nameof(CallbackFailure.RejectedSecret))]
     [DataRow(nameof(CallbackFailure.Expired))]
+    [DataRow(nameof(CallbackFailure.MetadataUnloadable))]
     public async Task SignInHandlerFailedCallbackShowsErrorWithoutSessionAsync(string failureName)
     {
         var harness = new SignInHarness(new OpenIdProviderStub());

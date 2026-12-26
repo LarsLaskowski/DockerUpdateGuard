@@ -67,14 +67,15 @@ public class SignInSessionStoreTests
     /// Create a session of a user
     /// </summary>
     /// <param name="expiresAtUtc">Expiry</param>
+    /// <param name="userName">User name</param>
     /// <returns>Session</returns>
-    private static AuthenticationTicket CreateTicket(DateTimeOffset expiresAtUtc)
+    private static AuthenticationTicket CreateTicket(DateTimeOffset expiresAtUtc, string userName = "alice")
     {
         var properties = new AuthenticationProperties
                          {
                              ExpiresUtc = expiresAtUtc,
                          };
-        var identity = new ClaimsIdentity([new Claim("sub", "alice-id"), new Claim("name", "alice")], "provider", "name", "role");
+        var identity = new ClaimsIdentity([new Claim("sub", $"{userName}-id"), new Claim("name", userName)], "provider", "name", "role");
 
         return new AuthenticationTicket(new ClaimsPrincipal(identity), properties, SignInDefaults.SessionScheme);
     }
@@ -148,6 +149,98 @@ public class SignInSessionStoreTests
 
                 Assert.AreEqual("alice", ticketBefore?.Principal.Identity?.Name, "The session must be valid until its expiry");
                 Assert.IsNull(ticketAfter, "An expired session must not sign anyone in");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify a stored session whose protection keys are gone is no session, instead of a failure of the database
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    public async Task SignInSessionStoreUndecryptableSessionIsNoSessionAsync()
+    {
+        var clock = new AdvanceableTimeProvider();
+        var logger = new TestLogger<SignInSessionStore>();
+
+        using (var database = new SqliteTestDatabase())
+        {
+            var services = CreateServices(database);
+
+            await using (services)
+            {
+                var context = new DefaultHttpContext();
+                var key = await CreateStore(services, clock, logger).StoreAsync(CreateTicket(clock.GetUtcNow().AddMinutes(5)));
+
+                var ticket = await CreateStore(services, clock, logger).RetrieveAsync(key, context, TestContext.CancellationToken);
+
+                Assert.IsNull(ticket, "A session nobody can decrypt must not sign anyone in");
+                Assert.IsFalse(SignInSessionStore.IsUnreadable(context), "The user must be able to sign in again instead of ending on the error page");
+                Assert.IsEmpty(logger.Entries, "The database has answered, so no failure of it may be logged");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify a renewed session keeps its key and gets the user and the expiry of the new ticket
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    public async Task SignInSessionStoreRenewedSessionHasNewTicketAndExpiryAsync()
+    {
+        var clock = new AdvanceableTimeProvider();
+
+        using (var database = new SqliteTestDatabase())
+        {
+            var services = CreateServices(database);
+
+            await using (services)
+            {
+                var store = CreateStore(services, clock, new TestLogger<SignInSessionStore>());
+                var key = await store.StoreAsync(CreateTicket(clock.GetUtcNow().AddMinutes(5)));
+
+                await store.RenewAsync(key, CreateTicket(clock.GetUtcNow().AddMinutes(10), "alice renewed"));
+
+                clock.Advance(TimeSpan.FromMinutes(9));
+
+                var ticketBefore = await store.RetrieveAsync(key);
+
+                clock.Advance(TimeSpan.FromMinutes(1));
+
+                var ticketAfter = await store.RetrieveAsync(key);
+
+                Assert.AreEqual("alice renewed", ticketBefore?.Principal.Identity?.Name, "The new ticket must replace the stored one until its own expiry");
+                Assert.IsNull(ticketAfter, "The session must end at the expiry of the new ticket");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verify the renewal of a session that was removed meanwhile does not bring it back
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    public async Task SignInSessionStoreRenewalOfRemovedSessionStoresNothingAsync()
+    {
+        var clock = new AdvanceableTimeProvider();
+
+        using (var database = new SqliteTestDatabase())
+        {
+            var services = CreateServices(database);
+
+            await using (services)
+            {
+                var store = CreateStore(services, clock, new TestLogger<SignInSessionStore>());
+                var ticket = CreateTicket(clock.GetUtcNow().AddMinutes(5));
+                var key = await store.StoreAsync(ticket);
+
+                await store.RemoveAsync(key);
+                await store.RenewAsync(key, ticket);
+
+                Assert.IsNull(await store.RetrieveAsync(key), "A request that was running during the sign-out must not undo it");
             }
         }
     }

@@ -7,10 +7,13 @@ using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Infrastructure;
 using DockerUpdateGuard.Portainer;
 using DockerUpdateGuard.Portainer.Interfaces;
+using DockerUpdateGuard.SignIn;
 using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.Vulnerabilities;
 using DockerUpdateGuard.Vulnerabilities.Interfaces;
 
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -649,6 +652,28 @@ public class ServiceCollectionExtensionsTests
                                     .Authentication;
 
         Assert.AreSequenceEqual(["openid"], signIn.Scopes, "A configured list must replace the default scopes instead of extending them");
+    }
+
+    /// <summary>
+    /// Verify the shipped settings, which leave the sign-in off, register neither authentication nor the services of the sign-in
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void ServiceCollectionExtensionsDisabledSignInRegistersNoAuthentication()
+    {
+        var configuration = CreateShippedConfiguration();
+        var services = new ServiceCollection();
+
+        services.AddDockerUpdateGuardHost(configuration);
+        services.AddDockerUpdateGuardWebInterface();
+
+        var signInServices = services.Select(descriptor => descriptor.ServiceType)
+                                     .Where(serviceType => serviceType == typeof(IAuthenticationService)
+                                                           || serviceType == typeof(IAuthenticationSchemeProvider)
+                                                           || serviceType == typeof(IConfigureOptions<AuthorizationOptions>)
+                                                           || serviceType.Namespace == typeof(SignInDefaults).Namespace);
+
+        Assert.IsEmpty(signInServices, "Without the sign-in the application must run exactly as before");
     }
 
     /// <summary>

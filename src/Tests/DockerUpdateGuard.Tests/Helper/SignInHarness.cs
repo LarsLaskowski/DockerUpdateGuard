@@ -103,6 +103,11 @@ internal sealed class SignInHarness : IAsyncDisposable
     #region Properties
 
     /// <summary>
+    /// Setting that turns the sign-in off again, with the provider still configured
+    /// </summary>
+    public static (string Name, string Value) Disabled => ($"{SettingsPrefix}Enabled", "false");
+
+    /// <summary>
     /// Provider
     /// </summary>
     public OpenIdProviderStub Provider { get; }

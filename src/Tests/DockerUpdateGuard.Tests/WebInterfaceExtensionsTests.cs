@@ -22,6 +22,43 @@ public class WebInterfaceExtensionsTests
     #region Methods
 
     /// <summary>
+    /// Verify the pages are served to everyone without a user while the sign-in is off, and its addresses do not exist
+    /// </summary>
+    /// <param name="method">HTTP method</param>
+    /// <param name="path">Requested path</param>
+    /// <param name="expectedStatusCode">Expected status code</param>
+    /// <param name="expectedText">Text of the answer</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("GET", "/", StatusCodes.Status200OK, "Dashboard")]
+    [DataRow("GET", "/signed-out", StatusCodes.Status404NotFound, "Page not found")]
+    [DataRow("GET", "/signin-oidc", StatusCodes.Status404NotFound, "Page not found")]
+    [DataRow("POST", "/sign-out", StatusCodes.Status405MethodNotAllowed, "Page not found")]
+    public async Task WebInterfaceExtensionsDisabledServesPagesWithoutUserAndHidesSignInPathsAsync(string method, string path, int expectedStatusCode, string expectedText)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub(), SignInHarness.Disabled);
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var browser = harness.CreateBrowser();
+
+            // A form for any unknown address is answered 405, and shows the page only with the anti-forgery token
+            var formToken = await browser.GetFormTokenAsync();
+            var response = await (method == HttpMethods.Post ? browser.PostAsync(path, (SignInHarness.FormTokenField, formToken)) : browser.GetAsync(path));
+
+            Assert.AreEqual(expectedStatusCode, response.StatusCode, "An address of the sign-in must answer like any unknown address");
+            Assert.Contains(expectedText, response.Body, "The address must show its content");
+            Assert.DoesNotContain("Sign out", response.Body, "Nobody is signed in, so nobody can sign out");
+            Assert.DoesNotContain("You are signed out", response.Body, "The page of the sign-out must not show");
+            Assert.IsEmpty(response.GetNewCookies("DockerUpdateGuard"), "No session may start");
+            Assert.IsEmpty(harness.Provider.RequestedAddresses, "The configured provider must not be contacted");
+        }
+    }
+
+    /// <summary>
     /// Verify a page request without a session goes to the provider, also for an address that does not exist
     /// </summary>
     /// <param name="path">Requested path</param>

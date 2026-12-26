@@ -210,7 +210,9 @@ internal sealed class SignInBrowser
         context.Request.Method = method;
         context.Request.Protocol = HttpProtocol.Http11;
         context.Request.Scheme = target.Scheme;
-        context.Request.Host = HostString.FromUriComponent(target);
+
+        // A browser leaves the default port out
+        context.Request.Host = new HostString(target.Authority);
         context.Request.Path = PathString.FromUriComponent(target);
         context.Request.QueryString = QueryString.FromUriComponent(target);
         context.Request.Headers.Cookie = string.Join("; ", GetCookies(target.AbsolutePath));

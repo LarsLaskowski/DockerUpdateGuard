@@ -2,6 +2,7 @@ using DockerUpdateGuard.SignIn;
 using DockerUpdateGuard.Tests.Helper;
 
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -96,6 +97,47 @@ public class WebInterfaceExtensionsSignInTests
     }
 
     /// <summary>
+    /// Verify a second sign-in shows the error page and stores no session while the database keeps the former one from being ended
+    /// </summary>
+    /// <param name="faultName">Fault of the database</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow(nameof(SessionDatabaseFault.ReadFails))]
+    [DataRow(nameof(SessionDatabaseFault.RemovalFails))]
+    public async Task WebInterfaceExtensionsNewSignInWithUnendableFormerSessionShowsErrorAsync(string faultName)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub());
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var browser = harness.CreateBrowser();
+            var firstTab = await browser.GetAsync("/");
+            var secondTab = await browser.GetAsync("/");
+
+            await browser.GetAsync(harness.Provider.Authorize(firstTab.Location));
+
+            var formerSession = Assert.ContainsSingle(await harness.GetStoredSessionsAsync(), "The first sign-in must store its session");
+
+            harness.Provider.IdTokenClaims = CreateUser("bob");
+            harness.SessionDatabase.Fault = Enum.Parse<SessionDatabaseFault>(faultName);
+
+            var callback = await browser.GetAsync(harness.Provider.Authorize(secondTab.Location));
+
+            harness.SessionDatabase.Fault = SessionDatabaseFault.None;
+
+            var session = Assert.ContainsSingle(await harness.GetStoredSessionsAsync(), "No session may be stored beside the former one");
+
+            Assert.AreEqual("/error", callback.Location, "The user must learn that the sign-in failed");
+            Assert.IsEmpty(callback.GetNewCookies("DockerUpdateGuard.Session"), "The browser must not get a session as bob while alice's pages go on");
+            Assert.AreEqual(formerSession.Key, session.Key, "The former session must be the one that is left");
+            Assert.IsGreaterThan(0, harness.Logs.Count(1015), "The operator must learn that the database failed");
+        }
+    }
+
+    /// <summary>
     /// Verify a session goes on after the application was replaced by a new instance on the same database
     /// </summary>
     /// <returns>Task</returns>
@@ -118,6 +160,37 @@ public class WebInterfaceExtensionsSignInTests
 
             Assert.AreEqual(StatusCodes.Status200OK, response.StatusCode, "The user must not have to sign in again");
             Assert.AreEqual("alice", response.Body, "The session must belong to the same user");
+        }
+    }
+
+    /// <summary>
+    /// Verify the application keeps its protection keys out of the database while the sign-in is off
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task WebInterfaceExtensionsDisabledStoresNoKeyAsync()
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub(), SignInHarness.Disabled);
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var browser = harness.CreateBrowser();
+
+            await browser.GetAsync("/");
+
+            // Protecting the anti-forgery token creates a key
+            var formToken = await browser.GetFormTokenAsync();
+            var dbContext = harness.CreateDbContext();
+
+            await using (dbContext)
+            {
+                Assert.AreNotEqual(string.Empty, formToken, "A key must have been used for the test to mean anything");
+                Assert.IsEmpty(await dbContext.DataProtectionKeys.ToListAsync(TestContext.CancellationToken), "No key may be stored without the sign-in");
+                Assert.IsEmpty(await harness.GetStoredSessionsAsync(), "No session may be stored without the sign-in");
+            }
         }
     }
 

@@ -28,5 +28,10 @@ internal enum CallbackFailure
     /// <summary>
     /// The user took too long at the provider
     /// </summary>
-    Expired
+    Expired,
+
+    /// <summary>
+    /// The application was restarted meanwhile and cannot load the provider's metadata
+    /// </summary>
+    MetadataUnloadable
 }
