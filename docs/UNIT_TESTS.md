@@ -84,6 +84,7 @@ MSTest with **NSubstitute** (`Substitute.For<T>()`) for collaborators that cross
 - `SaveChangesFailingDbContext` (`Data/`) — a database whose save fails
 - `SetRecordingDbContext` (`Data/`) — a database that records which entity sets the code asks for
 - `GatedSaveChangesDbContext` (`Data/`, created by `SqliteTestDatabase.CreateGatedSaveChangesDbContext`) — a database whose first save of an added vulnerability finding signals `SaveEntered` and waits for `ReleaseSave` before touching the database; `HoldCompletionSave` additionally holds the next save that completes a scan run (`CompletionSaveEntered`, `ReleaseCompletionSave`), so a test keeps the shared connection to one flow at a time
+- `InMemoryServer` (`Helper/`, started by `RequestPipelineHarness`) — the web server, without a socket: a test sends a request with a chosen sender address through the complete pipeline
 - `FocusRecordingJSRuntime` (`Helper/`) — the JS runtime of a bUnit context: forwards every call and records the framework's focus requests with the element reference id and the markup at that moment
 - `ScanLockObserver` (`Helper/`) — a scan lock registry observer: `WaitUntilWaitingAsync` yields until a second reference of a key exists or the run's task has completed
 - `SortableTimestampDbContext` (`Data/`, created by `SqliteTestDatabase.CreateSortableTimestampDbContext`) — SQLite that can order by timestamps, as PostgreSQL does
