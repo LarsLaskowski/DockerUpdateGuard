@@ -120,6 +120,38 @@ public class DockerUpdateGuardOptionsValidatorForwardedHeadersTests
     }
 
     /// <summary>
+    /// Verify every valid form of an entry passes with the lowest and the highest hop limit, whether the feature is enabled or not
+    /// </summary>
+    /// <param name="forwardLimit">Hop limit</param>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow("1")]
+    [DataRow("10")]
+    public void DockerUpdateGuardOptionsValidatorForwardedHeadersValidFormsPass(string forwardLimit)
+    {
+        (string Key, string Value)[] settings = [
+                                                    ("KnownProxies:0", "172.18.0.2"),
+                                                    ("KnownProxies:1", "2001:db8::2"),
+                                                    ("KnownNetworks:0", "172.18.0.0/16"),
+                                                    ("KnownNetworks:1", "2001:db8::/32"),
+                                                    ("ForwardLimit", forwardLimit),
+                                                    ("AllowedHosts:0", "updates.example.lan"),
+                                                    ("AllowedHosts:1", "192.0.2.10"),
+                                                    ("AllowedHosts:2", "[2001:db8::1]"),
+                                                    ("AllowedHosts:3", "*.example.lan"),
+                                                    ("AllowedHosts:4", "b\u00FCcher.example"),
+                                                ];
+        (string Key, string Value)[] enabledSettings = [("Enabled", "true"), .. settings];
+        (string Key, string Value)[] disabledSettings = [("Enabled", "false"), .. settings];
+
+        var enabledFailures = Validate(enabledSettings);
+        var disabledFailures = Validate(disabledSettings);
+
+        Assert.IsEmpty(enabledFailures, $"Every valid form must pass with the hop limit {forwardLimit}");
+        Assert.IsEmpty(disabledFailures, $"Every valid form must also pass with the hop limit {forwardLimit} while the feature is disabled");
+    }
+
+    /// <summary>
     /// Verify the shipped settings hold the section with its defaults and pass validation
     /// </summary>
     [TestMethod]

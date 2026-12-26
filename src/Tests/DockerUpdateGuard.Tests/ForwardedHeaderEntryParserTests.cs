@@ -2,6 +2,8 @@ using System.Net;
 
 using DockerUpdateGuard.Configuration;
 
+using Microsoft.AspNetCore.Http;
+
 namespace DockerUpdateGuard.Tests;
 
 /// <summary>
@@ -49,6 +51,7 @@ public class ForwardedHeaderEntryParserTests
     [DataRow("172.18.0.2:80")]
     [DataRow("172.18.0.0/16")]
     [DataRow("[::1]")]
+    [DataRow("::1]")]
     [DataRow("[::1]:80")]
     [DataRow("2001:db8::1%typo")]
     [DataRow("proxy.example.lan")]
@@ -150,6 +153,26 @@ public class ForwardedHeaderEntryParserTests
         var isValid = ForwardedHeaderEntryParser.IsSingleHost(value);
 
         Assert.IsFalse(isValid, $"The entry '{value}' must not be accepted as an allowed host");
+    }
+
+    /// <summary>
+    /// Verify entries that look like a host name but make the platform's normalization throw are rejected
+    /// </summary>
+    /// <param name="template">Entry with <c>#</c> in place of the character</param>
+    /// <param name="codePoint">Code point of the character the platform cannot normalize there</param>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow("xn--#.example", 0x00FC)]
+    [DataRow("updates#.example", 0x202E)]
+    public void ForwardedHeaderEntryParserHostThatCannotBeNormalizedIsRejected(string template, int codePoint)
+    {
+        var entry = template.Replace("#", char.ConvertFromUtf32(codePoint), StringComparison.Ordinal);
+
+        var isValid = ForwardedHeaderEntryParser.IsSingleHost(entry);
+
+        Assert.AreEqual(UriHostNameType.Dns, Uri.CheckHostName(entry), $"'{template}' with U+{codePoint:X4} must look like a host name, so that only the normalization rejects it");
+        Assert.ThrowsExactly<ArgumentException>(() => new HostString(entry).ToUriComponent(), $"The platform must be unable to normalize '{template}' with U+{codePoint:X4}");
+        Assert.IsFalse(isValid, $"'{template}' with U+{codePoint:X4} must be reported as invalid instead of aborting the validation");
     }
 
     /// <summary>
