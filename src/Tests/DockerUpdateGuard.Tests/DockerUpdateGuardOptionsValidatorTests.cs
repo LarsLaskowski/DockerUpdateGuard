@@ -1435,6 +1435,42 @@ public class DockerUpdateGuardOptionsValidatorTests
     }
 
     /// <summary>
+    /// Verify complete credentials of distinct registries pass, a second port of the same host included
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void DockerUpdateGuardOptionsValidatorValidTrivyRegistryCredentialsReturnSuccess()
+    {
+        var failures = ValidateTrivyRegistryCredentials(CreateTrivyRegistryCredential("registry.example.com"),
+                                                        CreateTrivyRegistryCredential("registry.example.com:5000", password: "p,a:s s"),
+                                                        CreateTrivyRegistryCredential("10.0.0.5:5000"));
+
+        Assert.IsEmpty(failures, $"Complete credentials of distinct registries must produce no failure: {string.Join("; ", failures)}");
+    }
+
+    /// <summary>
+    /// Verify unusable registry credentials are ignored while Trivy is not the active provider
+    /// </summary>
+    /// <param name="enabled">Is the vulnerability refresh enabled?</param>
+    /// <param name="provider">Configured provider</param>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow(true, VulnerabilityProviderKind.DockerScout)]
+    [DataRow(false, VulnerabilityProviderKind.Trivy)]
+    public void DockerUpdateGuardOptionsValidatorTrivyRegistryCredentialsOfOtherProviderAreNotValidated(bool enabled, VulnerabilityProviderKind provider)
+    {
+        var options = CreateValidOptions();
+
+        options.Vulnerabilities.Enabled = enabled;
+        options.Vulnerabilities.Provider = provider;
+        options.Vulnerabilities.TrivyRegistryCredentials = [CreateTrivyRegistryCredential("docker.io", "svc:scan", string.Empty)];
+
+        var validationResult = CreateAtSignValidator().Validate(Options.DefaultName, options);
+
+        Assert.IsTrue(validationResult.Succeeded, $"Credentials nothing uses must not keep the application from starting: {validationResult.FailureMessage}");
+    }
+
+    /// <summary>
     /// Create the credentials of a private registry
     /// </summary>
     /// <param name="registry">Registry</param>
