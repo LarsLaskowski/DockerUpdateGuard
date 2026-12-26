@@ -1,7 +1,7 @@
 # Spec: Optional forwarded-headers support behind a reverse proxy
 
 Source: Issue #283
-Status: Draft
+Status: Approved by Product Manager
 
 ## Problem
 
