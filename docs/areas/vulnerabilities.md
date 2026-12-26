@@ -20,17 +20,27 @@ All keys live under `DockerUpdateGuard:Vulnerabilities`:
 | `Provider` | `None` | `None`, `DockerScout` or `Trivy`; must not be `None` when `Enabled` is `true` |
 | `TrivyBaseUrl` | none | Absolute `http`/`https` URI without an `@` outside its user info ([Hosting](hosting.md)); required when `Enabled` is `true` and `Provider` is `Trivy` |
 | `TrivyExecutablePath` | `trivy` | Executable to start; resolved through `PATH`; an empty value means `trivy` |
+| `TrivyRegistryCredentials` | empty | List of `Registry`, `Username` and `Password`, one entry per private registry ([Trivy](#trivy)); rules below |
 | `DockerScoutLoginUrl` | `https://hub.docker.com/v2/users/login` | Absolute `http`/`https` URI without an `@` outside its user info, always validated |
 | `DockerScoutBaseUrl` | `https://api.scout.docker.com` | Absolute `http`/`https` URI without an `@` outside its user info, always validated |
 | `RequestTimeoutSeconds` | `120` | `1`–`300` |
 | `MaxParallelScans` | `1` | `1`–`8` |
 
+- The entries of `TrivyRegistryCredentials` are validated only while `Enabled` is `true` and `Provider` is `Trivy`.
+  `Registry` is trimmed when the configuration is loaded; `Username` and `Password` are kept as given. In the messages
+  below `<entry>` is `DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials` and `<i>` the position counted from 0:
+  - a blank `Registry`, `Username` or `Password`: `'<entry>:<i>:<property>' must be configured`, one failure per blank
+    value;
+  - a `Registry` that is not a host with an optional port (a scheme, a path or user info) or that is a Docker Hub host:
+    `'<entry>:<i>:Registry' must be a registry host with an optional port, other than Docker Hub`, without the value;
+  - a `Registry` that an earlier entry has, ignoring case: `'<entry>' contains duplicate registry '<Registry>'`;
+  - a `Username` with a colon: `'<entry>:<i>:Username' must not contain a colon`, without the value.
 - A configuration that breaks one of these rules fails startup ([Hosting](hosting.md)).
 - The provider is chosen anew at the start of every refresh from the current configuration, so a reloaded
   configuration takes effect with the next refresh. The provider chosen at the start of a refresh is used, and named
   as the source of every finding and assessment it stores, for the whole refresh, also when the configuration is
-  reloaded during it; each Trivy call reads the current `TrivyBaseUrl`, so a valid reload during a refresh to a
-  configuration without it (Docker Scout, or `Enabled` `false`) makes the remaining Trivy calls *not configured*.
+  reloaded during it; each Trivy call reads the current `TrivyBaseUrl` and `TrivyRegistryCredentials`, so a valid
+  reload during a refresh to a configuration without a `TrivyBaseUrl` (Docker Scout, or `Enabled` `false`) makes the remaining Trivy calls *not configured*.
   When `Enabled` is `false`, a refresh does nothing: no provider is
   called, no scan run is recorded and stored assessments and findings stay as they are.
 - Docker Scout uses the Docker Hub credentials `DockerUpdateGuard:DockerHub:UserName` and
@@ -119,6 +129,25 @@ scan run:
   result is then *failed*, "Trivy scan not possible yet: Trivy's Java DB is being downloaded in the background" (also
   for a `TrivyBaseUrl` with an `@`), logged as warning 3428 without Trivy's error text. Any other scan does not get the
   variable from the application, and any other error of a scan that got it is reported as usual.
+- **Private registries.** When an entry of `TrivyRegistryCredentials` has the image's registry (port included,
+  ignoring case), the application writes a Docker configuration into `docker/config.json` below the scan's temporary
+  directory and passes that `docker` directory as `DOCKER_CONFIG`
+  ([0118](../decisions/0118-private-registry-credentials-reach-trivy-through-a-docker-configuration-of-the-scan.md)).
+  The file holds one entry, keyed by the registry as it stands in the scan target, whose `auth` is the Base64 of
+  `<Username>:<Password>` in UTF-8. It is removed with the scan's directory. Without a matching entry no file is written
+  and the application sets no `DOCKER_CONFIG`. The application never sets `TRIVY_USERNAME` or `TRIVY_PASSWORD`, and
+  the background download of the Java DB gets no `DOCKER_CONFIG` from it. Trivy looks the credentials up by registry
+  (measured with v0.76.2: the Java DB host got no `Authorization` header).
+  - `Registry` is written as in the image reference, port included: `host` and `host:443` are different registries. A
+    name without a dot or port, other than `localhost`, never matches.
+  - `Username` must not contain a colon.
+  - An inherited `DOCKER_AUTH_CONFIG` is not replaced: Trivy prefers its entry for a registry to the one in the file.
+    With an inherited `TRIVY_REGISTRY_TOKEN` the configured entry is not used.
+  - An inherited `TRIVY_USERNAME`, `TRIVY_PASSWORD` or `TRIVY_REGISTRY_TOKEN` is offered to every registry Trivy
+    contacts; do not set them on the application.
+  - The file replaces a Docker configuration file the operator provides to Trivy for that scan, so a private mirror of
+    the Java DB on another registry gets no credentials from it during such a scan.
+  - For a registry given as a private IPv4 address (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), a loopback address or `localhost`, Trivy also tries plain HTTP, even when the registry offers HTTPS, and may then send the credentials unencrypted. Name the registry by a DNS name with HTTPS to rule this out.
 - Besides the Trivy server, the Trivy process contacts only the Docker Engine at `/var/run/docker.sock` (Trivy reads
   the image from it first when the socket is mounted there) and the registries, including Trivy's Java DB repository
   when an image contains Java archives; the container image switches off Trivy's update check and telemetry
@@ -171,6 +200,10 @@ scan run:
   replaced by "error output withheld because TrivyBaseUrl may carry credentials" in the message and the log, because
   Trivy may repeat parts of the URL's user info there (measured with Trivy v0.58.1: the password masked but the user
   name kept, a user name alone in full, the raw URL for an invalid escape).
+  Otherwise, when the scan got `DOCKER_CONFIG`, a non-empty error output is replaced in the message and the log by
+  "error output withheld because it may carry the registry credentials", because the registry chooses text that Trivy
+  repeats (measured with v0.76.2: the account name). The two cases above (missing Java DB, image gone) are recognized
+  first and keep their results. A refused login then has to be examined outside the application.
 - The JSON report on standard output is mapped per vulnerability of every result block: advisory id from
   `VulnerabilityID`; title from `Title`, else the advisory id; severity from `Severity` (`LOW`, `MEDIUM`, `HIGH`,
   `CRITICAL`, any case, everything else *not set*); affected package, installed and fixed version from `PkgName`,
@@ -262,7 +295,9 @@ The dashboard shows at most one hint about the vulnerability configuration:
   ([Integration failures](integration-failures.md#fixed-failure-reasons)); a Trivy process that cannot be started reads `Trivy
   scan failed: the Trivy executable could not be started`. When the temporary directory of a Trivy scan cannot be
   created, no process starts and the result is *failed*, `Trivy scan failed: the temporary directory of the scan could
-  not be created`. Cancellation is not converted.
+  not be created`. When the Docker configuration with the registry credentials cannot be written, no process starts
+  and the result is *failed*, `Trivy scan failed: the registry credentials of the scan could not be written`.
+  Cancellation is not converted.
 - A temporary directory of a Trivy scan that cannot be removed is only logged as a warning; the scan's result stays as
   it is.
 - An unexpected error during a refresh ends the scan run *failed* with `Vulnerability refresh failed: <reason>`; work
@@ -285,7 +320,8 @@ The dashboard shows at most one hint about the vulnerability configuration:
 - Messages are built from the image reference and the provider's error output (Trivy's excerpt, or for Docker
   Scout the failure message of Docker Hub's tag lookup with its body excerpt,
   [Integration failures](integration-failures.md#excerpts-of-remote-text)) or a fixed reason; no tokens or
-  passwords are put into them.
+  passwords are put into them by the application. For a Trivy scan that got registry credentials the error output is
+  replaced by a fixed text ([Trivy](#trivy)).
 
 ## Related decisions
 
@@ -313,6 +349,8 @@ The dashboard shows at most one hint about the vulnerability configuration:
   each Trivy scan gets its own temporary directory, and the Java DB stays with the scan.
 - [0117](../decisions/0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md):
   the Java DB is downloaded in the background into a staging directory after a scan timed out on it.
+- [0118](../decisions/0118-private-registry-credentials-reach-trivy-through-a-docker-configuration-of-the-scan.md):
+  private registry credentials reach Trivy through a Docker configuration of the scan.
 
 ## Not here
 

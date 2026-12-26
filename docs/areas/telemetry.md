@@ -106,19 +106,23 @@ Every exported signal carries the same resource:
 
 - Credential values never appear in log messages, log attributes or span attributes: not the Docker Hub PAT, the
   Portainer password or API token, the bearer tokens obtained from Docker Hub, registries, Docker Scout or Portainer,
-  nor the database connection string. Credentials travel only in request headers, and headers are not recorded.
+  the private registry credentials of Trivy scans, nor the database connection string. Request headers and request
+  bodies are not recorded. The Trivy process gets credentials in other ways: registry credentials in the scan's Docker
+  configuration file, user info of `TrivyBaseUrl` in `TRIVY_SERVER`
+  ([Vulnerabilities](vulnerabilities.md#trivy)).
 - Database statements are logged without parameter values.
 - What logs and spans may carry about external systems: configured instance names, image references (and container IDs and
   names, local image IDs, repository names and the Docker Hub account name taken from remote answers, with their control characters
   replaced, [Integration failures](integration-failures.md#remote-text-fields)), configured base
   URLs with any user info replaced by `***`, the Docker Hub account name, HTTP methods and status codes, the scheme,
   host and port of a rejected next-page link (cut to 300 characters), the bounded excerpt of a remote error response (like the rejected origin, Docker Scout's unknown severity value and Trivy's error messages, with its control characters replaced; [Integration failures](integration-failures.md#excerpts-of-remote-text)), counts, durations, error messages from external tools (Trivy's, of a scan and of the
-  Java DB download, only for a `TrivyBaseUrl` without `@`, [Vulnerabilities](vulnerabilities.md#trivy)) and, on the error entries of failed
+  Java DB download, only for a `TrivyBaseUrl` without `@`, and not those of a scan that got registry credentials,
+  [Vulnerabilities](vulnerabilities.md#trivy)) and, on the error entries of failed
   integration calls, scan steps and user actions, the exception with its message, which can name a registry, Docker or
   database host. The warning of a failed interval lookup of a background job carries the exception too: its message
   can name the database host or hold the configuration validation failures (key names, configured instance names, a
-  client certificate path). The warning about a Trivy scan's temporary directory that could not be removed carries the
-  exception too: its message can name a path in that directory. So do the warnings of a failed Java DB download (3435)
+  client certificate path, a registry host that occurs twice). The warning about a Trivy scan's temporary directory that
+  could not be removed carries the exception too: its message can name a path in that directory. So do the warnings of a failed Java DB download (3435)
   and of its staging directory that could not be removed (3436): their messages can name a path in Trivy's cache
   directory, when the process cannot be started the configured executable and the working directory, and after an
   invalid configuration reload the configuration validation failures (as above). Retry log lines carry the request URL

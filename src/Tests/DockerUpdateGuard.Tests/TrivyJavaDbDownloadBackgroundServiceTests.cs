@@ -80,11 +80,13 @@ public class TrivyJavaDbDownloadBackgroundServiceTests
     /// <param name="logger">Logger that captures the entries</param>
     /// <param name="executable">Configured Trivy executable</param>
     /// <param name="trivyBaseUrl">Configured Trivy server base URL</param>
+    /// <param name="credentials">Configured registry credentials</param>
     /// <returns>Service</returns>
     private static TrivyJavaDbDownloadBackgroundService CreateService(IProcessRunner processRunner,
                                                                       TestLogger<TrivyJavaDbDownloadBackgroundService> logger,
                                                                       string executable = "",
-                                                                      string? trivyBaseUrl = "http://trivy.local:4954")
+                                                                      string? trivyBaseUrl = "http://trivy.local:4954",
+                                                                      params TrivyRegistryCredentialOptions[] credentials)
     {
         var optionsMonitor = new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions
                                                                               {
@@ -94,6 +96,7 @@ public class TrivyJavaDbDownloadBackgroundServiceTests
                                                                                                         Provider = VulnerabilityProviderKind.Trivy,
                                                                                                         TrivyBaseUrl = trivyBaseUrl,
                                                                                                         TrivyExecutablePath = executable,
+                                                                                                        TrivyRegistryCredentials = credentials,
                                                                                                     },
                                                                               });
 
@@ -734,6 +737,45 @@ public class TrivyJavaDbDownloadBackgroundServiceTests
         Assert.Contains("exit code 7", warnings[0].Message, "The warning must carry the exit code");
         Assert.EndsWith(excerpt, warnings[0].Message, "The warning must end with the error excerpt of a scan");
         Assert.DoesNotContain("secret", warnings[0].Message, "Credentials of the server address must not be logged");
+    }
+
+    /// <summary>
+    /// Verify the download, which talks to the hosts of the Java DB only, gets none of the configured registry credentials
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [Timeout(TestTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task TrivyJavaDbDownloadBackgroundServiceDownloadPassesNoRegistryCredentialsAsync()
+    {
+        using var cache = new TrivyCacheDirectoryScope();
+
+        string[] variables = [];
+        string[] stagedFiles = ["not read"];
+        var processRunner = ProcessRunnerSubstitute.Create(call =>
+                                                           {
+                                                               variables = [.. call.ArgAt<IReadOnlyDictionary<string, string>>(2).Keys];
+                                                               stagedFiles = Directory.GetFiles(cache.StagingDirectory, "*", SearchOption.AllDirectories);
+
+                                                               return Task.FromResult(CreateResult());
+                                                           });
+        using var service = CreateService(processRunner,
+                                          new TestLogger<TrivyJavaDbDownloadBackgroundService>(),
+                                          credentials: new TrivyRegistryCredentialOptions
+                                                       {
+                                                           Registry = "ghcr.io",
+                                                           Username = "svc-scan",
+                                                           Password = "pull-only-token",
+                                                       });
+
+        await service.StartAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+        service.Request();
+
+        await WaitUntilIdleAsync(service, TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.AreEquivalent(new[] { TrivyCacheDirectoryScope.Variable, "TMPDIR" }, variables, "The download must get no variable that carries or names registry credentials");
+        Assert.IsEmpty(stagedFiles, "The download must find no file with registry credentials");
     }
 
     #endregion // Methods

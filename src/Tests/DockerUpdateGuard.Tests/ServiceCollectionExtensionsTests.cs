@@ -497,6 +497,43 @@ public class ServiceCollectionExtensionsTests
     }
 
     /// <summary>
+    /// Verify the resolved options carry every configured Trivy registry credential, with only the registry trimmed
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void ServiceCollectionExtensionsTrivyRegistryCredentialsAreBoundFromConfiguration()
+    {
+        var configuration = CreateInstanceConfiguration();
+        var services = new ServiceCollection();
+
+        configuration["DockerUpdateGuard:Vulnerabilities:Enabled"] = "true";
+        configuration["DockerUpdateGuard:Vulnerabilities:Provider"] = "Trivy";
+        configuration["DockerUpdateGuard:Vulnerabilities:TrivyBaseUrl"] = "http://trivy.local:4954";
+        configuration["DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:0:Registry"] = " registry.example.com ";
+        configuration["DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:0:Username"] = " svc-scan ";
+        configuration["DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:0:Password"] = " p,a:s s ";
+        configuration["DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:1:Registry"] = "registry.example.com:5000";
+        configuration["DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:1:Username"] = "svc-other";
+        configuration["DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:1:Password"] = "other-token";
+
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddDockerUpdateGuardHost(configuration);
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        var credentials = serviceProvider.GetRequiredService<IOptionsMonitor<DockerUpdateGuardOptions>>()
+                                         .CurrentValue
+                                         .Vulnerabilities
+                                         .TrivyRegistryCredentials
+                                         .Select(credential => $"{credential.Registry}|{credential.Username}|{credential.Password}")
+                                         .ToArray();
+
+        Assert.AreSequenceEqual(["registry.example.com| svc-scan | p,a:s s ", "registry.example.com:5000|svc-other|other-token"],
+                                credentials,
+                                "Every entry must be bound in its order, with user name and password exactly as configured");
+    }
+
+    /// <summary>
     /// Create a configuration with enabled Docker instances of the given names
     /// </summary>
     /// <param name="names">Configured names</param>

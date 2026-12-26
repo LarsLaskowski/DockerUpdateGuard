@@ -253,8 +253,8 @@ never their values.
 
 ### Secrets
 
-- The UI never shows configured secrets: the Docker Hub token, Portainer credentials and token and the database
-  connection string are neither displayed nor sent to the browser. Pages show only whether an integration is
+- The UI never shows configured secrets: the Docker Hub token, Portainer credentials and token, private registry
+  credentials and the database connection string are neither displayed nor sent to the browser. Pages show only whether an integration is
   configured, and the Docker Hub user name as the title of the My Images list.
 - Docker instance endpoints are shown with the user info of their URL replaced by `***`
   (`https://***@docker.example:2376/`), also for rows stored before the masking existed.

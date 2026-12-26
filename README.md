@@ -154,6 +154,7 @@ Rules: [Vulnerabilities](docs/areas/vulnerabilities.md#configuration).
 | `Provider` | `None` | Required when enabled | Supported values: `None`, `DockerScout`, `Trivy` |
 | `TrivyBaseUrl` | none | Required for `Trivy` | Base URL of the Trivy server used by the Trivy CLI in client mode |
 | `TrivyExecutablePath` | `trivy` | No | Path to the Trivy executable (resolved through `PATH` by default; bundled in the published container image) |
+| `TrivyRegistryCredentials` | empty | No | List of `Registry`, `Username` and `Password` with which Trivy pulls images from private registries ([details](DOCKER.md#private-registries-with-trivy)) |
 | `DockerScoutLoginUrl` | `https://hub.docker.com/v2/users/login` | No | Docker Hub login endpoint used by the `DockerScout` provider |
 | `DockerScoutBaseUrl` | `https://api.scout.docker.com` | No | Base address of the Docker Scout API |
 | `RequestTimeoutSeconds` | `120` | No | Timeout for vulnerability provider requests; for Docker Scout, per login or page request with its retries |

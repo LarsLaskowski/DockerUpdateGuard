@@ -183,4 +183,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0115](0115-docker-engine-operations-negotiate-the-api-version-and-keep-1-41-where-the-engine-supports-it.md) | Docker Engine operations negotiate the API version and keep 1.41 where the Engine supports it | Accepted | 2026-12-24 |
 | [0116](0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md) | Each Trivy scan gets its own temporary directory, and the Java DB stays with the scan | Accepted | 2026-12-25 |
 | [0117](0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md) | The Java DB is downloaded in the background into a staging directory after a scan timed out on it | Accepted | 2026-12-25 |
+| [0118](0118-private-registry-credentials-reach-trivy-through-a-docker-configuration-of-the-scan.md) | Private registry credentials reach Trivy through a Docker configuration of the scan | Accepted | 2026-12-26 |
 <!-- project:end index -->

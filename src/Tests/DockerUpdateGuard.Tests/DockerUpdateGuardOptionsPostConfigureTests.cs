@@ -166,6 +166,41 @@ public class DockerUpdateGuardOptionsPostConfigureTests
     }
 
     /// <summary>
+    /// Verify the registry of every Trivy registry credential is trimmed while user name and password stay as given
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public void DockerUpdateGuardOptionsPostConfigurePostConfigureTrimsTrivyCredentialRegistryOnly()
+    {
+        var options = new DockerUpdateGuardOptions();
+
+        options.Vulnerabilities.TrivyRegistryCredentials = [
+                                                               new TrivyRegistryCredentialOptions
+                                                               {
+                                                                   Registry = " Registry.Example.com ",
+                                                                   Username = " svc-scan ",
+                                                                   Password = " pull-only token ",
+                                                               },
+                                                               new TrivyRegistryCredentialOptions
+                                                               {
+                                                                   Registry = "\tother.example.com:5000",
+                                                               },
+                                                           ];
+
+        var postConfigure = new DockerUpdateGuardOptionsPostConfigure();
+
+        postConfigure.PostConfigure(null, options);
+
+        var credentials = options.Vulnerabilities.TrivyRegistryCredentials;
+
+        Assert.AreSequenceEqual(["Registry.Example.com", "other.example.com:5000"],
+                                [.. credentials.Select(credential => credential.Registry)],
+                                "Only the surrounding whitespace of every registry may be removed, not its case");
+        Assert.AreEqual(" svc-scan ", credentials[0].Username, "The user name must be kept as given");
+        Assert.AreEqual(" pull-only token ", credentials[0].Password, "The password must be kept as given, spaces included");
+    }
+
+    /// <summary>
     /// Verify missing options are rejected
     /// </summary>
     [TestMethod]

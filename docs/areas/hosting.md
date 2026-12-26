@@ -21,17 +21,19 @@ every feature area relies on it for validated configuration and a migrated datab
   [Security posture](#security-posture)). The key-by-key reference with defaults and ranges is
   the configuration reference in `README.md`; what each feature key means is stated in the feature's area document.
 - The environment defaults to `Production`. Only `Development` changes behavior here (see *HTTP pipeline*).
-- Secrets (database password, Docker Hub PAT, Portainer password or API token) are ordinary configuration values;
-  any of the sources above may supply them. There is no further secret-store integration.
+- Secrets (database password, Docker Hub PAT, Portainer password or API token, private registry passwords) are
+  ordinary configuration values; any of the sources above may supply them. There is no further secret-store integration.
 
 ### Validation
 
 - The whole `DockerUpdateGuard` section is validated as one unit. All rule violations are collected and reported
   together, each naming the offending key (for example `'DockerUpdateGuard:Database:MigrationRetryDelaySeconds' must be
-  greater than zero`). Messages name keys and, at most, configured instance names and a configured client-certificate
-  path; they never echo connection strings, passwords, tokens or file contents.
+  greater than zero`). Messages name keys and, at most, configured instance names, a configured client-certificate
+  path and a configured registry host that occurs twice; they never echo connection strings, passwords, tokens or file
+  contents.
 - Docker instance names are trimmed before validation, so messages name the trimmed name (see
-  [Docker instances](docker-instances.md), *Configured instances*).
+  [Docker instances](docker-instances.md), *Configured instances*). The registry of each Trivy registry credential is
+  trimmed too ([Vulnerabilities](vulnerabilities.md#configuration)).
 - Validation reads the configured client-certificate file (`CertificatePath`) of each enabled Docker instance, at
   startup and on every reload (none when it is blank or its extension is not `.pfx`/`.p12`); it reads no other file.
   The rules are in [Docker instances](docker-instances.md), *TLS options* and *Limits and errors*.
@@ -237,7 +239,7 @@ Other proxies:
   while the database is unpacked; without a volume on `/tmp/trivy` that is about 2.6 GB (2026-12-22), in memory when
   `/tmp` is a tmpfs. A scan's files lie in a directory of its own under `/tmp`
   ([Vulnerabilities](vulnerabilities.md#trivy)), removed when the scan ends; it stays behind when the application itself
-  is killed during the scan or the removal fails.
+  is killed during the scan or the removal fails. A directory left this way can hold a registry password.
 - A background download of the Java DB keeps its archive in the cache directory, not in `/tmp` itself. With an outdated
   Java DB in place it needs up to about 4.2 GB there (archive 1.0, new database 1.6, old database 1.6; 2026-12-22). A
   staging directory left by a killed application is removed at the next start.

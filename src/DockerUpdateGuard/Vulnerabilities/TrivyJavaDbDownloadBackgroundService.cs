@@ -133,7 +133,7 @@ public sealed class TrivyJavaDbDownloadBackgroundService : BackgroundService, IT
         }
         else if (executionResult.ExitCode != 0)
         {
-            var error = TrivyErrorOutput.GetExcerpt(executionResult.StandardError, options.TrivyBaseUrl ?? string.Empty);
+            var error = TrivyErrorOutput.GetExcerpt(executionResult.StandardError, options.TrivyBaseUrl ?? string.Empty, false);
 
             _logger.JavaDbDownloadFailed(executionResult.ExitCode, error);
         }
