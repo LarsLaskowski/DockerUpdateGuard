@@ -1,7 +1,3 @@
-using DockerUpdateGuard.Components;
-
-using MudBlazor.Services;
-
 namespace DockerUpdateGuard;
 
 /// <summary>
@@ -21,18 +17,11 @@ public static partial class Program
         var builder = WebApplication.CreateBuilder(args);
 
         builder.Services.AddDockerUpdateGuardHost(builder.Configuration);
-        builder.Services.AddMudServices();
-        builder.Services.AddRazorComponents()
-                        .AddInteractiveServerComponents();
+        builder.Services.AddDockerUpdateGuardWebInterface();
 
         var app = builder.Build();
 
-        app.UseDockerUpdateGuardRequestPipeline();
-        app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-        app.UseAntiforgery();
-        app.MapStaticAssets();
-        app.MapRazorComponents<App>()
-           .AddInteractiveServerRenderMode();
+        app.UseDockerUpdateGuardWebInterface();
 
         await app.InitializeDockerUpdateGuardAsync()
                  .ConfigureAwait(false);
