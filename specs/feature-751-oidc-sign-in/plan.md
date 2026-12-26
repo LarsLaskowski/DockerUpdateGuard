@@ -370,3 +370,52 @@ All by the Dev in G5, against the code as built, except the last two lines.
 
 The spec's *Out of scope*; #752 and #753. A vulnerability rescan that outlives its page still logs the failed reload of
 the page, as today; no issue unless the Reviewer sees more in it.
+
+## Security notes
+
+### Security plan review, delta confirmation, issue #751 (30a264f..803142d)
+
+B1, B2 and N1 to N3 are resolved, and the revised plan can go ahead. The delta brings two small gaps, both non-blocking with a one-line fix.
+
+#### Earlier findings
+
+| Finding | Status |
+| --- | --- |
+| B1, vulnerable package | Resolved. `Microsoft.Bcl.Cryptography` is pinned to 11.0.1 with the advisory named, and NU1903 is not suppressed. |
+| B2, end-session endpoint and `jwks_uri` | Resolved. The hint needs a well-formed `https` endpoint (`http` only under an `http` authority), and both https requirements follow the authority's scheme. Tests cover all three forms with the opt-in on, and AC16 now covers sign-out. |
+| N1, source of the expiry | Resolved. Reading the ticket once is better than my claim proposal, because there is only one source. A missing expiry or a failed read ends the page. |
+| N2, paused or evicted page | Resolved. The key is persisted by the running page too, and the test takes state from both. |
+| N3, cookies across ports | Resolved, text taken over verbatim. |
+
+#### Database outage
+
+I checked the new behavior by reading the plan against the cookie handler's source at `v11.0.1`. It fails closed:
+- **Unreadable session:** it counts as no session, so pages lead to `/error` and `/_blazor` gets 401. Only the open addresses are served.
+- **New sign-in during an outage:** it creates no session, so the former session's row is never bypassed or reused.
+- **Sign-out:** it never claims "Signed out" for a session that is still valid.
+- **Cost:** the 5 s wait is only reachable with a cookie this application issued.
+- **Open pages:** they still end on expiry, because the timer needs no database.
+
+#### Non-blocking
+
+##### [NON-BLOCKING] N4: a removal that times out can leave open pages running after the user is told "Signed out"
+- **Place:** plan.md, *Sessions* ("Removal ... has the same 5 s, deletes without tracking ... and then tells `SignInSessionMonitor`").
+- **Defect:** the delete can be committed although its answer arrives too late or is lost.
+  1. The removal counts as failed, so the monitor is not told and the browser shows `/error`.
+  2. The user tries again. The row is gone, so the plan's "No session: `/signed-out`" applies, and the monitor is again not told.
+  3. Other open pages of that session keep working until the session expires, up to 30 days. That breaks S5 and AC4.
+- **Fix:** tell the monitor in a `finally`, so also when the removal fails or times out. If the session is in fact still valid, its pages end and one click opens them again. Add to `SignOutEndpointFailingDatabaseShowsErrorAndKeepsSessionAsync` (removal case) that a watching page was told.
+- Recommendation: fix now
+
+##### [NON-BLOCKING] N5: the "Sign in" link of an ended page can lead to another site
+- **Place:** plan.md, *Open pages* ("the link 'Sign in' to the current path and query").
+- **Defect:** for a page opened as `http://app.lan//other.example/x`, path and query are `//other.example/x`, which a browser resolves to the other site. Someone lured to such an address while signed in sees "Page not found". When the session ends, the application's own "Sign in" link leads to the foreign site, which can imitate the sign-in. This is the input `ReturnAddress` exists for (E9), but the link does not go through it.
+- **Measured:** `dotnet run` on a one-line program printing `PathAndQuery` and its resolution against `http://app.lan/`:
+  `//other.example/x?a=1 -> http://other.example/x?a=1`
+- **Fix:** pass the link's address through `ReturnAddress.Normalize`, and add a test row with `//other.example` expecting `/` to `MainLayoutEndedSessionRemovesContentAndStartsNoNavigation`.
+- Recommendation: fix now
+
+#### Not verified
+
+- I did not re-measure facts 22 to 25. Fact 22 matches the handler source I read. Facts 23 and 24 rest on the Lead's reading of `blazor.web.js`, and the manual run checks the behavior they support.
+- The outage behavior itself is not measured. `WebInterfaceExtensionsUnreadableSessionServesErrorAndAssetsThenRecoversAsync` and the failing-database sign-out test cover it.
