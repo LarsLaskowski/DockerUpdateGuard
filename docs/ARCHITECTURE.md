@@ -98,10 +98,17 @@ composition root, which in order:
    UI facade (`IApplicationViewService`), all 7 scheduled background jobs
    and the on-request download of Trivy's Java DB (`AddHostedService`) — see
    §6 to §8.
+6. With `DockerUpdateGuard:ForwardedHeaders:Enabled`, switches off the platform's registered forwarded-headers options,
+   so that the platform's own switch adds no second pass (§11).
 
 `Program.cs` then adds MudBlazor (`AddMudServices()`) and Razor Components
 with **Interactive Server** rendering — Blazor Server only, no WebAssembly or
 Auto render mode anywhere in the app.
+
+The first part of the request pipeline is `ApplicationPipelineExtensions.UseDockerUpdateGuardRequestPipeline`:
+forwarded headers when enabled, then, outside `Development`, the exception handler, HSTS and the HTTPS redirect.
+It reads the validated options, so invalid configuration fails there, before the startup steps below. `Program.cs`
+adds the rest of the pipeline.
 
 After `WebApplication.Build()` and before `RunAsync()`, the host calls
 `ApplicationInitializationExtensions.InitializeDockerUpdateGuardAsync`,
@@ -170,7 +177,8 @@ Architecturally relevant points:
   `IOptionsMonitor<DockerUpdateGuardOptions>` on every use, so schedule and
   retry settings follow a configuration reload. Settings consumed while the
   container is composed (`HttpClient` base addresses and timeouts, the
-  database, telemetry) are fixed until restart.
+  database, telemetry) are fixed until restart, and so is
+  `DockerUpdateGuard:ForwardedHeaders`, which the pipeline reads once through `IOptions`.
 - `DockerUpdateGuardConnectionStringResolver` is used identically by the DI
   registration and the validator, so the two can never disagree about which
   connection string is active.
@@ -554,6 +562,10 @@ it links:
   perimeter above is what restricts who can do it
   ([Container actions](areas/container-actions.md),
   [Hosting and configuration](areas/hosting.md#security-posture)).
+- **Forwarded headers are believed only from configured senders and loopback**, and only when
+  `DockerUpdateGuard:ForwardedHeaders` is enabled; the pass is the application's own, with options of its own
+  ([Hosting and configuration](areas/hosting.md#reverse-proxy),
+  [decision 0119](decisions/0119-forwarded-headers-are-believed-only-from-configured-senders-in-a-pass-of-our-own.md)).
 - **No health-check or rate-limiting endpoints** are registered.
 - **Single-instance assumption for the scan engine.** The advisory lock
   (§3) serializes *migrations* across concurrently starting instances, but

@@ -45,6 +45,9 @@ Every exported signal carries the same resource:
 
 - Traces contain a span for every incoming HTTP request and every outgoing HTTP call, plus the application's own
   spans from the source `DockerUpdateGuard`.
+- When forwarded headers are enabled ([Hosting](hosting.md#reverse-proxy)), `client.address` of the span of an incoming
+  request is the address a trusted proxy forwarded. `network.peer.address` stays the proxy's, and `url.scheme` and
+  `server.address` stay as the proxy sent them, because they are recorded before the headers are processed.
 - Application spans emitted today:
 
   | Span name | Kind | Wraps | Attributes |
@@ -111,6 +114,9 @@ Every exported signal carries the same resource:
   configuration file, user info of `TrivyBaseUrl` in `TRIVY_SERVER`
   ([Vulnerabilities](vulnerabilities.md#trivy)).
 - Database statements are logged without parameter values.
+- With forwarded headers enabled, the client's address is on the spans of incoming requests. At the log level `Debug`
+  for `Microsoft.AspNetCore.HttpOverrides` the platform also logs the address of a sender whose headers were ignored,
+  and the text of a forwarded address it cannot parse.
 - What logs and spans may carry about external systems: configured instance names, image references (and container IDs and
   names, local image IDs, repository names and the Docker Hub account name taken from remote answers, with their control characters
   replaced, [Integration failures](integration-failures.md#remote-text-fields)), configured base

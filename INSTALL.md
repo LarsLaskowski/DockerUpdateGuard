@@ -247,6 +247,114 @@ the file's `AllowedHosts`; without one, the file decides.
 An internal CA is trusted by mounting its PEM file into `/app/certs` (read-only), also with the default
 non-root user; see [DOCKER.md](DOCKER.md).
 
+## Behind a reverse proxy
+
+A reverse proxy that terminates TLS must forward WebSocket connections and set the headers
+([Reverse proxy](docs/areas/hosting.md#reverse-proxy) has the requirements and an nginx example). The application
+believes its `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` only when you enable
+`DockerUpdateGuard:ForwardedHeaders` and name the address the proxy connects from. Which address that is, and how to
+keep others from arriving with it, depends on where the proxy runs:
+
+| Proxy runs | Address to trust | Keeping others out |
+| --- | --- | --- |
+| as a container on the application's Docker network | the proxy's own fixed address in `KnownProxies`, or a network only the two share in `KnownNetworks` | do not publish port 8080 |
+| on the Docker host | the gateway address of the application's Docker network, in `KnownProxies` | publish the port on the host's loopback only (`127.0.0.1:8080:8080`) |
+| on another machine | that machine's address, in `KnownProxies` (the expected case; confirm it in the log) | let only that machine reach the port (firewall) |
+
+The log names every sender whose headers were ignored, not only the proxy: trust an address from it only when it is
+the proxy's, or the gateway address in the setup on the Docker host. If a proxy on another machine shows up with the
+gateway address, every client of the published port does, so trust it only when no one else can reach that port.
+Docker's published ports usually bypass host firewall rules such as those of `ufw`; filter them in the `DOCKER-USER`
+chain or on a firewall in front of the host, and test it from a third machine.
+
+To see the address the application really sees, set this line under `environment:` of `dockerupdateguard`, run
+`docker compose up -d`, open the UI through the proxy and read `docker compose logs dockerupdateguard` for
+`Unknown proxy: <address>:<port>`:
+
+```yaml
+      Logging__LogLevel__Microsoft.AspNetCore.HttpOverrides: "Debug"
+```
+
+An address shown as `::ffff:172.18.0.1` is entered as `172.18.0.1`. Remove the line afterwards and run
+`docker compose up -d` again: at `Debug` the log holds client addresses.
+
+The settings go under `environment:` of the application's service, `dockerupdateguard`, in your `docker-compose.yml`.
+`ASPNETCORE_HTTPS_PORT` is the port of the proxy's HTTPS address; with it, the application redirects plain HTTP
+requests there.
+
+### Proxy container on the same Docker network
+
+Remove the `ports:` block of `dockerupdateguard`: a published port lets clients reach the application past the proxy.
+Then add the following lines to your `docker-compose.yml`. Pick a subnet that no other network on your host uses.
+`dockerupdateguard` stays on `default`, where it reaches PostgreSQL and the other services of your tier; the proxy is
+on `proxy` only.
+
+```yaml
+services:
+  dockerupdateguard:
+    networks:
+      - default
+      - proxy
+    environment:
+      DockerUpdateGuard__ForwardedHeaders__Enabled: "true"
+      DockerUpdateGuard__ForwardedHeaders__KnownProxies__0: "172.30.83.10"
+      ASPNETCORE_HTTPS_PORT: "443"
+
+  proxy:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      proxy:
+        ipv4_address: 172.30.83.10
+
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 172.30.83.0/24
+```
+
+`nginx.conf` holds what is inside the `http { }` block of the
+[nginx example](docs/areas/hosting.md#reverse-proxy), with `proxy_pass http://dockerupdateguard:8080;` in both
+locations, and `./certs` holds its certificate and key.
+
+### Proxy on the Docker host
+
+```yaml
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DockerUpdateGuard__ForwardedHeaders__Enabled: "true"
+      DockerUpdateGuard__ForwardedHeaders__KnownProxies__0: "172.18.0.1" # gateway of your network, see the log
+      ASPNETCORE_HTTPS_PORT: "443"
+```
+
+Replace the `ports:` block with this one, and point the proxy at `http://127.0.0.1:8080`.
+
+### Proxy on another machine
+
+```yaml
+    environment:
+      DockerUpdateGuard__ForwardedHeaders__Enabled: "true"
+      DockerUpdateGuard__ForwardedHeaders__KnownProxies__0: "192.168.10.5" # the proxy machine, see the log
+      ASPNETCORE_HTTPS_PORT: "443"
+```
+
+Keep the published port, and let only the proxy machine reach it.
+
+### Apply and check
+
+Run `docker compose up -d` to apply. If the browser then reports too many redirects, the application does not believe
+the proxy; see [Troubleshooting](docs/areas/hosting.md#troubleshooting). With `AllowedHosts` set in `.env`, list the
+name the proxy sends as `Host`. If the proxy sends another `Host` than the browser's and passes that one in
+`X-Forwarded-Host`, also set `DockerUpdateGuard__ForwardedHeaders__AllowedHosts__0` to the browser's name. HSTS makes
+browsers use HTTPS for every port of that host name, and a set HTTPS port redirects direct access to port 8080 too.
+
 ## Security notes
 
 - Mounting `/var/run/docker.sock` grants the container root-equivalent
