@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 namespace DockerUpdateGuard.Configuration;
 
 /// <summary>
-/// Normalizes the host configuration after binding and before validation: trims every Docker instance name and the Docker Hub registry host
+/// Normalizes the host configuration after binding and before validation: trims every Docker instance name, the Docker Hub registry host and every Trivy credential registry
 /// </summary>
 public sealed class DockerUpdateGuardOptionsPostConfigure : IPostConfigureOptions<DockerUpdateGuardOptions>
 {
@@ -22,6 +22,11 @@ public sealed class DockerUpdateGuardOptionsPostConfigure : IPostConfigureOption
         if (string.IsNullOrEmpty(options.DockerHub.Registry) == false)
         {
             options.DockerHub.Registry = options.DockerHub.Registry.Trim();
+        }
+
+        foreach (var credential in options.Vulnerabilities.TrivyRegistryCredentials.Where(entry => string.IsNullOrEmpty(entry.Registry) == false))
+        {
+            credential.Registry = credential.Registry.Trim();
         }
     }
 

@@ -195,6 +195,7 @@ public class DockerUpdateGuardOptionsValidator : IValidateOptions<DockerUpdateGu
             ValidateAbsoluteHttpUri(options.TrivyBaseUrl ?? string.Empty,
                                     $"{DockerUpdateGuardOptions.SectionName}:Vulnerabilities:TrivyBaseUrl",
                                     failures);
+            ValidateTrivyRegistryCredentials(options.TrivyRegistryCredentials, failures);
         }
 
         if (options.RequestTimeoutSeconds is <= 0 or > 300)
@@ -213,6 +214,73 @@ public class DockerUpdateGuardOptionsValidator : IValidateOptions<DockerUpdateGu
         ValidateAbsoluteHttpUri(options.DockerScoutBaseUrl,
                                 $"{DockerUpdateGuardOptions.SectionName}:Vulnerabilities:DockerScoutBaseUrl",
                                 failures);
+    }
+
+    /// <summary>
+    /// Validate the credentials of the private registries Trivy scans
+    /// </summary>
+    /// <param name="credentials">Configured registry credentials</param>
+    /// <param name="failures">Failure list</param>
+    private static void ValidateTrivyRegistryCredentials(IList<TrivyRegistryCredentialOptions> credentials, List<string> failures)
+    {
+        var listKey = $"{DockerUpdateGuardOptions.SectionName}:Vulnerabilities:TrivyRegistryCredentials";
+        var knownRegistries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        for (var index = 0; index < credentials.Count; index++)
+        {
+            var credential = credentials[index];
+            var entryKey = $"{listKey}:{index}";
+
+            ValidateTrivyCredentialRegistry(credential.Registry, listKey, entryKey, knownRegistries, failures);
+
+            if (string.IsNullOrWhiteSpace(credential.Username))
+            {
+                failures.Add($"'{entryKey}:Username' must be configured");
+            }
+            else if (credential.Username.Contains(':'))
+            {
+                failures.Add($"'{entryKey}:Username' must not contain a colon");
+            }
+
+            if (string.IsNullOrWhiteSpace(credential.Password))
+            {
+                failures.Add($"'{entryKey}:Password' must be configured");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Validate the registry of one Trivy registry credential; an invalid value is not repeated because it may hold credentials
+    /// </summary>
+    /// <param name="registry">Configured registry</param>
+    /// <param name="listKey">Configuration path of the credential list</param>
+    /// <param name="entryKey">Configuration path of the entry</param>
+    /// <param name="knownRegistries">Registries of the earlier entries</param>
+    /// <param name="failures">Failure list</param>
+    private static void ValidateTrivyCredentialRegistry(string registry,
+                                                        string listKey,
+                                                        string entryKey,
+                                                        HashSet<string> knownRegistries,
+                                                        List<string> failures)
+    {
+        if (string.IsNullOrWhiteSpace(registry))
+        {
+            failures.Add($"'{entryKey}:Registry' must be configured");
+
+            return;
+        }
+
+        var host = registry.Trim();
+
+        if (RegistryReferenceValidator.IsValidRegistry(host) == false
+            || DockerHubHosts.IsDockerHubHost(host))
+        {
+            failures.Add($"'{entryKey}:Registry' must be a registry host with an optional port, other than Docker Hub");
+        }
+        else if (knownRegistries.Add(host) == false)
+        {
+            failures.Add($"'{listKey}' contains duplicate registry '{host}'");
+        }
     }
 
     /// <summary>

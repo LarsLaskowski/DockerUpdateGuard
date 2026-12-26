@@ -14,6 +14,11 @@ internal static class TrivyErrorOutput
     /// </summary>
     private const string WithheldErrorOutput = "error output withheld because TrivyBaseUrl may carry credentials";
 
+    /// <summary>
+    /// Error text that replaces Trivy's error output when the process got registry credentials
+    /// </summary>
+    private const string WithheldRegistryErrorOutput = "error output withheld because it may carry the registry credentials";
+
     #endregion // Constants
 
     #region Static methods
@@ -24,14 +29,9 @@ internal static class TrivyErrorOutput
     /// <param name="standardError">Captured standard error output</param>
     /// <param name="trivyBaseUrl">Configured Trivy server base URL</param>
     /// <param name="hasRegistryCredentials">Whether the process got registry credentials</param>
-    /// <returns>Error excerpt, withheld when the base URL contains an @ because Trivy may repeat its user info</returns>
+    /// <returns>Error excerpt, withheld when the base URL contains an @ because Trivy may repeat its user info, or when the process got registry credentials because the registry chooses text that Trivy repeats</returns>
     public static string GetExcerpt(string standardError, string trivyBaseUrl, bool hasRegistryCredentials)
     {
-        if (hasRegistryCredentials)
-        {
-            throw new InvalidOperationException("Skeleton: not implemented");
-        }
-
         var lastLine = standardError.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                                     .LastOrDefault();
 
@@ -40,7 +40,12 @@ internal static class TrivyErrorOutput
             return "no error output";
         }
 
-        return trivyBaseUrl.Contains('@') ? WithheldErrorOutput : ResponseBodyExcerpt.Truncate(lastLine, ResponseBodyExcerpt.MaxBodyLength);
+        if (trivyBaseUrl.Contains('@'))
+        {
+            return WithheldErrorOutput;
+        }
+
+        return hasRegistryCredentials ? WithheldRegistryErrorOutput : ResponseBodyExcerpt.Truncate(lastLine, ResponseBodyExcerpt.MaxBodyLength);
     }
 
     #endregion // Static methods

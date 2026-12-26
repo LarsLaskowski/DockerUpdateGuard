@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.Json.Nodes;
+
 using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.Infrastructure;
 
@@ -19,6 +22,21 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// Failure reason reported when the directory cannot be created
     /// </summary>
     private const string NotCreatedReason = "the temporary directory of the scan could not be created";
+
+    /// <summary>
+    /// Failure reason reported when the Docker configuration with the registry credentials cannot be written
+    /// </summary>
+    private const string CredentialsNotWrittenReason = "the registry credentials of the scan could not be written";
+
+    /// <summary>
+    /// Name of the subdirectory that holds the Docker configuration
+    /// </summary>
+    private const string DockerConfigurationDirectoryName = "docker";
+
+    /// <summary>
+    /// Name of the Docker configuration file
+    /// </summary>
+    private const string DockerConfigurationFileName = "config.json";
 
     #endregion // Constants
 
@@ -74,6 +92,16 @@ internal sealed class TrivyScanDirectory : IDisposable
         }
     }
 
+    /// <summary>
+    /// Encode user name and password as the auth value of a Docker configuration entry
+    /// </summary>
+    /// <param name="credential">Credentials of the registry</param>
+    /// <returns>Base64 of user name, colon and password in UTF-8</returns>
+    private static string EncodeAuth(TrivyRegistryCredentialOptions credential)
+    {
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes($"{credential.Username}:{credential.Password}"));
+    }
+
     #endregion // Static methods
 
     #region Methods
@@ -84,12 +112,33 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// <param name="registry">Registry as it stands in the scan target</param>
     /// <param name="credential">Credentials of the registry</param>
     /// <returns>Full path of the directory that holds the Docker configuration</returns>
-#pragma warning disable CA1822, S2325 // Skeleton: removed with the implementation
     public string WriteDockerConfiguration(string registry, TrivyRegistryCredentialOptions credential)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var configuration = new JsonObject
+                            {
+                                ["auths"] = new JsonObject
+                                            {
+                                                [registry] = new JsonObject
+                                                             {
+                                                                 ["auth"] = EncodeAuth(credential),
+                                                             },
+                                            },
+                            };
+
+        try
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(FullPath, DockerConfigurationDirectoryName)).FullName;
+
+            // Stored unprotected on purpose (record 0118): Trivy has to read it, and the scan directory is removed with the scan
+            File.WriteAllText(Path.Combine(directory, DockerConfigurationFileName), configuration.ToJsonString());
+
+            return directory;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ReportableException(CredentialsNotWrittenReason, ex);
+        }
     }
-#pragma warning restore CA1822, S2325 // Skeleton: removed with the implementation
 
     /// <summary>
     /// Determine whether the directory holds the archive of an unfinished Java DB download
