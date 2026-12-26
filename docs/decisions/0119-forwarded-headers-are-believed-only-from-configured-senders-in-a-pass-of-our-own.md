@@ -1,6 +1,6 @@
 # 0119: Forwarded headers are believed only from configured senders, in a pass of our own
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Area:** Hosting and configuration
 - **Source:** Issue #283

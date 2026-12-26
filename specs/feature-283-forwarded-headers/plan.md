@@ -25,7 +25,7 @@ chosen sender address to the complete pipeline, startup filters included.
 | 8 | The platform normalizes each `AllowedHosts` entry with `new HostString(entry).ToUriComponent()` and then accepts every forwarded host for `*`, `0.0.0.0` or `[::]`, so full-width digits (U+FF10), ideographic stops (U+3002), a soft hyphen (U+00AD) or a full-width asterisk (U+FF0A) reach the same result | Security's review; probe with the real middleware: each such entry let `evil.test` through, and the rule below rejects each | confirmed |
 | 9 | `IPAddress.TryParse` accepts `172.18`, `1`, `010.0.0.1`, `0xac.18.0.2`, `[::1]` and `[::1]:80`; `IPNetwork.TryParse` accepts `172.18/16` (as `172.0.0.0/16`), `010.0.0.0/8`, `172.18.0.5/16` and `172.18.0.0/016` | probe | confirmed |
 | 10 | `Uri.CheckHostName` answers `Unknown` for a port, scheme, path, blank, `*` or surrounding space, `Dns` for names with `_` and for IDN names, `IPv6` with and without brackets | probe | confirmed |
-| 11 | `IOptions<T>.Value` is computed once, so it ignores a reload, and throws `OptionsValidationException` with the validator's messages | to verify: the tests of AC9 (service registration) and AC10 (reload) measure both, Tester, steps 5 and 6 | unverified |
+| 11 | `IOptions<T>.Value` is computed once, so it ignores a reload, and throws `OptionsValidationException` with the validator's messages | the tests of AC9 (service registration) and AC10 (reload) pass in the stamped suite | confirmed |
 | 12 | At `Debug`, `Microsoft.AspNetCore.HttpOverrides` logs `Unknown proxy: <address>:<port>` | probe (spec phase) | confirmed |
 | 13 | The production files and test file the plan edits carry no diagnostic today | *Analyzer gate* in a scratch worktree with each of them touched: 0 diagnostics | confirmed |
 | 14 | A proxy on the Docker host reaches the container with the network's gateway address | *Sandbox run* variant A, step 7: a host-network nginx on the Docker host appeared as the gateway `172.18.0.1` | confirmed |
@@ -60,7 +60,7 @@ Each guard has an input only it rejects: the canonical-form check `010.0.0.1`, t
 check `172.18.0.5/16`, the prefix check `172.18.0.0/016`, the address check inside a network `172.18/16`, the wildcard
 check `0.0.0.0` and `[::]`, the normalization before it the four entries of fact 8, the zone check
 `2001:db8::1%typo` and `fd00::%eth9/8`, the neutralized platform pass the switch row of AC8, the pass's position before the redirect
-AC2 with an HTTPS port set. The rows of fact 8 are written as `\u` escapes, and a test asserts the character is there.
+AC2 with an HTTPS port set. The rows of fact 8 build their character from its code point at run time (`char.ConvertFromUtf32`), and the test asserts it is there.
 
 ## Approach
 

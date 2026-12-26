@@ -184,5 +184,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0116](0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md) | Each Trivy scan gets its own temporary directory, and the Java DB stays with the scan | Accepted | 2026-12-25 |
 | [0117](0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md) | The Java DB is downloaded in the background into a staging directory after a scan timed out on it | Accepted | 2026-12-25 |
 | [0118](0118-private-registry-credentials-reach-trivy-through-a-docker-configuration-of-the-scan.md) | Private registry credentials reach Trivy through a Docker configuration of the scan | Accepted | 2026-12-26 |
-| [0119](0119-forwarded-headers-are-believed-only-from-configured-senders-in-a-pass-of-our-own.md) | Forwarded headers are believed only from configured senders, in a pass of our own | Proposed | 2026-12-26 |
+| [0119](0119-forwarded-headers-are-believed-only-from-configured-senders-in-a-pass-of-our-own.md) | Forwarded headers are believed only from configured senders, in a pass of our own | Accepted | 2026-12-26 |
 <!-- project:end index -->
