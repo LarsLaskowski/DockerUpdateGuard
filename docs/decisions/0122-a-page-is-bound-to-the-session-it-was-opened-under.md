@@ -24,11 +24,15 @@ after its session expired or was signed out.
    browser that does not cooperate keeps an empty, inert page.
 5. **A database poll per open page** — also sees a sign-out in another process, at one query per page and interval; all
    requests of a deployment go to one process already.
+6. **An ended page reloads by itself** — leads to sign-in without a click, but a provider that still has a session
+   answers silently: a second tab would undo the sign-out just made in the first, and an unattended tab would never
+   expire.
 
 ## Decision
 
 Option 4: a page remembers the session it was opened under and ends when that session expires, is signed out, or when
-another session's connection takes the page over. Sign-out reaches the open pages inside the process.
+another session's connection takes the page over. An ended page starts no navigation; only the user's click leads to
+sign-in. Sign-out reaches the open pages inside the process.
 The limits are in [Sign-in](../areas/sign-in.md).
 
 ## Consequences

@@ -43,9 +43,10 @@ to require a sign-in at the OpenID Connect provider they already run, whichever 
   the provider is back, the next attempt works without a restart.
 - E2: Sign-in fails after the provider was reached (cancelled, refused, took too long, a forged or replayed callback, a
   wrong client secret): `/error`, no session. No detail is shown; the log has a warning or error.
-- E3: Sign-out always ends the session first. The browser shows `/signed-out` when the provider has no end-session
-  endpoint or its metadata cannot be loaded (within 15 seconds). When the endpoint is known but down, the
-  browser may show its own connection error; `/` then leads to sign-in.
+- E3: Sign-out always ends the session first; while the database fails, it cannot, and shows `/error` instead. The
+  browser shows `/signed-out` when the provider has no end-session endpoint or its metadata cannot be loaded (within 15
+  seconds). When the endpoint is known but down, the browser may show its own connection error; `/` then leads to
+  sign-in.
 - E4: With a session, "Sign out" sent without a valid anti-forgery token is answered 400 and the session stays. No other
   request ends a session, so another site cannot sign a user out.
 - E5: "Sign out" is chosen on a page whose session has already ended: without a session the token is not checked,
@@ -73,7 +74,8 @@ to require a sign-in at the OpenID Connect provider they already run, whichever 
   With the switch off these rules do not apply.
 - E12: The provider sends a large ID token (many groups): sign-in and sign-out work, also behind a proxy with small
   header buffers. A token too long for the sign-out address is left out there and the client id sent instead; the
-  provider may then ask the user to confirm.
+  provider may then ask the user to confirm. The same holds when the end-session endpoint is malformed, or `http` while
+  `Authority` is `https`: the token would reach the log or travel unencrypted.
 - E13: UserInfo is missing, fails, or answers for another `sub`: sign-in succeeds with the name from the ID token. A blank
   claim counts as absent.
 

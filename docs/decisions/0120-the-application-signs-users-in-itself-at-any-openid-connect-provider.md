@@ -14,8 +14,9 @@ session, pages added later included, and the UI may be served over plain HTTP or
 
 The platform's handler covers the protocol but not all of the behavior: a failed UserInfo request fails the sign-in, the
 first metadata request ignores the caller's cancellation (Microsoft.IdentityModel 8.19.2), sign-out throws without an
-end-session endpoint, and a challenge returns to whatever path was requested, `//other.example` included. If the
-application does not add authentication itself, the platform adds it before forwarded headers are processed.
+end-session endpoint and hands the ID token to that endpoint also over plain HTTP, and a challenge returns to whatever
+path was requested, `//other.example` included. If the application does not add authentication itself, the platform adds
+it before forwarded headers are processed.
 
 ## Options considered
 
@@ -40,5 +41,9 @@ for every address not marked open (option 5); `/_blazor` is answered 401. The ru
 - Without the switch no authentication service or middleware is registered.
 - An update of the platform's handler or of Microsoft.IdentityModel can change what the subclass relies on; the tests run
   the real handler against a stand-in provider.
+- With an `https` provider, no secret or token goes to an address its metadata names with `http`; the opt-in for plain
+  HTTP concerns an `http` provider only.
+- The handler's package brings a `Microsoft.Bcl.Cryptography` with a known vulnerability; the version is pinned centrally
+  until the package itself requires a fixed one.
 - Every account the provider lets in may do everything until #752 adds a role.
 - An account disabled at the provider keeps its session until the session expires.

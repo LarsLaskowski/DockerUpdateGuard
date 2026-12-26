@@ -32,6 +32,8 @@ database, only when sign-in is enabled.
 
 ## Consequences
 
+- While the database fails, no session can be checked or ended: pages and sign-out show the error page, and the session
+  is valid again afterwards.
 - Whoever can read the database or a backup can take over sessions; the documentation says so.
 - The tables exist in every installation and stay empty without sign-in.
 - Enabling sign-in changes the protection keys once, so the browser's stored dark-mode choice is lost once.
