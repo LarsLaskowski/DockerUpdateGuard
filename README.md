@@ -115,6 +115,22 @@ Rules: [Hosting and configuration](docs/areas/hosting.md).
 
 \* At least one of `DockerUpdateGuard:ConnectionString` or `ConnectionStrings:{ConnectionStringName}` must be configured.
 
+### `DockerUpdateGuard:ForwardedHeaders`
+
+Whose `X-Forwarded-*` headers the application believes, behind a reverse proxy. Off by default. A change needs a
+restart. Rules: [Hosting and configuration](docs/areas/hosting.md#reverse-proxy); setups:
+[INSTALL.md](INSTALL.md#behind-a-reverse-proxy).
+
+| Key | Environment variable | Default | Description |
+| --- | --- | --- | --- |
+| `Enabled` | `DockerUpdateGuard__ForwardedHeaders__Enabled` | `false` | Processes `X-Forwarded-For`, `X-Forwarded-Proto` and, with `AllowedHosts`, `X-Forwarded-Host` of trusted senders |
+| `KnownProxies` | `DockerUpdateGuard__ForwardedHeaders__KnownProxies__0` | `[]` | Trusted proxy addresses (IPv4 or IPv6); loopback is always trusted |
+| `KnownNetworks` | `DockerUpdateGuard__ForwardedHeaders__KnownNetworks__0` | `[]` | Trusted networks in CIDR notation, without host bits |
+| `ForwardLimit` | `DockerUpdateGuard__ForwardedHeaders__ForwardLimit` | `1` | Number of forwarded hops processed (1–10) |
+| `AllowedHosts` | `DockerUpdateGuard__ForwardedHeaders__AllowedHosts__0` | `[]` | Host names accepted from `X-Forwarded-Host`; empty ignores the header |
+
+With `Enabled`, `KnownProxies` or `KnownNetworks` must have an entry.
+
 ### `DockerUpdateGuard:DockerHub`
 
 Rules: [Registries](docs/areas/registries.md).
@@ -330,7 +346,7 @@ See the JSON example above for the exact keys and structure.
 ## Notes for Docker-based deployments
 
 - The container listens on port 8080 by default
-- A reverse proxy in front of the application must forward WebSocket connections ([Reverse proxy](docs/areas/hosting.md#reverse-proxy))
+- A reverse proxy in front of the application must forward WebSocket connections ([Reverse proxy](docs/areas/hosting.md#reverse-proxy)); for it to be believed about HTTPS and the client, see [Behind a reverse proxy](INSTALL.md#behind-a-reverse-proxy)
 - The image sets `DockerUpdateGuard:DisplayVersion` from the image build argument
 - For Linux host monitoring, bind-mount `/var/run/docker.sock`
 - For TLS-secured remote engines, also mount the client certificate if `CertificatePath` is used; the container runs as a non-root user ([Container image](docs/areas/hosting.md#container-image))

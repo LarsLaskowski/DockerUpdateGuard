@@ -7,6 +7,7 @@ using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Infrastructure;
 using DockerUpdateGuard.Portainer;
 using DockerUpdateGuard.Portainer.Interfaces;
+using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.Vulnerabilities;
 using DockerUpdateGuard.Vulnerabilities.Interfaces;
 
@@ -27,6 +28,15 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class ServiceCollectionExtensionsTests
 {
+    #region Properties
+
+    /// <summary>
+    /// Test context
+    /// </summary>
+    public TestContext TestContext { get; set; }
+
+    #endregion // Properties
+
     #region Methods
 
     /// <summary>
@@ -531,6 +541,59 @@ public class ServiceCollectionExtensionsTests
         Assert.AreSequenceEqual(["registry.example.com| svc-scan | p,a:s s ", "registry.example.com:5000|svc-other|other-token"],
                                 credentials,
                                 "Every entry must be bound in its order, with user name and password exactly as configured");
+    }
+
+    /// <summary>
+    /// Verify an invalid known network fails the start of the application with the validation message, not with a parse error
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public async Task ServiceCollectionExtensionsInvalidKnownNetworkFailsStartupWithValidationMessage()
+    {
+        var settings = new Dictionary<string, string?>
+                       {
+                           ["DockerUpdateGuard:ForwardedHeaders:Enabled"] = "true",
+                           ["DockerUpdateGuard:ForwardedHeaders:KnownNetworks:0"] = "172.18.0.5/16",
+                       };
+
+        var exception = await Assert.ThrowsExactlyAsync<OptionsValidationException>(() => RequestPipelineHarness.StartAsync(settings, Environments.Production, TestContext.CancellationToken),
+                                                                                    "An invalid network must stop the start with a validation failure");
+
+        Assert.AreSequenceEqual(["'DockerUpdateGuard:ForwardedHeaders:KnownNetworks:0' must be a network in CIDR notation without host bits"],
+                                exception.Failures,
+                                "The failure must name the key of the invalid entry");
+    }
+
+    /// <summary>
+    /// Verify an invalid change of the forwarded headers settings fails validation when the options are next read
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public void ServiceCollectionExtensionsReloadedInvalidForwardedHeadersFailValidationOnRead()
+    {
+        var configuration = CreateInstanceConfiguration();
+        var services = new ServiceCollection();
+
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddDockerUpdateGuardHost(configuration);
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        var optionsMonitor = serviceProvider.GetRequiredService<IOptionsMonitor<DockerUpdateGuardOptions>>();
+
+        Assert.IsFalse(optionsMonitor.CurrentValue.ForwardedHeaders.Enabled, "The options must be valid before the change");
+
+        // As the options monitor does on a change; a reload here would already raise the failure in its change callback
+        configuration["DockerUpdateGuard:ForwardedHeaders:KnownProxies:0"] = "172.18";
+        serviceProvider.GetRequiredService<IOptionsMonitorCache<DockerUpdateGuardOptions>>()
+                       .TryRemove(Options.DefaultName);
+
+        var exception = Assert.ThrowsExactly<OptionsValidationException>(() => optionsMonitor.CurrentValue, "An invalid change must not be handed out as valid options");
+
+        Assert.AreSequenceEqual(["'DockerUpdateGuard:ForwardedHeaders:KnownProxies:0' must be an IP address"],
+                                exception.Failures,
+                                "The failure must name the key of the invalid entry");
     }
 
     /// <summary>

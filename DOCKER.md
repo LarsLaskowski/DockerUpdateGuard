@@ -80,6 +80,7 @@ Common JSON paths:
 | --- | --- |
 | `AllowedHosts` | Host names and IP addresses the UI answers, `;`-separated, without port; protection against DNS rebinding ([Security posture](docs/areas/hosting.md#security-posture)) |
 | `ConnectionStrings:DockerUpdateGuard` | PostgreSQL connection string |
+| `DockerUpdateGuard:ForwardedHeaders` | Behind a reverse proxy: whose `X-Forwarded-*` headers are believed ([Behind a reverse proxy](INSTALL.md#behind-a-reverse-proxy)) |
 | `DockerUpdateGuard:DockerInstances[0]:Name` | Display name of the first Docker instance |
 | `DockerUpdateGuard:DockerInstances[0]:BaseUrl` | Docker endpoint such as `unix:///var/run/docker.sock` |
 | `DockerUpdateGuard:DockerHub:UserName` | Optional Docker Hub username |
@@ -329,6 +330,12 @@ restart. See
 
 The interactive connection to `/_blazor` does not come up, typically because a reverse proxy does not forward
 WebSocket connections. See [Reverse proxy](docs/areas/hosting.md#reverse-proxy) for what the proxy must do.
+
+### Endless redirect behind a reverse proxy
+
+The browser reports too many redirects when an HTTPS port is set and the application does not believe the proxy, so it
+takes every request for plain HTTP. See [Troubleshooting in the hosting document](docs/areas/hosting.md#troubleshooting)
+and [Behind a reverse proxy](INSTALL.md#behind-a-reverse-proxy).
 
 ## Networking
 

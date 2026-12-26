@@ -42,6 +42,22 @@ every feature area relies on it for validated configuration and a migrated datab
 - Any violation fails startup: the process exits before the database is contacted and before any request is served.
 - The `Telemetry` section is validated even earlier, while services are registered; see [Telemetry](telemetry.md).
 - Rules owned by this area:
+  - the forwarded headers settings `DockerUpdateGuard:ForwardedHeaders:*` (see *Reverse proxy*). A trusted address is
+    complete, so that a typo never trusts another one, and an invalid value fails startup also with `Enabled: false`.
+    Each failure names the key, with the position of a list entry, and never the value:
+    - with `Enabled: true` and both lists empty: `'DockerUpdateGuard:ForwardedHeaders:KnownProxies' or
+      'DockerUpdateGuard:ForwardedHeaders:KnownNetworks' must be configured when forwarded headers are enabled`;
+    - `'DockerUpdateGuard:ForwardedHeaders:KnownProxies:0' must be an IP address`: an entry is an IPv4 address of four
+      decimal parts without leading zeros, or an IPv6 address without brackets and port (rejected: `172.18`,
+      `010.0.0.1`, `[::1]:80`, and an address with a zone the system does not know);
+    - `'DockerUpdateGuard:ForwardedHeaders:KnownNetworks:0' must be a network in CIDR notation without host bits`: such
+      an address, `/` and a prefix length written without leading zeros, with no bit set after the prefix (rejected:
+      `172.18.0.0`, `172.18/16`, `172.18.0.5/16`);
+    - `'DockerUpdateGuard:ForwardedHeaders:ForwardLimit' must be between 1 and 10`;
+    - `'DockerUpdateGuard:ForwardedHeaders:AllowedHosts:0' must name a host without scheme, port or path`: an entry is
+      a host name, an IPv4 address, an IPv6 address in brackets or a subdomain wildcard such as `*.example.lan`;
+      rejected are a blank entry, one with a scheme, port or path, and one that stands for every host (`*`, `0.0.0.0`,
+      `[::]`), also when it does so only once the platform has normalized it;
   - a connection string must resolve to a non-blank value (see *Database connection*);
   - `DockerUpdateGuard:Database:MaxConnectionRetryCount`, `MaxConnectionRetryDelaySeconds`,
     `MigrationStartupTimeoutSeconds`, `MigrationRetryDelaySeconds`, `MigrationLockTimeoutSeconds` and
@@ -135,6 +151,7 @@ registry never delays or prevents startup.
   - the connection string, `DockerUpdateGuard:ConnectionStringName` and all `DockerUpdateGuard:Database:*` keys;
   - `DockerUpdateGuard:DockerHub:ApiBaseUrl`, `DockerUpdateGuard:DockerHub:RequestTimeoutSeconds` (also the request
     timeout for generic registries and release-metadata feeds) and `DockerUpdateGuard:ReleaseMetadata:*`;
+  - the whole `DockerUpdateGuard:ForwardedHeaders` section;
   - the whole `Telemetry` section.
 - A reloaded configuration is validated by the same rules as at startup when it is next read; a reload that fails
   validation raises an error where it is read: the host keeps running, the background jobs keep their last known
@@ -146,10 +163,17 @@ registry never delays or prevents startup.
 ### HTTP pipeline
 
 - The application serves only its interactive web UI and static assets; there is no separate HTTP API.
+- In every environment, with `DockerUpdateGuard:ForwardedHeaders:Enabled`, the headers of a trusted sender replace
+  the request's scheme, host and client address before the application's own error handling, HSTS, HTTPS redirect,
+  not-found page and anti-forgery validation use them (see *Reverse proxy*). The platform's own steps before these,
+  such as the check of `AllowedHosts`, see the request as the proxy sent it.
 - Outside `Development`:
   - an unhandled exception while processing a request renders the `/error` page with a generic message
     ("Unexpected error"); no exception details, stack traces or configuration values are shown;
-  - HSTS is applied and HTTP requests are redirected to HTTPS when an HTTPS port is known to the server.
+  - HSTS is applied to HTTPS requests, and HTTP requests are redirected to HTTPS (status 307) when an HTTPS port is
+    known to the server, for example through `ASPNETCORE_HTTPS_PORT` or `HTTPS_PORT`. The redirect keeps path and query
+    and leaves out port 443. The container listens on plain HTTP, so behind a proxy a request counts as HTTPS only
+    when a trusted proxy says so.
 - In `Development`, the platform's developer exception page is shown instead and there is no HSTS or HTTPS
   redirection.
 - In every environment, a response with an error status code and no body (such as `404`) is re-rendered as the
@@ -165,13 +189,37 @@ Every page is interactive over a connection to `/_blazor`. A reverse proxy in fr
 - use a read timeout above 90 seconds, SignalR's long-polling poll timeout (example: 300 seconds), for the
   long-polling fallback;
 - not buffer the responses of `/_blazor`;
-- send all requests to one application instance, because a connection's state lives in that process.
+- send all requests to one application instance, because a connection's state lives in that process;
+- when `DockerUpdateGuard:ForwardedHeaders` is enabled, set `X-Forwarded-For` and `X-Forwarded-Proto` itself on every
+  request, and `X-Forwarded-Host` too when its `AllowedHosts` is used, replacing or appending to what the client sent:
+  a value the proxy passes through unchanged is believed as if it were the proxy's own.
 
 The proxy adds no login of its own: the application still needs the trusted perimeter of
-*Security posture*, and TLS, HSTS and the redirect to HTTPS are the proxy's (see *Known gaps*). The proxy forwards
-`Host`, so `AllowedHosts`, when set, lists the name in the browser's address bar.
+*Security posture*. TLS is the proxy's. HSTS and the redirect to HTTPS are the application's only when it processes
+the proxy's headers; otherwise it sees plain HTTP, and they are left to the proxy. The proxy forwards `Host`, so the
+top-level `AllowedHosts`, when set, lists the name in the browser's address bar.
 
-nginx, with a certificate of your own:
+Forwarded headers are off by default, and then `X-Forwarded-*` headers change nothing, unless the platform's own
+switch `ASPNETCORE_FORWARDEDHEADERS_ENABLED` is set, which the application leaves as it is. With
+`DockerUpdateGuard:ForwardedHeaders:Enabled: true`:
+
+- `X-Forwarded-For` (client address) and `X-Forwarded-Proto` (scheme) are processed only when the direct sender is
+  *trusted*: its address is in `KnownProxies` or `KnownNetworks`, or is loopback. An IPv4 entry also matches the
+  IPv4-mapped IPv6 form of the address. From any other sender all headers are ignored.
+- `X-Forwarded-Host` replaces the request's host only when the section's `AllowedHosts` covers its name; otherwise it
+  is ignored and the other headers still apply. Only the name is checked; a port in the header is taken as sent. The
+  top-level `AllowedHosts` still checks the `Host` the proxy sends, never `X-Forwarded-Host`.
+- At most `ForwardLimit` hops (default `1`, up to `10`) are processed, counted from the application outwards, and each
+  further one only when the previous address is trusted. With `1`, an address a client put into `X-Forwarded-For`
+  itself is not used.
+- `ASPNETCORE_FORWARDEDHEADERS_ENABLED` then adds nothing: no further hop and no trust of other senders.
+
+Which address to trust, and how to keep other clients from arriving with it, depends on where the proxy runs;
+[`INSTALL.md`](../../INSTALL.md#behind-a-reverse-proxy) has the three setups and the compose lines.
+
+nginx, with a certificate of your own. It reaches the published port, so it fits a proxy on the Docker host (with the
+port published on `127.0.0.1` and `proxy_pass http://127.0.0.1:8080`) or on another machine. The three
+`X-Forwarded-*` lines are for forwarded headers:
 
 ```nginx
 http {
@@ -190,6 +238,9 @@ http {
         # 1.1 is the default only from nginx 1.29.7 on
         proxy_http_version 1.1;
         proxy_set_header Host       $host;
+        proxy_set_header X-Forwarded-For   $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
         proxy_set_header Upgrade    $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
 
@@ -282,6 +333,11 @@ These properties hold today and must be provided for by the deployment:
 - **Enabling Portainer for a Docker instance lets anyone who reaches the UI start, stop and restart that instance's
   containers** through the configured Portainer credentials, with a confirmation and a recorded run (requester `UI`)
   but no identity ([Container actions](container-actions.md)).
+- **Forwarded headers are trusted only by configuration.** Whoever can send requests from a trusted address can set
+  the client address, the scheme and, within the section's `AllowedHosts`, the host. Trust the proxy's own address, not
+  a subnet that other clients share; a very wide network such as `0.0.0.0/0` trusts everyone. The gateway address of a
+  Docker network lies in its subnet and can stand for other clients that reach the published port, so whoever trusts
+  it must keep that port closed to them. No sign-in is added.
 - **Host names are accepted unrestricted unless `AllowedHosts` is set.** `AllowedHosts` (top-level key, environment
   variable `AllowedHosts`) lists the host names, `;`-separated, that requests may carry in `Host`; unset, empty or
   containing `*`, every name is accepted, which is the default.
@@ -291,7 +347,7 @@ These properties hold today and must be provided for by the deployment:
     browser uses must be listed like a name, `localhost` and `127.0.0.1` included, IPv6 in brackets (`[::1]`).
   - It is the deployment's protection against DNS rebinding, recommended for every deployment: set it to every name
     and address the browser's address bar uses for the UI; behind a reverse proxy, to the `Host` the proxy forwards
-    to the application (forwarded headers are not supported, see *Known gaps*). A change in `appsettings.json`
+    to the application: it checks that `Host`, never `X-Forwarded-Host`. A change in `appsettings.json`
     applies to the next request without a restart.
   - The documented compose files take it from `AllowedHosts` in `.env` and leave it unset without one. A value set
     there is an environment variable and wins over a mounted `appsettings.json`; an empty value does too and accepts
@@ -312,6 +368,10 @@ These properties hold today and must be provided for by the deployment:
 | Situation | Result |
 | --- | --- |
 | Invalid `DockerUpdateGuard` configuration at startup | Startup fails; every violation is reported with its key. |
+| `Enabled: true` for forwarded headers with no trusted address, or an invalid value of the section | Startup fails with the message of *Validation*. |
+| Forwarded headers from a sender that is not trusted | All are ignored; the request is handled as with the feature off. |
+| `X-Forwarded-Host` that the section's `AllowedHosts` does not cover | Ignored; the other forwarded headers still apply. |
+| More forwarded hops than `ForwardLimit` | Only that many, counted from the application outwards, are processed. |
 | No connection string resolves | Startup fails: `'DockerUpdateGuard:ConnectionString' or 'ConnectionStrings:{name}' must be configured`. |
 | Invalid `Telemetry` configuration | Startup fails before the host is built (see [Telemetry](telemetry.md)). |
 | Database unreachable within `MigrationStartupTimeoutSeconds` | The attempts are logged; startup fails. |
@@ -342,11 +402,22 @@ These properties hold today and must be provided for by the deployment:
 - *Fix:* apply the [reverse proxy requirements](#reverse-proxy): forward the upgrade headers and set the read
   timeout above 90 seconds.
 
+**The browser reports too many redirects behind a reverse proxy.**
+
+- *Symptom:* every page ends in an endless redirect to the same HTTPS address.
+- *Cause:* an HTTPS port is set, and the application sees plain HTTP: the proxy's address is missing from `KnownProxies`
+  and `KnownNetworks`, forwarded headers are not enabled, or the proxy does not send `X-Forwarded-Proto: https`.
+- *Check:* set the log level of `Microsoft.AspNetCore.HttpOverrides` to `Debug`; `Unknown proxy: <address>:<port>`
+  names a sender whose headers were ignored (see
+  [`INSTALL.md`](../../INSTALL.md#behind-a-reverse-proxy)).
+- *Fix:* trust the proxy's address, or have the proxy send the header, and restart the application.
+
+Two side effects of HTTPS behind a proxy: HSTS makes browsers use HTTPS for every port of that host name, and a set
+HTTPS port redirects direct access to port `8080` too.
+
 ### Known gaps
 
-- Forwarded headers from a reverse proxy are not supported. Behind a TLS-terminating proxy the application sees
-  plain HTTP, so it never sends HSTS and HTTPS redirection cannot determine a port; both are left to the proxy.
-  Tracked in [#283](https://github.com/LarsLaskowski/DockerUpdateGuard/issues/283).
+None.
 
 ## Related decisions
 
@@ -369,6 +440,8 @@ These properties hold today and must be provided for by the deployment:
   restore.
 - [0065](../decisions/0065-allowed-host-names-stay-open-by-default-and-optional-in-the-compose-files.md): the
   allowed host names stay open by default and are optional in the compose files, passed through from `.env`.
+- [0119](../decisions/0119-forwarded-headers-are-believed-only-from-configured-senders-in-a-pass-of-our-own.md): forwarded
+  headers are believed only from configured senders and loopback, in one pass of the application's own.
 
 ## Not here
 

@@ -52,6 +52,11 @@ public class DockerUpdateGuardOptions
     public ScanningOptions Scanning { get; set; } = new();
 
     /// <summary>
+    /// Forwarded headers configuration for operation behind a reverse proxy
+    /// </summary>
+    public ForwardedHeaderTrustOptions ForwardedHeaders { get; set; } = new();
+
+    /// <summary>
     /// Configured Docker instances
     /// </summary>
     public IList<DockerInstanceOptions> DockerInstances { get; set; } = [];
