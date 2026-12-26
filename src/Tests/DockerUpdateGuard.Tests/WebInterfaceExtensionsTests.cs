@@ -1,3 +1,6 @@
+using AngleSharp.Dom;
+using AngleSharp.Html.Parser;
+
 using DockerUpdateGuard.Tests.Helper;
 
 using Microsoft.AspNetCore.Http;
@@ -10,6 +13,33 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class WebInterfaceExtensionsTests
 {
+    #region Constants
+
+    /// <summary>
+    /// Marks a component that waits for the interactive connection
+    /// </summary>
+    private const string InteractiveMarker = "\"type\":\"server\"";
+
+    #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Elements that need a session or the interactive connection: the navigation, its button and drawer, the user, the dark-mode toggle, the version and the connection notice
+    /// </summary>
+    private static readonly string[] _sessionElements = [
+                                                            ".app-nav",
+                                                            ".app-header__menu-button",
+                                                            ".app-drawer",
+                                                            ".app-user__name",
+                                                            "form[action$=\"sign-out\"]",
+                                                            ".app-topbar__theme-toggle",
+                                                            ".app-version",
+                                                            ".connection-notice",
+                                                        ];
+
+    #endregion // Fields
+
     #region Properties
 
     /// <summary>
@@ -18,6 +48,20 @@ public class WebInterfaceExtensionsTests
     public TestContext TestContext { get; set; }
 
     #endregion // Properties
+
+    #region Static methods
+
+    /// <summary>
+    /// Find the elements of a page that need a session
+    /// </summary>
+    /// <param name="document">Page</param>
+    /// <returns>Selectors that match, separated by commas</returns>
+    private static string FindSessionElements(IParentNode document)
+    {
+        return string.Join(", ", _sessionElements.Where(selector => document.QuerySelector(selector) is not null));
+    }
+
+    #endregion // Static methods
 
     #region Methods
 
@@ -186,6 +230,50 @@ public class WebInterfaceExtensionsTests
             Assert.AreEqual(StatusCodes.Status200OK, asset.StatusCode, "The error page needs its assets");
             Assert.IsGreaterThan(0, harness.Logs.Count(1015), "The operator must learn that the sessions are not readable");
             Assert.AreEqual(StatusCodes.Status200OK, recoveredPage.StatusCode, "The session must work again with the database");
+        }
+    }
+
+    /// <summary>
+    /// Verify the open pages show only their message and the brand link without a session, and everything with one
+    /// </summary>
+    /// <param name="path">Requested path</param>
+    /// <param name="expectedText">Message of the page</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC14")]
+    [DataRow("/error", "Unexpected error")]
+    [DataRow("/not-found", "Page not found")]
+    [DataRow("/signed-out", "Signed out")]
+    public async Task WebInterfaceExtensionsAnonymousOpenPagesShowReducedLayoutAsync(string path, string expectedText)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub());
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var browser = harness.CreateBrowser();
+            var parser = new HtmlParser();
+            var anonymousPage = await browser.GetAsync(path);
+            var anonymousDocument = await parser.ParseDocumentAsync(anonymousPage.Body, TestContext.CancellationToken);
+            var brand = anonymousDocument.QuerySelector("header.app-header a.app-brand");
+            var scriptedLinks = anonymousDocument.QuerySelectorAll("a[href]")
+                                                 .Where(link => link.Closest("[data-enhance-nav=\"false\"]") is null)
+                                                 .Select(link => link.OuterHtml);
+
+            Assert.Contains(expectedText, anonymousDocument.QuerySelector("main")?.TextContent ?? string.Empty, "The page must show its message");
+            Assert.IsNotNull(brand, "The brand link must stay as the way out");
+            Assert.AreEqual(string.Empty, FindSessionElements(anonymousDocument), "Without a session the page must show nothing that needs one");
+            Assert.DoesNotContain(InteractiveMarker, anonymousPage.Body, "The page must not start a connection that is refused without a session");
+            Assert.IsEmpty(scriptedLinks, "A scripted navigation cannot follow the redirect to the provider, so the browser must follow the links");
+
+            await browser.SignInSuccessfullyAsync();
+
+            var signedInPage = await browser.GetAsync(path);
+            var signedInDocument = await parser.ParseDocumentAsync(signedInPage.Body, TestContext.CancellationToken);
+
+            Assert.AreEqual(string.Join(", ", _sessionElements), FindSessionElements(signedInDocument), "With a session the page must show everything");
+            Assert.Contains(InteractiveMarker, signedInPage.Body, "With a session the page must be interactive");
         }
     }
 

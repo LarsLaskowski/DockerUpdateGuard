@@ -7,6 +7,8 @@ using DockerUpdateGuard.Portainer.Data;
 using DockerUpdateGuard.Portainer.Interfaces;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
@@ -79,6 +81,20 @@ internal static class BlazorTestContextFactory
         testContext.Services.AddSingleton<IJSRuntime>(recorder);
 
         return recorder;
+    }
+
+    /// <summary>
+    /// Register what the application registers for its pages while the sign-in is on, for one page opened under a session; nothing can be registered afterwards
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="page">Page, which outlives the context</param>
+    public static void AddSignedInPage(this BunitContext testContext, OpenPage page)
+    {
+        testContext.Services.AddSingleton<AuthenticationStateProvider>(page.Authentication);
+        testContext.Services.AddCascadingAuthenticationState();
+        testContext.Services.AddSingleton<AntiforgeryStateProvider>(new StubAntiforgeryStateProvider());
+        testContext.Services.AddSingleton(page.Session);
+        testContext.SetRendererInfo(new RendererInfo("Server", true));
     }
 
     /// <summary>
