@@ -10,4 +10,4 @@ Plan: [plan.md](plan.md)
 | 4 | G2 | No new API: product documentation as the plan lists it | `docs/areas/hosting.md`, `docs/areas/telemetry.md`, `docs/ARCHITECTURE.md`, `README.md`, `DOCKER.md`, `INSTALL.md` | AC13, AC14 | 3 | Dev | [x] |
 | 5 | G2 | Row of `InMemoryServer` in *Test doubles* | `docs/UNIT_TESTS.md` | AC14 | 3 | Tester | [x] |
 | 6 | G2 | Security area entry from the Dev's text | `.squad/project.md` | AC14 | 4 | Orchestrator | [x] |
-| 7 | G2 | *Sandbox run* of the plan with the documented lines, result logged; facts 14 and 15 updated | `specs/feature-283-forwarded-headers/log.md` | AC12, AC13 | 4 | Orchestrator | [ ] |
+| 7 | G2 | *Sandbox run* of the plan with the documented lines, result logged; facts 14 and 15 updated | `specs/feature-283-forwarded-headers/log.md` | AC12, AC13 | 4 | Orchestrator | [x] |

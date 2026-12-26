@@ -28,14 +28,14 @@ chosen sender address to the complete pipeline, startup filters included.
 | 11 | `IOptions<T>.Value` is computed once, so it ignores a reload, and throws `OptionsValidationException` with the validator's messages | to verify: the tests of AC9 (service registration) and AC10 (reload) measure both, Tester, steps 5 and 6 | unverified |
 | 12 | At `Debug`, `Microsoft.AspNetCore.HttpOverrides` logs `Unknown proxy: <address>:<port>` | probe (spec phase) | confirmed |
 | 13 | The production files and test file the plan edits carry no diagnostic today | *Analyzer gate* in a scratch worktree with each of them touched: 0 diagnostics | confirmed |
-| 14 | A proxy on the Docker host reaches the container with the network's gateway address | to verify: *Sandbox run*, orchestrator, step 7 | unverified |
+| 14 | A proxy on the Docker host reaches the container with the network's gateway address | *Sandbox run* variant A, step 7: a host-network nginx on the Docker host appeared as the gateway `172.18.0.1` | confirmed |
 | 15 | A proxy on another machine reaches the container with its own address | to verify: no second machine here; the documentation tells the operator to confirm it in the log and states it as the expected case only (Dev, step 6) | unverified |
 | 16 | An unknown IPv6 zone is dropped: `2001:db8::1%typo` and `fd00::%eth9/8` parse with `ScopeId` 0, `fe80::1%1` with 1 | probe | confirmed |
 | 17 | Only the name of `X-Forwarded-Host` is compared with `AllowedHosts`, never its port | probe: `ext.example:8443` accepted for `ext.example` | confirmed |
 | 18 | At `Debug` the platform also logs an unparsable address of a trusted sender's header as raw text | Security's review | confirmed |
 | 19 | ASP.NET Core 11 runs its automatic cross-site request check before the application's middleware | measured by the Devil's Advocate and Security | confirmed |
 | 20 | Published ports bypass `ufw`; `DOCKER-USER` is the chain for the operator's own rules | docs.docker.com, *Packet filtering and firewalls* and its iptables page, read in this session | confirmed |
-| 21 | The dotted variable `Logging__LogLevel__Microsoft.AspNetCore.HttpOverrides` survives the image's `/bin/sh` entrypoint | to verify: *Sandbox run* variant A, orchestrator, step 7 (the challenge measured that `dash` drops it, and that the command-line form works) | unverified |
+| 21 | The dotted variable `Logging__LogLevel__Microsoft.AspNetCore.HttpOverrides` survives the image's `/bin/sh` entrypoint | *Sandbox run* variant A, step 7: the Compose variable produced `Unknown proxy: 172.30.83.10` in the image's log | confirmed |
 
 ## Tests per criterion
 
