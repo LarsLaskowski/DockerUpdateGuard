@@ -2,9 +2,11 @@ using System.Reflection;
 using System.Security.Cryptography;
 
 using DockerUpdateGuard.Configuration;
+using DockerUpdateGuard.SignIn;
 using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Options;
@@ -36,6 +38,11 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     /// Window width in pixels from which the navigation row replaces the drawer
     /// </summary>
     private const int WideLayoutMinWidth = 1360;
+
+    /// <summary>
+    /// Window width in pixels from which the row replaces the drawer while it also shows the user
+    /// </summary>
+    private const int WideLayoutWithUserMinWidth = 1600;
 
     /// <summary>
     /// Browser-storage key for the persisted dark-mode preference
@@ -232,9 +239,36 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     /// </summary>
     private MudThemeProvider _themeProvider = null!;
 
+    /// <summary>
+    /// Name of the signed-in user, null without one
+    /// </summary>
+    private string? _userName;
+
+    /// <summary>
+    /// Whether the sign-in is enabled and the page is shown without a session
+    /// </summary>
+    private bool _isAnonymous;
+
+    /// <summary>
+    /// Whether the session of the page has ended
+    /// </summary>
+    private bool _isSessionEnded;
+
     #endregion // Fields
 
     #region Properties
+
+    /// <summary>
+    /// Authentication state, present only when the sign-in is enabled
+    /// </summary>
+    [CascadingParameter]
+    public Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <summary>
+    /// Navigation manager
+    /// </summary>
+    [Inject]
+    public NavigationManager NavigationManager { get; set; } = null!;
 
     /// <summary>
     /// Application view service
@@ -390,6 +424,35 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     }
 
     /// <summary>
+    /// Get the address the link of an ended page leads to: the page itself, without its fragment
+    /// </summary>
+    /// <returns>Local address</returns>
+    private string GetSignInAddress()
+    {
+        var address = new Uri(NavigationManager.Uri).PathAndQuery;
+
+        return ReturnAddress.Normalize(address);
+    }
+
+    /// <summary>
+    /// Replace the page once its session has ended
+    /// </summary>
+    private void OnSessionEnded()
+    {
+        _isSessionEnded = true;
+        _drawerOpen = false;
+    }
+
+    /// <summary>
+    /// Get the CSS class of the layout wrapper, which gives the row more room for a user
+    /// </summary>
+    /// <returns>CSS class</returns>
+    private string GetShellClass()
+    {
+        return _userName is null ? "app-shell" : "app-shell app-shell--user";
+    }
+
+    /// <summary>
     /// Toggle the navigation drawer state
     /// </summary>
     private void ToggleDrawer()
@@ -442,7 +505,9 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     /// <param name="args">Viewport event arguments</param>
     private void OnViewportChanged(BrowserViewportEventArgs args)
     {
-        if (args.BrowserWindowSize.Width < WideLayoutMinWidth)
+        var wideLayoutMinWidth = _userName is null ? WideLayoutMinWidth : WideLayoutWithUserMinWidth;
+
+        if (args.BrowserWindowSize.Width < wideLayoutMinWidth)
         {
             return;
         }
@@ -523,6 +588,20 @@ public sealed partial class MainLayout : LayoutComponentBase, IAsyncDisposable
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
+        if (AuthenticationState is not null)
+        {
+            var state = await AuthenticationState.ConfigureAwait(false);
+
+            _isAnonymous = state.User.Identity?.IsAuthenticated != true;
+            _userName = _isAnonymous ? null : state.User.Identity?.Name;
+
+            // Without a session the layout shows nothing that needs data
+            if (_isAnonymous)
+            {
+                return;
+            }
+        }
+
         _persistingSubscription = PersistentState.RegisterOnPersisting(PersistNavigation);
 
         if (PersistentState.TryTakeFromJson<NavigationViewData>(NavigationStateKey, out var restoredNavigation)

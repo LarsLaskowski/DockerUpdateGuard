@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -43,6 +44,8 @@ public static class SignInServiceCollectionExtensions
                 .PersistKeysToDbContext<DockerUpdateGuardDbContext>();
         services.AddSingleton<SignInSessionMonitor>();
         services.AddSingleton<SignInSessionStore>();
+        services.AddScoped<CircuitSession>();
+        services.AddScoped<CircuitHandler>(serviceProvider => serviceProvider.GetRequiredService<CircuitSession>());
 
         var authentication = services.AddAuthentication(options =>
                                                         {

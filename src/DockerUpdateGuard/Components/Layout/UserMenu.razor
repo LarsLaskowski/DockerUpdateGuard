@@ -1,1 +1,11 @@
-@* Skeleton: the markup is added with the implementation *@
+@using DockerUpdateGuard.SignIn
+
+<div class="app-user">
+    <span class="app-user__name" title="@UserName">@UserName</span>
+
+    @* A plain form: the browser has to follow the redirect to the provider itself *@
+    <form method="post" action="@SignInDefaults.SignOutPath">
+        <AntiforgeryToken />
+        <button type="submit" class="app-user__sign-out">Sign out</button>
+    </form>
+</div>
