@@ -171,6 +171,25 @@ public class ScanCleanupBackgroundService : ScheduledBackgroundService
     }
 
     /// <summary>
+    /// Load the container snapshots older than the cutoff that no active finding and no container action refers to
+    /// </summary>
+    /// <param name="dbContext">Database context</param>
+    /// <param name="cutoff">Retention cutoff</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Removable container snapshots</returns>
+    private static async Task<List<ContainerSnapshot>> LoadOldSnapshotsAsync(DockerUpdateGuardDbContext dbContext,
+                                                                             DateTimeOffset cutoff,
+                                                                             CancellationToken cancellationToken)
+    {
+        return await dbContext.ContainerSnapshots
+                              .Where(entity => entity.RecordedAtUtc < cutoff
+                                               && entity.UpdateFindings.Any(finding => finding.IsActive) == false
+                                               && entity.ContainerActionRuns.Any() == false)
+                              .ToListAsync(cancellationToken)
+                              .ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Load the resource samples older than the cutoff
     /// </summary>
     /// <param name="dbContext">Database context</param>
@@ -192,6 +211,35 @@ public class ScanCleanupBackgroundService : ScheduledBackgroundService
                                                       .ConfigureAwait(false);
 
         return (oldRuntimeContainerSamples, oldDockerInstanceSamples);
+    }
+
+    /// <summary>
+    /// Remove the sign-in sessions past their expiry, in a save of its own
+    /// </summary>
+    /// <param name="dbContext">Database context</param>
+    /// <param name="utcNow">Current point in time</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Task</returns>
+    private static async Task RemoveExpiredSignInSessionsAsync(DockerUpdateGuardDbContext dbContext,
+                                                               DateTimeOffset utcNow,
+                                                               CancellationToken cancellationToken)
+    {
+        var expiredSessions = await dbContext.SignInSessions
+                                             .Where(entity => entity.ExpiresAtUtc <= utcNow)
+                                             .ToListAsync(cancellationToken)
+                                             .ConfigureAwait(false);
+
+        dbContext.SignInSessions.RemoveRange(expiredSessions);
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken)
+                           .ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A sign-out removed one of them meanwhile; the next pass removes the rest
+        }
     }
 
     #endregion // Static methods
@@ -307,12 +355,9 @@ public class ScanCleanupBackgroundService : ScheduledBackgroundService
                                                           .ToListAsync(stoppingToken)
                                                           .ConfigureAwait(false);
 
-            var oldSnapshots = await dbContext.ContainerSnapshots
-                                              .Where(entity => entity.RecordedAtUtc < cutoff
-                                                               && entity.UpdateFindings.Any(finding => finding.IsActive) == false
-                                                               && entity.ContainerActionRuns.Any() == false)
-                                              .ToListAsync(stoppingToken)
-                                              .ConfigureAwait(false);
+            var oldSnapshots = await LoadOldSnapshotsAsync(dbContext,
+                                                           cutoff,
+                                                           stoppingToken).ConfigureAwait(false);
 
             var removableScanRuns = await LoadRemovableScanRunsAsync(dbContext,
                                                                      cutoff,
@@ -335,6 +380,10 @@ public class ScanCleanupBackgroundService : ScheduledBackgroundService
 
             await applicationTelemetry.RefreshInventoryMetricsAsync(dbContext, stoppingToken)
                                       .ConfigureAwait(false);
+
+            await RemoveExpiredSignInSessionsAsync(dbContext,
+                                                   cleanupStartedAtUtc,
+                                                   stoppingToken).ConfigureAwait(false);
 
             _logger.ScanCleanupCompleted(_optionsMonitor.CurrentValue.Scanning.RetainScanRunsDays,
                                          removableTagCandidates.Count,

@@ -14,7 +14,16 @@ public static class ReturnAddress
     /// <returns>The address, or the root when it could lead elsewhere</returns>
     public static string Normalize(string? address)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        // Browsers read a backslash as a slash and drop tabs and line breaks, so each of them can turn a path into another site
+        if (address is null
+            || address.StartsWith('/') == false
+            || address is [_, '/' or '\\', ..]
+            || address.Any(char.IsControl))
+        {
+            return "/";
+        }
+
+        return address;
     }
 
     #endregion // Methods

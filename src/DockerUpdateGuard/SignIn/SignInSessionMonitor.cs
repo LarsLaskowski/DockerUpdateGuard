@@ -5,9 +5,22 @@ namespace DockerUpdateGuard.SignIn;
 /// </summary>
 public class SignInSessionMonitor
 {
+    #region Fields
+
+    /// <summary>
+    /// Guard of the registrations
+    /// </summary>
+    private readonly Lock _lock = new();
+
+    /// <summary>
+    /// Registrations of the open pages
+    /// </summary>
+    private readonly List<SignInSessionWatch> _watches = [];
+
+    #endregion // Fields
+
     #region Methods
 
-#pragma warning disable S2325 // Skeleton: removed with the implementation
     /// <summary>
     /// Watch a session for its end
     /// </summary>
@@ -16,20 +29,47 @@ public class SignInSessionMonitor
     /// <returns>Registration that stops watching when disposed</returns>
     public IDisposable Watch(string sessionKey, Action ended)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
-    }
-#pragma warning restore S2325 // Skeleton: removed with the implementation
+        var watch = new SignInSessionWatch(sessionKey, ended, Remove);
 
-#pragma warning disable S2325 // Skeleton: removed with the implementation
+        lock (_lock)
+        {
+            _watches.Add(watch);
+        }
+
+        return watch;
+    }
+
     /// <summary>
     /// Report the end of a session
     /// </summary>
     /// <param name="sessionKey">Key of the session</param>
     public void End(string sessionKey)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        List<SignInSessionWatch> ended;
+
+        lock (_lock)
+        {
+            ended = [.. _watches.Where(watch => watch.SessionKey == sessionKey)];
+        }
+
+        // Outside the lock: a page may stop watching while it is told
+        foreach (var watch in ended)
+        {
+            watch.Ended();
+        }
     }
-#pragma warning restore S2325 // Skeleton: removed with the implementation
+
+    /// <summary>
+    /// Forget a registration
+    /// </summary>
+    /// <param name="watch">Registration</param>
+    private void Remove(SignInSessionWatch watch)
+    {
+        lock (_lock)
+        {
+            _watches.Remove(watch);
+        }
+    }
 
     #endregion // Methods
 }
