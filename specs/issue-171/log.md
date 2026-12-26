@@ -6,3 +6,4 @@ are quoted in full.
 | Date | Step | Member | Result |
 | ---- | ---- | ------ | ------ |
 | 2026-12-26 12:53 | 1 Intake | Orchestrator | bug: no feature label (user: "Lass das Squad das Issue 171 umsetzen"); single issue, milestone v1.5.0, no Intake: line; branch claude/gifted-wozniak-3hj007 (session-prescribed, on main b2342f9); author OWNER |
+| 2026-12-26 12:55 | 2 Plan | Lead | RESULT: ESCALATE — how to hand registry credentials to Trivy: TRIVY_USERNAME/PASSWORD would also reach mirror.gcr.io/ghcr.io on Java DB scans. (1) temporary Docker config file per scan (recommended); (2) the two variables, Java DB update off for those scans; (3) the two variables as the issue says, leak documented (opus/medium · 203,563 tokens · 31 tool uses · 109 s · 14 in · 11,998 out · 656,093 cache read · 187,144 cache write · 653,477 weighted) |
