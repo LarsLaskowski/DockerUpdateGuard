@@ -139,16 +139,9 @@ public class SignInHandler : OpenIdConnectHandler
     #region RemoteAuthenticationHandler
 
     /// <inheritdoc/>
-    protected override async Task<HandleRequestResult> HandleRemoteAuthenticateAsync()
+    protected override Task<HandleRequestResult> HandleRemoteAuthenticateAsync()
     {
-        try
-        {
-            return await RunWithinDeadlineAsync(base.HandleRemoteAuthenticateAsync).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (Context.RequestAborted.IsCancellationRequested == false)
-        {
-            return HandleRequestResult.Fail(exception);
-        }
+        return RunWithinDeadlineAsync(base.HandleRemoteAuthenticateAsync);
     }
 
     #endregion // RemoteAuthenticationHandler
