@@ -7,6 +7,7 @@ using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Infrastructure;
 using DockerUpdateGuard.Portainer;
 using DockerUpdateGuard.Portainer.Interfaces;
+using DockerUpdateGuard.SignIn;
 using DockerUpdateGuard.Telemetry;
 using DockerUpdateGuard.UI;
 using DockerUpdateGuard.Vulnerabilities;
@@ -74,6 +75,11 @@ public static class ServiceCollectionExtensions
         AddOutboundHttpClients(services, applicationOptions);
         AddApplicationServices(services);
         DisablePlatformForwardedHeaders(services, applicationOptions.ForwardedHeaders);
+
+        if (applicationOptions.Authentication.Enabled)
+        {
+            services.AddDockerUpdateGuardSignIn();
+        }
 
         return services;
     }
