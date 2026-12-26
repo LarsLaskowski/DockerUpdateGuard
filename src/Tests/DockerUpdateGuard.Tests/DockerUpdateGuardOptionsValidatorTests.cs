@@ -1353,6 +1353,124 @@ public class DockerUpdateGuardOptionsValidatorTests
     }
 
     /// <summary>
+    /// Verify every blank value of a Trivy registry credential is reported once with the position of its entry
+    /// </summary>
+    /// <param name="registry">Configured registry of the second entry</param>
+    /// <param name="username">Configured user name of the second entry</param>
+    /// <param name="password">Configured password of the second entry</param>
+    /// <param name="expectedProperties">Properties that must be reported</param>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DataRow("", "svc-scan", "pull-only-token", new[] { "Registry" })]
+    [DataRow("  ", "svc-scan", "pull-only-token", new[] { "Registry" })]
+    [DataRow("registry.example.com", "", "pull-only-token", new[] { "Username" })]
+    [DataRow("registry.example.com", "  ", "pull-only-token", new[] { "Username" })]
+    [DataRow("registry.example.com", "svc-scan", "", new[] { "Password" })]
+    [DataRow("registry.example.com", "svc-scan", "  ", new[] { "Password" })]
+    [DataRow("", "", "", new[] { "Registry", "Username", "Password" })]
+    public void DockerUpdateGuardOptionsValidatorIncompleteTrivyRegistryCredentialReturnsFailure(string registry,
+                                                                                                 string username,
+                                                                                                 string password,
+                                                                                                 string[] expectedProperties)
+    {
+        var failures = ValidateTrivyRegistryCredentials(CreateTrivyRegistryCredential("first.example.com"),
+                                                        CreateTrivyRegistryCredential(registry, username, password));
+
+        Assert.AreEquivalent(expectedProperties.Select(property => $"'DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:1:{property}' must be configured").ToArray(),
+                             failures,
+                             "Each blank value must be reported exactly once, with the position of its entry");
+    }
+
+    /// <summary>
+    /// Verify a registry that is no host with an optional port, or a Docker Hub host, is reported without repeating the value
+    /// </summary>
+    /// <param name="registry">Configured registry</param>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("https://registry.example.com")]
+    [DataRow("registry.example.com/team")]
+    [DataRow("user:pw@registry.example.com")]
+    [DataRow("docker.io")]
+    [DataRow("index.docker.io")]
+    public void DockerUpdateGuardOptionsValidatorInvalidTrivyCredentialRegistryReturnsFailure(string registry)
+    {
+        var failures = ValidateTrivyRegistryCredentials(CreateTrivyRegistryCredential(registry));
+
+        Assert.AreSequenceEqual(["'DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:0:Registry' must be a registry host with an optional port, other than Docker Hub"],
+                                failures,
+                                "The failure must name the key only, because the value may hold credentials");
+    }
+
+    /// <summary>
+    /// Verify a second entry for the same registry is reported, whatever its case and surrounding whitespace
+    /// </summary>
+    /// <param name="firstRegistry">Configured registry of the first entry</param>
+    /// <param name="repeatedRegistry">Configured registry of the second entry</param>
+    [TestMethod]
+    [TestCategory("AC8")]
+    [DataRow("registry.example.com", "registry.example.com", DisplayName = "Same spelling")]
+    [DataRow("registry.example.com", "Registry.Example.com", DisplayName = "Other case")]
+    [DataRow(" registry.example.com ", "registry.example.com", DisplayName = "Surrounding whitespace")]
+    public void DockerUpdateGuardOptionsValidatorDuplicateTrivyCredentialRegistryReturnsFailure(string firstRegistry, string repeatedRegistry)
+    {
+        var failures = ValidateTrivyRegistryCredentials(CreateTrivyRegistryCredential(firstRegistry), CreateTrivyRegistryCredential(repeatedRegistry));
+
+        Assert.AreSequenceEqual([$"'DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials' contains duplicate registry '{repeatedRegistry}'"],
+                                failures,
+                                "Only one entry per registry may exist, otherwise it is unclear which credentials are used");
+    }
+
+    /// <summary>
+    /// Verify a user name with a colon is reported without repeating the value
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public void DockerUpdateGuardOptionsValidatorTrivyCredentialUsernameWithColonReturnsFailure()
+    {
+        var failures = ValidateTrivyRegistryCredentials(CreateTrivyRegistryCredential("registry.example.com", "svc:scan"));
+
+        Assert.AreSequenceEqual(["'DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials:0:Username' must not contain a colon"],
+                                failures,
+                                "A colon would move the end of the user name into the password, and the value must not be repeated");
+    }
+
+    /// <summary>
+    /// Create the credentials of a private registry
+    /// </summary>
+    /// <param name="registry">Registry</param>
+    /// <param name="username">User name</param>
+    /// <param name="password">Password</param>
+    /// <returns>Credentials</returns>
+    private static TrivyRegistryCredentialOptions CreateTrivyRegistryCredential(string registry, string username = "svc-scan", string password = "pull-only-token")
+    {
+        return new TrivyRegistryCredentialOptions
+               {
+                   Registry = registry,
+                   Username = username,
+                   Password = password,
+               };
+    }
+
+    /// <summary>
+    /// Validate otherwise valid options of the Trivy provider with the given registry credentials
+    /// </summary>
+    /// <param name="credentials">Configured registry credentials</param>
+    /// <returns>Every validation failure</returns>
+    private static string[] ValidateTrivyRegistryCredentials(params TrivyRegistryCredentialOptions[] credentials)
+    {
+        var options = CreateValidOptions();
+
+        options.Vulnerabilities.Enabled = true;
+        options.Vulnerabilities.Provider = VulnerabilityProviderKind.Trivy;
+        options.Vulnerabilities.TrivyBaseUrl = "http://trivy.local:4954";
+        options.Vulnerabilities.TrivyRegistryCredentials = credentials;
+
+        var validationResult = CreateAtSignValidator().Validate(Options.DefaultName, options);
+
+        return validationResult.Failures?.ToArray() ?? [];
+    }
+
+    /// <summary>
     /// Validate otherwise valid options with the given Docker Hub registry
     /// </summary>
     /// <param name="registry">Configured Docker Hub registry</param>
