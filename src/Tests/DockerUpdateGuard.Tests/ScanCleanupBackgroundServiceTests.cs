@@ -43,6 +43,63 @@ public partial class ScanCleanupBackgroundServiceTests
     #region Methods
 
     /// <summary>
+    /// Verify cleanup removes the sign-in sessions past their expiry and keeps the valid ones
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    public async Task ScanCleanupBackgroundServiceRemovesExpiredSignInSessions()
+    {
+        var clock = new AdvanceableTimeProvider();
+        var databaseName = Guid.NewGuid().ToString();
+        var services = new ServiceCollection();
+
+        services.AddScoped(_ => new DockerUpdateGuardDbContext(new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseInMemoryDatabase(databaseName)
+                                                                                                                        .Options));
+        services.AddScoped(_ => new ApplicationTelemetry());
+        services.AddScoped<ILiveImageInventoryQueryService, LiveImageInventoryQueryService>();
+
+        var serviceProvider = services.BuildServiceProvider();
+
+        await using (serviceProvider.ConfigureAwait(false))
+        {
+            var dbContext = serviceProvider.CreateScope().ServiceProvider.GetRequiredService<DockerUpdateGuardDbContext>();
+
+            dbContext.SignInSessions.AddRange(new SignInSession
+                                              {
+                                                  Key = "expired-long-ago",
+                                                  ExpiresAtUtc = clock.GetUtcNow().AddDays(-2)
+                                              },
+                                              new SignInSession
+                                              {
+                                                  Key = "expired-just-now",
+                                                  ExpiresAtUtc = clock.GetUtcNow().AddSeconds(-1)
+                                              },
+                                              new SignInSession
+                                              {
+                                                  Key = "valid",
+                                                  ExpiresAtUtc = clock.GetUtcNow().AddMinutes(1)
+                                              });
+
+            await dbContext.SaveChangesAsync(TestContext.CancellationToken);
+
+            using (var service = new TestScanCleanupBackgroundService(new TestLogger<ScanCleanupBackgroundService>(),
+                                                                      new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions()),
+                                                                      serviceProvider.GetRequiredService<IServiceScopeFactory>(),
+                                                                      clock))
+            {
+                await service.ExecuteOnceAsync(TestContext.CancellationToken);
+            }
+
+            var remainingKeys = await dbContext.SignInSessions.AsNoTracking()
+                                                              .Select(entity => entity.Key)
+                                                              .ToListAsync(TestContext.CancellationToken);
+
+            Assert.AreSequenceEqual(["valid"], remainingKeys, "Exactly the expired sessions must be removed");
+        }
+    }
+
+    /// <summary>
     /// Verify cleanup keeps every scan run that completed within the retention period, even beyond 20 runs
     /// </summary>
     /// <returns>Task</returns>

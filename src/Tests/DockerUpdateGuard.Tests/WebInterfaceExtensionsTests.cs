@@ -1,0 +1,156 @@
+using DockerUpdateGuard.Tests.Helper;
+
+using Microsoft.AspNetCore.Http;
+
+namespace DockerUpdateGuard.Tests;
+
+/// <summary>
+/// Tests for <see cref="WebInterfaceExtensions"/>: what answers without a session
+/// </summary>
+[TestClass]
+public class WebInterfaceExtensionsTests
+{
+    #region Properties
+
+    /// <summary>
+    /// Test context providing information about and functionality for the current test run
+    /// </summary>
+    public TestContext TestContext { get; set; }
+
+    #endregion // Properties
+
+    #region Methods
+
+    /// <summary>
+    /// Verify a page request without a session goes to the provider, also for an address that does not exist
+    /// </summary>
+    /// <param name="path">Requested path</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("/")]
+    [DataRow("/runtime-containers")]
+    [DataRow("/no-such-page")]
+    public async Task WebInterfaceExtensionsAnonymousPageIsRedirectedToProviderAsync(string path)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub());
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var response = await harness.CreateBrowser().GetAsync(path);
+
+            Assert.AreEqual(StatusCodes.Status302Found, response.StatusCode, "A page needs a session");
+            Assert.AreEqual(harness.Provider.AuthorizationEndpoint, response.LocationWithoutQuery, "The browser must go to the provider's sign-in page");
+        }
+    }
+
+    /// <summary>
+    /// Verify the requests of the framework's script are refused without a session instead of redirected, and leave no cookies behind
+    /// </summary>
+    /// <param name="method">HTTP method</param>
+    /// <param name="address">Requested address</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("POST", "/_blazor/negotiate?negotiateVersion=1")]
+    [DataRow("GET", "/_blazor?id=1")]
+    [DataRow("POST", "/_blazor/disconnect")]
+    public async Task WebInterfaceExtensionsAnonymousBlazorRequestIsAnswered401WithoutCookieAsync(string method, string address)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub());
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var browser = harness.CreateBrowser();
+
+            var response = await (method == HttpMethods.Post ? browser.PostAsync(address) : browser.GetAsync(address));
+
+            Assert.AreEqual(StatusCodes.Status401Unauthorized, response.StatusCode, "A script must learn that a session is needed");
+            Assert.AreEqual(string.Empty, response.Location, "A script cannot follow a redirect to another site");
+            Assert.IsEmpty(response.SetCookies, "A browser that retries must not collect cookies");
+            Assert.AreEqual(string.Empty, response.Body, "No status page may replace the plain answer");
+        }
+    }
+
+    /// <summary>
+    /// Verify static assets and the three open pages are served without a session
+    /// </summary>
+    /// <param name="path">Requested path</param>
+    /// <param name="expectedText">Text of the answer</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("/app.css", ".app-header")]
+    [DataRow("/_content/MudBlazor/MudBlazor.min.css", "MudBlazor")]
+    [DataRow("/_framework/blazor.web.js", "Blazor")]
+    [DataRow("/error", "Unexpected error")]
+    [DataRow("/not-found", "Page not found")]
+    [DataRow("/signed-out", "You are signed out of DockerUpdateGuard. You may still be signed in at your identity provider.")]
+    public async Task WebInterfaceExtensionsAnonymousOpenAddressIsServedAsync(string path, string expectedText)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub());
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var response = await harness.CreateBrowser().GetAsync(path);
+
+            Assert.AreEqual(StatusCodes.Status200OK, response.StatusCode, "The address must answer without a session");
+            Assert.Contains(expectedText, response.Body, "The address must show its content");
+        }
+    }
+
+    /// <summary>
+    /// Verify a session the database cannot read leads to the error page instead of the provider, and works again with the database
+    /// </summary>
+    /// <param name="faultName">Fault of the database</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow(nameof(SessionDatabaseFault.ReadFails))]
+    [DataRow(nameof(SessionDatabaseFault.ReadHangs))]
+    public async Task WebInterfaceExtensionsUnreadableSessionServesErrorAndAssetsThenRecoversAsync(string faultName)
+    {
+        var fault = Enum.Parse<SessionDatabaseFault>(faultName);
+        var harness = new SignInHarness(new OpenIdProviderStub());
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var browser = harness.CreateBrowser();
+
+            await browser.SignInSuccessfullyAsync();
+
+            harness.SessionDatabase.Fault = fault;
+
+            var page = await harness.CompleteDespiteSessionFaultAsync(browser.GetAsync("/"));
+
+            harness.SessionDatabase.Fault = fault;
+
+            var errorPage = await harness.CompleteDespiteSessionFaultAsync(browser.GetAsync("/error"));
+
+            harness.SessionDatabase.Fault = fault;
+
+            var asset = await harness.CompleteDespiteSessionFaultAsync(browser.GetAsync("/app.css"));
+
+            harness.SessionDatabase.Fault = SessionDatabaseFault.None;
+
+            var recoveredPage = await browser.GetAsync("/");
+
+            Assert.AreEqual("/error", page.Location, "A sign-in could not be stored either, so the provider is no way out");
+            Assert.AreEqual(StatusCodes.Status200OK, errorPage.StatusCode, "The error page must be shown while the database fails");
+            Assert.Contains("Unexpected error", errorPage.Body, "The error page must show its message");
+            Assert.AreEqual(StatusCodes.Status200OK, asset.StatusCode, "The error page needs its assets");
+            Assert.IsGreaterThan(0, harness.Logs.Count(1015), "The operator must learn that the sessions are not readable");
+            Assert.AreEqual(StatusCodes.Status200OK, recoveredPage.StatusCode, "The session must work again with the database");
+        }
+    }
+
+    #endregion // Methods
+}
