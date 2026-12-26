@@ -16,7 +16,8 @@ platform also adds a pass of its own over the options registered in the containe
 second pass over the same options processes twice the configured number of hops.
 
 The platform's parsers are lenient: `172.18` is read as `172.0.0.18`, `010.0.0.1` as `8.0.0.1` and `172.18.0.5/16` as the
-whole network.
+whole network. An unknown IPv6 zone is dropped. Host names are normalized before the wildcard check, so a full-width
+`0.0.0.0` accepts every forwarded host.
 
 ## Options considered
 
@@ -40,8 +41,13 @@ platform options in that case. Entries are accepted only in their complete, unam
 ## Consequences
 
 - No deployment changes behavior on upgrade, and one that sets only the platform's switch keeps what it had.
-- The operator has to know the address the proxy connects from; the platform's debug log names an ignored sender.
+- The operator has to know the address the proxy connects from; the platform's debug log names every ignored sender,
+  not only the proxy.
 - With an HTTPS port set and the proxy missing from the lists, browsers end in an endless redirect.
+- An allowed host is checked in the platform's normalized form as well, so the check follows the platform's own call and
+  has to be looked at again when that changes.
+- The platform's own middleware (host filter, automatic cross-site request check) still runs before the pass and sees
+  the proxy's request.
 - Host bits in a network are rejected, although many tools print an address that way.
 - Code that needs the effective settings reads the application's section, not `IOptions<ForwardedHeadersOptions>`.
 - The top-level `AllowedHosts` still checks the `Host` the proxy sends, as in 0065.

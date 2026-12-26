@@ -40,7 +40,8 @@ The section is `DockerUpdateGuard:ForwardedHeaders` (N1). A *trusted sender* is 
   | on the Docker host | the gateway address of the application's Docker network, in `KnownProxies` | publish the port on the host's loopback only (`127.0.0.1:8080:8080`) |
   | on another machine | that machine's address, in `KnownProxies` | let only that machine reach the port (firewall) |
 
-  In every setup the operator can read the address the application really sees from its log (N6).
+  In every setup the operator can find the address the application really sees in its log (N6), among those of all
+  senders whose headers were ignored; the note says which of them to trust.
 
 ## Errors and edge cases
 
@@ -60,13 +61,14 @@ The section is `DockerUpdateGuard:ForwardedHeaders` (N1). A *trusted sender* is 
   never the value. A trusted address must be complete, so that a typo never trusts another address:
   - `'DockerUpdateGuard:ForwardedHeaders:KnownProxies:0' must be an IP address` unless it is an IPv4 address of four
     decimal parts without leading zeros or an IPv6 address without brackets and port (rejected: `172.18`, `1`,
-    `010.0.0.1`, `[::1]:80`)
+    `010.0.0.1`, `[::1]:80`, and an address with a zone the system does not know, such as `2001:db8::1%typo`)
   - `'DockerUpdateGuard:ForwardedHeaders:KnownNetworks:0' must be a network in CIDR notation without host bits`
     unless it is such an address, `/` and a prefix length, with no bit set after the prefix (rejected: `172.18.0.0`,
     `172.18/16`, `172.18.0.5/16`)
   - `'DockerUpdateGuard:ForwardedHeaders:ForwardLimit' must be between 1 and 10`
   - `'DockerUpdateGuard:ForwardedHeaders:AllowedHosts:0' must name a host without scheme, port or path` for a blank
-    entry, one with a scheme, port or path, or one that stands for every host (`*`, `0.0.0.0`, `[::]`). A host name, an
+    entry, one with a scheme, port or path, or one that stands for every host (`*`, `0.0.0.0`, `[::]`),
+    also when it does so only once the platform has normalized it (full-width digits, for example). A host name, an
     IPv4 address, an IPv6 address in brackets and a subdomain wildcard such as `*.example.lan` are valid.
 - E7: The section changes while the application runs: the running behavior stays until a restart. The changed values
   are validated like every reloaded configuration.
@@ -79,7 +81,7 @@ The section is `DockerUpdateGuard:ForwardedHeaders` (N1). A *trusted sender* is 
   (`[]`, IPv4 or IPv6 addresses), `KnownNetworks` (`[]`, CIDR), `ForwardLimit` (`1`, range 1–10), `AllowedHosts`
   (`[]`, names accepted from `X-Forwarded-Host`).
 - N2: Security: nothing is trusted without explicit configuration, and forwarded values are applied before the
-  application's error handling, HSTS, HTTPS redirect, not-found page and anti-forgery check use them. No sign-in is
+  application's own error handling, HSTS, HTTPS redirect, not-found page and anti-forgery validation use them. No sign-in is
   added.
 - N3: The top-level `AllowedHosts` keeps checking the `Host` the proxy sends, never `X-Forwarded-Host`: a `Host` it
   does not list is still answered with 400.
@@ -89,7 +91,7 @@ The section is `DockerUpdateGuard:ForwardedHeaders` (N1). A *trusted sender* is 
   already in `docs/areas/hosting.md`; it leads through no third-party page. The compose files stay unchanged: `INSTALL.md`
   shows the lines to add under `environment:` of the application's service.
 - N6: With the log level of `Microsoft.AspNetCore.HttpOverrides` set to `Debug`, the log names the address of a sender
-  whose headers were ignored as not trusted; the documentation says so.
+  whose headers were ignored as not trusted; the documentation says so, and to set the level back afterwards.
 
 ## Acceptance criteria
 
@@ -183,3 +185,5 @@ The section is `DockerUpdateGuard:ForwardedHeaders` (N1). A *trusted sender* is 
 - m4 (parse error before validation): accepted. AC9 checks startup through the service registration.
 - m5 (documents left out): accepted. AC14 covers `telemetry.md` and every sentence of `hosting.md` that denies the
   feature.
+- After the plan reviews, clarified without changing a criterion's words: E6 names normalized wildcards and unknown
+  zones, N2 speaks of the application's own steps, N6 and S7 say what the log lists.

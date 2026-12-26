@@ -22,7 +22,7 @@ chosen sender address to the complete pipeline, startup filters included.
 | 5 | With the registered options set to `ForwardedHeaders.None` in a post-configure step and the application's pass over an instance of its own, the switch changes nothing: one hop, untrusted sender ignored | probe: seen address `10.0.0.5`, untrusted sender redirected | confirmed |
 | 6 | The host filter of the top-level `AllowedHosts` runs before the application's middleware and sees the `Host` the proxy sent | probe: 400 for an unlisted `Host` beside an allowed `X-Forwarded-Host` | confirmed |
 | 7 | `client.address` of the request span follows the forwarded address | probe, reading the tag when the request's activity stopped | confirmed |
-| 8 | `*`, `0.0.0.0` and `[::]` in the platform's `AllowedHosts` accept every forwarded host | probe | confirmed |
+| 8 | The platform normalizes each `AllowedHosts` entry with `new HostString(entry).ToUriComponent()` and then accepts every forwarded host for `*`, `0.0.0.0` or `[::]`, so full-width digits (U+FF10), ideographic stops (U+3002), a soft hyphen (U+00AD) or a full-width asterisk (U+FF0A) reach the same result | Security's review; probe with the real middleware: each such entry let `evil.test` through, and the rule below rejects each | confirmed |
 | 9 | `IPAddress.TryParse` accepts `172.18`, `1`, `010.0.0.1`, `0xac.18.0.2`, `[::1]` and `[::1]:80`; `IPNetwork.TryParse` accepts `172.18/16` (as `172.0.0.0/16`), `010.0.0.0/8`, `172.18.0.5/16` and `172.18.0.0/016` | probe | confirmed |
 | 10 | `Uri.CheckHostName` answers `Unknown` for a port, scheme, path, blank, `*` or surrounding space, `Dns` for names with `_` and for IDN names, `IPv6` with and without brackets | probe | confirmed |
 | 11 | `IOptions<T>.Value` is computed once, so it ignores a reload, and throws `OptionsValidationException` with the validator's messages | to verify: the tests of AC9 (service registration) and AC10 (reload) measure both, Tester, steps 5 and 6 | unverified |
@@ -30,12 +30,18 @@ chosen sender address to the complete pipeline, startup filters included.
 | 13 | The production files and test file the plan edits carry no diagnostic today | *Analyzer gate* in a scratch worktree with each of them touched: 0 diagnostics | confirmed |
 | 14 | A proxy on the Docker host reaches the container with the network's gateway address | to verify: *Sandbox run*, orchestrator, step 7 | unverified |
 | 15 | A proxy on another machine reaches the container with its own address | to verify: no second machine here; the documentation tells the operator to confirm it in the log and states it as the expected case only (Dev, step 6) | unverified |
+| 16 | An unknown IPv6 zone is dropped: `2001:db8::1%typo` and `fd00::%eth9/8` parse with `ScopeId` 0, `fe80::1%1` with 1 | probe | confirmed |
+| 17 | Only the name of `X-Forwarded-Host` is compared with `AllowedHosts`, never its port | probe: `ext.example:8443` accepted for `ext.example` | confirmed |
+| 18 | At `Debug` the platform also logs an unparsable address of a trusted sender's header as raw text | Security's review | confirmed |
+| 19 | ASP.NET Core 11 runs its automatic cross-site request check before the application's middleware | measured by the Devil's Advocate and Security | confirmed |
+| 20 | Published ports bypass `ufw`; `DOCKER-USER` is the chain for the operator's own rules | docs.docker.com, *Packet filtering and firewalls* and its iptables page, read in this session | confirmed |
+| 21 | The dotted variable `Logging__LogLevel__Microsoft.AspNetCore.HttpOverrides` survives the image's `/bin/sh` entrypoint | to verify: *Sandbox run* variant A, orchestrator, step 7 (the challenge measured that `dash` drops it, and that the command-line form works) | unverified |
 
 ## Tests per criterion
 
 | AC | Test(s) | Test file |
 | -- | ------- | --------- |
-| AC1 | `ApplicationPipelineExtensionsDisabledLoopbackHttpsProtoKeepsSchemeHostAndClient`, `ApplicationPipelineExtensionsWithoutSectionKeepsSchemeHostAndClient` | `ApplicationPipelineExtensionsTests.cs` |
+| AC1 | `ApplicationPipelineExtensionsDisabledLoopbackHttpsProtoKeepsSchemeHostAndClient`, `ApplicationPipelineExtensionsWithoutSectionKeepsSchemeHostAndClient`, `ApplicationPipelineExtensionsDisabledLeavesPlatformSwitchAlone` (switch `true`: the forwarded `https` still becomes the scheme) | `ApplicationPipelineExtensionsTests.cs` |
 | AC2 | `ApplicationPipelineExtensionsTrustedProxyHttpsProtoSendsHstsWithoutRedirect`, `ApplicationPipelineExtensionsDevelopmentTrustedProxyHttpsProtoSendsNoHsts` | `ApplicationPipelineExtensionsTests.cs` |
 | AC3 | `ApplicationPipelineExtensionsTrustedProxyHttpProtoRedirectsToHttpsPort` (rows 443 and 8443), `ApplicationPipelineExtensionsTrustedProxyHttpProtoWithoutHttpsPortIsServed` | `ApplicationPipelineExtensionsTests.cs` |
 | AC4 | `ApplicationPipelineExtensionsAllowedForwardedHostIsUsedInRedirect`, `ApplicationPipelineExtensionsForwardedHostNotListedKeepsHostAndAppliesProtoAndFor` (rows: empty list, other name); `ForwardedHeadersConfigurationWithoutAllowedHostsDoesNotForwardHost`, `ForwardedHeadersConfigurationAllowedHostsForwardHost` | `ApplicationPipelineExtensionsTests.cs`; `ForwardedHeadersConfigurationTests.cs` |
@@ -52,8 +58,9 @@ chosen sender address to the complete pipeline, startup filters included.
 
 Each guard has an input only it rejects: the canonical-form check `010.0.0.1`, the bracket check `[::1]`, the host-bit
 check `172.18.0.5/16`, the prefix check `172.18.0.0/016`, the address check inside a network `172.18/16`, the wildcard
-check `0.0.0.0` and `[::]`, the neutralized platform pass the switch row of AC8, the pass's position before the redirect
-AC2 with an HTTPS port set.
+check `0.0.0.0` and `[::]`, the normalization before it the four entries of fact 8, the zone check
+`2001:db8::1%typo` and `fd00::%eth9/8`, the neutralized platform pass the switch row of AC8, the pass's position before the redirect
+AC2 with an HTTPS port set. The rows of fact 8 are written as `\u` escapes, and a test asserts the character is there.
 
 ## Approach
 
@@ -64,12 +71,14 @@ the section. The name differs from the platform's `ForwardedHeadersOptions` on p
 value, so nothing the validator accepts is read differently later. *Accepted forms*:
 
 - Address: `IPAddress.TryParse` succeeds, the value contains no `[` or `]`, and an IPv4 result written back
-  (`ToString()`) equals the value. This rejects short, octal, hexadecimal and whitespace forms. An IPv6 zone is accepted
-  as the platform parses it; an unknown one matches no sender.
+  (`ToString()`) equals the value. This rejects short, octal, hexadecimal and whitespace forms. A value with `%`
+  whose parsed `ScopeId` is 0 is rejected, because the platform drops an unknown zone and keeps the address.
 - Network: `IPNetwork.TryParse` succeeds, the part before `/` is an address as above and equals `BaseAddress` (no host
   bits), and the part after it equals `PrefixLength` written out.
-- Host: not blank, not `*`, `0.0.0.0` or `[::]`; after a leading `*.` is taken off, `Uri.CheckHostName` answers `Dns` or
-  `IPv4`, or `IPv6` for a value in brackets.
+- Host: the value and its normalization `new HostString(value).ToUriComponent()`, the platform's own, must both pass:
+  not blank, not `*`, `0.0.0.0` or `[::]`, and after a leading `*.` is taken off `Uri.CheckHostName` answers `Dns` or
+  `IPv4`, or `IPv6` for a value in brackets. An entry whose normalization throws (`ArgumentException`) is invalid.
+  Non-ASCII names stay valid, as E6 allows every host name.
 
 **Validation.** `DockerUpdateGuardOptionsValidator` gets one private method for the section, called from `Validate`,
 with E5's and E6's texts and `ValidateRange` for the limit. Only E5 depends on `Enabled`.
@@ -82,7 +91,10 @@ with E5's and E6's texts and `ValidateRange` for the limit. Only E5 depends on `
 testable: it reads `IOptions<DockerUpdateGuardOptions>.Value`, adds `UseForwardedHeaders(options)` first when enabled, in
 every environment, then the exception handler, HSTS and HTTPS redirect outside `Development`, unchanged. `Program`
 calls it first and keeps the rest. Reading `IOptions` gives the values of the start (E7) and raises the validator's
-messages instead of a parse error (AC9); nothing is parsed while services are registered.
+messages instead of a parse error (AC9); nothing is parsed while services are registered. The platform places middleware of its
+own before the application's (fact 19), so no text or XML comment claims that the headers apply before every
+middleware or every anti-forgery check: they apply before the application's own error handling, HSTS, redirect,
+not-found page and anti-forgery validation.
 
 **Platform switch.** `AddDockerUpdateGuardHost` post-configures the registered `ForwardedHeadersOptions` to
 `ForwardedHeaders.None` when `Enabled` is `true`, so the pass the platform adds for
@@ -102,13 +114,15 @@ Common steps: TLS with a self-signed certificate, headless `google-chrome`, a cl
 out, which must show the endless redirect and the log line of N6.
 
 - *Variant A, Docker runs:* image of the branch head, PostgreSQL and an nginx container, with the lines of `INSTALL.md`
-  over `docker-compose.minimal.yml` and the nginx example of `hosting.md`. It proves setup 1 with its compose lines and
-  AC12. A second round with the proxy as a host process and the port on `127.0.0.1` settles fact 14.
+  exactly as written over `docker-compose.minimal.yml`, and the nginx example of `hosting.md`. It proves setup 1 with
+  its compose lines and AC12, and settles fact 21: without `Unknown proxy` in the log, the Dev documents
+  `--Logging:LogLevel:Microsoft.AspNetCore.HttpOverrides=Debug` under `command:` instead, and the run repeats it. A second round with the proxy as a host process and the port on `127.0.0.1` settles fact 14.
 - *Variant B, dockerd does not start or images cannot be pulled:* the publish of *Image build check*, the local
   PostgreSQL 16, and a TLS proxy process (nginx if it installs, else a small Node.js script). The proxy connects
   to the machine's non-loopback address, so trust comes from `KnownProxies` and not from loopback. It proves the
-  WebSocket, HSTS, the trust decision, the variable names and the log line. It cannot prove the compose lines, the
-  addresses Docker shows (fact 14) or, with the script, the nginx example.
+  WebSocket, HSTS, the trust decision, the variable names and the log line. `dotnet DockerUpdateGuard.dll` is started
+  directly, not through a shell that may drop the dotted variable. It cannot prove the compose lines, which the log then
+  names as unproven, the addresses Docker shows (fact 14), fact 21 (the `command:` form is documented then) or, with the script, the nginx example.
 - After variant B, AC12 ("proxy container") is not fully met: the orchestrator asks the Product Manager whether the
   result suffices, and the documentation words setup 2 like setup 3. In both variants setup 3 and the Product Manager's
   real setup stay untested, which the pull request says.
@@ -181,7 +195,7 @@ exclusion: the gate passes without that line, and the *Sandbox run* exercises it
 
 ## Areas
 
-- `docs/areas/hosting.md` (+700 words): the spec's outline; no split, it stays below the limit.
+- `docs/areas/hosting.md` (+800 words): the spec's outline; no split, it stays below the limit.
 - `docs/areas/telemetry.md` (+50 words): `client.address` under *Traces*.
 
 ## Documentation updates
@@ -190,7 +204,8 @@ By the Dev, once the code is green:
 
 - `docs/areas/hosting.md`: *Validation* (the rules join "Rules owned by this area"), *Configuration reload* (the
   section joins the values read once), *HTTP pipeline*, *Reverse proxy* (the sentence that leaves TLS, HSTS and the
-  redirect to the proxy; S7's setups; three `proxy_set_header` lines in the nginx example, which fits setups 2 and 3),
+  redirect to the proxy; the bullet of S3 below; S7's setups; that only the name of a forwarded host is checked, its
+  port is taken as sent; three `proxy_set_header` lines in the nginx example, which fits setups 2 and 3),
   *Security posture* (the sentence "forwarded headers are not supported"), the *Limits and errors* table, *Troubleshooting*
   (endless redirect), *Known gaps* (the only entry goes, the section says "None"), *Related decisions* (0119).
 - `docs/areas/telemetry.md`: the span attribute, and that the other attributes stay those of the proxy's request.
@@ -201,10 +216,30 @@ By the Dev, once the code is green:
   reverse-proxy bullet of the deployment notes.
 - `DOCKER.md`: a row in *Common JSON paths* and an entry in its *Troubleshooting* for the endless redirect, both links.
 - `INSTALL.md`: a section *Behind a reverse proxy* after *Beyond the quick start*: S7's table; for setup 1 the YAML that
-  removes `ports:`, adds a dedicated network with a fixed proxy address and sets `Enabled`, `KnownProxies__0` and
-  `ASPNETCORE_HTTPS_PORT` under `environment:`; the log setting of N6; that a set HTTPS port redirects direct access to
+  removes `ports:`, defines a network `proxy` with its own `ipam` subnet, lists **both** `default` and `proxy` for
+  `dockerupdateguard` (on `proxy` alone it loses `Host=postgres`), puts the proxy container on `proxy` only, with the
+  fixed `ipv4_address` that `KnownProxies__0` names, and sets `Enabled` and `ASPNETCORE_HTTPS_PORT` under
+  `environment:`; below the table the text of S4; the log setting of N6 and setting it back afterwards; that a set HTTPS port redirects direct access to
   8080 too; `docker compose up -d` to apply. It is no shell procedure: a line left out leaves the application
   stricter, never more open, except the published port, which the section names as a warning.
+
+Verbatim, in *Reverse proxy* of `hosting.md`, in the requirements list (S3):
+
+```markdown
+- when `DockerUpdateGuard:ForwardedHeaders` is enabled, set `X-Forwarded-For` and `X-Forwarded-Proto` itself on every
+  request, and `X-Forwarded-Host` too when its `AllowedHosts` is used, replacing or appending to what the client sent:
+  a value the proxy passes through unchanged is believed as if it were the proxy's own.
+```
+
+Verbatim, below the setup table of `INSTALL.md` (S4):
+
+```markdown
+The log names every sender whose headers were ignored, not only the proxy: trust an address from it only when it is
+the proxy's, or the gateway address in the setup on the Docker host. If a proxy on another machine shows up with the
+gateway address, every client of the published port does, so trust it only when no one else can reach that port.
+Docker's published ports usually bypass host firewall rules such as those of `ufw`; filter them in the `DOCKER-USER`
+chain or on a firewall in front of the host, and test it from a third machine.
+```
 
 By the Tester: `docs/UNIT_TESTS.md` (Test doubles +30 words): one row for `InMemoryServer`.
 
@@ -228,16 +263,48 @@ wiring stay in the host project. Validation still fails startup before the datab
 - Off by default. Enabled, it adds no trusted address beyond the configured ones and the platform's loopback default.
 - An attacker inside a trusted network, or behind a gateway address that is trusted while the port is published, can set
   scheme and client address. The documentation prefers the proxy's own address and closes the port in each setup.
-- A forwarded host can only take a value of `AllowedHosts`; the check of the real `Host` is unchanged.
-- The client address enters traces as `client.address` once the operator enables the feature; no log line carries it,
-  apart from the platform's debug line for ignored senders.
+- The name of a forwarded host must be covered by `AllowedHosts`; its port is not checked, so a trusted proxy can send
+  `updates.example.lan:9999`. The check of the real `Host` is unchanged.
+- The client address enters traces as `client.address` once the operator enables the feature. At the
+  default log level no line carries it; at `Debug` the platform logs the address of ignored senders and the raw text of
+  an address it cannot parse. The documentation has the level set back after the check.
 
 ## Decision records
 
 - `docs/decisions/0119-forwarded-headers-are-believed-only-from-configured-senders-in-a-pass-of-our-own.md` (Proposed);
   it amends 0065, which is released (v1.3.11) and stays unedited.
 
+## Challenge
+
+No major objection; the minor ones:
+
+- m1 (normalized wildcards): accepted, with S1.
+- m2 ("before every middleware" is untrue): accepted. *Approach* fixes the wording for every document and XML comment,
+  spec N2 speaks of the application's own steps, #751 gets the note.
+- m3 (nothing pins that the switch is left alone): accepted. AC1 has `ApplicationPipelineExtensionsDisabledLeavesPlatformSwitchAlone`.
+- m4 (port of the forwarded host): accepted, with S5.
+- m5 (setup 1 loses the database network): accepted. *Documentation updates* names both networks and the fixed address;
+  variant A starts exactly these lines, and after variant B the log names them as unproven.
+- m6 (dotted variable lost in a shell): accepted. Fact 21, settled by variant A, with the `command:` form as the
+  replacement; variant B starts the application without a shell.
+
+## Security review
+
+- S1 (wildcard check bypassed by normalization, blocking): fixed. `IsSingleHost` applies the platform's own
+  normalization and holds the value and the result to the same rule; an entry that throws there is invalid. Rejecting all
+  non-ASCII entries was the other way, but the approved spec allows every host name. The whole list was checked again
+  against the real middleware: no entry the rule accepts opened the list, internationalized names and `*.` forms stay
+  valid, and a full-width colon or slash is rejected. Test rows: fact 8.
+- S2 (unknown zone dropped): fixed for addresses and networks, a row each; the wrong sentence is gone.
+- S3 (the proxy must set the headers itself): taken verbatim into *Documentation updates*.
+- S4 (address from the log, firewall): taken verbatim; the Docker statement is confirmed by Docker's documentation
+  (fact 20). Spec S7 says that the log lists every ignored sender.
+- S5 (two inaccurate sentences): both corrected above. `hosting.md` states that the port is not checked, and `INSTALL.md`
+  that the log level is set back.
+
 ## Out of scope / follow-ups
 
-- #751 adds sign-in to `UseDockerUpdateGuardRequestPipeline`'s successors: its plan checks that authentication runs after
-  the forwarded headers, since the platform may insert its middleware on its own.
+- #751: its plan covers two things that run before the application's middleware, and so before the forwarded headers:
+  `UseAuthentication()`, which the platform inserts itself unless the application calls it, and the automatic
+  cross-site request check, which compares `Origin` with the unforwarded scheme. An `IStartupFilter` is the measured way
+  to get ahead of both.
