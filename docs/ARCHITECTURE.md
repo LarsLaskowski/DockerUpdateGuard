@@ -83,7 +83,7 @@ documented in [AGENTS.md](../AGENTS.md) and not repeated here.
 registration to `ServiceCollectionExtensions.AddDockerUpdateGuardHost`, the
 composition root, which in order:
 
-1. Binds, normalizes (trims Docker instance names and `DockerHub:Registry`) and validates `DockerUpdateGuardOptions`
+1. Binds, normalizes (trims Docker instance names, `DockerHub:Registry` and the registry of each Trivy credential) and validates `DockerUpdateGuardOptions`
    (`.ValidateOnStart()`).
 2. Resolves the PostgreSQL connection string
    (`DockerUpdateGuardConnectionStringResolver`) and registers the EF Core
@@ -155,8 +155,8 @@ Architecturally relevant points:
   section and one the `Telemetry` section, both wired with
   `.ValidateOnStart()`, so misconfiguration is a startup failure, not a
   runtime surprise.
-- One `IPostConfigureOptions<T>` step trims each Docker instance name and
-  `DockerHub:Registry` before validation and on every reload, so every consumer
+- One `IPostConfigureOptions<T>` step trims each Docker instance name,
+  `DockerHub:Registry` and the registry of each Trivy credential before validation and on every reload, so every consumer
   sees one spelling
   ([decision 0049](decisions/0049-docker-instance-names-are-trimmed-once-where-the-options-are-built.md),
   [decision 0052](decisions/0052-the-docker-hub-registry-key-only-names-the-account-discovery-host.md)).
@@ -577,13 +577,15 @@ it links:
   [0011](decisions/0011-mounted-ca-certificates-use-a-private-cert-dir.md) and
   [Hosting and configuration](areas/hosting.md).
 - **Secrets in configuration.** Docker Hub PAT, Portainer credentials/API
-  token, and the database password are plain configuration values.
+  token, private registry passwords and the database password are plain configuration values. Trivy gets the
+  credentials of a private registry in a Docker configuration file of the single scan, named by `DOCKER_CONFIG`
+  ([record 0118](decisions/0118-private-registry-credentials-reach-trivy-through-a-docker-configuration-of-the-scan.md)).
   `SkipCertificateValidation` (Docker instances) and `AllowInsecureHttp`
   (Portainer) exist for trusted/self-signed/local setups; how each is
   validated and reported is in [Docker instances](areas/docker-instances.md)
   and [Container actions](areas/container-actions.md). URLs with user info
   are logged, stored and shown with it masked as `***`, and Trivy's error output is withheld when `TrivyBaseUrl`
-  contains an `@`, and the Trivy server address reaches the Trivy process in its environment (`TRIVY_SERVER`), not
+  contains an `@` or the scan got registry credentials, and the Trivy server address reaches the Trivy process in its environment (`TRIVY_SERVER`), not
   on its command line
   ([Telemetry](areas/telemetry.md), [record 0005](decisions/0005-urls-are-output-with-user-info-masked.md)).
   A configured URL whose `@` is not the separator of a non-empty user info fails validation, so credentials cannot

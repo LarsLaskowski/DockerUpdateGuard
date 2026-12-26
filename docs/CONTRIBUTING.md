@@ -139,8 +139,9 @@ Dependabot does not read the images of the Dockerfile (it names them through bui
 updated by hand, together. Decision records
 [0015](decisions/0015-the-trivy-scan-target-follows-an-end-of-options-marker.md),
 [0016](decisions/0016-the-bundled-trivy-skips-its-update-check-and-telemetry.md),
-[0116](decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md) and
-[0117](decisions/0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md)
+[0116](decisions/0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md),
+[0117](decisions/0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md) and
+[0118](decisions/0118-private-registry-credentials-reach-trivy-through-a-docker-configuration-of-the-scan.md)
 rest on measurements and the source of the bundled
 version, so every new version is measured again before it is bundled, and the results go into the pull request:
 
@@ -183,7 +184,22 @@ version, so every new version is measured again before it is bundled, and the re
      an empty cache directory exits non-zero and its error output names `--skip-java-db-update`;
    - `tar tzf` on the Java DB archive (pull it with `oras pull` from the repository Trivy's log names) lists
      `trivy-java.db` before `metadata.json`.
-7. Change together: the `TRIVY_IMAGE` default and the version in its comment in the Dockerfile, the
+7. Check that registry credentials reach only their registry ([Vulnerabilities](areas/vulnerabilities.md#trivy)).
+   Run a private registry stand-in on `127.0.0.1` that serves a small image with a `.jar` file and a second stand-in
+   on `localhost` as Java DB host that answers 401 with a Bearer challenge, and log the `Authorization` header of both.
+   Scan with `trivy image --format cyclonedx --image-src remote <registry>/<repository>:<tag>` and
+   `TRIVY_JAVA_DB_REPOSITORY=<java-db-host>/aquasecurity/trivy-java-db:1`; every case exits non-zero, because the
+   stand-in serves no database or the registry refuses:
+   - registry asking for Basic, `DOCKER_CONFIG` with a password holding a comma, a colon, spaces and `#`: the registry gets the
+     credentials and the image is pulled, the Java DB host gets no `Authorization`, and the error output holds neither
+     password, `auth` value nor user name;
+   - control, the same with `TRIVY_USERNAME` and `TRIVY_PASSWORD` instead: the Java DB host gets the Basic header, so
+     the observation is known to see a leak;
+   - registry answering with a Bearer challenge and a token address, `DOCKER_CONFIG`: the token address gets Basic, the
+     registry then Bearer, the Java DB host no `Authorization`, and the error output holds none of the three values;
+   - the same with a wrong password and a token address that answers `account <user> rejected`: record whether the
+     error output holds the user name (it did with v0.76.2), which is why the output of such a scan is withheld.
+8. Change together: the `TRIVY_IMAGE` default and the version in its comment in the Dockerfile, the
    `aquasec/trivy:<version>` image of both Trivy servers in `docs/docker-compose.trivy.yml` and
    `docs/docker-compose.full.yml` (client and server stay on one version), and the bundled version named in
    [Hosting](areas/hosting.md#container-image) and in records 0005, 0015 and 0016: in place while a record is

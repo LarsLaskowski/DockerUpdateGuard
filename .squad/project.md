@@ -19,7 +19,7 @@ protected, the concrete types, files or endpoints, and a link to the area docume
 (`- Session tokens: issued in src/Auth/, checked by every /api route — [Sessions](../docs/areas/sessions.md)`); no
 limits, patterns or sequences. Paths below are under `src/DockerUpdateGuard/` unless they say otherwise.
 
-- **Secrets in configuration:** the Docker Hub PAT, Portainer password and API token, database password — bound in
+- **Secrets in configuration:** the Docker Hub PAT, Portainer password and API token, private registry passwords, database password — bound in
   `Configuration/`, used in `DockerHub/`, `Portainer/`, `Vulnerabilities/` — [Hosting](../docs/areas/hosting.md#security-posture),
   [Telemetry](../docs/areas/telemetry.md#credentials-and-external-data)
 - **Configured URLs and their user info:** where a URL sends credentials and how it is output — `Configuration/DockerUpdateGuardOptionsValidator.cs`,

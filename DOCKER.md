@@ -88,10 +88,59 @@ Common JSON paths:
 | `DockerUpdateGuard:Vulnerabilities:Provider` | `None`, `DockerScout`, or `Trivy` |
 | `DockerUpdateGuard:Vulnerabilities:TrivyBaseUrl` | Required when `Provider=Trivy`; base URL of the Trivy server used by the bundled Trivy CLI in client mode |
 | `DockerUpdateGuard:Vulnerabilities:TrivyExecutablePath` | Optional path to the Trivy executable; defaults to `trivy` (bundled in the image) |
+| `DockerUpdateGuard:Vulnerabilities:TrivyRegistryCredentials` | Optional credentials of private registries for Trivy scans ([Private registries with Trivy](#private-registries-with-trivy)) |
 | `DockerUpdateGuard:Vulnerabilities:RequestTimeoutSeconds` | Timeout for vulnerability provider requests; defaults to `120` because first-time scans of large images are slow |
 | `DockerUpdateGuard:Vulnerabilities:MaxParallelScans` | Number of vulnerability scans running at the same time (`1` to `8`); defaults to `1` |
 | `Telemetry:OtlpEndpoint` | Optional OTLP collector endpoint |
 | `DockerUpdateGuard:DisplayVersion` | Version label shown in the UI; set by the image build argument |
+
+## Private registries with Trivy
+
+To let Trivy scan images of a private registry, add one entry per registry:
+
+```json
+{
+  "DockerUpdateGuard": {
+    "Vulnerabilities": {
+      "Enabled": true,
+      "Provider": "Trivy",
+      "TrivyBaseUrl": "http://trivy:4954",
+      "TrivyRegistryCredentials": [
+        {
+          "Registry": "registry.example.com:5000",
+          "Username": "scanner",
+          "Password": "change-me"
+        }
+      ]
+    }
+  }
+}
+```
+
+As environment variables, the first entry is
+`DockerUpdateGuard__Vulnerabilities__TrivyRegistryCredentials__0__Registry`,
+`DockerUpdateGuard__Vulnerabilities__TrivyRegistryCredentials__0__Username` and
+`DockerUpdateGuard__Vulnerabilities__TrivyRegistryCredentials__0__Password`; the next entry uses `__1__`.
+
+- The credentials are plain configuration values like the other secrets. A read-only account is enough.
+- While a scan of an image from that registry runs, the password is on disk, in a Docker configuration file in the
+  scan's temporary directory. The directory is removed when the scan ends; it stays behind when the application is
+  killed during the scan or the removal fails.
+- The application container, not the Trivy server, needs network access to the registry: it pulls the image.
+- For such a scan Trivy's error output is withheld, so check a refused login with `docker login <registry>` and the
+  same account.
+- `Registry` is written as in the image reference, port included: `host` and `host:443` are different registries. A
+  name without a dot or port, other than `localhost`, never matches. Docker Hub is not accepted.
+- `Username` must not contain a colon.
+- An inherited `DOCKER_AUTH_CONFIG` is not replaced: Trivy prefers its entry for a registry to the one in the file.
+  With an inherited `TRIVY_REGISTRY_TOKEN` the configured entry is not used.
+- Do not set `TRIVY_USERNAME`, `TRIVY_PASSWORD` or `TRIVY_REGISTRY_TOKEN` on the application: Trivy offers them to
+  every registry it contacts.
+- The file replaces a Docker configuration file you provide to Trivy for that scan, so a private mirror of the Java DB
+  on another registry gets no credentials from it during such a scan.
+- For a registry given as a private IPv4 address (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), a loopback address or `localhost`, Trivy also tries plain HTTP, even when the registry offers HTTPS, and may then send the credentials unencrypted. Name the registry by a DNS name with HTTPS to rule this out.
+
+The rules are in [Vulnerabilities](docs/areas/vulnerabilities.md#trivy).
 
 ## Volumes and mounts
 
