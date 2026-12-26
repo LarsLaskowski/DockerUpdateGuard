@@ -51,13 +51,13 @@ SQLite, a cookie jar and `OpenIdProviderStub` as the provider's HTTP endpoint.
 | AC1 | `WebInterfaceExtensionsDisabledServesPagesWithoutUserAndHidesSignInPathsAsync` (`/`, `/signed-out`, `/signin-oidc`, POST `/sign-out`), `ServiceCollectionExtensionsDisabledSignInRegistersNoAuthentication` | `WebInterfaceExtensionsTests.cs`, `ServiceCollectionExtensionsTests.cs` |
 | AC2 | `WebInterfaceExtensionsAnonymousPageIsRedirectedToProviderAsync` (known, unknown), `WebInterfaceExtensionsAnonymousBlazorRequestIsAnswered401WithoutCookieAsync` (`negotiate`, `/_blazor`, `disconnect`), `WebInterfaceExtensionsAnonymousOpenAddressIsServedAsync` (assets, `blazor.web.js`, three pages), `WebInterfaceExtensionsUnreadableSessionServesErrorAndAssetsThenRecoversAsync` (read fails, read never answers) | `WebInterfaceExtensionsTests.cs` |
 | AC3 | `DockerUpdateGuardOptionsValidatorInvalidSignInSettingNamesKeyWithoutValue` (a row per rule and per form under *Approach*), `…DisabledSignInIsNotValidated`, `DockerUpdateGuardOptionsPostConfigureEmptyScopesGetDefault`, `ServiceCollectionExtensionsSingleConfiguredScopeReplacesDefaultWithShippedSettings` | `DockerUpdateGuardOptionsValidatorSignInTests.cs`, `DockerUpdateGuardOptionsPostConfigureTests.cs`, `ServiceCollectionExtensionsTests.cs` |
-| AC4 | `CircuitSessionExpiredSessionEndsWithinOneMinute`, `CircuitSessionSignedOutSessionEndsAndDropsInput`, `CircuitSessionReconnectAfterEndIsRefused`, `CircuitSessionUserOfOtherSessionEndsPage`, `CircuitSessionSignOutBeforeRegistrationEndsPage`, `CircuitSessionUnreadableSessionEndsPage`, `SessionGuardStateOfOtherSessionEndsPage` (state persisted by the prerender, and by a running page), `MainLayoutEndedSessionRemovesContentAndStartsNoNavigation` (no navigation, no script call; the link has `target="_top"`), `WebInterfaceExtensionsNewSignInEndsFormerSessionAsync`; the complete path with two users: manual run below | `CircuitSessionTests.cs`, `SessionGuardTests.cs`, `MainLayoutSignInRenderTests.cs`, `WebInterfaceExtensionsSignInTests.cs` |
+| AC4 | `CircuitSessionExpiredSessionEndsWithinOneMinute`, `CircuitSessionSignedOutSessionEndsAndDropsInput`, `CircuitSessionReconnectAfterEndIsRefused`, `CircuitSessionUserOfOtherSessionEndsPage`, `CircuitSessionSignOutBeforeRegistrationEndsPage`, `CircuitSessionUnreadableSessionEndsPage`, `SessionGuardStateOfOtherSessionEndsPage` (state persisted by the prerender, and by a running page), `MainLayoutEndedSessionRemovesContentAndStartsNoNavigation` (no navigation, no script call; the link has `target="_top"`; a page opened as `//other.example` links to `/`), `WebInterfaceExtensionsNewSignInEndsFormerSessionAsync`; the complete path with two users: manual run below | `CircuitSessionTests.cs`, `SessionGuardTests.cs`, `MainLayoutSignInRenderTests.cs`, `WebInterfaceExtensionsSignInTests.cs` |
 | AC5 | `SignOutEndpointWithoutValidTokenAnswers400AndKeepsSessionAsync` (missing, other user's), `SignOutEndpointGetRequestKeepsSessionAsync` (`/sign-out`, `/signout-oidc`) | `SignOutEndpointTests.cs` |
 | AC6 | `WebInterfaceExtensionsSessionSurvivesRestartAsync` (second harness, same database), `WebInterfaceExtensionsDisabledStoresNoKeyAsync` | `WebInterfaceExtensionsSignInTests.cs` |
 | AC7 | `WebInterfaceExtensionsPlainHttpHostNameSignsInAndOutAsync`, `WebInterfaceExtensionsCookiesAreLaxHttpOnlyAndSecureOnlyOnHttpsAsync` | `WebInterfaceExtensionsSignInTests.cs` |
 | AC8 | `WebInterfaceExtensionsSignInUsesCodeFlowWithPkceAndReturnsToPathAndQueryAsync`, `ReturnAddressNormalizeKeepsOnlyLocalAddresses` (the forms under *Approach*), `WebInterfaceExtensionsDoubleSlashRequestReturnsToRootAsync` | `WebInterfaceExtensionsSignInTests.cs`, `ReturnAddressTests.cs` |
 | AC9 | `SignInPrincipalCreatePicksFirstPresentName`, `SignInHandlerUserInfoSuppliesMissingNameAsync`, `SignInHandlerUnusableUserInfoKeepsIdTokenNameAsync` (no endpoint, 500, other `sub`, wrong type, never answers; the session is stored each time), `UserMenuRendersEncodedNameWithTooltipAndSignOutForm`, `MainLayoutSignedInShowsUserInRowAndDrawer`, `AppStylesheetSignInCutsLongName` | `SignInPrincipalTests.cs`, `SignInHandlerTests.cs`, `UserMenuTests.cs`, `MainLayoutSignInRenderTests.cs`, `AppStylesheetSignInTests.cs` |
-| AC10 | `SignOutEndpointKnownEndpointRedirectsWithIdTokenAsync`, `SignOutEndpointProviderDownWithKnownEndpointEndsSessionAsync`, `SignOutEndpointWithoutEndSessionEndpointShowsSignedOutAsync`, `SignOutEndpointWithoutMetadataShowsSignedOutInTimeAsync`, `SignOutEndpointEndedSessionShowsSignedOutAsync`, `SignOutEndpointLongIdTokenSendsClientIdAsync`, `SignOutEndpointUnsafeEndpointSendsClientIdAsync` (under an `https` authority `http://…`, also with the opt-in on; with a space; with `{x}`; no token in address or shipped-level log), `SignOutEndpointPlainHttpAuthoritySendsIdTokenAsync`, `SignOutEndpointFailingDatabaseShowsErrorAndKeepsSessionAsync` (read, removal), `SignOutEndpointCallbackShowsSignedOutAsync` | `SignOutEndpointTests.cs` |
+| AC10 | `SignOutEndpointKnownEndpointRedirectsWithIdTokenAsync`, `SignOutEndpointProviderDownWithKnownEndpointEndsSessionAsync`, `SignOutEndpointWithoutEndSessionEndpointShowsSignedOutAsync`, `SignOutEndpointWithoutMetadataShowsSignedOutInTimeAsync`, `SignOutEndpointEndedSessionShowsSignedOutAsync`, `SignOutEndpointLongIdTokenSendsClientIdAsync`, `SignOutEndpointUnsafeEndpointSendsClientIdAsync` (under an `https` authority `http://…`, also with the opt-in on; with a space; with `{x}`; no token in address or shipped-level log), `SignOutEndpointPlainHttpAuthoritySendsIdTokenAsync`, `SignOutEndpointFailingDatabaseShowsErrorAndKeepsSessionAsync` (read; removal, where a watching page is told all the same), `SignOutEndpointCallbackShowsSignedOutAsync` | `SignOutEndpointTests.cs` |
 | AC11 | `SignInHandlerUnreachableProviderShowsErrorThenRecoversAsync`, `SignInHandlerSilentProviderShowsErrorInTimeAsync`, `ProviderMetadataValidatorPlainHttpEndpointIsRejected`, `SignInHandlerPlainHttpKeyAddressUnderHttpsIsRejectedAsync` (`jwks_uri`, opt-in on); start and jobs: the harness starts with the provider down | `SignInHandlerTests.cs`, `ProviderMetadataValidatorTests.cs` |
 | AC12 | `SignInHandlerFailedCallbackShowsErrorWithoutSessionAsync` (denied, forged state, replay, rejected secret) | `SignInHandlerTests.cs` |
 | AC13 | manual: the Orchestrator, step 7, *Manual run* below (in the sandbox; the Product Manager delegated it for #751) | — |
@@ -132,9 +132,10 @@ decrypted is no session. A read has 5 s from `TimeProvider`, by a token linked w
 context's retries. When it fails or takes longer, that is logged (1015), the request counts as without session and is
 marked (`IsUnreadable`), and row and cookie stay, so the session works again with the database. A read the browser
 aborted is neither logged nor marked; the cancellation goes on to the platform. Removal ignores the request's
-cancellation, has the same 5 s, deletes without tracking (two sign-outs at once do not fail) and then tells
-`SignInSessionMonitor`. The cleanup job removes expired rows last, in a save of its own; a row that vanished meanwhile
-is left to the next pass.
+cancellation, has the same 5 s, deletes without tracking (two sign-outs at once do not fail) and tells
+`SignInSessionMonitor` in a `finally`, so also when it fails or takes too long: the delete may have been committed, and
+a second attempt would find no session and tell nobody. The cleanup job removes expired rows last, in a save of its own;
+a row that vanished meanwhile is left to the next pass.
 
 **Sign-out.** Session not readable, or its removal fails: logged, `/error`, never `/signed-out`, since the session would
 still be valid. No session: `/signed-out`. Invalid token: 400. Otherwise read the ID token, end the local session, then
@@ -152,9 +153,10 @@ and a connection-up throws, which makes the platform terminate the page. `Sessio
 callback in the prerender and in the running page alike, so the key is in the prerendered state and in the state of a
 page paused or evicted later (fact 25; both encrypted by the platform), and ends the page when the restored key differs
 (fact 10). `MainLayout` then replaces all content by one line, role `alert`: "Your session has ended." with the link
-"Sign in" to the current path and query (no fragment, which would only scroll), `target="_top"` so the browser follows
-it (fact 23). The page never reloads or navigates by itself: a provider with a session of its own would answer silently
-and undo the sign-out (0122). The framework's own reload (fact 24) creates no session.
+"Sign in" to the current path and query, passed through `ReturnAddress.Normalize` (a page opened as `//other.example`
+would otherwise link to that site; no fragment, which would only scroll), `target="_top"` so the browser follows it
+(fact 23). The page never reloads or navigates by itself: a provider with a session of its own would answer silently and
+undo the sign-out (0122). The framework's own reload (fact 24) creates no session.
 
 **UI.** `UserMenu`: name (`title` holds the full one), then a button "Sign out" in a plain form with the anti-forgery
 field. In the header it stands right of the navigation row and left of the dark-mode toggle, shown and hidden with the
@@ -364,58 +366,12 @@ All by the Dev in G5, against the code as built, except the last two lines.
   one source cannot disagree with itself. A missing or unreadable expiry ends the page.
 - N2 (resumed page): the key is persisted by the running page too; the test takes state from both.
 - N3 (cookies across ports): the text is in *Areas*, verbatim.
+- N4 (removal that times out): fixed here, the monitor is told in a `finally`; the removal case of the failing-database
+  test asserts it. When the session is in fact still valid, its pages end and a click opens them again.
+- N5 (link of an ended page): fixed here, the address goes through `ReturnAddress.Normalize`; test row under AC4.
 - Notes: `ProviderMetadataValidator` documents the unsigned ID token; fact 16 is confirmed.
 
 ## Out of scope / follow-ups
 
 The spec's *Out of scope*; #752 and #753. A vulnerability rescan that outlives its page still logs the failed reload of
 the page, as today; no issue unless the Reviewer sees more in it.
-
-## Security notes
-
-### Security plan review, delta confirmation, issue #751 (30a264f..803142d)
-
-B1, B2 and N1 to N3 are resolved, and the revised plan can go ahead. The delta brings two small gaps, both non-blocking with a one-line fix.
-
-#### Earlier findings
-
-| Finding | Status |
-| --- | --- |
-| B1, vulnerable package | Resolved. `Microsoft.Bcl.Cryptography` is pinned to 11.0.1 with the advisory named, and NU1903 is not suppressed. |
-| B2, end-session endpoint and `jwks_uri` | Resolved. The hint needs a well-formed `https` endpoint (`http` only under an `http` authority), and both https requirements follow the authority's scheme. Tests cover all three forms with the opt-in on, and AC16 now covers sign-out. |
-| N1, source of the expiry | Resolved. Reading the ticket once is better than my claim proposal, because there is only one source. A missing expiry or a failed read ends the page. |
-| N2, paused or evicted page | Resolved. The key is persisted by the running page too, and the test takes state from both. |
-| N3, cookies across ports | Resolved, text taken over verbatim. |
-
-#### Database outage
-
-I checked the new behavior by reading the plan against the cookie handler's source at `v11.0.1`. It fails closed:
-- **Unreadable session:** it counts as no session, so pages lead to `/error` and `/_blazor` gets 401. Only the open addresses are served.
-- **New sign-in during an outage:** it creates no session, so the former session's row is never bypassed or reused.
-- **Sign-out:** it never claims "Signed out" for a session that is still valid.
-- **Cost:** the 5 s wait is only reachable with a cookie this application issued.
-- **Open pages:** they still end on expiry, because the timer needs no database.
-
-#### Non-blocking
-
-##### [NON-BLOCKING] N4: a removal that times out can leave open pages running after the user is told "Signed out"
-- **Place:** plan.md, *Sessions* ("Removal ... has the same 5 s, deletes without tracking ... and then tells `SignInSessionMonitor`").
-- **Defect:** the delete can be committed although its answer arrives too late or is lost.
-  1. The removal counts as failed, so the monitor is not told and the browser shows `/error`.
-  2. The user tries again. The row is gone, so the plan's "No session: `/signed-out`" applies, and the monitor is again not told.
-  3. Other open pages of that session keep working until the session expires, up to 30 days. That breaks S5 and AC4.
-- **Fix:** tell the monitor in a `finally`, so also when the removal fails or times out. If the session is in fact still valid, its pages end and one click opens them again. Add to `SignOutEndpointFailingDatabaseShowsErrorAndKeepsSessionAsync` (removal case) that a watching page was told.
-- Recommendation: fix now
-
-##### [NON-BLOCKING] N5: the "Sign in" link of an ended page can lead to another site
-- **Place:** plan.md, *Open pages* ("the link 'Sign in' to the current path and query").
-- **Defect:** for a page opened as `http://app.lan//other.example/x`, path and query are `//other.example/x`, which a browser resolves to the other site. Someone lured to such an address while signed in sees "Page not found". When the session ends, the application's own "Sign in" link leads to the foreign site, which can imitate the sign-in. This is the input `ReturnAddress` exists for (E9), but the link does not go through it.
-- **Measured:** `dotnet run` on a one-line program printing `PathAndQuery` and its resolution against `http://app.lan/`:
-  `//other.example/x?a=1 -> http://other.example/x?a=1`
-- **Fix:** pass the link's address through `ReturnAddress.Normalize`, and add a test row with `//other.example` expecting `/` to `MainLayoutEndedSessionRemovesContentAndStartsNoNavigation`.
-- Recommendation: fix now
-
-#### Not verified
-
-- I did not re-measure facts 22 to 25. Fact 22 matches the handler source I read. Facts 23 and 24 rest on the Lead's reading of `blazor.web.js`, and the manual run checks the behavior they support.
-- The outage behavior itself is not measured. `WebInterfaceExtensionsUnreadableSessionServesErrorAndAssetsThenRecoversAsync` and the failing-database sign-out test cover it.
