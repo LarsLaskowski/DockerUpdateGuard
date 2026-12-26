@@ -57,6 +57,11 @@ public class DockerUpdateGuardOptions
     public ForwardedHeaderTrustOptions ForwardedHeaders { get; set; } = new();
 
     /// <summary>
+    /// Settings for signing in at an OpenID Connect provider
+    /// </summary>
+    public SignInOptions Authentication { get; set; } = new();
+
+    /// <summary>
     /// Configured Docker instances
     /// </summary>
     public IList<DockerInstanceOptions> DockerInstances { get; set; } = [];
