@@ -193,8 +193,9 @@ version, so every new version is measured again before it is bundled, and the re
    - registry asking for Basic, `DOCKER_CONFIG` with a password holding a comma, a colon, spaces and `#`: the registry gets the
      credentials and the image is pulled, the Java DB host gets no `Authorization`, and the error output holds neither
      password, `auth` value nor user name;
-   - control, the same with `TRIVY_USERNAME` and `TRIVY_PASSWORD` instead: the Java DB host gets the Basic header, so
-     the observation is known to see a leak;
+   - control, the same with `TRIVY_USERNAME` and `TRIVY_PASSWORD` instead and a password without a comma, because Trivy
+     splits both variables at commas: the Java DB host gets the Basic header, so the observation is known to see a
+     leak;
    - registry answering with a Bearer challenge and a token address, `DOCKER_CONFIG`: the token address gets Basic, the
      registry then Bearer, the Java DB host no `Authorization`, and the error output holds none of the three values;
    - the same with a wrong password and a token address that answers `account <user> rejected`: record whether the
