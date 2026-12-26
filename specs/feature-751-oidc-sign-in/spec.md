@@ -1,7 +1,7 @@
 # Spec: Optional OpenID Connect sign-in for the UI
 
 Source: Issue #751 (part 1 of 3 of #569; needs #283, merged)
-Status: Draft
+Status: Approved by Product Manager
 
 ## Problem
 
@@ -27,9 +27,9 @@ to require a sign-in at the OpenID Connect provider they already run, whichever 
   signed out of DockerUpdateGuard. You may still be signed in at your identity provider.", with a "Sign in" link to `/`.
 - S5: Given a page open in the browser, when its session expires, or is signed out in another tab, then the server ends
   the page within one minute, whether or not the browser cooperates. The page cannot be resumed, also not when the
-  browser meanwhile holds a newer session, of the same or another user; a reload leads to sign-in. Container actions and
-  vulnerability rescans already started run to their end. *Check image updates* and *Register and scan* stop, as they
-  do today when the browser is closed.
+  browser meanwhile holds a newer session, of the same or another user; a reload leads to sign-in. Whatever the
+  user had started there (container action, vulnerability rescan, *Check image updates*, *Register and scan*) runs to its
+  end. This also holds, with the switch on or off, when the browser is closed, which stops the last two today.
 - S6: Given a session, when the application restarts or its container is replaced on the same database, then the user
   continues without signing in again.
 - S7: Given the UI is opened over plain HTTP by a LAN name or address, when a user signs in and out, then both complete.
@@ -142,6 +142,9 @@ to require a sign-in at the OpenID Connect provider they already run, whichever 
   cookie copied before sign-out is refused after it, and expired sessions are removed (N5, N7).
 - AC16: No page, trace or log entry of a successful and a failed sign-in at the shipped log levels contains a value of N8,
   and none at `Trace` the client secret; an `http` `Authority` logs the warning of N2 once per start (N2, N8).
+- AC17: *Check image updates* and *Register and scan*, once started, complete and record their result when their page
+  ends before them, by the end of its session or a closed browser, with the switch on and off; no error is logged for the
+  missing page (S5).
 
 ## Out of scope
 
@@ -150,14 +153,13 @@ to require a sign-in at the OpenID Connect provider they already run, whichever 
 - Local accounts, several providers at once, API tokens, and a sign-in for anything but the UI.
 - Central revocation: an account disabled at the provider keeps its session until it expires;
   `SessionLifetimeMinutes` bounds that.
-- Letting *Check image updates* and *Register and scan* outlive their page: today's behavior, a follow-up issue.
 - Encrypting the stored keys (N9).
 
 ## Open questions
 
 - May the application have a sign-in at all, given the guarantee in `.squad/project.md`? Answered: yes, for the enabled
   case (Product Manager, #569).
-- Where does the browser end after sign-out? The issue does not say. Answered: Lead decision, on an anonymous `/signed-out`
+- Where does the browser end after sign-out? Answered: Lead decision, on an anonymous `/signed-out`
   page; any other page would start a new sign-in at once.
 - Does signing out also end other open tabs? The issue names expiry only. Answered: Lead decision, yes, within the same minute;
   otherwise a signed-out browser could still run actions for up to 30 days.
@@ -165,10 +167,9 @@ to require a sign-in at the OpenID Connect provider they already run, whichever 
 - Which claims source counts for the name? Answered: Lead decision, the ID token and UserInfo, because "any compliant provider"
   includes those that send profile claims only at UserInfo.
 - Where is the session kept, given that a large ID token in the cookie breaks sign-in behind common proxies? Answered:
-  Lead recommendation, in the database with only a key in the cookie (N7); confirmed with the Product Manager's approval
-  of this spec.
-- Must scans started from a page survive its session? Answered: Lead recommendation, no (S5, *Out of scope*); confirmed
-  with the same approval.
+  in the database, with only a key in the cookie (N7; Product Manager).
+- Must scans started from a page survive its session? Answered: yes, all of them (S5, AC17; Product
+  Manager).
 - What does the target host offer? Answered: not needed here. This change installs nothing; the question belongs to #753.
 
 ## Area documents
@@ -177,7 +178,7 @@ to require a sign-in at the OpenID Connect provider they already run, whichever 
   validation, flow, what is anonymous, session lifetime and end, sign-out, failures, stored keys, security limits.
 - `docs/areas/hosting.md`: *Security posture* states the perimeter for the switched-off case and links to sign-in;
   *HTTP pipeline*, *Configuration reload* and *Reverse proxy* mention it.
-- `docs/areas/web-ui.md`: the "no sign-in" sentence and the `/signed-out` route.
+- `docs/areas/web-ui.md`: the "no sign-in" sentence, the `/signed-out` route and the two scans that outlive their page.
 - `docs/areas/layout-navigation.md`: user name and "Sign out" in row and drawer; the reduced layout without a session.
 - `docs/areas/telemetry.md`: the values of N8 and the log-level warning.
 - `docs/areas/container-actions.md`: "no sign-in" holds for the switched-off case only; the requester stays `UI` until
@@ -195,13 +196,12 @@ Outside the area documents, the "no sign-in" statements of `README.md` (Portaine
   costs a second table and a lookup per page request, and also makes a copied cookie worthless after sign-out. Rejected:
   keeping everything in the cookie without tokens above about 1 KB, an ordinary size, so many
   providers would ask for a confirmation at sign-out; and documenting proxy buffers only, which leaves other proxies failing. The
-  Product Manager confirms this with the spec. The same token in the sign-out address would exceed the same buffers, hence the rule in E12.
+  Product Manager confirmed the database. The same token in the sign-out address would exceed the same buffers, hence the rule in E12.
 - M3 (page resumed under another session): accepted. S5 and AC4 require the page itself to end, not its connection, with
   the test of a second user in the same browser.
-- M4 (started scans): accepted, confirmed in the code: both pages use services of the page's own scope. The promise is
-  limited to container actions and vulnerability rescans, which run in a scope of their own (S5). Rejected: changing the
-  two scans here, because closing the browser stops them today as well; a follow-up issue takes it. The Product Manager
-  confirms this with the spec.
+- M4 (started scans): accepted, confirmed in the code: both pages use services of the page's own scope. The Lead
+  recommended limiting the promise and leaving the two scans to a follow-up issue; the Product Manager decided to fix
+  them here: they get a scope of their own, as container actions and vulnerability rescans have (S5, AC17).
 - m1 (token bound to the user): accepted, E4, E5, AC5, AC10.
 - m2 (`/signout-oidc`): accepted, E4 and AC5 instead of N4 and AC2.
 - m3 (`/signed-out` layout): accepted, E6 and AC14; menu button and dark-mode toggle are left out on the three pages.
