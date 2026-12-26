@@ -597,6 +597,45 @@ public class ServiceCollectionExtensionsTests
     }
 
     /// <summary>
+    /// Verify the shipped settings resolve to the documented sign-in defaults
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void ServiceCollectionExtensionsShippedSettingsApplySignInDefaults()
+    {
+        var configuration = CreateShippedConfiguration();
+        var services = new ServiceCollection();
+
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddDockerUpdateGuardHost(configuration);
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        var signIn = serviceProvider.GetRequiredService<IOptionsMonitor<DockerUpdateGuardOptions>>()
+                                    .CurrentValue
+                                    .Authentication;
+
+        Assert.IsFalse(signIn.Enabled, "The sign-in must be off by default");
+        Assert.AreEqual(string.Empty, signIn.Authority, "No provider may be configured by default");
+        Assert.IsFalse(signIn.AllowInsecureHttp, "A provider over plain HTTP must need an opt-in");
+        Assert.AreEqual(string.Empty, signIn.ClientId, "No client id may be configured by default");
+        Assert.AreEqual(string.Empty, signIn.ClientSecret, "No client secret may be shipped");
+        Assert.AreEqual(480, signIn.SessionLifetimeMinutes, "A session must last eight hours by default");
+        Assert.AreSequenceEqual(["openid", "profile"], signIn.Scopes, "The shipped empty list must mean the default scopes");
+    }
+
+    /// <summary>
+    /// Create a configuration of the shipped settings, completed by a connection string and without telemetry
+    /// </summary>
+    /// <returns>Configuration</returns>
+    private static IConfigurationRoot CreateShippedConfiguration()
+    {
+        return new ConfigurationBuilder().AddJsonFile(Path.Combine(HostProjectDirectory.GetPath(), "appsettings.json"), optional: false)
+                                         .AddConfiguration(CreateInstanceConfiguration())
+                                         .Build();
+    }
+
+    /// <summary>
     /// Create a configuration with enabled Docker instances of the given names
     /// </summary>
     /// <param name="names">Configured names</param>
