@@ -60,6 +60,8 @@ public class DockerUpdateGuardOptionsValidatorSignInTests
     [DataRow("Authority", "id.example.test/realms/home", AbsoluteRequirement)]
     [DataRow("Authority", "/realms/home", AbsoluteRequirement)]
     [DataRow("Authority", "https:///realms/home", AbsoluteRequirement)]
+    [DataRow("Authority", "https:/id.example.test", AbsoluteRequirement)]
+    [DataRow("Authority", "file:///realms/home", AbsoluteRequirement)]
     [DataRow("Authority", "https://admin:hunter2@id.example.test", AbsoluteRequirement)]
     [DataRow("Authority", "https://admin#hunter2@id.example.test", AbsoluteRequirement)]
     [DataRow("Authority", "https://id.example.test/realms/a@b", AbsoluteRequirement)]
@@ -117,6 +119,51 @@ public class DockerUpdateGuardOptionsValidatorSignInTests
                                 failures,
                                 SequenceOrder.InAnyOrder,
                                 "Every violation must be reported at once so that one restart is enough to fix them all");
+    }
+
+    /// <summary>
+    /// Verify every accepted form of a value passes
+    /// </summary>
+    /// <param name="key">Key of the value in the section</param>
+    /// <param name="value">Valid value</param>
+    /// <param name="allowInsecureHttp">Value of the opt-in for plain HTTP</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("Authority", "https://id.example.test")]
+    [DataRow("Authority", "https://id.example.test/")]
+    [DataRow("Authority", "https://id.example.test:8443/realms/home/")]
+    [DataRow("Authority", "HTTPS://id.example.test")]
+    [DataRow("Authority", "https://id.example.test", "true")]
+    [DataRow("Authority", "http://id.example.test:8080/realms/home", "true")]
+    [DataRow("Scopes:1", "profile")]
+    [DataRow("SessionLifetimeMinutes", "5")]
+    [DataRow("SessionLifetimeMinutes", "43200")]
+    public void DockerUpdateGuardOptionsValidatorValidSignInFormsPass(string key, string value, string allowInsecureHttp = "false")
+    {
+        var failures = Validate((key, value), ("AllowInsecureHttp", allowInsecureHttp));
+
+        Assert.IsEmpty(failures, "A documented form of a sign-in setting must not stop the start");
+    }
+
+    /// <summary>
+    /// Verify settings that violate every rule pass while the sign-in is off
+    /// </summary>
+    /// <param name="authority">Provider address that is refused when the sign-in is on</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("")]
+    [DataRow("https://admin:hunter2@id.example.test")]
+    [DataRow("http://id.example.test")]
+    public void DockerUpdateGuardOptionsValidatorDisabledSignInIsNotValidated(string authority)
+    {
+        var failures = Validate(("Enabled", "false"),
+                                ("Authority", authority),
+                                ("ClientId", string.Empty),
+                                ("ClientSecret", string.Empty),
+                                ("Scopes:0", "profile"),
+                                ("SessionLifetimeMinutes", "4"));
+
+        Assert.IsEmpty(failures, "Settings of a sign-in that is off must not stop the start");
     }
 
     #endregion // Methods

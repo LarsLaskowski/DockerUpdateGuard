@@ -625,6 +625,33 @@ public class ServiceCollectionExtensionsTests
     }
 
     /// <summary>
+    /// Verify a single configured scope replaces the default scopes as a whole, on top of the shipped settings
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void ServiceCollectionExtensionsSingleConfiguredScopeReplacesDefaultWithShippedSettings()
+    {
+        var configuration = new ConfigurationBuilder().AddConfiguration(CreateShippedConfiguration())
+                                                      .AddInMemoryCollection(new Dictionary<string, string?>
+                                                                             {
+                                                                                 ["DockerUpdateGuard:Authentication:Scopes:0"] = "openid",
+                                                                             })
+                                                      .Build();
+        var services = new ServiceCollection();
+
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddDockerUpdateGuardHost(configuration);
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        var signIn = serviceProvider.GetRequiredService<IOptionsMonitor<DockerUpdateGuardOptions>>()
+                                    .CurrentValue
+                                    .Authentication;
+
+        Assert.AreSequenceEqual(["openid"], signIn.Scopes, "A configured list must replace the default scopes instead of extending them");
+    }
+
+    /// <summary>
     /// Create a configuration of the shipped settings, completed by a connection string and without telemetry
     /// </summary>
     /// <returns>Configuration</returns>
