@@ -59,6 +59,11 @@ public sealed partial class RuntimeContainers : IDisposable
     private bool _isBusy;
 
     /// <summary>
+    /// Set once the page has ended, so a scan that outlives it neither reloads nor navigates
+    /// </summary>
+    private bool _isDisposed;
+
+    /// <summary>
     /// Message of the last failed load, null when the last load completed
     /// </summary>
     private string? _loadErrorMessage;
@@ -74,10 +79,10 @@ public sealed partial class RuntimeContainers : IDisposable
     public IApplicationViewService ViewService { get; set; } = null!;
 
     /// <summary>
-    /// Runtime-container scan orchestrator
+    /// Factory of the scope a manual update check runs in, so it can outlive the page
     /// </summary>
     [Inject]
-    public IRuntimeContainerScanOrchestrator RuntimeContainerScanOrchestrator { get; set; } = null!;
+    public IServiceScopeFactory ServiceScopeFactory { get; set; } = null!;
 
     /// <summary>
     /// Dashboard refresh state
@@ -234,12 +239,22 @@ public sealed partial class RuntimeContainers : IDisposable
 
         try
         {
-            await RuntimeContainerScanOrchestrator.ScanAllAsync(ScanTriggerSource.Manual)
-                                                  .ConfigureAwait(false);
+            var scope = ServiceScopeFactory.CreateAsyncScope();
+
+            await using (scope.ConfigureAwait(false))
+            {
+                var orchestrator = scope.ServiceProvider.GetRequiredService<IRuntimeContainerScanOrchestrator>();
+
+                await orchestrator.ScanAllAsync(ScanTriggerSource.Manual)
+                                  .ConfigureAwait(false);
+            }
 
             DashboardRefreshState.NotifyChanged();
 
-            await LoadAsync().ConfigureAwait(false);
+            if (_isDisposed == false)
+            {
+                await LoadAsync().ConfigureAwait(false);
+            }
         }
         catch (Exception exception)
         {
@@ -302,6 +317,8 @@ public sealed partial class RuntimeContainers : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        _isDisposed = true;
+
         _persistingSubscription.Dispose();
     }
 
