@@ -202,7 +202,7 @@ public class MainLayoutSignInRenderTests
     }
 
     /// <summary>
-    /// Verify the end of the session replaces the whole page by a message whose link the browser follows itself, back to the same page and never to another site, and that the page does not leave by itself
+    /// Verify the end of the session replaces the whole page by a message whose link the browser follows itself, back to the same page and never to another site, that the page does not leave by itself, and that it keeps the connection notice hidden
     /// </summary>
     /// <param name="address">Address of the open page</param>
     /// <param name="expectedLink">Expected target of the link</param>
@@ -243,6 +243,8 @@ public class MainLayoutSignInRenderTests
                 Assert.AreEqual("_top", link?.GetAttribute("target"), "The framework's script must leave the link to the browser");
                 Assert.DoesNotContain("body marker", component.Markup, "The content of the ended session must go");
                 Assert.IsEmpty(component.FindAll("header, nav, form, button, .app-version"), "Nothing else of the page may stay");
+                Assert.HasCount(1, component.FindAll("span.connection-ready"), "The marker must stay, or the connection notice would appear on the ended page");
+                Assert.IsFalse(component.HasComponent<ConnectionReadyMarker>(), "The marker must be plain markup: the component waits for an acknowledgement an ended page drops");
                 Assert.HasCount(navigationCount, navigation.History, "A navigation would sign the user in again without being asked");
                 Assert.AreEqual(address, navigation.Uri, "The page must stay where it is");
                 Assert.AreSequenceEqual(scriptCalls, FindOwnScriptCalls(testContext), "No script may reload the page either");
