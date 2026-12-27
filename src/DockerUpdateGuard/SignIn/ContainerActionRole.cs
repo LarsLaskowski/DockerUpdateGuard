@@ -16,7 +16,35 @@ public static class ContainerActionRole
     /// </summary>
     public const string GrantedProperty = "DockerUpdateGuard.ContainerActionRole.Granted";
 
+    /// <summary>
+    /// Claim type under which a session records the name of the role claim at its sign-in
+    /// </summary>
+    private const string RoleClaimTypeProof = "DockerUpdateGuard.ContainerActionRole.ClaimType";
+
+    /// <summary>
+    /// Claim type under which a session records the role granted at its sign-in
+    /// </summary>
+    private const string RoleProof = "DockerUpdateGuard.ContainerActionRole.Role";
+
     #endregion // Const fields
+
+    #region Static methods
+
+    /// <summary>
+    /// Check for a string claim, comparing type and value ordinally; the lookups of the platform by type name ignore case
+    /// </summary>
+    /// <param name="claims">Claims to search</param>
+    /// <param name="type">Claim type</param>
+    /// <param name="value">Claim value</param>
+    /// <returns>True if there is such a claim</returns>
+    private static bool HasStringClaim(IEnumerable<Claim> claims, string type, string value)
+    {
+        return claims.Any(claim => string.Equals(claim.Type, type, StringComparison.Ordinal)
+                                   && string.Equals(claim.ValueType, ClaimValueTypes.String, StringComparison.Ordinal)
+                                   && string.Equals(claim.Value, value, StringComparison.Ordinal));
+    }
+
+    #endregion // Static methods
 
     #region Methods
 
@@ -28,7 +56,7 @@ public static class ContainerActionRole
     /// <returns>True if the role is granted</returns>
     public static bool IsGranted(IEnumerable<Claim> idTokenClaims, SignInOptions settings)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return HasStringClaim(idTokenClaims, settings.RoleClaimType, settings.ContainerActionRole);
     }
 
     /// <summary>
@@ -38,7 +66,10 @@ public static class ContainerActionRole
     /// <param name="settings">Sign-in settings</param>
     public static void Attach(ClaimsPrincipal user, SignInOptions settings)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        var identity = (ClaimsIdentity)user.Identity!;
+
+        identity.AddClaim(new Claim(RoleClaimTypeProof, settings.RoleClaimType));
+        identity.AddClaim(new Claim(RoleProof, settings.ContainerActionRole));
     }
 
     /// <summary>
@@ -49,7 +80,8 @@ public static class ContainerActionRole
     /// <returns>True if the role is proven</returns>
     public static bool IsProven(ClaimsPrincipal user, SignInOptions settings)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        return HasStringClaim(user.Claims, RoleClaimTypeProof, settings.RoleClaimType)
+               && HasStringClaim(user.Claims, RoleProof, settings.ContainerActionRole);
     }
 
     #endregion // Methods

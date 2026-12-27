@@ -444,6 +444,8 @@ public class DockerUpdateGuardOptionsValidator : IValidateOptions<DockerUpdateGu
                       43200,
                       $"{sectionKey}:SessionLifetimeMinutes",
                       failures);
+        ValidateRequiredSignInValue(options.RoleClaimType, $"{sectionKey}:RoleClaimType", failures);
+        ValidateRequiredSignInValue(options.ContainerActionRole, $"{sectionKey}:ContainerActionRole", failures);
     }
 
     /// <summary>
