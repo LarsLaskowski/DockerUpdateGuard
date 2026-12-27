@@ -134,7 +134,7 @@ to read the state the other areas compute and to start manual scans; it computes
      Every action asks for confirmation and is recorded.` as a muted line;
   2. the note `Runtime status as of the last runtime scan (<time>); an action does not update it. Run "Check image
      updates" on Runtime Containers to refresh it.`;
-  3. either one alert with the availability message (informational for a container that is not in the latest runtime
+  3. either one alert with the availability message (informational for a missing role, a container that is not in the latest runtime
      scan or has an action in progress, a warning when Portainer cannot be used), `No actions are available for this
      container.` for a container without offered actions, or the offered buttons: Start (filled), Stop and Restart
      (outlined, in the error color);

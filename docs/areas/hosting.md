@@ -331,9 +331,9 @@ These properties hold today and must be provided for by the deployment:
 - **No authentication or authorization without [sign-in](sign-in.md) (the default).** Every page and action is then
   available to anyone who can reach port `8080`, so run the application behind a trusted perimeter: a private network,
   a VPN or a reverse proxy that authenticates users.
-- **Enabling Portainer for a Docker instance lets anyone who can use the UI start, stop and restart that instance's
-  containers** through the configured Portainer credentials, with a confirmation and a recorded run (requester `UI`)
-  but no identity ([Container actions](container-actions.md)).
+- **Enabling Portainer for a Docker instance lets UI users start, stop and restart its containers** through the
+  configured Portainer credentials: everyone who reaches the UI, or with [sign-in](sign-in.md) only holders of the
+  configured role ([Container actions](container-actions.md)).
 - **Forwarded headers are trusted only by configuration.** Whoever can send requests from a trusted address can set
   the client address, the scheme and, within the section's `AllowedHosts`, the host. Trust the proxy's own address, not
   a subnet that other clients share; a very wide network such as `0.0.0.0/0` trusts everyone. The gateway address of a

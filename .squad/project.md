@@ -41,7 +41,8 @@ limits, patterns or sequences. Paths below are under `src/DockerUpdateGuard/` un
 - **Docker Engine access:** the mounted socket is root-equivalent on the host — `Docker/DockerInstanceClient.cs` —
   [Docker instances](../docs/areas/docker-instances.md#transports)
 - **Container actions:** the start, stop and restart of containers executed through Portainer and recorded as action runs —
-  `Portainer/PortainerClient.cs`, `Portainer/ContainerActionService.cs`, `Components/Pages/RuntimeContainerDetail.razor` —
+  `Portainer/PortainerClient.cs`, `Portainer/ContainerActionService.cs`, `Portainer/ContainerActionAccess.cs`,
+  `SignIn/ContainerActionRole.cs`, `Components/Pages/RuntimeContainerDetail.razor` —
   [Container actions](../docs/areas/container-actions.md#actions)
 - **External process execution:** Trivy's arguments, environment, the untrusted image reference and its JSON output —
   `Vulnerabilities/TrivyVulnerabilityProvider.cs`, `Vulnerabilities/TrivyScanDirectory.cs`, `Vulnerabilities/TrivyJavaDbDownloadBackgroundService.cs`, `Vulnerabilities/TrivyJavaDbStaging.cs`, `Infrastructure/ProcessRunner.cs` —
@@ -66,8 +67,10 @@ limits, patterns or sequences. Paths below are under `src/DockerUpdateGuard/` un
 Deliberate behavior that must not change without the Product Manager. One line each: the guarantee in a few words,
 a link to its decision record where it was a real choice, and a link to the area document that states it.
 
-- No authentication or authorization unless sign-in is enabled; then every page and the UI connection need a session —
+- No authentication or authorization unless sign-in is enabled; then every page and the UI connection need a session,
+  and container actions the configured role —
   [decision 0120](../docs/decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md),
+  [decision 0124](../docs/decisions/0124-the-role-for-container-actions-comes-from-the-id-token-and-is-proven-by-the-session.md),
   [Sign-in](../docs/areas/sign-in.md)
 - Integration calls answer expected failures with an outcome and a fixed reason, never an error's own text —
   [decision 0009](../docs/decisions/0009-integration-results-carry-fixed-failure-reasons.md),

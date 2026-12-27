@@ -103,7 +103,9 @@ composition root, which in order:
 7. With `DockerUpdateGuard:Authentication:Enabled`, `AddDockerUpdateGuardSignIn` registers data protection with its keys
    in the database, the cookie and OpenID Connect schemes, the session store, a fallback policy that requires a user and
    the per-page session ([Sign-in](areas/sign-in.md),
-   [decision 0120](decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md)).
+   [decision 0120](decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md)). Each
+   sign-in also checks the ID token for the role for container actions
+   ([decision 0124](decisions/0124-the-role-for-container-actions-comes-from-the-id-token-and-is-proven-by-the-session.md)).
 
 `Program.cs` then calls `AddDockerUpdateGuardWebInterface`, which adds MudBlazor and Razor Components
 with **Interactive Server** rendering — Blazor Server only, no WebAssembly or
@@ -524,6 +526,9 @@ Pages, routes and what each page shows or triggers are specified in
   ([decision 0036](decisions/0036-one-container-action-at-a-time-per-container-guarded-in-the-process.md)),
   writes the action run before Portainer is contacted and finalizes it
   afterwards ([Container actions](areas/container-actions.md#action-runs)).
+  The page passes it the signed-in user; the singleton `ContainerActionAccess` decides from the settings read at
+  startup whether that user may act and which requester the run records
+  ([Container actions](areas/container-actions.md#who-may-run-actions)).
   The page asks it for the availability on the interactive render only and
   opens the confirmation dialog through MudBlazor's `IDialogService`.
 - **`DashboardRefreshState`** is a small singleton pub/sub class that
@@ -560,7 +565,7 @@ it links:
   to be deployed behind network-level access control (private network,
   VPN, or a reverse proxy that terminates auth) — a deployment
   responsibility, not something the app enforces. Enabled, every page and the UI connection need a session at an
-  OpenID Connect provider, with no roles ([Sign-in](areas/sign-in.md),
+  OpenID Connect provider, and container actions need a configured role ([Sign-in](areas/sign-in.md),
   [decision 0120](decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md)). See
   [SECURITY.md](../SECURITY.md) for the vulnerability-reporting process.
 - **Host names are accepted unrestricted unless the deployment sets
@@ -568,13 +573,13 @@ it links:
   pass it through from `.env` and leave it unset without a value
   ([Hosting and configuration](areas/hosting.md#security-posture),
   [decision 0065](decisions/0065-allowed-host-names-stay-open-by-default-and-optional-in-the-compose-files.md)).
-- **Enabling Portainer on a Docker instance lets anyone who can use the UI
-  start, stop and restart that instance's containers**: without sign-in anyone who reaches it, with it every account the
-  provider admits. Every action asks for confirmation, is checked again on the
-  server (instance enabled, Portainer enabled, the container in the latest
+- **Enabling Portainer on a Docker instance lets UI users start, stop and
+  restart that instance's containers**: without sign-in anyone who reaches the UI, with it users with the configured
+  role. Every action asks for confirmation, is checked again on the
+  server (with sign-in the role first, then instance enabled, Portainer enabled, the container in the latest
   runtime scan, no other action in progress, the container addressed by its
-  snapshot's ID) and is recorded as a run with the requester `UI`; the
-  perimeter or the provider above is what restricts who can do it
+  snapshot's ID) and is recorded as a run with its requester (`UI` without sign-in, else the user's name); the
+  perimeter or the role above is what restricts who can do it
   ([Container actions](areas/container-actions.md),
   [Hosting and configuration](areas/hosting.md#security-posture)).
 - **Forwarded headers are believed only from configured senders and loopback**, and only when
@@ -709,7 +714,7 @@ Summarized here for quick reference; details are in the sections above.
 | Update detection (`IUpdateDetectionService`) and tag comparison (`VersionTagResolutionHelper`) are pure, I/O-free | Lets the update-recommendation logic — including the deliberately conservative major-upgrade gating — be unit-tested exhaustively without mocking HTTP or the database. |
 | One shared `IImageCatalogRepository` for the `RegistryRepository`/`ImageVersion` catalog, but no repository for any other entity | Only the catalog has a get-or-create-with-dedup concern that benefits from a single enforced entry point (§5.2); other entities are written directly by the orchestrator that owns them. |
 | PostgreSQL advisory lock around migrations, but no distributed lock around scanning | Migrations are unsafe to run concurrently and are cheap to serialize once at startup; duplicate concurrent scans are wasteful but not unsafe (§11), so they were not made distributed. |
-| Sign-in in the app is optional and off by default, with no roles | Disabled, the app assumes a trusted network perimeter (reverse proxy, VPN, private network); enabled, it signs users in itself at any OpenID Connect provider (§11, [decision 0120](decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md)). |
+| Sign-in in the app is optional and off by default, with one role, for container actions | Disabled, the app assumes a trusted network perimeter (reverse proxy, VPN, private network); enabled, it signs users in itself at any OpenID Connect provider (§11, [decision 0120](decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md)). |
 <!-- project:end architecture -->
 
 ## Development process

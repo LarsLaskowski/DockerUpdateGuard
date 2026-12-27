@@ -362,7 +362,9 @@ browsers use HTTPS for every port of that host name, and a set HTTPS port redire
 - Set a strong, unique `POSTGRES_PASSWORD`; do not commit your `.env` file.
 - The UI has no sign-in unless you switch on [sign-in at an OpenID Connect provider](docs/areas/sign-in.md), which is
   off by default. With it, the database holds the keys that protect the sessions, unencrypted: whoever can read the
-  database or a backup of it can take over a session.
+  database or a backup of it can take over a session. The sign-in also needs the name of the role that may start, stop and
+  restart containers (`DockerUpdateGuard__Authentication__ContainerActionRole`); without it the application does not start. The
+  provider has to put that role into the ID token ([Sign-in](docs/areas/sign-in.md#the-role-for-container-actions)).
 - Without `AllowedHosts` the UI accepts every host name,
   which leaves it open to DNS rebinding from a page opened inside your
   network; see [Security posture](docs/areas/hosting.md#security-posture).
