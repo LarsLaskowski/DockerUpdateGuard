@@ -10,6 +10,7 @@ using DockerUpdateGuard.Portainer.Interfaces;
 using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 
 using MudBlazor;
 
@@ -101,6 +102,12 @@ public sealed partial class RuntimeContainerDetail : IDisposable
     /// </summary>
     [Parameter]
     public string ContainerId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Authentication state, present only when the sign-in is enabled
+    /// </summary>
+    [CascadingParameter]
+    public Task<AuthenticationState>? AuthenticationState { get; set; }
 
     /// <summary>
     /// Application view service
@@ -378,7 +385,7 @@ public sealed partial class RuntimeContainerDetail : IDisposable
 
         try
         {
-            var availability = await ContainerActionService.GetAvailabilityAsync(dockerInstanceId, containerId)
+            var availability = await ContainerActionService.GetAvailabilityAsync(dockerInstanceId, containerId, null)
                                                            .ConfigureAwait(false);
 
             await InvokeAsync(() =>
@@ -526,7 +533,7 @@ public sealed partial class RuntimeContainerDetail : IDisposable
 
         try
         {
-            var outcome = await ContainerActionService.ExecuteAsync(dockerInstanceId, containerId, actionType)
+            var outcome = await ContainerActionService.ExecuteAsync(dockerInstanceId, containerId, actionType, null)
                                                       .ConfigureAwait(false);
 
             await InvokeAsync(() =>

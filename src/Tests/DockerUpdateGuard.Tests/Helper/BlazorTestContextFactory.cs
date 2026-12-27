@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 
 using Bunit;
 using Bunit.TestDoubles;
@@ -60,7 +61,7 @@ internal static class BlazorTestContextFactory
     {
         var containerActionService = Substitute.For<IContainerActionService>();
 
-        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(new ContainerActionAvailabilityData());
 
         testContext.Services.AddSingleton(containerActionService);

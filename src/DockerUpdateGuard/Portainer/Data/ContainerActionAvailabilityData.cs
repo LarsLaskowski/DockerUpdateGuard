@@ -35,6 +35,11 @@ public class ContainerActionAvailabilityData
     public bool IsOwnContainer { get; set; }
 
     /// <summary>
+    /// Indicates whether the signed-in user lacks the role required for container actions
+    /// </summary>
+    public bool IsRoleMissing { get; set; }
+
+    /// <summary>
     /// Identifier of the Portainer environment
     /// </summary>
     public string? EndpointId { get; set; }

@@ -144,7 +144,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsTrue(availability.IsShown, "An enabled instance with Portainer enabled must show the section");
         Assert.IsTrue(availability.IsCurrent, "A snapshot of the latest runtime scan must be current");
@@ -174,7 +174,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, options, null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsTrue(availability.IsShown, "The configuration of the instance must be found although its configured name has surrounding whitespace");
         Assert.AreSequenceEqual(ParseActions("StopContainer,RestartContainer"),
@@ -205,7 +205,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateRejectingOptions(scenario), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(instanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(instanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsFalse(availability.IsShown, $"The section must not be shown in scenario {scenario}");
         Assert.IsEmpty(availability.OfferedActions, $"No action may be offered in scenario {scenario}");
@@ -228,7 +228,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsTrue(availability.IsShown, "The section must be shown for an enabled instance with Portainer enabled");
         Assert.IsFalse(availability.IsCurrent, "A container missing from the latest runtime scan must not be current");
@@ -256,7 +256,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(instance => instance.Portainer.EndpointId = "8"), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsTrue(availability.IsShown, "The section must be shown so that the capability message is visible");
         Assert.IsFalse(availability.IsSupported, "An unknown environment must not support actions");
@@ -283,11 +283,11 @@ public class ContainerActionServiceTests
         using var handler = CreatePortainerHandler(requests, CreateGatedAnswer(actionStarted, release));
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
-        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer);
+        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null);
 
         await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(GateTimeoutSeconds), TestContext.CancellationToken).ConfigureAwait(false);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         release.TrySetResult();
 
@@ -321,7 +321,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), hostName, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.AreEqual(expected,
                         availability.IsOwnContainer,
@@ -350,7 +350,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         Assert.IsTrue(runsAtFirstRequest.TryPeek(out var runs), "Portainer must be contacted");
         Assert.HasCount(1, runs, "Exactly one run must exist when Portainer is first contacted");
@@ -385,7 +385,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -416,7 +416,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -452,7 +452,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider.GetRequiredService<IServiceScopeFactory>(), CreatePortainerClient(handler, clientLogger), options, null, serviceLogger, CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
         var texts = CollectTexts(result.Message, runs, serviceLogger.Entries.Concat(clientLogger.Entries));
@@ -480,7 +480,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -505,11 +505,11 @@ public class ContainerActionServiceTests
         using var handler = CreatePortainerHandler(requests, CreateGatedAnswer(actionStarted, release));
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
-        var first = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer);
+        var first = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null);
 
         await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(GateTimeoutSeconds), TestContext.CancellationToken).ConfigureAwait(false);
 
-        var second = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.StopContainer).ConfigureAwait(false);
+        var second = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.StopContainer, null).ConfigureAwait(false);
 
         release.TrySetResult();
 
@@ -552,7 +552,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateRejectingOptions(scenario), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -583,7 +583,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateRejectingOptions(scenario), null, logger, CancellationToken.None);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var rejection = Assert.ContainsSingle(entry => entry.EventId.Id == 3322, logger.Entries, $"A rejection by the check '{expectedCheck}' must be logged once");
 
@@ -616,7 +616,7 @@ public class ContainerActionServiceTests
         var instanceId = unknownInstance ? Guid.NewGuid() : seeded.InstanceId;
         var containerId = unknownInstance ? ContainerId : OtherContainerId;
 
-        var result = await service.ExecuteAsync(instanceId, containerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(instanceId, containerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -655,7 +655,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(instance => instance.Portainer.EndpointId = "8"), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -686,7 +686,7 @@ public class ContainerActionServiceTests
                                     null,
                                     new TestLogger<ContainerActionService>(),
                                     CancellationToken.None);
-        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer);
+        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null);
 
         await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(GateTimeoutSeconds), TestContext.CancellationToken).ConfigureAwait(false);
 
@@ -720,7 +720,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), stopping.Token);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -749,7 +749,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), stopping.Token);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -777,7 +777,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var actionActivities = activities.Where(activity => activity.OperationName == TelemetryActivityNames.PortainerAction)
                                          .ToList();
@@ -815,7 +815,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, logger, CancellationToken.None);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         Assert.Contains(entry => entry.EventId.Id == 3320
                                  && entry.LogLevel == LogLevel.Information
@@ -853,7 +853,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        await Assert.ThrowsAsync<Exception>(() => service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer),
+        await Assert.ThrowsAsync<Exception>(() => service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null),
                                             "A failed write of the Requested run must reach the page as an error")
                     .ConfigureAwait(false);
 
@@ -884,12 +884,13 @@ public class ContainerActionServiceTests
         var service = new ContainerActionService(provider.GetRequiredService<IServiceScopeFactory>(),
                                                  CreatePortainerClient(handler, new TestLogger<PortainerClient>()),
                                                  optionsMonitor,
+                                                 new ContainerActionAccess(Options.Create(new DockerUpdateGuardOptions())),
                                                  CreateLifetime(CancellationToken.None),
                                                  CreateConfiguration(null),
                                                  CreateClock(),
                                                  new TestLogger<ContainerActionService>());
 
-        await Assert.ThrowsAsync<OptionsValidationException>(() => service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer),
+        await Assert.ThrowsAsync<OptionsValidationException>(() => service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null),
                                                              "An invalid configuration must reach the page as an error")
                     .ConfigureAwait(false);
 
@@ -917,9 +918,9 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, logger, CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
         Assert.AreEqual(ContainerActionStatus.Succeeded, result.Status, "The outcome must still be returned when its run cannot be finalized");
@@ -1169,6 +1170,7 @@ public class ContainerActionServiceTests
         return new ContainerActionService(scopeFactory,
                                           portainerClient,
                                           new TestOptionsMonitor<DockerUpdateGuardOptions>(options),
+                                          new ContainerActionAccess(Options.Create(options)),
                                           CreateLifetime(stoppingToken),
                                           CreateConfiguration(hostName),
                                           CreateClock(),

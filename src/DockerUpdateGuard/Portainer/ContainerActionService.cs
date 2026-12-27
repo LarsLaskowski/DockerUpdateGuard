@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Security.Claims;
 
 using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.Data;
@@ -70,6 +71,13 @@ public sealed class ContainerActionService : IContainerActionService
     /// </summary>
     private readonly IOptionsMonitor<DockerUpdateGuardOptions> _optionsMonitor;
 
+#pragma warning disable S4487 // Skeleton: removed with the implementation
+    /// <summary>
+    /// Access check of container actions
+    /// </summary>
+    private readonly ContainerActionAccess _access;
+#pragma warning restore S4487
+
     /// <summary>
     /// Application lifetime
     /// </summary>
@@ -105,6 +113,7 @@ public sealed class ContainerActionService : IContainerActionService
     /// <param name="serviceScopeFactory">Service scope factory</param>
     /// <param name="portainerClient">Portainer client</param>
     /// <param name="optionsMonitor">Options monitor</param>
+    /// <param name="access">Access check of container actions</param>
     /// <param name="applicationLifetime">Application lifetime</param>
     /// <param name="configuration">Configuration</param>
     /// <param name="timeProvider">Time provider</param>
@@ -112,6 +121,7 @@ public sealed class ContainerActionService : IContainerActionService
     public ContainerActionService(IServiceScopeFactory serviceScopeFactory,
                                   IPortainerClient portainerClient,
                                   IOptionsMonitor<DockerUpdateGuardOptions> optionsMonitor,
+                                  ContainerActionAccess access,
                                   IHostApplicationLifetime applicationLifetime,
                                   IConfiguration configuration,
                                   TimeProvider timeProvider,
@@ -120,6 +130,7 @@ public sealed class ContainerActionService : IContainerActionService
         _serviceScopeFactory = serviceScopeFactory;
         _portainerClient = portainerClient;
         _optionsMonitor = optionsMonitor;
+        _access = access;
         _applicationLifetime = applicationLifetime;
         _configuration = configuration;
         _timeProvider = timeProvider;
@@ -501,7 +512,7 @@ public sealed class ContainerActionService : IContainerActionService
     #region IContainerActionService
 
     /// <inheritdoc/>
-    public async Task<ContainerActionAvailabilityData> GetAvailabilityAsync(Guid dockerInstanceId, string containerId, CancellationToken cancellationToken = default)
+    public async Task<ContainerActionAvailabilityData> GetAvailabilityAsync(Guid dockerInstanceId, string containerId, ClaimsPrincipal? user, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(containerId);
 
@@ -562,7 +573,7 @@ public sealed class ContainerActionService : IContainerActionService
     }
 
     /// <inheritdoc/>
-    public async Task<ContainerActionRunResultData> ExecuteAsync(Guid dockerInstanceId, string containerId, ContainerActionType actionType)
+    public async Task<ContainerActionRunResultData> ExecuteAsync(Guid dockerInstanceId, string containerId, ContainerActionType actionType, ClaimsPrincipal? user)
     {
         ArgumentNullException.ThrowIfNull(containerId);
 

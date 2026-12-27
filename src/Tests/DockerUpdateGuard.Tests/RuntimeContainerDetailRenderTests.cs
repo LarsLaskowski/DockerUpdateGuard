@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 
 using AngleSharp.Dom;
@@ -686,7 +687,7 @@ public class RuntimeContainerDetailRenderTests
 
             var containerActionService = Substitute.For<IContainerActionService>();
 
-            containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                                   .Returns(withActions
                                                ? new ContainerActionAvailabilityData
                                                  {
@@ -1377,7 +1378,7 @@ public class RuntimeContainerDetailRenderTests
 
         viewService.GetRuntimeContainerDetailAsync(detail.DockerInstanceId, ContainerId, Arg.Any<CancellationToken>())
                    .Returns(detail);
-        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(availability);
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(Substitute.For<IRuntimeContainerTagSelectionService>());
