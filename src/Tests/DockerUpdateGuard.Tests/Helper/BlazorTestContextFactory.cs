@@ -71,6 +71,16 @@ internal static class BlazorTestContextFactory
     }
 
     /// <summary>
+    /// Cascade a signed-in user to every component, as the application does with the sign-in on; nothing can be registered after the first render
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="user">Signed-in user</param>
+    public static void AddSignedInUser(this BunitContext testContext, ClaimsPrincipal user)
+    {
+        testContext.Services.AddCascadingValue(_ => Task.FromResult(new AuthenticationState(user)));
+    }
+
+    /// <summary>
     /// Register a recorder of focus requests as the JS runtime of the context
     /// </summary>
     /// <param name="testContext">bUnit test context</param>

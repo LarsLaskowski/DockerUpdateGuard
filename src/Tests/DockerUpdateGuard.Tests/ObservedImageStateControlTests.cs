@@ -210,13 +210,7 @@ public class ObservedImageStateControlTests
 
             ConfigureFailure(harness.ManagementService, exception);
 
-            await ObservedImageActionAssert.ClickAsync(harness.Control, buttonName).ConfigureAwait(false);
-
-            if (action == ObservedImageAction.Delete)
-            {
-                await ObservedImageActionAssert.AnswerDialogAsync(harness.Dialogs, "Delete").ConfigureAwait(false);
-            }
-
+            await RunActionAsync(harness.Control, harness.Dialogs, action, buttonName).ConfigureAwait(false);
             await WaitForCompletionAsync(harness.Completion).ConfigureAwait(false);
 
             Assert.AreSequenceEqual([true, false], harness.BusyStates, "The busy state must end after a failure");
@@ -234,6 +228,40 @@ public class ObservedImageStateControlTests
     }
 
     /// <summary>
+    /// Verify a signed-in user without the role for container actions runs every state action
+    /// </summary>
+    /// <param name="action">Action</param>
+    /// <param name="stateReason">State that offers the action</param>
+    /// <param name="buttonName">Accessible name of the button</param>
+    /// <param name="expectedMethod">Expected method of the management service</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DataRow(ObservedImageAction.Disable, ObservedImageStateReason.None, "Disable web", nameof(IObservedImageManagementService.DisableAsync))]
+    [DataRow(ObservedImageAction.Enable, ObservedImageStateReason.DisabledByUser, "Enable web", nameof(IObservedImageManagementService.EnableAsync))]
+    [DataRow(ObservedImageAction.Delete, ObservedImageStateReason.None, "Delete web", nameof(IObservedImageManagementService.DeleteAsync))]
+    [DataRow(ObservedImageAction.Restore, ObservedImageStateReason.Ignored, "Restore web", nameof(IObservedImageManagementService.RestoreAsync))]
+    public async Task ObservedImageStateControlWithoutRoleRunsActionAsync(ObservedImageAction action, ObservedImageStateReason stateReason, string buttonName, string expectedMethod)
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            testContext.AddSignedInUser(SignedInUserFactory.Create("alice"));
+
+            var harness = Render(testContext, "web", stateReason, false);
+
+            await RunActionAsync(harness.Control, harness.Dialogs, action, buttonName).ConfigureAwait(false);
+            await WaitForCompletionAsync(harness.Completion).ConfigureAwait(false);
+
+            var call = Assert.ContainsSingle(harness.ManagementService.ReceivedCalls(), "The action must run once");
+
+            Assert.AreEqual(expectedMethod, call.GetMethodInfo().Name, "The clicked action must be the one that runs");
+            Assert.IsNull(harness.Results.Single().ErrorMessage, "The action must not fail without the role");
+        }
+    }
+
+    /// <summary>
     /// Wait until the action has ended its busy state, whether or not the control renders again
     /// </summary>
     /// <param name="completion">Completion signal of the harness</param>
@@ -246,6 +274,27 @@ public class ObservedImageStateControlTests
     #endregion // Methods
 
     #region Static methods
+
+    /// <summary>
+    /// Click the button of an action and confirm the dialog of a delete
+    /// </summary>
+    /// <param name="control">Rendered control</param>
+    /// <param name="dialogs">Dialog provider</param>
+    /// <param name="action">Action</param>
+    /// <param name="buttonName">Accessible name of the button</param>
+    /// <returns>Task</returns>
+    private static async Task RunActionAsync(IRenderedComponent<ObservedImageStateControl> control,
+                                             IRenderedComponent<MudDialogProvider> dialogs,
+                                             ObservedImageAction action,
+                                             string buttonName)
+    {
+        await ObservedImageActionAssert.ClickAsync(control, buttonName).ConfigureAwait(false);
+
+        if (action == ObservedImageAction.Delete)
+        {
+            await ObservedImageActionAssert.AnswerDialogAsync(dialogs, "Delete").ConfigureAwait(false);
+        }
+    }
 
     /// <summary>
     /// Let every action of the management service fail

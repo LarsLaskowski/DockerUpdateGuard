@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 
 using DockerUpdateGuard.Configuration;
@@ -55,6 +56,23 @@ public class ContainerActionAccessTests
 
         Assert.IsTrue(isAllowed, "Without the sign-in there is no role to ask for");
         Assert.AreEqual("UI", requester, "Without the sign-in the requester must stay UI");
+    }
+
+    /// <summary>
+    /// Verify a user without any identity counts as nobody while the sign-in is on
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void ContainerActionAccessUserWithoutIdentityIsNotAllowedAndHasNoRequester()
+    {
+        var access = CreateAccess(true);
+        var user = new ClaimsPrincipal();
+
+        var isAllowed = access.IsAllowed(user);
+        var requester = access.GetRequester(user);
+
+        Assert.IsFalse(isAllowed, "A user who cannot be identified must not run actions");
+        Assert.IsNull(requester, "A user who cannot be identified must not be recorded under any name");
     }
 
     /// <summary>

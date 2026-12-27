@@ -521,6 +521,45 @@ public class ObservedImagesTests
     }
 
     /// <summary>
+    /// Verify a signed-in user without the role for container actions registers and scans an image
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task ObservedImagesWithoutRoleRegistersAndScansAsync()
+    {
+        var logger = new TestLogger<ObservedImages>();
+        var viewService = Substitute.For<IApplicationViewService>();
+        var registrationService = Substitute.For<IImageRegistrationService>();
+        var scanOrchestrator = Substitute.For<IImageScanOrchestrator>();
+        var observedImage = new ObservedImage
+                            {
+                                Id = Guid.NewGuid()
+                            };
+        var testContext = BlazorTestContextFactory.Create();
+
+        viewService.GetManualObservedImagesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        registrationService.RegisterAsync(Arg.Any<ObservedImageRegistrationRequest>(), Arg.Any<CancellationToken>()).Returns(observedImage);
+
+        await using (testContext)
+        {
+            testContext.AddSignedInUser(SignedInUserFactory.Create("alice"));
+            testContext.Services.AddSingleton<ILogger<ObservedImages>>(logger);
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+            testContext.Services.AddSingleton(scanOrchestrator);
+            testContext.Services.AddSingleton(registrationService);
+            testContext.Services.AddSingleton(viewService);
+
+            await SubmitRegistrationAsync(testContext.Render<ObservedImages>());
+
+            await registrationService.Received(1).RegisterAsync(Arg.Any<ObservedImageRegistrationRequest>(), Arg.Any<CancellationToken>());
+            await scanOrchestrator.Received(1).ScanAsync(observedImage.Id, ScanTriggerSource.Manual, Arg.Any<CancellationToken>());
+
+            Assert.IsEmpty(logger.Entries, "Registration and scan must not fail without the role");
+        }
+    }
+
+    /// <summary>
     /// Verify a registration whose page ends during the scan stores image and scan result, and neither logs nor navigates for the missing page
     /// </summary>
     /// <returns>Task</returns>

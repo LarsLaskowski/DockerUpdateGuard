@@ -987,6 +987,33 @@ public class ContainerActionServiceTests
     }
 
     /// <summary>
+    /// Verify a user with the role is offered the actions of the container's status
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ContainerActionServiceGetAvailabilityAsyncWithRoleOffersActionsAsync()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, CreateUser(RequiredRole), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.IsTrue(availability.IsShown, "The panel must be shown");
+        Assert.IsFalse(availability.IsRoleMissing, "A user with the role must not get the note");
+        Assert.IsTrue(availability.IsSupported, "The capability check must run for a user with the role");
+        Assert.AreSequenceEqual(ParseActions("StopContainer,RestartContainer"),
+                                [.. availability.OfferedActions],
+                                SequenceOrder.InAnyOrder,
+                                "A user with the role must be offered the actions as without the sign-in");
+    }
+
+    /// <summary>
     /// Verify a user without the role gets the note in place of any other message, and Portainer is not contacted
     /// </summary>
     /// <param name="withNewerScan">Whether a newer runtime scan holds only another container</param>
@@ -1040,6 +1067,59 @@ public class ContainerActionServiceTests
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
         AssertFailedRun(result, runs, RoleMissingMessage, expectedRequester);
+        Assert.IsEmpty(requests, "Portainer must not be contacted without the role");
+    }
+
+    /// <summary>
+    /// Verify a user without the role gets no panel, and so no note, where nobody can run actions
+    /// </summary>
+    /// <param name="scenario">Scenario name</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("InstanceDisabled")]
+    [DataRow("PortainerDisabled")]
+    public async Task ContainerActionServiceGetAvailabilityAsyncWithoutRoleWhenPortainerOrInstanceDisabledIsNotShownAsync(string scenario)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        var options = CreateRejectingOptions(scenario);
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        options.Authentication = CreateSignIn(true, RoleClaimType, RequiredRole);
+
+        var service = CreateService(provider, handler, options, null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, CreateUser(OtherRole), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.IsFalse(availability.IsShown, $"A missing role must not bring the panel back in scenario {scenario}");
+        Assert.IsFalse(availability.IsRoleMissing, $"The role would not help the user in scenario {scenario}");
+        Assert.IsEmpty(requests, $"Portainer must not be contacted in scenario {scenario}");
+    }
+
+    /// <summary>
+    /// Verify an action of a user without the role on a container without a snapshot returns the text for an unknown container and records no run
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task ContainerActionServiceExecuteAsyncWithoutRoleForUnknownContainerRecordsNoRunAsync()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var result = await service.ExecuteAsync(seeded.InstanceId, OtherContainerId, ContainerActionType.RestartContainer, CreateUser(OtherRole)).ConfigureAwait(false);
+
+        Assert.AreEqual(ContainerActionStatus.Failed, result.Status, "The action must be rejected");
+        Assert.AreEqual("Container is not in the latest runtime scan; run a runtime scan and try again", result.Message, "Without a snapshot the user must get the text for an unknown container");
+        Assert.IsEmpty(await LoadRunsAsync(databaseName).ConfigureAwait(false), "Without a snapshot no run can be recorded");
         Assert.IsEmpty(requests, "Portainer must not be contacted without the role");
     }
 

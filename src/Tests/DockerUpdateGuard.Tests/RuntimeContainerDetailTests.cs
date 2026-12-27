@@ -61,6 +61,11 @@ public class RuntimeContainerDetailTests
     private const string RestartSucceededMessage = "Action 'restart' on 'api' executed successfully";
 
     /// <summary>
+    /// Note for a user without the role
+    /// </summary>
+    private const string RoleMissingNote = "Your account does not have the role required for container actions.";
+
+    /// <summary>
     /// Container identifier of the first route test container
     /// </summary>
     private const string RouteContainerA = "route-container-a";
@@ -399,15 +404,8 @@ public class RuntimeContainerDetailTests
     [TestCategory("AC2")]
     public async Task RuntimeContainerDetailWithoutRoleShowsNoteAndHistoryButNoButtonsAsync()
     {
-        const string note = "Your account does not have the role required for container actions.";
         var viewService = CreateViewService();
-        var containerActionService = CreateContainerActionService(new ContainerActionAvailabilityData
-                                                                  {
-                                                                      IsShown = true,
-                                                                      IsCurrent = true,
-                                                                      IsRoleMissing = true,
-                                                                      Message = note,
-                                                                  });
+        var containerActionService = CreateContainerActionService(CreateAvailability("RoleMissing"));
         var testContext = CreateActionContext(containerActionService, viewService, new TestLogger<RuntimeContainerDetail>());
 
         viewService.GetRuntimeContainerDetailAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
@@ -430,12 +428,62 @@ public class RuntimeContainerDetailTests
             var section = FindActionSection(page);
             var alert = Assert.ContainsSingle(section.QuerySelectorAll(".mud-alert"), "The note must be the only message");
 
-            Assert.AreEqual(note, alert.TextContent.Trim(), "The note must tell the user what is missing");
+            Assert.AreEqual(RoleMissingNote, alert.TextContent.Trim(), "The note must tell the user what is missing");
             Assert.Contains("mud-alert-text-info", alert.ClassName ?? string.Empty, "A missing role is information, not a fault");
             Assert.IsEmpty(GetActionButtonTexts(page), "No action may be offered without the role");
             Assert.Contains("Start, stop or restart this container through Portainer.", section.TextContent, "The description must stay");
             Assert.Contains("an action does not update it. Run ", section.TextContent, "The runtime status note must stay");
             Assert.Contains("by bob", section.TextContent, "The history must stay visible");
+        }
+    }
+
+    /// <summary>
+    /// Verify a user without the role can still pin the running tag, pin a candidate, clear the pin and rescan
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task RuntimeContainerDetailWithoutRolePinsAndRescansAsync()
+    {
+        var viewService = CreateViewService();
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var logger = new TestLogger<RuntimeContainerDetail>();
+        var testContext = CreateActionContext(CreateContainerActionService(CreateAvailability("RoleMissing")), viewService, logger, null, enrichmentService);
+        var detail = CreateActionDetail([]);
+
+        detail.ImageVersionId = Guid.NewGuid();
+        detail.CurrentDigest = "sha256:100";
+        detail.CanPinCurrentTag = true;
+        detail.ManualSelectionImage = "ghcr.io/acme/api:1.2.0";
+        detail.PinState = ContainerPinState.Applies;
+        detail.AvailableTagCandidates = [
+                                            new TagCandidateViewData
+                                            {
+                                                Tag = "1.1.0",
+                                                Reason = "Newer patch release",
+                                            },
+                                        ];
+        viewService.GetRuntimeContainerDetailAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
+                   .Returns(detail);
+
+        await using (testContext)
+        {
+            var tagSelectionService = testContext.Services.GetRequiredService<IRuntimeContainerTagSelectionService>();
+            var page = RenderActionPage(testContext, SignedInUserFactory.Create("alice"));
+
+            await page.WaitForAssertionAsync(() => Assert.Contains(RoleMissingNote, page.Markup, "The page must know that the role is missing"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            await FindButton(page, "Pin current tag").ClickAsync().ConfigureAwait(false);
+            await FindButton(page, "Pin").ClickAsync().ConfigureAwait(false);
+            await FindButton(page, "Clear pin").ClickAsync().ConfigureAwait(false);
+            await FindButton(page, "Rescan").ClickAsync().ConfigureAwait(false);
+
+            await tagSelectionService.Received(1).SaveSelectionAsync(_actionInstanceId, ActionContainerId, "1.0.0", "sha256:100", Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            await tagSelectionService.Received(1).SaveSelectionAsync(_actionInstanceId, ActionContainerId, "1.1.0", Arg.Any<string?>(), Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            await tagSelectionService.Received(1).ClearSelectionAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            await enrichmentService.Received(1).RefreshImageVersionAsync(detail.ImageVersionId, ScanTriggerSource.Manual, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+
+            Assert.IsEmpty(logger.Entries, "None of the functions may fail without the role");
         }
     }
 
@@ -2137,7 +2185,7 @@ public class RuntimeContainerDetailTests
                            {
                                IsShown = true,
                                IsCurrent = scenario != "NotCurrent",
-                               IsSupported = scenario != "Unsupported",
+                               IsSupported = scenario is not ("Unsupported" or "RoleMissing"),
                                IsInProgress = scenario == "InProgress",
                                EndpointId = "7",
                            };
@@ -2165,6 +2213,13 @@ public class RuntimeContainerDetailTests
             case "Unsupported":
                 {
                     availability.Message = "Portainer environment 8 not found; check Portainer:EndpointId of Docker instance 'Production'. Available environments: 7 (local), 9 (nas)";
+                }
+                break;
+
+            case "RoleMissing":
+                {
+                    availability.IsRoleMissing = true;
+                    availability.Message = RoleMissingNote;
                 }
                 break;
 
@@ -2323,13 +2378,17 @@ public class RuntimeContainerDetailTests
     /// <param name="viewService">View service substitute</param>
     /// <param name="logger">Logger registered for the page</param>
     /// <param name="dialogService">Dialog service replacing MudBlazor's; null keeps MudBlazor's</param>
+    /// <param name="enrichmentService">Vulnerability enrichment service of the rescan; null registers none</param>
     /// <returns>Test context</returns>
     private static BunitContext CreateActionContext(IContainerActionService containerActionService,
                                                     IApplicationViewService viewService,
                                                     TestLogger<RuntimeContainerDetail> logger,
-                                                    IDialogService? dialogService = null)
+                                                    IDialogService? dialogService = null,
+                                                    IVulnerabilityEnrichmentService? enrichmentService = null)
     {
         var testContext = BlazorTestContextFactory.Create();
+
+        RegisterRescanServices(testContext, enrichmentService, null);
 
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(Substitute.For<IRuntimeContainerTagSelectionService>());
