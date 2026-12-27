@@ -33,7 +33,7 @@ the settings may have changed in between. The action service is a process-wide s
 
 The sign-in checks the ID token's flat claim for the one configured role and stores a proof with the session;
 `ContainerActionService` gets the user and checks the proof against the settings of the start, before every other check.
-The rules are in [Container actions](../areas/container-actions.md) and [Sign-in](../areas/sign-in.md#settings).
+The rules are in [Container actions](../areas/container-actions.md#who-may-run-actions) and [Sign-in](../areas/sign-in.md#the-role-for-container-actions).
 
 ## Consequences
 

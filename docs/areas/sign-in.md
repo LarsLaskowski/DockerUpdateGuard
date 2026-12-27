@@ -154,8 +154,9 @@ lost once.
   and ends nothing, and the session is valid again afterwards. A page already open goes on; a page opening then ends.
 - **Logs and traces:** the client secret never appears in a page, trace or log, at any level. Authorization codes, tokens
   and cookie values never appear in a page or trace, nor in a log at the shipped log levels. Setting
-  `Microsoft.AspNetCore` to `Information` or lower makes the platform log codes and cookies. The application puts
-  neither the user name nor a role into a log entry or trace.
+  `Microsoft.AspNetCore` to `Information` or lower makes the platform log codes and cookies. The user name and
+  the user's roles appear in no trace or metric and in no log entry of the application at any level, nor in one of the
+  platform at the shipped log levels.
 - **No central revocation:** an account disabled at the provider keeps its session until it expires;
   `SessionLifetimeMinutes` bounds that.
 - **One process:** a sign-out reaches the open pages of the process it arrives at; another process on the same database
