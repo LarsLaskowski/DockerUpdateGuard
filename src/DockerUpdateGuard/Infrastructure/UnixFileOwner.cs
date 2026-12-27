@@ -1,3 +1,5 @@
+using System.Formats.Tar;
+
 namespace DockerUpdateGuard.Infrastructure;
 
 /// <summary>
@@ -14,7 +16,29 @@ internal static class UnixFileOwner
     /// <returns>User id of the owner, or null when the path is no real directory or its owner cannot be read</returns>
     public static int? GetDirectoryOwner(string path)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        try
+        {
+            using (var stream = new MemoryStream())
+            {
+                // .NET exposes no owner of a path, but a tar entry records it and describes a link instead of its target
+                using (var writer = new TarWriter(stream, TarEntryFormat.Pax, true))
+                {
+                    writer.WriteEntry(path, "entry");
+                }
+
+                stream.Position = 0;
+
+                using (var reader = new TarReader(stream))
+                {
+                    return reader.GetNextEntry() is PosixTarEntry { EntryType: TarEntryType.Directory } entry ? entry.Uid : null;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Another user can own the path and chooses its name and times, so every failure means the owner is unknown
+            return null;
+        }
     }
 
     #endregion // Static methods
