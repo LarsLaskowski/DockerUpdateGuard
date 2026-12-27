@@ -3,6 +3,7 @@ using DockerUpdateGuard.Data;
 using DockerUpdateGuard.Data.Entities;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Tests.Data;
+using DockerUpdateGuard.Tests.Helper;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -53,8 +54,11 @@ public class ApplicationInitializationExtensionsTests
 
         await using (application.ConfigureAwait(false))
         {
-            await application.InitializeDockerUpdateGuardAsync()
-                             .ConfigureAwait(false);
+            using (new TemporaryDirectoryScope())
+            {
+                await application.InitializeDockerUpdateGuardAsync()
+                                 .ConfigureAwait(false);
+            }
         }
 
         await instanceDiscoveryService.Received(1)
@@ -86,8 +90,11 @@ public class ApplicationInitializationExtensionsTests
         {
             await SeedRunsAsync(application).ConfigureAwait(false);
 
-            await application.InitializeDockerUpdateGuardAsync()
-                             .ConfigureAwait(false);
+            using (new TemporaryDirectoryScope())
+            {
+                await application.InitializeDockerUpdateGuardAsync()
+                                 .ConfigureAwait(false);
+            }
 
             runs = await LoadRunsAsync(application).ConfigureAwait(false);
         }
@@ -126,8 +133,11 @@ public class ApplicationInitializationExtensionsTests
                 await SeedRunsAsync(application).ConfigureAwait(false);
             }
 
-            await application.InitializeDockerUpdateGuardAsync()
-                             .ConfigureAwait(false);
+            using (new TemporaryDirectoryScope())
+            {
+                await application.InitializeDockerUpdateGuardAsync()
+                                 .ConfigureAwait(false);
+            }
         }
 
         var entries = logger.Entries.Where(entry => entry.EventId.Id == 3324)
@@ -154,8 +164,11 @@ public class ApplicationInitializationExtensionsTests
         {
             await SeedObservedImageAsync(application).ConfigureAwait(false);
 
-            await application.InitializeDockerUpdateGuardAsync()
-                             .ConfigureAwait(false);
+            using (new TemporaryDirectoryScope())
+            {
+                await application.InitializeDockerUpdateGuardAsync()
+                                 .ConfigureAwait(false);
+            }
 
             reference = await LoadObservedImageReferenceAsync(application).ConfigureAwait(false);
         }
@@ -185,8 +198,11 @@ public class ApplicationInitializationExtensionsTests
                 await SeedObservedImageAsync(application).ConfigureAwait(false);
             }
 
-            await application.InitializeDockerUpdateGuardAsync()
-                             .ConfigureAwait(false);
+            using (new TemporaryDirectoryScope())
+            {
+                await application.InitializeDockerUpdateGuardAsync()
+                                 .ConfigureAwait(false);
+            }
         }
 
         var entries = logger.Entries.Where(entry => entry.EventId.Id == 1009)
@@ -196,6 +212,36 @@ public class ApplicationInitializationExtensionsTests
         Assert.IsTrue(entries.TrueForAll(entry => entry.LogLevel == LogLevel.Information
                                                   && entry.Message == "Moved 1 tracked image references to canonical catalog entries"),
                       "The canonicalization entry must be informational and carry the number of moved references");
+    }
+
+    /// <summary>
+    /// Verify leftover scan directories are removed before the database is contacted, so also when that start fails
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [OSCondition(OperatingSystems.Linux)]
+    public async Task ApplicationInitializationExtensionsInitializeDockerUpdateGuardRemovesLeftoverScanDirectoriesBeforeDatabaseAsync()
+    {
+        using (var temporaryDirectory = new TemporaryDirectoryScope())
+        {
+            var logger = new TestLogger<WebApplication>();
+            var leftover = temporaryDirectory.CreateDirectoryWithFile("dockerupdateguard-trivy-abc123");
+            var builder = WebApplication.CreateBuilder();
+
+            builder.Services.AddSingleton(CreateLoggerFactory(logger));
+
+            var application = builder.Build();
+
+            await using (application.ConfigureAwait(false))
+            {
+                await Assert.ThrowsExactlyAsync<InvalidOperationException>(application.InitializeDockerUpdateGuardAsync, "The start must fail at the missing database context")
+                            .ConfigureAwait(false);
+            }
+
+            Assert.IsFalse(Directory.Exists(leftover), "A leftover must be removed before a start fails at the database");
+            Assert.ContainsSingle(entry => entry.EventId.Id == 3429, logger.Entries, "The number of removed directories must be logged once by the startup logger");
+        }
     }
 
     /// <summary>
