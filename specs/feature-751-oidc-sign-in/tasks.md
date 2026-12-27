@@ -18,3 +18,5 @@ Plan: [plan.md](plan.md)
 | 12 | G5 | Area documents and index row, `README.md`, `INSTALL.md`, `docs/ARCHITECTURE.md` | `docs/areas/`, `README.md`, `INSTALL.md`, `DOCKER.md`, `docs/ARCHITECTURE.md` (documentation, no new API) | AC1, AC13, AC16, AC17 | 11 | Dev | [ ] |
 | 13 | G5 | *Test doubles* | `docs/UNIT_TESTS.md` | AC2 | 11 | Tester | [ ] |
 | 14 | G5 | Security area, guarantee and secrets entries, from the Dev's text | `.squad/project.md` | AC1 | 12 | Orchestrator | [ ] |
+| 15 | G6 | Extend `MainLayoutEndedSessionRemovesContentAndStartsNoNavigation`: one `span.connection-ready`, no `ConnectionReadyMarker` component on the ended page; no new API, so no skeleton | `src/Tests/DockerUpdateGuard.Tests/MainLayoutSignInRenderTests.cs` | AC4 | 9 | Tester | [ ] |
+| 16 | G6 | Plain marker markup in the ended branch; the two G6 documentation sentences | `src/DockerUpdateGuard/Components/Layout/MainLayout.razor`, `docs/areas/layout-navigation.md`, `docs/areas/sign-in.md` | AC4 | 15 | Dev | [ ] |

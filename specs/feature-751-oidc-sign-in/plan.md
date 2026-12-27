@@ -32,14 +32,15 @@ See [spec.md](spec.md).
 | 15 | Shipped levels hide the platform's request log with the callback query (`Microsoft.AspNetCore` is `Warning`) | `appsettings.json` | confirmed |
 | 16 | Request spans carry the query with its values redacted | measured in Security's plan review on a captured span; the test of AC16 keeps it so | confirmed |
 | 17 | At 1600 px row, name (140 px) and "Sign out" fit one line | measured by the Dev in step 6 (G3), headless Chrome: fits at 1600 px with a 43-character name; 1599, 1360 and 1359 px show the menu button | confirmed |
-| 18 | `ScanCleanupBackgroundService.ExecuteCoreAsync` (76 source lines, RH2008 limit 60) carries no diagnostic today | to verify: *Analyzer gate* in step 7; if it reports, the loading of the removable rows moves to a helper | unverified |
-| 19 | The Keycloak image can be pulled in the sandbox (Docker Hub answers, quay.io is refused) | to verify: `docker pull keycloak/keycloak`, Orchestrator, before the manual run | unverified |
+| 18 | `ScanCleanupBackgroundService.ExecuteCoreAsync` (76 source lines, RH2008 limit 60) carries no diagnostic today | *Analyzer gate* of the step 7 stamp on 0ec1a95: PASS | confirmed |
+| 19 | The Keycloak image can be pulled in the sandbox (Docker Hub answers, quay.io is refused) | manual run of step 7 with Keycloak 26.8 | confirmed |
 | 20 | The OpenID Connect package brings `Microsoft.Bcl.Cryptography` 10.0.2 (GHSA-jhxf-6qff-p2jg), and restore fails with NU1903; pinned to 11.0.1 the vulnerability list is clean | Security's restore and `dotnet list package --vulnerable --include-transitive` | confirmed |
 | 21 | The handler writes the whole sign-out address, ID token included, to a warning when that address is not well-formed; it uses an `http` end-session endpoint as it is | source `OpenIdConnectHandler.SignOutAsync`; measured by Security | confirmed |
 | 22 | An exception of the session store reaches every request with a cookie, also the re-executed `/error`, as an empty 500; the store's removal runs before the cookie is deleted | source `CookieAuthenticationHandler`; measured by the Devil's Advocate | confirmed |
 | 23 | The framework's script takes over a click on a link without `target` or with `_self` only | `blazor.web.js` 11.0.1 | confirmed |
 | 24 | The framework's reconnect dialog reloads the page by itself when the server refuses reconnect and resume, but not when the connection is answered 401, so only in a browser that has a session | `blazor.web.js` 11.0.1 (`retry`, `rejected`), source `ComponentHub.ConnectCircuit` | confirmed |
 | 25 | A running page that is paused or evicted runs its persisting callbacks again | source `CircuitPersistenceManager.PauseCircuitAsync` | confirmed |
+| 26 | The browser's acknowledgement of a render passes the inbound handler, so an ended page drops it and a component first rendered there never gets its `OnAfterRender` | source `CircuitHost.OnRenderCompletedAsync`; `CircuitSession.CreateInboundActivityHandler` | confirmed |
 
 ## Tests per criterion
 
@@ -51,7 +52,7 @@ SQLite, a cookie jar and `OpenIdProviderStub` as the provider's HTTP endpoint.
 | AC1 | `WebInterfaceExtensionsDisabledServesPagesWithoutUserAndHidesSignInPathsAsync` (`/`, `/signed-out`, `/signin-oidc`, POST `/sign-out`), `ServiceCollectionExtensionsDisabledSignInRegistersNoAuthentication` | `WebInterfaceExtensionsTests.cs`, `ServiceCollectionExtensionsTests.cs` |
 | AC2 | `WebInterfaceExtensionsAnonymousPageIsRedirectedToProviderAsync` (known, unknown), `WebInterfaceExtensionsAnonymousBlazorRequestIsAnswered401WithoutCookieAsync` (`negotiate`, `/_blazor`, `disconnect`), `WebInterfaceExtensionsAnonymousOpenAddressIsServedAsync` (assets, `blazor.web.js`, three pages), `WebInterfaceExtensionsUnreadableSessionServesErrorAndAssetsThenRecoversAsync` (read fails, read never answers) | `WebInterfaceExtensionsTests.cs` |
 | AC3 | `DockerUpdateGuardOptionsValidatorInvalidSignInSettingNamesKeyWithoutValue` (a row per rule and per form under *Approach*), `…DisabledSignInIsNotValidated`, `DockerUpdateGuardOptionsPostConfigureEmptyScopesGetDefault`, `ServiceCollectionExtensionsSingleConfiguredScopeReplacesDefaultWithShippedSettings` | `DockerUpdateGuardOptionsValidatorSignInTests.cs`, `DockerUpdateGuardOptionsPostConfigureTests.cs`, `ServiceCollectionExtensionsTests.cs` |
-| AC4 | `CircuitSessionExpiredSessionEndsWithinOneMinute`, `CircuitSessionSignedOutSessionEndsAndDropsInput`, `CircuitSessionReconnectAfterEndIsRefused`, `CircuitSessionUserOfOtherSessionEndsPage`, `CircuitSessionSignOutBeforeRegistrationEndsPage`, `CircuitSessionUnreadableSessionEndsPage`, `SessionGuardStateOfOtherSessionEndsPage` (state persisted by the prerender, and by a running page), `MainLayoutEndedSessionRemovesContentAndStartsNoNavigation` (no navigation, no script call; the link has `target="_top"`; a page opened as `//other.example` links to `/`), `WebInterfaceExtensionsNewSignInEndsFormerSessionAsync`; the complete path with two users: manual run below | `CircuitSessionTests.cs`, `SessionGuardTests.cs`, `MainLayoutSignInRenderTests.cs`, `WebInterfaceExtensionsSignInTests.cs` |
+| AC4 | `CircuitSessionExpiredSessionEndsWithinOneMinute`, `CircuitSessionSignedOutSessionEndsAndDropsInput`, `CircuitSessionReconnectAfterEndIsRefused`, `CircuitSessionUserOfOtherSessionEndsPage`, `CircuitSessionSignOutBeforeRegistrationEndsPage`, `CircuitSessionUnreadableSessionEndsPage`, `SessionGuardStateOfOtherSessionEndsPage` (state persisted by the prerender, and by a running page), `MainLayoutEndedSessionRemovesContentAndStartsNoNavigation` (no navigation, no script call; the link has `target="_top"`; a page opened as `//other.example` links to `/`; G6: the page holds one `span.connection-ready` and no `ConnectionReadyMarker` component), `WebInterfaceExtensionsNewSignInEndsFormerSessionAsync`; the complete path with two users: manual run below | `CircuitSessionTests.cs`, `SessionGuardTests.cs`, `MainLayoutSignInRenderTests.cs`, `WebInterfaceExtensionsSignInTests.cs` |
 | AC5 | `SignOutEndpointWithoutValidTokenAnswers400AndKeepsSessionAsync` (missing, other user's), `SignOutEndpointGetRequestKeepsSessionAsync` (`/sign-out`, `/signout-oidc`) | `SignOutEndpointTests.cs` |
 | AC6 | `WebInterfaceExtensionsSessionSurvivesRestartAsync` (second harness, same database), `WebInterfaceExtensionsDisabledStoresNoKeyAsync` | `WebInterfaceExtensionsSignInTests.cs` |
 | AC7 | `WebInterfaceExtensionsPlainHttpHostNameSignsInAndOutAsync`, `WebInterfaceExtensionsCookiesAreLaxHttpOnlyAndSecureOnlyOnHttpsAsync` | `WebInterfaceExtensionsSignInTests.cs` |
@@ -74,7 +75,10 @@ the public host; no 502 (AC13). Two tabs of alice, sign-out in one, bob signs in
 a minute, also after its connection was cut (AC4). Once more without bob: the ended tab stays as it is for two minutes
 and `SignInSessions` gets no row; then a click on its "Sign in" link leads through the provider back to its page. The
 same sign-in over plain HTTP by the container's name, not `localhost` (AC7). The container is replaced: still signed in
-(AC6). It proves the flow against one real provider and the real cookie rules of a browser, not other providers, nor the
+(AC6). After G6 the run is repeated on the new stamped head for AC4 and, with the same setup, AC13; the results of AC6
+and AC7 on 0ec1a95 stand, since G6 changes only the ended page. One page is ended by a sign-out in another tab within
+10 s of its load, one later; 15 s after the end, and after the two idle minutes, neither the connection notice nor the
+circuit error notice is visible on either. It proves the flow against one real provider and the real cookie rules of a browser, not other providers, nor the
 Product Manager's setup; the PR says so. Fallback when Keycloak does not pull: another certified provider image that
 does; failing that, the test stub's answers served by a small container, with "no real provider tested" in the PR.
 
@@ -157,7 +161,10 @@ page paused or evicted later (fact 25; both encrypted by the platform), and ends
 "Sign in" to the current path and query, passed through `ReturnAddress.Normalize` (a page opened as `//other.example`
 would otherwise link to that site; no fragment, which would only scroll), `target="_top"` so the browser follows it
 (fact 23). The page never reloads or navigates by itself: a provider with a session of its own would answer silently and
-undo the sign-out (0122). The framework's own reload (fact 24) creates no session.
+undo the sign-out (0122). The framework's own reload (fact 24) creates no session. The ended content also holds
+`<span class="connection-ready" hidden></span>` as plain markup, so the stylesheet keeps the connection notice hidden.
+The component `ConnectionReadyMarker` cannot do this: it waits for an acknowledgement that an ended page drops
+(fact 26), which a bUnit test does not show.
 
 **UI.** `UserMenu`: name (`title` holds the full one), then a button "Sign out" in a plain form with the anti-forgery
 field. In the header it stands right of the navigation row and left of the dark-mode toggle, shown and hidden with the
@@ -285,8 +292,8 @@ run of AC13 starts it).
   and the Portainer one.
 - `docs/areas/web-ui.md` (-5 words): "There is no sign-in …" becomes a link; the freed words go to the `/signed-out` row
   and to "runs to its end also when the page is closed" for the two scans; the "missing authentication" pointer.
-- `docs/areas/layout-navigation.md` (+170 words): user name, "Sign out", 1600 px, the layout without a session, the
-  ended page.
+- `docs/areas/layout-navigation.md` (+200 words): user name, "Sign out", 1600 px, the layout without a session, the
+  ended page, and in G6 its marker under *Connection notice*.
 - `docs/areas/telemetry.md` (+90 words): the values never recorded, the warning about lower log levels.
 - `docs/areas/container-actions.md` (+15 words): "no sign-in" only without the switch; the requester stays `UI`.
 - `docs/areas/scan-engine.md` (+30 words): cleanup of expired sessions.
@@ -297,6 +304,10 @@ All by the Dev in G5, against the code as built, except the last two lines.
 
 - The area documents above, and the row in `docs/areas/README.md`: `decision-check.py` fails on records 0120 to 0122
   until it exists.
+- G6: `docs/areas/layout-navigation.md`, *Connection notice*: an ended page holds the marker from the moment it ends, so
+  it shows no connection notice. `docs/areas/sign-in.md`, *Open pages* (+40 words): "does not reload or navigate by
+  itself" gets its exception: when the connection was cut and the browser holds a newer session, the framework reloads
+  the page, which then opens under that newer session and shows nothing of the ended one.
 - `README.md`: a table `DockerUpdateGuard:Authentication` beside the forwarded headers one, with the environment
   variables; the Portainer sentence "has no sign-in"; the list of features if it has one for the UI.
 - `INSTALL.md`, *Security notes*: "The UI has no sign-in" becomes "off by default", with links; the backup sentence of N9.

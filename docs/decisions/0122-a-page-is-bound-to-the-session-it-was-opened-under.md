@@ -39,4 +39,10 @@ The limits are in [Sign-in](../areas/sign-in.md).
 
 - With two processes on one database, a sign-out in one ends pages in the other only at the session's expiry. This
   relies on the documented requirement that a proxy sends all requests to one instance.
+- An ended page drops the browser's render acknowledgements too, so no component first rendered there becomes
+  interactive. It therefore holds the marker of
+  [0102](0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md) as plain
+  markup; without it the connection notice would blame a proxy.
+- After a cut connection the framework reloads an ended page by itself when the browser holds a newer session. Accepted:
+  the page opens under that session, as any new tab would, and no session is created or revived.
 - Work a page started has to run in a scope of its own to survive the page.
