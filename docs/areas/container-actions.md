@@ -5,9 +5,9 @@
 The optional Portainer integration of a Docker instance: how a Portainer server is configured and mapped to a Docker
 instance, how DockerUpdateGuard authenticates against it, which container actions it executes through it (start, stop
 and restart), when the runtime container page offers them, and the action runs it records. Operators rely on it to
-configure Portainer access without weakening transport security and to know what enabling it allows: **anyone who
-can reach the UI can start, stop and restart the containers of that Docker instance** ([Hosting](hosting.md), *Security
-posture*).
+configure Portainer access without weakening transport security and to know what enabling it allows: **anyone who can
+use the UI can start, stop and restart the containers of that Docker instance**; without [sign-in](sign-in.md) that is
+everyone who can reach it ([Hosting](hosting.md), *Security posture*).
 
 ## Behavior
 

@@ -37,8 +37,8 @@ shows no page content of its own.
 - Without a session, when the sign-in is on, a page shows only the header with the brand link and its own content: no
   navigation, drawer, menu button, dark-mode toggle, user name, version line or connection notice, and it is not
   interactive.
-- A page whose session has ended shows only the sentence "Your session has ended." with a *Sign in* link
-  ([Sign-in](sign-in.md#open-pages)).
+- A page whose session ends after it became interactive shows only the sentence "Your session has ended." with a *Sign
+  in* link ([Sign-in](sign-in.md#open-pages)).
 
 ### Navigation
 
@@ -73,9 +73,10 @@ shows no page content of its own.
 - A page whose interactive connection has not delivered its first render shows a notice 10 seconds after it loaded.
   The stylesheet alone reveals it, so it needs no script and no connection; during the first 10 seconds it is
   invisible.
-- The first interactive render of the layout adds a hidden marker to the page, which hides the notice for good, also
-  one already shown. The marker stays during a reconnect, so a page that was connected once shows no connection
-  notice. A page whose session has ended holds the marker from the moment it ends, so it shows no connection notice.
+- The first interactive render of the layout adds a hidden marker to the page, which hides the notice for good, also one
+  already shown. The marker stays during a reconnect, so a page that was connected once shows no connection notice. A
+  page whose session ends after it became interactive holds the marker from the moment it ends, so it shows no
+  connection notice.
 - The notice is a bar fixed at the bottom of the window, centered and at most 640 px wide, with the role `alert` and
   no close button. It reads "Interactive features are unavailable: the connection to the server could not be
   established. A reverse proxy in front of DockerUpdateGuard must forward WebSocket connections.", followed by the

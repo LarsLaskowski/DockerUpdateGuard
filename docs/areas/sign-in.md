@@ -87,10 +87,12 @@ session is answered 401, not redirected: a script cannot follow a redirect to an
 - An open page ends when its session expires or is signed out, when it is resumed or reconnected under another session,
   or when its session cannot be read while the page opens. A sign-out in the same application process ends the page at
   once, an expiry within 30 seconds, and no input is processed after either.
-- An ended page shows only "Your session has ended." with a *Sign in* link to the address it was showing. It does not
-  reload or navigate by itself, so a provider that still has a session cannot undo a sign-out without a click. The one
-  exception: when the connection was cut and the browser holds another session, the framework reloads the page on the
-  refused reconnect; it then opens under that session and shows nothing of the ended one.
+- An ended page shows only "Your session has ended." with a *Sign in* link to the address it was showing; a page that
+  ends while it opens never becomes interactive instead, so it keeps its first render and shows the [connection
+  notice](layout-navigation.md#connection-notice). It does not reload or navigate by itself, so a provider that still
+  has a session cannot undo a sign-out without a click. The one exception: when the connection was cut and the browser
+  holds another session, the framework reloads the page on the refused reconnect; it then opens under that session and
+  shows nothing of the ended one.
 - What the user had started on the page, a container action, a vulnerability rescan, *Check image updates* or
   *Register and scan*, runs to its end.
 
