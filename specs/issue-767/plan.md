@@ -66,7 +66,7 @@ All new tests that remove or keep directories run in a temporary directory of th
 | AC3 | `TrivyScanDirectoryCleanupRemoveLeftoversKeepsEmptyDirectory` | `TrivyScanDirectoryCleanupTests.cs` |
 | AC4 | `TrivyScanDirectoryCleanupRemoveLeftoversWhenDirectoryCannotBeRemovedLogsWarningAndContinues` (rows: `in-use.lock` is a directory; it is a link to itself, which only the check for `HResult` 11 tells from a held lock; a subdirectory whose name is no valid UTF-8: fact 13); `TrivyScanDirectoryCleanupRemoveLeftoversWhenSearchFailsLogsWarning` (missing temporary directory); `TrivyScanDirectoryCleanupTryRemoveWhenDirectoryIsGoneLogsNothing` | `TrivyScanDirectoryCleanupTests.cs` |
 | AC5 | `TrivyScanDirectoryCleanupRemoveLeftoversKeepsLinkAndItsTarget`; `TrivyScanDirectoryCleanupRemoveLeftoversKeepsTargetOfLinkInsideLeftover`; `TrivyScanDirectoryCleanupTryRemoveKeepsDirectoryOfOtherUser` (owner id plus one; only the owner check keeps it); `TrivyScanDirectoryCleanupRemoveLeftoversWithUnreadableOwnerLogsNothingAndContinues` (a directory named with the prefix, the byte 0xFF and a line feed, created through a shell, beside a real leftover; the listed path is also passed to `TryRemove`, so the owner check is tested without the name check) | `TrivyScanDirectoryCleanupTests.cs` |
-| AC5 | `UnixFileOwnerGetDirectoryOwnerReturnsUserOfProcessAsync` (own directory and `/proc/self/task` both equal the output of `id -u`); `UnixFileOwnerGetDirectoryOwnerForLinkReturnsNull`; `UnixFileOwnerGetDirectoryOwnerForMissingPathReturnsNull` | `UnixFileOwnerTests.cs` |
+| AC5 | `UnixFileOwnerGetDirectoryOwnerReturnsUserOfProcessAsync` (own directory and `/proc/self/task` both equal the output of `id -u`); `UnixFileOwnerGetDirectoryOwnerForLinkReturnsNull`; `UnixFileOwnerGetDirectoryOwnerForMissingPathReturnsNull`; `UnixFileOwnerGetDirectoryOwnerForLargeFileReturnsNullWithoutReadingIt` (sparse file of 64 MB; `GC.GetAllocatedBytesForCurrentThread` grows by less than 1 MB, which only the fixed buffer ensures) | `UnixFileOwnerTests.cs` |
 | AC6 | `TrivyScanDirectoryCreateHoldsLockUntilDisposed` (a second open fails while it lives; the directory is gone afterwards), `TrivyScanDirectoryLockWhenLockFileExistsRemovesDirectoryAndThrows` and the two adapted tests under *Test files* | `TrivyScanDirectoryTests.cs` |
 
 ## Approach
@@ -77,7 +77,9 @@ All new tests that remove or keep directories run in a temporary directory of th
   may have removed the directory between creating and locking the file. On a failure `Lock` closes the stream, removes
   the directory as far as it can (a second `IOException` or `UnauthorizedAccessException` is dropped) and rethrows;
   `Create` turns it into the existing reason. `Dispose` closes the stream before `Directory.Delete`.
-- **Owner.** `UnixFileOwner` writes the path as one `Pax` entry into a `MemoryStream` and reads it back; it returns the
+- **Owner.** `UnixFileOwner` writes the path as one `Pax` entry into a `MemoryStream` over a fixed buffer of 16384 bytes and
+  reads it back (an entry of a directory takes 2560 bytes; a regular file put in its place is not copied into memory but
+  ends in an exception; the test observes the bound through the bytes the thread allocates); it returns the
   user id for the entry type `Directory`, else `null`. Every exception also gives `null`: the path can belong to another
   user, who chooses its name and times, so an unreadable owner means "not shown to be ours".
 - **Cleanup.** `RemoveLeftovers` returns at once when the system is not Linux. It lists the directories with the prefix,
@@ -239,6 +241,8 @@ Owner: the Dev, after the code is green, unless stated otherwise.
    listing and the own user id. The wrong sentence in *Security considerations* is corrected, fact 6 names the exceptions,
    and AC5 has the tests asked for. The exact name form (Challenge 4) also filters the forged name, so its test calls
    `TryRemove` directly as well.
+2. *The owner check copies a whole regular file into memory when one takes the place of a listed directory* (diff review,
+   not blocking) — fixed: the fixed buffer in *Approach* (Owner), with a test that fails without it.
 
 ## Out of scope / follow-ups
 
