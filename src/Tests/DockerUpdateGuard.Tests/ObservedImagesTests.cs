@@ -1,7 +1,9 @@
 using Bunit;
+using Bunit.TestDoubles;
 
 using DockerUpdateGuard.Components.Pages;
 using DockerUpdateGuard.Data.Entities;
+using DockerUpdateGuard.Data.Repositories;
 using DockerUpdateGuard.Images;
 using DockerUpdateGuard.Images.Data;
 using DockerUpdateGuard.Images.Interfaces;
@@ -31,6 +33,15 @@ public class ObservedImagesTests
     private const string ExistingImageName = "existing-observed-image";
 
     #endregion // Constants
+
+    #region Properties
+
+    /// <summary>
+    /// Test context of the running test
+    /// </summary>
+    public Microsoft.VisualStudio.TestTools.UnitTesting.TestContext TestContext { get; set; } = null!;
+
+    #endregion // Properties
 
     #region Static methods
 
@@ -114,19 +125,74 @@ public class ObservedImagesTests
         testContext.Services.AddSingleton<ILogger<ObservedImages>>(logger);
 
         var component = testContext.Render<ObservedImages>();
-        var inputs = component.FindAll("input");
+
+        await SubmitRegistrationAsync(component).ConfigureAwait(false);
+
+        return component;
+    }
+
+    /// <summary>
+    /// Render the page with the real registration service, and an orchestrator and a view service of the scope they are resolved from
+    /// </summary>
+    /// <param name="harness">Harness of the ending page</param>
+    /// <param name="logger">Logger the page writes to</param>
+    /// <returns>Rendered page</returns>
+    private static IRenderedComponent<ObservedImages> RenderEndingPage(EndingPageHarness harness, TestLogger<ObservedImages> logger)
+    {
+        var services = harness.PageContext.Services;
+
+        services.AddSingleton<ILogger<ObservedImages>>(logger);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IImageReferenceParser, ImageReferenceParser>();
+        services.AddScoped<IImageCatalogRepository, ImageCatalogRepository>();
+        services.AddScoped<IImageRegistrationService, ImageRegistrationService>();
+        services.AddScoped(scope =>
+                           {
+                               var viewService = Substitute.For<IApplicationViewService>();
+
+                               viewService.GetManualObservedImagesAsync(Arg.Any<CancellationToken>())
+                                          .Returns(_ => harness.ReadEmptyListAsync<ObservedImageListItemData>(scope));
+
+                               return viewService;
+                           });
+        services.AddScoped(scope =>
+                           {
+                               var orchestrator = Substitute.For<IImageScanOrchestrator>();
+
+                               orchestrator.ScanAsync(Arg.Any<Guid>(), Arg.Any<ScanTriggerSource>(), Arg.Any<CancellationToken>())
+                                           .Returns(call => harness.ScanAsync(scope,
+                                                                              new ScanRun
+                                                                              {
+                                                                                  Type = ScanRunType.ObservedImage,
+                                                                                  TriggerSource = call.Arg<ScanTriggerSource>(),
+                                                                                  ObservedImageId = call.Arg<Guid>(),
+                                                                              },
+                                                                              call.Arg<CancellationToken>()));
+
+                               return orchestrator;
+                           });
+
+        return harness.PageContext.Render<ObservedImages>();
+    }
+
+    /// <summary>
+    /// Fill the form with a valid registration and submit it
+    /// </summary>
+    /// <param name="page">Rendered page</param>
+    /// <returns>Task that ends with the submit handler of the page</returns>
+    private static async Task SubmitRegistrationAsync(IRenderedComponent<ObservedImages> page)
+    {
+        var inputs = page.FindAll("input");
 
         await inputs[0].ChangeAsync(new ChangeEventArgs
                                     {
                                         Value = "Company API"
-                                    }).ConfigureAwait(false);
+                                    });
         await inputs[1].ChangeAsync(new ChangeEventArgs
                                     {
                                         Value = "docker.io/company/api:1.0.0"
-                                    }).ConfigureAwait(false);
-        await component.Find("form").SubmitAsync().ConfigureAwait(false);
-
-        return component;
+                                    });
+        await page.Find("form").SubmitAsync();
     }
 
     #endregion // Static methods
@@ -404,6 +470,55 @@ public class ObservedImagesTests
                                              TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
 
             ListPageAssert.AssertIndicator(page.Find("td[data-label='Latest scan']"), status, tone);
+        }
+    }
+
+    /// <summary>
+    /// Verify a registration whose page ends during the scan stores image and scan result, and neither logs nor navigates for the missing page
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC17")]
+    public async Task ObservedImagesRegistrationCompletesAfterPageEndedWithoutErrorAsync()
+    {
+        var logger = new TestLogger<ObservedImages>();
+        var harness = new EndingPageHarness(null, TestContext.CancellationToken);
+
+        await using (harness)
+        {
+            var page = RenderEndingPage(harness, logger);
+
+            await harness.EndPageDuringScanAsync(SubmitRegistrationAsync(page));
+
+            var scanRun = await harness.AssertSingleRunAsync(ScanRunStatus.Succeeded);
+
+            Assert.AreEqual("Company API", scanRun.ObservedImage?.Name, "The run must belong to the registered image");
+            Assert.IsEmpty(harness.PageContext.Services.GetRequiredService<BunitNavigationManager>().History, "A page that has ended must not navigate");
+            Assert.IsEmpty(logger.Entries, "The missing page must leave no log entry");
+            Assert.AreEqual(1, harness.DashboardNotifications, "Open dashboards must be told about the result once");
+        }
+    }
+
+    /// <summary>
+    /// Verify a scan that fails after the page of its registration ended logs its own failure once and nothing about the missing page
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC17")]
+    public async Task ObservedImagesFailedScanAfterPageEndedIsLoggedAsync()
+    {
+        var exception = new InvalidOperationException("scan failed after the page ended");
+        var logger = new TestLogger<ObservedImages>();
+        var harness = new EndingPageHarness(exception, TestContext.CancellationToken);
+
+        await using (harness)
+        {
+            var page = RenderEndingPage(harness, logger);
+
+            await harness.EndPageDuringScanAsync(SubmitRegistrationAsync(page));
+            await harness.AssertSingleRunAsync(ScanRunStatus.Failed);
+
+            UserActionFailureAssert.AssertLogged(logger, "RegisterObservedImage", exception);
         }
     }
 
