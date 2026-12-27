@@ -130,8 +130,9 @@ Every exported signal carries the same resource:
   integration calls, scan steps and user actions, the exception with its message, which can name a registry, Docker or
   database host. The warning of a failed interval lookup of a background job carries the exception too: its message
   can name the database host or hold the configuration validation failures (key names, configured instance names, a
-  client certificate path, a registry host that occurs twice). The warning about a Trivy scan's temporary directory that
-  could not be removed carries the exception too: its message can name a path in that directory. So do the warnings of a failed Java DB download (3435)
+  client certificate path, a registry host that occurs twice). The warnings about a Trivy scan's temporary directory that
+  could not be removed, by the scan or at startup, and about a failed startup search for such directories (3439) carry
+  the exception too: their messages can name a path in the temporary directory. So do the warnings of a failed Java DB download (3435)
   and of its staging directory that could not be removed (3436): their messages can name a path in Trivy's cache
   directory, when the process cannot be started the configured executable and the working directory, and after an
   invalid configuration reload the configuration validation failures (as above). Retry log lines carry the request URL

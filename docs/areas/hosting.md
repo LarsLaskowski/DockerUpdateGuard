@@ -102,13 +102,14 @@ Startup runs these steps in order; requests are served and background jobs start
 succeeded.
 
 1. **Configuration** is bound and validated (see *Validation*).
-2. **Wait for the database.** The application opens and closes a connection. A transient failure (a database error
+2. **Remove leftover Trivy scan directories** ([Vulnerabilities](vulnerabilities.md#trivy)); a failure only warns.
+3. **Wait for the database.** The application opens and closes a connection. A transient failure (a database error
    the driver reports as transient, a socket error or a timeout, also when wrapped in another error) is retried every
    `DockerUpdateGuard:Database:MigrationRetryDelaySeconds` seconds (default `5`) until
    `DockerUpdateGuard:Database:MigrationStartupTimeoutSeconds` (default `120`) have elapsed since the first attempt.
    Each retry is logged with its attempt number. A non-transient failure, or a transient one after the deadline, is
    logged and fails startup.
-3. **Apply migrations.** Pending schema migrations are applied automatically. On PostgreSQL the application first
+4. **Apply migrations.** Pending schema migrations are applied automatically. On PostgreSQL the application first
    takes the session-scoped advisory lock with key `5410320540103205` on the same connection that runs the
    migrations, so instances starting concurrently against one database apply migrations one at a time; the others
    wait for the lock and then find nothing left to apply. The lock is polled without blocking: every
@@ -128,17 +129,17 @@ succeeded.
    the lock queries and the commands after the migration keep the database command timeout. A statement that exceeds
    the timeout fails like a transient fault, so lock and migration are retried as described above. A migration that
    runs longer than `MigrationLockTimeoutSeconds` needs that key raised for the instances waiting for the lock.
-4. **Synchronize configured Docker instances** into the database (see [Docker instances](docker-instances.md)).
-5. **Reconcile interrupted container actions.** Every container action run still *requested* or *running* from the
+5. **Synchronize configured Docker instances** into the database (see [Docker instances](docker-instances.md)).
+6. **Reconcile interrupted container actions.** Every container action run still *requested* or *running* from the
    previous process becomes *failed* with an interruption message (see [Container actions](container-actions.md#action-runs));
    the number of reconciled runs is logged when it is above zero.
-6. **Move tracked image references to canonical catalog entries.** The current version of every observed image and
+7. **Move tracked image references to canonical catalog entries.** The current version of every observed image and
    every container tag selection that still names a non-canonical Docker Hub spelling moves to the canonical entry
    (see [Image catalog](image-catalog.md#moving-tracked-state-to-canonical-entries)); the number of moved rows is
    logged when it is above zero.
-7. **Seed the inventory gauges** from the database (see [Telemetry](telemetry.md)).
+8. **Seed the inventory gauges** from the database (see [Telemetry](telemetry.md)).
 
-Only local database work runs on this path. Work that needs the network, such as Docker Hub account image
+Only local work runs on this path. Work that needs the network, such as Docker Hub account image
 discovery, runs in the background jobs after startup (see [Scan engine](scan-engine.md)), so an unreachable
 registry never delays or prevents startup.
 
@@ -290,8 +291,7 @@ Other proxies:
 - `/tmp` also takes the temporary files of a scan, among them the Java DB download (about 1.0 GB), which is still there
   while the database is unpacked; without a volume on `/tmp/trivy` that is about 2.6 GB (2026-12-22), in memory when
   `/tmp` is a tmpfs. A scan's files lie in a directory of its own under `/tmp`
-  ([Vulnerabilities](vulnerabilities.md#trivy)), removed when the scan ends; it stays behind when the application itself
-  is killed during the scan or the removal fails. A directory left this way can hold a registry password.
+  ([Vulnerabilities](vulnerabilities.md#trivy)), removed when the scan ends; the next start removes a leftover.
 - A background download of the Java DB keeps its archive in the cache directory, not in `/tmp` itself. With an outdated
   Java DB in place it needs up to about 4.2 GB there (archive 1.0, new database 1.6, old database 1.6; 2026-12-22). A
   staging directory left by a killed application is removed at the next start.

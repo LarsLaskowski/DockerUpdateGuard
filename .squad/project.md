@@ -45,7 +45,7 @@ limits, patterns or sequences. Paths below are under `src/DockerUpdateGuard/` un
   `SignIn/ContainerActionRole.cs`, `Components/Pages/RuntimeContainerDetail.razor` —
   [Container actions](../docs/areas/container-actions.md#actions)
 - **External process execution:** Trivy's arguments, environment, the untrusted image reference and its JSON output —
-  `Vulnerabilities/TrivyVulnerabilityProvider.cs`, `Vulnerabilities/TrivyScanDirectory.cs`, `Vulnerabilities/TrivyJavaDbDownloadBackgroundService.cs`, `Vulnerabilities/TrivyJavaDbStaging.cs`, `Infrastructure/ProcessRunner.cs` —
+  `Vulnerabilities/TrivyVulnerabilityProvider.cs`, `Vulnerabilities/TrivyScanDirectory.cs`, `Vulnerabilities/TrivyScanDirectoryCleanup.cs`, `Vulnerabilities/TrivyJavaDbDownloadBackgroundService.cs`, `Vulnerabilities/TrivyJavaDbStaging.cs`, `Infrastructure/ProcessRunner.cs`, `Infrastructure/UnixFileOwner.cs` —
   [Vulnerabilities](../docs/areas/vulnerabilities.md#trivy)
 - **Registry and Docker Scout calls:** untrusted JSON, request paths, pagination origins, bearer tokens —
   `DockerHub/DockerHubClient.cs`, `DockerHub/DockerHubAccessTokenCache.cs`, `Images/OciRegistryClient.cs`, `Images/Helper/ManifestPlatformSelector.cs`, `Vulnerabilities/DockerScoutVulnerabilityProvider.cs`,
