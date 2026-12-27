@@ -2,7 +2,7 @@
 
 Source: Issue #752 | [spec.md](spec.md)
 Tier: security — the change creates an authorization control for container actions
-Security areas touched: Sign-in and sessions; Container actions; Logging and telemetry of external data
+Security areas touched: Sign-in and sessions; Container actions; Failure messages and remote text; Logging and telemetry of external data
 
 ## Problem / root cause
 
@@ -17,8 +17,8 @@ See [spec.md](spec.md): with sign-in on, every admitted account can run containe
 | 3 | The stored user has only subject and name, so a session made before this change proves no role | `SignInPrincipal.Create`, called in `ReplaceSessionAsync` before the ticket is stored | confirmed |
 | 4 | `IOptions<DockerUpdateGuardOptions>.Value` is fixed before the first request | `UseDockerUpdateGuardWebInterface` reads it while the pipeline is built; `IOptions` caches the first value. `IOptionsMonitor` follows a file change | confirmed |
 | 5 | A string claim has value type `ClaimValueTypes.String`; number, boolean, null, object and nested list have another; a string that looks like a date or number stays a string | probe with the restored `Microsoft.IdentityModel.JsonWebTokens`, all forms of E1 | confirmed |
-| 6 | Claim lookup by type name ignores case, and a token may hold `roles` and `Roles` | to verify: Tester, step 5, the `Roles` input of `ContainerActionRoleIsGrantedOnlyByExactStringEntry`. The probe returned both claims; that `FindAll(string)` and `HasClaim(string, string)` compare with `OrdinalIgnoreCase` is from memory, and the code compares ordinally either way | unverified |
-| 7 | In `OnTokenValidated` the principal holds the ID token's claims only; UserInfo is merged later | to verify: `SignInHandlerRoleOfUserInfoDoesNotCountAsync` with `email`, written by the Tester in step 5, passing for the Dev in step 6. The order in the platform's handler is from memory | unverified |
+| 6 | Claim lookup by type name ignores case on the user of a stored session, but not on the user of the ID token; a token may hold `roles` and `Roles`. `HasClaim` compares the value exactly on both. `IsGranted` and `IsProven` compare type and value ordinally themselves | probe by Security in the plan review: a sign-in through `SignInHarness` and a `TicketSerializer` round trip | confirmed |
+| 7 | In `OnTokenValidated` the principal holds the ID token's claims only; UserInfo is merged later (`email` and `name` are, `roles` is not) | probe by Security in the plan review: a sign-in through `SignInHarness` with all three claims at UserInfo | confirmed |
 | 8 | `Properties` set in `OnTokenValidated` reach `OnTicketReceived` | `KeepIdTokenAsync` stores the ID token that way and the sign-out uses it | confirmed |
 | 9 | Pages get `Task<AuthenticationState>` as a cascading value only with sign-in on | `AddCascadingAuthenticationState` in `AddDockerUpdateGuardSignIn`; `MainLayout.AuthenticationState` is null without | confirmed |
 | 10 | No scan, registration, rescan, pin or state action checks a user | the only authorization is the fallback policy that needs a session | confirmed |
@@ -254,3 +254,83 @@ Plan challenge for #752 (`/home/user/DockerUpdateGuard/specs/feature-752-contain
 3. **minor: AC6 names more functions than its tests cover.**
    - Evidence: AC6 lists scans, registration, tag pin and image state actions. The plan maps only pin and rescan (`RuntimeContainerDetailTests`) and the update check (`RuntimeContainersTests`). No production risk follows, because none of these paths checks a user (fact 10).
    - Instruction (Tester): cover *Register and scan* and the image state actions for a signed-in user without the role, for example in `ObservedImagesRenderTests.cs` and `ObservedImageStateControlTests.cs`, which already exercise them. Otherwise, state in the report that fact 10 and those existing tests are the evidence, so the Reviewer does not read AC6 as fully tested.
+
+## Security notes
+
+### Security plan review, issue #752 (`spec.md` + `plan.md`)
+
+No blocking findings. There are two non-blocking findings, both exact edits of `plan.md`. I ran both measurements that `plan.md` left unverified: fact 7 holds; fact 6 is only half right, without effect on the design.
+
+#### What I checked
+
+- **Tier:** `security` is correct, because the change creates an authorization control.
+- **Enforcement point:** `ContainerActionService` is the only caller of `IPortainerClient.ExecuteContainerActionAsync`, and `RuntimeContainerDetail` is the only consumer of `IContainerActionService`. A check in `ExecuteCoreAsync` after the target is loaded and before `CheckTargetAsync` therefore covers every path. The new `user` parameter has no default, so a caller cannot leave it out unnoticed.
+- **Fails closed:** no user, an unauthenticated identity, no proof, a proof for other settings and a session from before the feature all mean no role. AC3 and AC8 have test rows for these.
+- **Switch:** `IOptions.Value` is the same cached value `UseDockerUpdateGuardWebInterface` uses to add authentication. A setting changed while running cannot switch the check off.
+- **Proof integrity:** `SignInPrincipal.Create` keeps only `sub` and `name`, so a provider claim named like the proof is dropped (measured below). `GrantedProperty` is overwritten at every token validation, and the ticket is stored protected.
+- **Requester name:** cleaning before cutting, to at most 100 UTF-16 units, covers NUL, bidirectional and zero-width characters, U+2028/2029, supplementary format characters and lone surrogates. The page renders the name through Razor encoding.
+- **Logs and spans:** the existing log calls and span tags of the action carry no requester. Production code does not call `EnableSensitiveDataLogging`.
+- **Accepted consequences:** the spec, plan or decision records state these: a role is not revoked inside a running session, names can be chosen by the user (`UI` included), names become readable once sign-in is off, and a change of `Authority` keeps sessions.
+
+#### Measurements
+
+I ran both in a scratch copy of `HEAD` with temporary test classes. The copy is deleted and the repository is unchanged. The command, with filter `ZzProbeTests` and then `ZzProbe2Tests`:
+
+`dotnet test src/Tests/DockerUpdateGuard.Tests/DockerUpdateGuard.Tests.csproj --filter "FullyQualifiedName~ZzProbeTests" -p:TreatWarningsAsErrors=false -p:EnforceCodeStyleInBuild=false -p:RunAnalyzers=false --logger "console;verbosity=detailed"`
+
+Each run ended with `Total tests: 1`, `Passed: 1`.
+
+**Fact 7: confirmed.** This was a real sign-in through `SignInHarness`, with UserInfo returning `roles`, `email` and `name`.
+- At `OnTokenValidated` only ID token claims were present.
+- At `OnTicketReceived` these had been added: `name = name-from-userinfo` and `email = mail-from-userinfo`. The UserInfo `roles` value was not merged. `email` is therefore the row that proves something, as the plan says.
+
+**Fact 5: confirmed on a real sign-in.** Output for a mixed list:
+```
+roles = ops [http://www.w3.org/2001/XMLSchema#string]
+roles = 5 [http://www.w3.org/2001/XMLSchema#integer32]
+roles = true [http://www.w3.org/2001/XMLSchema#boolean]
+roles =  [JSON_NULL]
+roles = {"a":"ops2"} [JSON]
+roles = ["nested"] [JSON_ARRAY]
+roles = 2026-01-01T00:00:00Z [http://www.w3.org/2001/XMLSchema#string]
+roles = 5 [http://www.w3.org/2001/XMLSchema#string]
+Roles = upper [http://www.w3.org/2001/XMLSchema#string]
+```
+
+**Fact 8: confirmed.** An item set in `OnTokenValidated` arrived: `item probe = true`.
+
+**Forged proof claim: dropped.** The ID token carried `DockerUpdateGuard.Proof = forged`. After `SignInPrincipal.Create` only `sub = alice-id` and `name = alice` remained.
+
+**Fact 6: only partly true.**
+- User of the ID token: `FindAll("ROLES") count 0; HasClaim("ROLES","ops") False; HasClaim("roles","OPS") False`. Here the lookup is case-sensitive.
+- User of the stored session, after a `TicketSerializer` round trip: `ClaimsIdentity auth=True FindAll(APP.ROLE)=1 HasClaim(APP.ROLE,Ops)=True HasClaim(app.role,ops)=False`. Here the type ignores case, and the value is compared exactly.
+
+**Character categories: confirmed.** U+0000 is `Control`; U+202E, U+200B and U+E0041 are `Format`; U+2028 and U+2029 are the separators. A lone surrogate enumerates as U+FFFD (`OtherSymbol`), which can be saved.
+
+#### Findings
+
+##### 1. [NON-BLOCKING, verbatim] `plan.md` line 5: a touched security area is not listed
+
+The plan changes `Infrastructure/ResponseBodyExcerpt.cs` (*Affected projects and types*; signature `IsControlCharacter(Rune rune)`). `.squad/project.md` names that file under **Failure messages and remote text**. Its check cleans remote text for the registry, Docker, Trivy and Scout paths, so the diff review must confirm that the moved check behaves the same there.
+
+Replace:
+> Security areas touched: Sign-in and sessions; Container actions; Logging and telemetry of external data
+
+with:
+> Security areas touched: Sign-in and sessions; Container actions; Failure messages and remote text; Logging and telemetry of external data
+
+Recommendation: fix now
+
+##### 2. [NON-BLOCKING, verbatim] `plan.md` lines 20 and 21: facts 6 and 7 are measured, and fact 6 is wrong as written
+
+The rule "both ordinal, never use lookups by type name" stays right. It matters most for `IsProven`, because the lookup that ignores case is the one on the stored session's user, not on the ID token's. As written, fact 6 could lead the Dev to use `HasClaim` in `IsProven`.
+
+Replace row 6 with:
+> | 6 | Claim lookup by type name ignores case on the user of a stored session, but not on the user of the ID token; a token may hold `roles` and `Roles`. `HasClaim` compares the value exactly on both. `IsGranted` and `IsProven` compare type and value ordinally themselves | probe by Security in the plan review: a sign-in through `SignInHarness` and a `TicketSerializer` round trip | confirmed |
+
+Replace row 7 with:
+> | 7 | In `OnTokenValidated` the principal holds the ID token's claims only; UserInfo is merged later (`email` and `name` are, `roles` is not) | probe by Security in the plan review: a sign-in through `SignInHarness` with all three claims at UserInfo | confirmed |
+
+The planned tests stay as they are.
+
+Recommendation: fix now
