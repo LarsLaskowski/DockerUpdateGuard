@@ -224,3 +224,33 @@ There is no changelog file. The compose files and `.env.example` have no sign-in
 ## Out of scope / follow-ups
 
 - The Keycloak example, the mapper steps and the operator guide: #753.
+
+## Challenge notes
+
+Plan challenge for #752 (`/home/user/DockerUpdateGuard/specs/feature-752-container-action-role/plan.md`). The approach holds up: no major objection. The three minor ones concern test strength; none changes the design.
+
+**What I checked**
+- **Facts 5 and 6: both confirmed, fact 6 can be marked so.** I ran a throwaway probe with the restored `Microsoft.IdentityModel.JsonWebTokens` 8.19.2.
+  - Only JSON strings get `ClaimValueTypes.String`, as a single value or as list entries. That includes date- and number-like strings.
+  - Number, boolean, null, object and nested list each get another value type.
+  - `ClaimsIdentity.FindAll("roles")` and `HasClaim("roles", …)` both match a claim of type `Roles`. The plan's ordinal comparison without lookups by type name is therefore required.
+- **Fact 7: not proven.** The order fits my knowledge of the platform's handler, but I did not execute it. Objection 1 makes its test conclusive.
+- **Facts 1, 3, 8, 9 and 11:** they match the code in `ContainerActionService.cs`, `SignInPrincipal.cs`, `SignInServiceCollectionExtensions.cs`, `MainLayout.razor.cs` and `RuntimeContainerDetail.razor`.
+- **Null requester:** the column is nullable, and the page already hides an empty requester (`RuntimeContainerDetail.razor` line 205).
+- **Sibling paths:** `RuntimeContainerDetail` is the only production caller of `IContainerActionService`.
+- **Documents:** the statements I found that become untrue (`README.md`, `INSTALL.md`, `docs/ARCHITECTURE.md`, the area documents) are all in the plan's list.
+- **Tier:** `security` is right.
+
+**Objections**
+
+1. **minor: the UserInfo test can pass without UserInfo being merged.**
+   - Evidence: `SignInHandlerRoleOfUserInfoDoesNotCountAsync` (AC7, fact 7) asserts only that a role is absent. `SignInHandler.GetUserInformationAsync` swallows UserInfo failures and still signs the user in, so the test also passes when the endpoint was never asked or its answer was unusable. `OpenIdProviderStub.UserInfoClaims` is empty by default.
+   - Instruction (Tester): in the `email` row, put the role value into `UserInfoClaims["email"]` and leave `email` out of `IdTokenClaims`. In the same sign-in, prove that the UserInfo answer was used, for example through a `preferred_username` that only UserInfo supplies and `/test/user` shows. Then assert that `/test/role` denies the role. Add the counterpart in which the same value in the ID token's `email` grants it.
+
+2. **minor: no planned test shows that the service records the cleaned name.**
+   - Evidence: AC9 says "the run is saved for such a name", but its only test, `ContainerActionAccessCleansAndCutsRequester`, tests the helper. A service that wrote `user.Identity.Name` directly would pass every planned test if the AC1 and AC3 service tests use plain names. The test databases would not catch it either, because SQLite and InMemory do not enforce the 100-character limit that PostgreSQL does.
+   - Instruction (Tester): in `ContainerActionServiceTests`, use a user name longer than 100 characters that contains a control character, once for an executed run and once for a run rejected for the missing role. Assert that the stored `RequestedBy` is the cleaned and cut value in both.
+
+3. **minor: AC6 names more functions than its tests cover.**
+   - Evidence: AC6 lists scans, registration, tag pin and image state actions. The plan maps only pin and rescan (`RuntimeContainerDetailTests`) and the update check (`RuntimeContainersTests`). No production risk follows, because none of these paths checks a user (fact 10).
+   - Instruction (Tester): cover *Register and scan* and the image state actions for a signed-in user without the role, for example in `ObservedImagesRenderTests.cs` and `ObservedImageStateControlTests.cs`, which already exercise them. Otherwise, state in the report that fact 10 and those existing tests are the evidence, so the Reviewer does not read AC6 as fully tested.
