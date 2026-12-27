@@ -1,6 +1,6 @@
 # 0125: An action run records the signed-in user's name
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Area:** Container actions
 - **Source:** Issue #752

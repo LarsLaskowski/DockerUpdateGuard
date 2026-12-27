@@ -1,6 +1,6 @@
 # 0124: The role for container actions comes from the ID token and is proven by the session
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Area:** Container actions
 - **Source:** Issue #752
