@@ -17,6 +17,7 @@ using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -355,6 +356,86 @@ public class RuntimeContainerDetailTests
                                     GetActionButtonTexts(page),
                                     SequenceOrder.InAnyOrder,
                                     $"Scenario {scenario} must offer exactly the buttons '{expectedButtons}'");
+        }
+    }
+
+    /// <summary>
+    /// Verify the page passes its signed-in user to the availability check and to a confirmed action
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailPassesSignedInUserToActionServiceAsync()
+    {
+        var user = SignedInUserFactory.Create("alice");
+        var containerActionService = CreateContainerActionService(CreateAvailability("Running"));
+        var testContext = CreateActionContext(containerActionService, CreateViewService(), new TestLogger<RuntimeContainerDetail>());
+
+        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer, Arg.Any<ClaimsPrincipal?>())
+                              .Returns(new ContainerActionRunResultData
+                                       {
+                                           Status = ContainerActionStatus.Succeeded,
+                                           Message = RestartSucceededMessage,
+                                       });
+
+        await using (testContext)
+        {
+            var provider = testContext.Render<MudDialogProvider>();
+            var page = RenderActionPage(testContext, user);
+
+            await ConfirmAsync(page, provider, "Restart", "Restart").ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.Contains(RestartSucceededMessage, page.Markup, "The confirmed action must have ended"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            Assert.AreSequenceEqual([user], GetPassedUsers(containerActionService, nameof(IContainerActionService.ExecuteAsync)), "The confirmed action must carry the signed-in user");
+            Assert.AreSequenceEqual([user], GetPassedUsers(containerActionService, nameof(IContainerActionService.GetAvailabilityAsync)).Distinct(), "Every availability check must carry the signed-in user");
+        }
+    }
+
+    /// <summary>
+    /// Verify a user without the role sees one informational note in place of the buttons, and the rest of the panel with the history stays
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task RuntimeContainerDetailWithoutRoleShowsNoteAndHistoryButNoButtonsAsync()
+    {
+        const string note = "Your account does not have the role required for container actions.";
+        var viewService = CreateViewService();
+        var containerActionService = CreateContainerActionService(new ContainerActionAvailabilityData
+                                                                  {
+                                                                      IsShown = true,
+                                                                      IsCurrent = true,
+                                                                      IsRoleMissing = true,
+                                                                      Message = note,
+                                                                  });
+        var testContext = CreateActionContext(containerActionService, viewService, new TestLogger<RuntimeContainerDetail>());
+
+        viewService.GetRuntimeContainerDetailAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
+                   .Returns(CreateActionDetail([
+                                                   new ContainerActionRunViewData
+                                                   {
+                                                       Action = "Restart",
+                                                       Status = "Succeeded",
+                                                       RequestedAtUtc = _requestedAtUtc,
+                                                       RequestedBy = "bob",
+                                                   },
+                                               ]));
+
+        await using (testContext)
+        {
+            var page = RenderActionPage(testContext, SignedInUserFactory.Create("alice"));
+
+            await page.WaitForAssertionAsync(() => Assert.IsTrue(HasActionSection(page), "The panel must stay visible"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            var section = FindActionSection(page);
+            var alert = Assert.ContainsSingle(section.QuerySelectorAll(".mud-alert"), "The note must be the only message");
+
+            Assert.AreEqual(note, alert.TextContent.Trim(), "The note must tell the user what is missing");
+            Assert.Contains("mud-alert-text-info", alert.ClassName ?? string.Empty, "A missing role is information, not a fault");
+            Assert.IsEmpty(GetActionButtonTexts(page), "No action may be offered without the role");
+            Assert.Contains("Start, stop or restart this container through Portainer.", section.TextContent, "The description must stay");
+            Assert.Contains("an action does not update it. Run ", section.TextContent, "The runtime status note must stay");
+            Assert.Contains("by bob", section.TextContent, "The history must stay visible");
         }
     }
 
@@ -2120,6 +2201,19 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
+    /// Read the users the page passed to a method of the container action service
+    /// </summary>
+    /// <param name="containerActionService">Container action service substitute</param>
+    /// <param name="methodName">Name of the method</param>
+    /// <returns>User of each call, or null where the page passed none</returns>
+    private static IEnumerable<ClaimsPrincipal?> GetPassedUsers(IContainerActionService containerActionService, string methodName)
+    {
+        return containerActionService.ReceivedCalls()
+                                     .Where(call => call.GetMethodInfo().Name == methodName)
+                                     .Select(call => call.GetArguments().OfType<ClaimsPrincipal>().SingleOrDefault());
+    }
+
+    /// <summary>
     /// Create a container action service substitute whose availability check throws the given exception
     /// </summary>
     /// <param name="exception">Exception of the availability check</param>
@@ -2250,6 +2344,19 @@ public class RuntimeContainerDetailTests
         testContext.SetRendererInfo(new RendererInfo("Server", true));
 
         return testContext;
+    }
+
+    /// <summary>
+    /// Render the page of the container action tests for a signed-in user, as the application does with the sign-in on
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="user">Signed-in user</param>
+    /// <returns>Rendered page</returns>
+    private static IRenderedComponent<RuntimeContainerDetail> RenderActionPage(BunitContext testContext, ClaimsPrincipal user)
+    {
+        return testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(page => page.DockerInstanceId, _actionInstanceId)
+                                                                                  .Add(page => page.ContainerId, ActionContainerId)
+                                                                                  .AddCascadingValue(Task.FromResult(new AuthenticationState(user))));
     }
 
     /// <summary>

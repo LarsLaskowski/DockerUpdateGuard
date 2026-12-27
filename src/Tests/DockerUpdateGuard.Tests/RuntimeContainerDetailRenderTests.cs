@@ -1039,6 +1039,27 @@ public class RuntimeContainerDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the requester carries the class whose text breaks inside a word, so that a long name stays inside its cell
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task RuntimeContainerDetailActionHistoryRequesterBreaksAnywhereAsync()
+    {
+        var requester = new string('W', 100);
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = await RenderActionHistoryAsync(testContext, requester).ConfigureAwait(false);
+            var line = FindPanel(component, "Container actions").QuerySelector("tbody td[data-label='Requested'] .table-secondary");
+
+            Assert.AreEqual($"by {requester}", line?.TextContent.Trim(), "The whole name must be shown");
+            Assert.Contains("dug-message-text", line?.ClassList.ToList() ?? [], "A name without spaces must break inside its cell");
+        }
+    }
+
+    /// <summary>
     /// Verify the request cell of the action history shows the time alone when the requester is null, empty or white space
     /// </summary>
     /// <param name="requestedBy">Requester of the action</param>
