@@ -42,5 +42,15 @@ public class SignInOptions
     /// </summary>
     public int SessionLifetimeMinutes { get; set; } = 480;
 
+    /// <summary>
+    /// Name of the ID token claim that carries the roles of the user
+    /// </summary>
+    public string RoleClaimType { get; set; } = "roles";
+
+    /// <summary>
+    /// Role required for container actions
+    /// </summary>
+    public string ContainerActionRole { get; set; } = string.Empty;
+
     #endregion // Properties
 }
