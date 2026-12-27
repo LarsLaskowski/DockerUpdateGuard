@@ -140,9 +140,9 @@ public class TrivyScanDirectoryCleanupTests
 
             Assert.IsFalse(Directory.Exists(lockedBefore), "A leftover whose lock is free must be removed with its registry credentials");
             Assert.IsFalse(Directory.Exists(withoutLock), "A leftover without a lock file must be removed");
-            Assert.AreEquivalent(otherDirectories,
-                                 Directory.GetDirectories(scope.FullPath),
-                                 "A directory whose name is not the prefix plus exactly six ASCII letters or digits must stay");
+            Assert.AreSequenceEqual(otherDirectories.Order(StringComparer.Ordinal),
+                                    Directory.GetDirectories(scope.FullPath).Order(StringComparer.Ordinal),
+                                    "A directory whose name is not the prefix plus exactly six ASCII letters or digits must stay");
             AssertOnlyRemovedCountLogged(logger, 2);
         }
     }
