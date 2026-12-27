@@ -322,7 +322,7 @@ Other proxies:
      other files. When no file yields a block, or `/tmp` is not writable, a message is printed, only the system CA
      certificates apply and the container starts; certificate handling never stops the container. A read-only root
      filesystem therefore needs a writable `/tmp` (for example `--tmpfs /tmp`). `/tmp` should not be shared between
-     containers, and the directories of earlier starts are not removed.
+     containers, and certificate directories of earlier starts are not removed.
 
 ### Security posture
 
