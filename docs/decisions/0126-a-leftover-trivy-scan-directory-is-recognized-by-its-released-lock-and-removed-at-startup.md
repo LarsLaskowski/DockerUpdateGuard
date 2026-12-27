@@ -41,15 +41,18 @@ For the check of the directory's owner:
 ## Decision
 
 A scan holds an exclusive lock on a file in its directory. At startup the application removes the scan directories that
-are real directories of its own user, are not empty and whose lock nobody holds; no failure of this step stops the
+are real directories of its own user, carry a name it can have created, are not empty and whose lock nobody holds; no failure of this step stops the
 startup. The behavior is stated in [Vulnerabilities](../areas/vulnerabilities.md#trivy).
 
 ## Consequences
 
 - An empty scan directory is kept: another instance may have created it a moment ago and not locked it yet. A kill in
   that moment leaves an empty directory for good, which holds nothing.
-- Between creating and locking the file, another starting instance can take the directory for a leftover. That scan then
-  fails and the next refresh repeats it; the window is one system call wide.
+- Between creating and locking the file, another starting instance can take the directory for a leftover. The start holds
+  the lock until the directory is gone, and a scan checks after locking that its file still exists; such a scan fails
+  before it writes anything, and the next refresh repeats it.
+- A directory whose owner cannot be read is kept without a log entry: another user can cause that, and choose the name
+  that would be logged.
 - The lock is advisory. On a file system without working file locks, or with .NET's file locking switched off
   (`DOTNET_SYSTEM_IO_DISABLEFILELOCKING`), a second instance's running scan looks like a leftover. Such a directory must
   not be shared.
