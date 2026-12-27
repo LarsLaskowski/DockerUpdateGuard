@@ -68,7 +68,7 @@ Every exported signal carries the same resource:
 - Exported log records include the category, the formatted message, active scopes and the structured message
   parameters as individual attributes.
 - Application log events have fixed event IDs and message templates; the startup and database events are
-  `1000`–`1009` and the inventory refresh is `1010`. Message parameters are named in PascalCase
+  `1000`–`1009`, the inventory refresh is `1010` and the sign-in's are `1011`–`1015`. Message parameters are named in PascalCase
   (`{DockerInstanceName}`, `{ImageReference}`, `{StatusCode}`).
 
 ### Metrics
@@ -114,6 +114,9 @@ Every exported signal carries the same resource:
   configuration file, user info of `TrivyBaseUrl` in `TRIVY_SERVER`
   ([Vulnerabilities](vulnerabilities.md#trivy)).
 - Database statements are logged without parameter values.
+- The sign-in's client secret never appears in a log or span at any level, and authorization codes, tokens and cookie
+  values never do in a span, nor in a log at the shipped levels. Setting `Microsoft.AspNetCore` to `Information` or
+  lower makes the platform log codes and cookies ([Sign-in](sign-in.md#limits-and-errors)).
 - With forwarded headers enabled, the client's address is on the spans of incoming requests. At the log level `Debug`
   for `Microsoft.AspNetCore.HttpOverrides` the platform also logs the address of a sender whose headers were ignored,
   and the text of a forwarded address it cannot parse.

@@ -172,6 +172,9 @@ Each cleanup pass computes a cutoff of now minus `DockerUpdateGuard:Scanning:Ret
   container action run, so a snapshot that an action run references stays.
 - **Resource samples:** container and Docker instance samples recorded before the cutoff.
 
+After these, the pass removes the [sign-in](sign-in.md#sessions) sessions past their expiry, in a save of their own;
+they do not follow the retention days.
+
 After the removal the cleanup pass refreshes the inventory gauges ([Telemetry](telemetry.md)) and logs how many
 tag candidates, update findings, vulnerability findings, snapshots and scan runs it removed. Nothing else (images,
 observed images, Docker instances, relationships, tag selections) is removed by cleanup; container action runs are

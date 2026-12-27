@@ -25,6 +25,21 @@ shows no page content of its own.
 - Anything that scrolls into view, such as an element that takes the keyboard focus, is placed clear of the sticky
   header: the page keeps a scroll padding at the top equal to the header's height of 61 px.
 
+### Signed in and without a session
+
+- While a user is signed in ([Sign-in](sign-in.md)), the header additionally shows the user name and a *Sign out* button
+  right of the navigation row, left of the dark-mode toggle, and the drawer shows both below its entries, above the
+  version line. The name is cut at 140 px with the full name as tooltip and is shown as text.
+- With a user the row needs more room: the header's content may be 1520 px wide and the row shows from 1600 px, the
+  drawer below it, so every breakpoint of 1360 px on this page reads 1600 px
+  ([decision 0123](../decisions/0123-with-a-session-the-navigation-row-shows-from-1600-px.md)).
+- *Sign out* is a plain form post, which carries the anti-forgery token.
+- Without a session, when the sign-in is on, a page shows only the header with the brand link and its own content: no
+  navigation, drawer, menu button, dark-mode toggle, user name, version line or connection notice, and it is not
+  interactive.
+- A page whose session has ended shows only the sentence "Your session has ended." with a *Sign in* link
+  ([Sign-in](sign-in.md#open-pages)).
+
 ### Navigation
 
 - The navigation lists Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
@@ -102,6 +117,8 @@ invisible beside it, need a browser that supports `:has()`.
 
 - [0081](../decisions/0081-the-navigation-row-shows-from-1360-px-and-a-drawer-below.md) — The navigation row shows from
   1360 px, and a drawer below.
+- [0123](../decisions/0123-with-a-session-the-navigation-row-shows-from-1600-px.md) — With a session, the navigation row
+  shows from 1600 px.
 - [0090](../decisions/0090-the-open-drawer-makes-the-page-content-inert-and-moves-focus-in-and-out-itself.md) — The open
   drawer makes the header and page content inert and moves focus in and out itself.
 - [0102](../decisions/0102-the-connection-notice-is-revealed-by-the-stylesheet-until-an-interactive-render-marks-the-page.md)
