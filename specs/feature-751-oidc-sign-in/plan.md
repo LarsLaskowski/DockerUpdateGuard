@@ -31,7 +31,7 @@ See [spec.md](spec.md).
 | 14 | At 1360 px the navigation row has about 30 px left, and the header content is at most 1280 px | decision 0081, `app.css` `.app-header__inner` | confirmed |
 | 15 | Shipped levels hide the platform's request log with the callback query (`Microsoft.AspNetCore` is `Warning`) | `appsettings.json` | confirmed |
 | 16 | Request spans carry the query with its values redacted | measured in Security's plan review on a captured span; the test of AC16 keeps it so | confirmed |
-| 17 | At 1600 px row, name (140 px) and "Sign out" fit one line | to verify: headless Chrome at 1600 px with a scrollbar, signed in, 40-character name, Dev, step 6 (G3) | confirmed (G3: fits with a 43-character name; 1599, 1360 and 1359 px show the menu button) |
+| 17 | At 1600 px row, name (140 px) and "Sign out" fit one line | measured by the Dev in step 6 (G3), headless Chrome: fits at 1600 px with a 43-character name; 1599, 1360 and 1359 px show the menu button | confirmed |
 | 18 | `ScanCleanupBackgroundService.ExecuteCoreAsync` (76 source lines, RH2008 limit 60) carries no diagnostic today | to verify: *Analyzer gate* in step 7; if it reports, the loading of the removable rows moves to a helper | unverified |
 | 19 | The Keycloak image can be pulled in the sandbox (Docker Hub answers, quay.io is refused) | to verify: `docker pull keycloak/keycloak`, Orchestrator, before the manual run | unverified |
 | 20 | The OpenID Connect package brings `Microsoft.Bcl.Cryptography` 10.0.2 (GHSA-jhxf-6qff-p2jg), and restore fails with NU1903; pinned to 11.0.1 the vulnerability list is clean | Security's restore and `dotnet list package --vulnerable --include-transitive` | confirmed |
