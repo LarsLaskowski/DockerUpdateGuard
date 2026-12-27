@@ -1,6 +1,6 @@
 # 0126: A leftover Trivy scan directory is recognized by its released lock and removed at startup
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Area:** Vulnerabilities
 - **Source:** Issue #767
