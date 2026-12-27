@@ -16,7 +16,12 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// <summary>
     /// Start of the name of every scan directory
     /// </summary>
-    private const string DirectoryPrefix = "dockerupdateguard-trivy-";
+    internal const string DirectoryPrefix = "dockerupdateguard-trivy-";
+
+    /// <summary>
+    /// Name of the file a running scan holds open in its directory
+    /// </summary>
+    internal const string LockFileName = "in-use.lock";
 
     /// <summary>
     /// Failure reason reported when the directory cannot be created
@@ -90,6 +95,16 @@ internal sealed class TrivyScanDirectory : IDisposable
         {
             throw new ReportableException(NotCreatedReason, ex);
         }
+    }
+
+    /// <summary>
+    /// Create the lock file of a scan directory and hold it open exclusively
+    /// </summary>
+    /// <param name="directory">Full path of the scan directory</param>
+    /// <returns>Open lock file, held until it is disposed</returns>
+    internal static FileStream Lock(string directory)
+    {
+        throw new InvalidOperationException("Skeleton: not implemented");
     }
 
     /// <summary>
