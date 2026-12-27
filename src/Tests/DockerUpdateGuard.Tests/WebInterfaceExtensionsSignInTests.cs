@@ -164,6 +164,96 @@ public class WebInterfaceExtensionsSignInTests
     }
 
     /// <summary>
+    /// Verify a session keeps the role decided at its sign-in, across a restart too, and a change at the provider counts from the next sign-in
+    /// </summary>
+    /// <param name="roleAtSignIn">Role of the user at the first sign-in</param>
+    /// <param name="laterRole">Role of the user afterwards</param>
+    /// <param name="sessionAnswer">Expected answer for the first session</param>
+    /// <param name="nextAnswer">Expected answer after the next sign-in</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    [DataRow(SignInHarness.ContainerActionRoleName, "dev", SignInHarness.RoleGranted, SignInHarness.RoleDenied)]
+    [DataRow("dev", SignInHarness.ContainerActionRoleName, SignInHarness.RoleDenied, SignInHarness.RoleGranted)]
+    public async Task WebInterfaceExtensionsSessionKeepsRoleAcrossRestartAsync(string roleAtSignIn,
+                                                                               string laterRole,
+                                                                               string sessionAnswer,
+                                                                               string nextAnswer)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub());
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+            harness.Provider.IdTokenClaims["roles"] = roleAtSignIn;
+
+            var browser = harness.CreateBrowser();
+            var nextBrowser = harness.CreateBrowser();
+
+            await browser.SignInSuccessfullyAsync();
+            harness.Provider.IdTokenClaims["roles"] = laterRole;
+
+            var beforeRestart = await browser.GetAsync(SignInHarness.RolePath);
+
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var afterRestart = await browser.GetAsync(SignInHarness.RolePath);
+
+            await nextBrowser.SignInSuccessfullyAsync();
+
+            var afterNextSignIn = await nextBrowser.GetAsync(SignInHarness.RolePath);
+
+            Assert.AreEqual(sessionAnswer, beforeRestart.Body, "The role must be the one of the sign-in");
+            Assert.AreEqual(sessionAnswer, afterRestart.Body, "A restart must not change the role of a session");
+            Assert.AreEqual(nextAnswer, afterNextSignIn.Body, "A change at the provider must count from the next sign-in");
+        }
+    }
+
+    /// <summary>
+    /// Verify a session made under other role settings has no role until the user signs in again, although the user has the new role too
+    /// </summary>
+    /// <param name="key">Key of the changed setting in the section</param>
+    /// <param name="value">New value</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    [DataRow("RoleClaimType", "groups")]
+    [DataRow("ContainerActionRole", "admins")]
+    [DataRow("ContainerActionRole", "OPS")]
+    public async Task WebInterfaceExtensionsChangedRoleSettingsWithdrawRoleUntilNextSignInAsync(string key, string value)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub());
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+            harness.Provider.IdTokenClaims["roles"] = new[] { SignInHarness.ContainerActionRoleName, "admins", "OPS" };
+            harness.Provider.IdTokenClaims["groups"] = SignInHarness.ContainerActionRoleName;
+
+            var browser = harness.CreateBrowser();
+            var nextBrowser = harness.CreateBrowser();
+
+            await browser.SignInSuccessfullyAsync();
+
+            var beforeChange = await browser.GetAsync(SignInHarness.RolePath);
+
+            harness.ChangeSetting($"DockerUpdateGuard:Authentication:{key}", value);
+
+            await harness.StartAsync(TestContext.CancellationToken);
+
+            var afterChange = await browser.GetAsync(SignInHarness.RolePath);
+
+            await nextBrowser.SignInSuccessfullyAsync();
+
+            var afterNextSignIn = await nextBrowser.GetAsync(SignInHarness.RolePath);
+
+            Assert.AreEqual(SignInHarness.RoleGranted, beforeChange.Body, "The user must have had the role for the test to mean anything");
+            Assert.AreEqual(SignInHarness.RoleDenied, afterChange.Body, "The session proves the role under the former settings only");
+            Assert.AreEqual(SignInHarness.RoleGranted, afterNextSignIn.Body, "The next sign-in must prove the role under the new settings");
+        }
+    }
+
+    /// <summary>
     /// Verify the application keeps its protection keys out of the database while the sign-in is off
     /// </summary>
     /// <returns>Task</returns>

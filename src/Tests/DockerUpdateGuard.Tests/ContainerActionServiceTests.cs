@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using System.Security.Claims;
 using System.Text;
 
 using DockerUpdateGuard.Configuration;
@@ -89,9 +90,34 @@ public class ContainerActionServiceTests
     private const string RestartSucceededMessage = "Action 'restart' on 'my-container' executed successfully";
 
     /// <summary>
-    /// Value of RequestedBy for every run
+    /// Value of RequestedBy for every run while the sign-in is off
     /// </summary>
     private const string RequestedByUi = "UI";
+
+    /// <summary>
+    /// Name of the signed-in user
+    /// </summary>
+    private const string UserName = "requester-4711";
+
+    /// <summary>
+    /// Configured name of the claim with the roles
+    /// </summary>
+    private const string RoleClaimType = "roles";
+
+    /// <summary>
+    /// Role required for container actions
+    /// </summary>
+    private const string RequiredRole = "operators-4711";
+
+    /// <summary>
+    /// Role that does not allow container actions
+    /// </summary>
+    private const string OtherRole = "readers-4711";
+
+    /// <summary>
+    /// Message of an action rejected for the missing role
+    /// </summary>
+    private const string RoleMissingMessage = "Not authorized: the role required for container actions is missing";
 
     /// <summary>
     /// Seconds a gated action request waits for its release before it gives up
@@ -144,7 +170,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsTrue(availability.IsShown, "An enabled instance with Portainer enabled must show the section");
         Assert.IsTrue(availability.IsCurrent, "A snapshot of the latest runtime scan must be current");
@@ -174,7 +200,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, options, null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsTrue(availability.IsShown, "The configuration of the instance must be found although its configured name has surrounding whitespace");
         Assert.AreSequenceEqual(ParseActions("StopContainer,RestartContainer"),
@@ -205,7 +231,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateRejectingOptions(scenario), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(instanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(instanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsFalse(availability.IsShown, $"The section must not be shown in scenario {scenario}");
         Assert.IsEmpty(availability.OfferedActions, $"No action may be offered in scenario {scenario}");
@@ -228,7 +254,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsTrue(availability.IsShown, "The section must be shown for an enabled instance with Portainer enabled");
         Assert.IsFalse(availability.IsCurrent, "A container missing from the latest runtime scan must not be current");
@@ -256,7 +282,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(instance => instance.Portainer.EndpointId = "8"), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.IsTrue(availability.IsShown, "The section must be shown so that the capability message is visible");
         Assert.IsFalse(availability.IsSupported, "An unknown environment must not support actions");
@@ -283,11 +309,11 @@ public class ContainerActionServiceTests
         using var handler = CreatePortainerHandler(requests, CreateGatedAnswer(actionStarted, release));
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
-        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer);
+        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null);
 
         await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(GateTimeoutSeconds), TestContext.CancellationToken).ConfigureAwait(false);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         release.TrySetResult();
 
@@ -321,7 +347,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), hostName, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.AreEqual(expected,
                         availability.IsOwnContainer,
@@ -350,7 +376,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         Assert.IsTrue(runsAtFirstRequest.TryPeek(out var runs), "Portainer must be contacted");
         Assert.HasCount(1, runs, "Exactly one run must exist when Portainer is first contacted");
@@ -385,7 +411,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -416,7 +442,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -452,7 +478,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider.GetRequiredService<IServiceScopeFactory>(), CreatePortainerClient(handler, clientLogger), options, null, serviceLogger, CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
         var texts = CollectTexts(result.Message, runs, serviceLogger.Entries.Concat(clientLogger.Entries));
@@ -480,7 +506,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -505,11 +531,11 @@ public class ContainerActionServiceTests
         using var handler = CreatePortainerHandler(requests, CreateGatedAnswer(actionStarted, release));
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
-        var first = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer);
+        var first = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null);
 
         await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(GateTimeoutSeconds), TestContext.CancellationToken).ConfigureAwait(false);
 
-        var second = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.StopContainer).ConfigureAwait(false);
+        var second = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.StopContainer, null).ConfigureAwait(false);
 
         release.TrySetResult();
 
@@ -552,7 +578,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateRejectingOptions(scenario), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -583,7 +609,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateRejectingOptions(scenario), null, logger, CancellationToken.None);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var rejection = Assert.ContainsSingle(entry => entry.EventId.Id == 3322, logger.Entries, $"A rejection by the check '{expectedCheck}' must be logged once");
 
@@ -616,7 +642,7 @@ public class ContainerActionServiceTests
         var instanceId = unknownInstance ? Guid.NewGuid() : seeded.InstanceId;
         var containerId = unknownInstance ? ContainerId : OtherContainerId;
 
-        var result = await service.ExecuteAsync(instanceId, containerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(instanceId, containerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -655,7 +681,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(instance => instance.Portainer.EndpointId = "8"), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -686,7 +712,7 @@ public class ContainerActionServiceTests
                                     null,
                                     new TestLogger<ContainerActionService>(),
                                     CancellationToken.None);
-        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer);
+        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null);
 
         await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(GateTimeoutSeconds), TestContext.CancellationToken).ConfigureAwait(false);
 
@@ -720,7 +746,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), stopping.Token);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -749,7 +775,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), stopping.Token);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
@@ -777,7 +803,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         var actionActivities = activities.Where(activity => activity.OperationName == TelemetryActivityNames.PortainerAction)
                                          .ToList();
@@ -815,7 +841,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, logger, CancellationToken.None);
 
-        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
         Assert.Contains(entry => entry.EventId.Id == 3320
                                  && entry.LogLevel == LogLevel.Information
@@ -853,7 +879,7 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
 
-        await Assert.ThrowsAsync<Exception>(() => service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer),
+        await Assert.ThrowsAsync<Exception>(() => service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null),
                                             "A failed write of the Requested run must reach the page as an error")
                     .ConfigureAwait(false);
 
@@ -884,12 +910,13 @@ public class ContainerActionServiceTests
         var service = new ContainerActionService(provider.GetRequiredService<IServiceScopeFactory>(),
                                                  CreatePortainerClient(handler, new TestLogger<PortainerClient>()),
                                                  optionsMonitor,
+                                                 new ContainerActionAccess(Options.Create(new DockerUpdateGuardOptions())),
                                                  CreateLifetime(CancellationToken.None),
                                                  CreateConfiguration(null),
                                                  CreateClock(),
                                                  new TestLogger<ContainerActionService>());
 
-        await Assert.ThrowsAsync<OptionsValidationException>(() => service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer),
+        await Assert.ThrowsAsync<OptionsValidationException>(() => service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null),
                                                              "An invalid configuration must reach the page as an error")
                     .ConfigureAwait(false);
 
@@ -917,9 +944,9 @@ public class ContainerActionServiceTests
 
         var service = CreateService(provider, handler, CreateOptions(null), null, logger, CancellationToken.None);
 
-        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer).ConfigureAwait(false);
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, null).ConfigureAwait(false);
 
-        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, TestContext.CancellationToken).ConfigureAwait(false);
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, null, TestContext.CancellationToken).ConfigureAwait(false);
         var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
 
         Assert.AreEqual(ContainerActionStatus.Succeeded, result.Status, "The outcome must still be returned when its run cannot be finalized");
@@ -934,12 +961,362 @@ public class ContainerActionServiceTests
     }
 
     /// <summary>
+    /// Verify a user with the role runs an action, and the run records the user's name
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ContainerActionServiceExecuteAsyncWithRoleRunsActionAndRecordsUserNameAsync()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, CreateUser(RequiredRole)).ConfigureAwait(false);
+
+        var run = Assert.ContainsSingle(await LoadRunsAsync(databaseName).ConfigureAwait(false), "A confirmed action must write exactly one run");
+
+        Assert.AreEqual(ContainerActionStatus.Succeeded, result.Status, "A user with the role must be able to run the action");
+        Assert.Contains($"{ActionRequestPrefix}restart", requests, "The action must reach Portainer");
+        Assert.AreEqual(ContainerActionStatus.Succeeded, run.Status, "The run must record the outcome");
+        Assert.AreEqual(UserName, run.RequestedBy, "The run must name the user who asked for the action");
+    }
+
+    /// <summary>
+    /// Verify a user with the role is offered the actions of the container's status
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task ContainerActionServiceGetAvailabilityAsyncWithRoleOffersActionsAsync()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, CreateUser(RequiredRole), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.IsTrue(availability.IsShown, "The panel must be shown");
+        Assert.IsFalse(availability.IsRoleMissing, "A user with the role must not get the note");
+        Assert.IsTrue(availability.IsSupported, "The capability check must run for a user with the role");
+        Assert.AreSequenceEqual(ParseActions("StopContainer,RestartContainer"),
+                                [.. availability.OfferedActions],
+                                SequenceOrder.InAnyOrder,
+                                "A user with the role must be offered the actions as without the sign-in");
+    }
+
+    /// <summary>
+    /// Verify a user without the role gets the note in place of any other message, and Portainer is not contacted
+    /// </summary>
+    /// <param name="withNewerScan">Whether a newer runtime scan holds only another container</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ContainerActionServiceGetAvailabilityAsyncWithoutRoleShowsNoteWithoutContactingPortainerAsync(bool withNewerScan)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, withNewerScan).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, CreateUser(OtherRole), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.IsTrue(availability.IsShown, "The panel with the history must stay");
+        Assert.IsTrue(availability.IsRoleMissing, "The page must learn that the role is missing");
+        Assert.AreEqual("Your account does not have the role required for container actions.", availability.Message, "The note must win over every other message");
+        Assert.IsEmpty(availability.OfferedActions, "No action may be offered without the role");
+        Assert.IsEmpty(requests, "Portainer must not be contacted for a user without the role");
+    }
+
+    /// <summary>
+    /// Verify an action of a user who cannot be shown to have the role ends as one failed run, and Portainer is not contacted
+    /// </summary>
+    /// <param name="userKind">Kind of the user</param>
+    /// <param name="expectedRequester">Expected requester, or null without a signed-in user</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("NoUser", null)]
+    [DataRow("Unauthenticated", null)]
+    [DataRow("WithoutProof", UserName)]
+    public async Task ContainerActionServiceExecuteAsyncWithoutRoleRecordsOneFailedRunAndContactsNoPortainerAsync(string userKind, string? expectedRequester)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, CreateUserWithoutRole(userKind)).ConfigureAwait(false);
+
+        var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
+
+        AssertFailedRun(result, runs, RoleMissingMessage, expectedRequester);
+        Assert.IsEmpty(requests, "Portainer must not be contacted without the role");
+    }
+
+    /// <summary>
+    /// Verify a user without the role gets no panel, and so no note, where nobody can run actions
+    /// </summary>
+    /// <param name="scenario">Scenario name</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("InstanceDisabled")]
+    [DataRow("PortainerDisabled")]
+    public async Task ContainerActionServiceGetAvailabilityAsyncWithoutRoleWhenPortainerOrInstanceDisabledIsNotShownAsync(string scenario)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        var options = CreateRejectingOptions(scenario);
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        options.Authentication = CreateSignIn(true, RoleClaimType, RequiredRole);
+
+        var service = CreateService(provider, handler, options, null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var availability = await service.GetAvailabilityAsync(seeded.InstanceId, ContainerId, CreateUser(OtherRole), TestContext.CancellationToken).ConfigureAwait(false);
+
+        Assert.IsFalse(availability.IsShown, $"A missing role must not bring the panel back in scenario {scenario}");
+        Assert.IsFalse(availability.IsRoleMissing, $"The role would not help the user in scenario {scenario}");
+        Assert.IsEmpty(requests, $"Portainer must not be contacted in scenario {scenario}");
+    }
+
+    /// <summary>
+    /// Verify an action of a user without the role on a container without a snapshot returns the text for an unknown container and records no run
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task ContainerActionServiceExecuteAsyncWithoutRoleForUnknownContainerRecordsNoRunAsync()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var result = await service.ExecuteAsync(seeded.InstanceId, OtherContainerId, ContainerActionType.RestartContainer, CreateUser(OtherRole)).ConfigureAwait(false);
+
+        Assert.AreEqual(ContainerActionStatus.Failed, result.Status, "The action must be rejected");
+        Assert.AreEqual("Container is not in the latest runtime scan; run a runtime scan and try again", result.Message, "Without a snapshot the user must get the text for an unknown container");
+        Assert.IsEmpty(await LoadRunsAsync(databaseName).ConfigureAwait(false), "Without a snapshot no run can be recorded");
+        Assert.IsEmpty(requests, "Portainer must not be contacted without the role");
+    }
+
+    /// <summary>
+    /// Verify the missing role is reported although another check would reject the action too
+    /// </summary>
+    /// <param name="scenario">Scenario name</param>
+    /// <param name="withNewerScan">Whether a newer runtime scan holds only another container</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("InstanceDisabled", false)]
+    [DataRow("PortainerDisabled", false)]
+    [DataRow("Enabled", true)]
+    public async Task ContainerActionServiceExecuteAsyncMissingRoleWinsOverOtherChecksAsync(string scenario, bool withNewerScan)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, withNewerScan).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        var options = CreateRejectingOptions(scenario);
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateAnswer(HttpStatusCode.NoContent));
+
+        options.Authentication = CreateSignIn(true, RoleClaimType, RequiredRole);
+
+        var service = CreateService(provider, handler, options, null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, CreateUser(OtherRole)).ConfigureAwait(false);
+
+        var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
+
+        AssertFailedRun(result, runs, RoleMissingMessage, UserName);
+    }
+
+    /// <summary>
+    /// Verify the missing role is reported although another user's action is in progress for the container
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task ContainerActionServiceExecuteAsyncMissingRoleWinsOverActionInProgressAsync()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var requests = new ConcurrentQueue<string>();
+        var actionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(requests, CreateGatedAnswer(actionStarted, release));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+        var running = service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, CreateUser(RequiredRole));
+
+        await actionStarted.Task.WaitAsync(TimeSpan.FromSeconds(GateTimeoutSeconds), TestContext.CancellationToken).ConfigureAwait(false);
+
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.StopContainer, CreateUser(OtherRole)).ConfigureAwait(false);
+
+        release.TrySetResult();
+
+        await running.ConfigureAwait(false);
+
+        Assert.AreEqual(ContainerActionStatus.Failed, result.Status, "The action must be rejected");
+        Assert.AreEqual(RoleMissingMessage, result.Message, "The missing role must win over the action in progress");
+    }
+
+    /// <summary>
+    /// Verify sign-in settings that change while the application runs change neither the role check nor the requester
+    /// </summary>
+    /// <param name="changedEnabled">Changed value of Enabled</param>
+    /// <param name="changedRoleClaimType">Changed value of RoleClaimType</param>
+    /// <param name="changedRole">Changed value of ContainerActionRole</param>
+    /// <param name="provenRoleClaimType">Name of the claim the user's session proves</param>
+    /// <param name="provenRole">Role the user's session proves</param>
+    /// <param name="expectedStatus">Expected status of the run</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow(false, RoleClaimType, RequiredRole, RoleClaimType, RequiredRole, ContainerActionStatus.Succeeded)]
+    [DataRow(true, "groups", RequiredRole, RoleClaimType, RequiredRole, ContainerActionStatus.Succeeded)]
+    [DataRow(true, RoleClaimType, OtherRole, RoleClaimType, RequiredRole, ContainerActionStatus.Succeeded)]
+    [DataRow(false, RoleClaimType, RequiredRole, RoleClaimType, OtherRole, ContainerActionStatus.Failed)]
+    [DataRow(true, "groups", RequiredRole, "groups", RequiredRole, ContainerActionStatus.Failed)]
+    [DataRow(true, RoleClaimType, OtherRole, RoleClaimType, OtherRole, ContainerActionStatus.Failed)]
+    public async Task ContainerActionServiceIgnoresSignInSettingsChangedWhileRunningAsync(bool changedEnabled,
+                                                                                          string changedRoleClaimType,
+                                                                                          string changedRole,
+                                                                                          string provenRoleClaimType,
+                                                                                          string provenRole,
+                                                                                          ContainerActionStatus expectedStatus)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var changedOptions = CreateOptions(null);
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(new ConcurrentQueue<string>(), CreateAnswer(HttpStatusCode.NoContent));
+
+        changedOptions.Authentication = CreateSignIn(changedEnabled, changedRoleClaimType, changedRole);
+
+        var service = new ContainerActionService(provider.GetRequiredService<IServiceScopeFactory>(),
+                                                 CreatePortainerClient(handler, new TestLogger<PortainerClient>()),
+                                                 new TestOptionsMonitor<DockerUpdateGuardOptions>(changedOptions),
+                                                 new ContainerActionAccess(Options.Create(CreateSignInOptions(null))),
+                                                 CreateLifetime(CancellationToken.None),
+                                                 CreateConfiguration(null),
+                                                 CreateClock(),
+                                                 new TestLogger<ContainerActionService>());
+        var user = SignedInUserFactory.Create(UserName, CreateSignIn(true, provenRoleClaimType, provenRole));
+
+        var result = await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, user).ConfigureAwait(false);
+
+        var run = Assert.ContainsSingle(await LoadRunsAsync(databaseName).ConfigureAwait(false), "A confirmed action must write exactly one run");
+
+        Assert.AreEqual(expectedStatus, result.Status, "The role check must follow the settings of the start");
+        Assert.AreEqual(UserName, run.RequestedBy, "The requester must follow the settings of the start");
+    }
+
+    /// <summary>
+    /// Verify an executed and a rejected run both record the cleaned and cut name of the user
+    /// </summary>
+    /// <param name="provenRole">Role the user's session proves</param>
+    /// <param name="expectedStatus">Expected status of the run</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    [DataRow(RequiredRole, ContainerActionStatus.Succeeded)]
+    [DataRow(OtherRole, ContainerActionStatus.Failed)]
+    public async Task ContainerActionServiceExecuteAsyncRecordsCleanedAndCutRequesterAsync(string provenRole, ContainerActionStatus expectedStatus)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(new ConcurrentQueue<string>(), CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider, handler, CreateSignInOptions(null), null, new TestLogger<ContainerActionService>(), CancellationToken.None);
+        var user = SignedInUserFactory.Create($"a{(char)7}{new string('b', 120)}", CreateSignIn(true, RoleClaimType, provenRole));
+
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, user).ConfigureAwait(false);
+
+        var run = Assert.ContainsSingle(await LoadRunsAsync(databaseName).ConfigureAwait(false), "A confirmed action must write exactly one run");
+
+        Assert.AreEqual(expectedStatus, run.Status, "The run must be the one the row is about");
+        Assert.AreEqual($"a?{new string('b', 98)}", run.RequestedBy, "The column holds 100 characters, and no character may disguise the name");
+    }
+
+    /// <summary>
+    /// Verify neither the user name nor a role reaches a log entry or span of an executed or a rejected action
+    /// </summary>
+    /// <param name="provenRole">Role the user's session proves</param>
+    /// <param name="expectedEventId">Event that ends the action</param>
+    /// <param name="expectedEnd">End of its message</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC11")]
+    [DataRow(RequiredRole, 3321, "finished with status Succeeded")]
+    [DataRow(OtherRole, 3322, "rejected: role missing")]
+    public async Task ContainerActionServiceExecuteAsyncLeavesUserAndRoleOutOfLogsAndSpansAsync(string provenRole, int expectedEventId, string expectedEnd)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var seeded = await SeedAsync(databaseName, ContainerRuntimeStatus.Running, true, false).ConfigureAwait(false);
+        var serviceLogger = new TestLogger<ContainerActionService>();
+        var clientLogger = new TestLogger<PortainerClient>();
+        using var spans = new SpanRecorder();
+        using var provider = CreateServiceProvider(databaseName, new ContainerActionRunWriteFailingInterceptor());
+        using var handler = CreatePortainerHandler(new ConcurrentQueue<string>(), CreateAnswer(HttpStatusCode.NoContent));
+
+        var service = CreateService(provider.GetRequiredService<IServiceScopeFactory>(),
+                                    CreatePortainerClient(handler, clientLogger),
+                                    CreateSignInOptions(null),
+                                    null,
+                                    serviceLogger,
+                                    CancellationToken.None);
+
+        await service.ExecuteAsync(seeded.InstanceId, ContainerId, ContainerActionType.RestartContainer, CreateUser(provenRole)).ConfigureAwait(false);
+
+        var runs = await LoadRunsAsync(databaseName).ConfigureAwait(false);
+        var texts = CollectTexts(spans.Text, [], serviceLogger.Entries.Concat(clientLogger.Entries));
+        var ending = Assert.ContainsSingle(entry => entry.EventId.Id == expectedEventId, serviceLogger.Entries, "The end of the action must be logged once");
+
+        Assert.EndsWith(expectedEnd, ending.Message, "The entry must name the outcome or the check that rejected the action");
+        Assert.AreEqual(UserName, runs[0].RequestedBy, "The service must have known the user for the test to mean anything");
+        Assert.Contains(TelemetryActivityNames.PortainerAction, spans.Text, "The action must have been traced for the test to mean anything");
+        Assert.DoesNotContain(text => text.Contains(UserName, StringComparison.Ordinal), texts, "No log entry or span may carry the user name");
+        Assert.DoesNotContain(text => text.Contains(RequiredRole, StringComparison.Ordinal), texts, "No log entry or span may carry the required role");
+        Assert.DoesNotContain(text => text.Contains(OtherRole, StringComparison.Ordinal), texts, "No log entry or span may carry another role");
+    }
+
+    /// <summary>
     /// Assert a result and the only run ended Failed with the given message and completion time
     /// </summary>
     /// <param name="result">Result of the confirmation</param>
     /// <param name="runs">Runs in the database</param>
     /// <param name="expectedMessage">Expected message</param>
-    private static void AssertFailedRun(ContainerActionRunResultData result, List<ContainerActionRun> runs, string expectedMessage)
+    /// <param name="expectedRequester">Expected requester, or null when none may be recorded</param>
+    private static void AssertFailedRun(ContainerActionRunResultData result,
+                                        List<ContainerActionRun> runs,
+                                        string expectedMessage,
+                                        string? expectedRequester = RequestedByUi)
     {
         Assert.AreEqual(ContainerActionStatus.Failed, result.Status, $"The confirmation must fail with '{expectedMessage}'");
         Assert.AreEqual(expectedMessage, result.Message, "The confirmation must return the check's message");
@@ -947,7 +1324,7 @@ public class ContainerActionServiceTests
         Assert.AreEqual(ContainerActionStatus.Failed, runs[0].Status, "The rejected run must be Failed");
         Assert.AreEqual(expectedMessage, runs[0].ErrorMessage, "The rejected run must store the check's message");
         Assert.AreEqual(_now, runs[0].CompletedAtUtc, "The rejected run must be completed at the clock's time");
-        Assert.AreEqual(RequestedByUi, runs[0].RequestedBy, "Every run is requested by the UI");
+        Assert.AreEqual(expectedRequester, runs[0].RequestedBy, "The rejected run must name its requester");
     }
 
     /// <summary>
@@ -1041,6 +1418,62 @@ public class ContainerActionServiceTests
                    "PortainerDisabled" => CreateOptions(instance => instance.Portainer.Enabled = false),
                    "InstanceNotConfigured" => new DockerUpdateGuardOptions(),
                    _ => CreateOptions(null),
+               };
+    }
+
+    /// <summary>
+    /// Create sign-in settings
+    /// </summary>
+    /// <param name="isEnabled">Is the sign-in on?</param>
+    /// <param name="roleClaimType">Name of the claim with the roles</param>
+    /// <param name="role">Role required for container actions</param>
+    /// <returns>Settings</returns>
+    private static SignInOptions CreateSignIn(bool isEnabled, string roleClaimType, string role)
+    {
+        return new SignInOptions
+               {
+                   Enabled = isEnabled,
+                   RoleClaimType = roleClaimType,
+                   ContainerActionRole = role,
+               };
+    }
+
+    /// <summary>
+    /// Create the application options of <see cref="CreateOptions"/> with the sign-in on
+    /// </summary>
+    /// <param name="configure">Further configuration of the instance; null keeps the defaults</param>
+    /// <returns>Options</returns>
+    private static DockerUpdateGuardOptions CreateSignInOptions(Action<DockerInstanceOptions>? configure)
+    {
+        var options = CreateOptions(configure);
+
+        options.Authentication = CreateSignIn(true, RoleClaimType, RequiredRole);
+
+        return options;
+    }
+
+    /// <summary>
+    /// Create a signed-in user whose session proves a role
+    /// </summary>
+    /// <param name="provenRole">Role</param>
+    /// <returns>User</returns>
+    private static ClaimsPrincipal CreateUser(string provenRole)
+    {
+        return SignedInUserFactory.Create(UserName, CreateSignIn(true, RoleClaimType, provenRole));
+    }
+
+    /// <summary>
+    /// Create a user who must count as one without the role
+    /// </summary>
+    /// <param name="userKind">Kind of the user</param>
+    /// <returns>User, or null without one</returns>
+    private static ClaimsPrincipal? CreateUserWithoutRole(string userKind)
+    {
+        return userKind switch
+               {
+                   "NoUser" => null,
+                   "Unauthenticated" => new ClaimsPrincipal(new ClaimsIdentity(CreateUser(RequiredRole).Claims, null, "name", ClaimsIdentity.DefaultRoleClaimType)),
+                   _ => SignedInUserFactory.Create(UserName),
                };
     }
 
@@ -1169,6 +1602,7 @@ public class ContainerActionServiceTests
         return new ContainerActionService(scopeFactory,
                                           portainerClient,
                                           new TestOptionsMonitor<DockerUpdateGuardOptions>(options),
+                                          new ContainerActionAccess(Options.Create(options)),
                                           CreateLifetime(stoppingToken),
                                           CreateConfiguration(hostName),
                                           CreateClock(),

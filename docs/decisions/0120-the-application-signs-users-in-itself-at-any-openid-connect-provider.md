@@ -45,5 +45,6 @@ for every address not marked open (option 5); `/_blazor` is answered 401. The ru
   HTTP concerns an `http` provider only.
 - The handler's package brings a `Microsoft.Bcl.Cryptography` with a known vulnerability; the version is pinned centrally
   until the package itself requires a fixed one.
-- Every account the provider lets in may do everything until #752 adds a role.
+- Every account the provider lets in may use the whole UI; container actions also need the configured role
+  ([0124](0124-the-role-for-container-actions-comes-from-the-id-token-and-is-proven-by-the-session.md)).
 - An account disabled at the provider keeps its session until the session expires.

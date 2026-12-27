@@ -158,7 +158,7 @@ public static class SignInServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Keep the ID token with the session, the only token the sign-out needs
+    /// Keep the ID token with the session, the only token the sign-out needs, and note whether it grants the role for container actions
     /// </summary>
     /// <param name="context">Validated token</param>
     /// <returns>Completed task</returns>
@@ -171,6 +171,11 @@ public static class SignInServiceCollectionExtensions
                                                 Value = context.TokenEndpointResponse!.IdToken,
                                             }
                                         ]);
+
+        // Only the ID token's claims are present here; the item is always written, so nothing the sign-in carried along counts
+        var isGranted = ContainerActionRole.IsGranted(context.Principal!.Claims, GetSignInOptions(context.HttpContext));
+
+        context.Properties!.Items[ContainerActionRole.GrantedProperty] = isGranted ? bool.TrueString : null;
 
         return Task.CompletedTask;
     }
@@ -211,9 +216,30 @@ public static class SignInServiceCollectionExtensions
 
         context.Principal = SignInPrincipal.Create(context.Principal!);
 
+        context.Properties!.Items.TryGetValue(ContainerActionRole.GrantedProperty, out var granted);
+        context.Properties.Items.Remove(ContainerActionRole.GrantedProperty);
+
+        if (granted == bool.TrueString)
+        {
+            ContainerActionRole.Attach(context.Principal, GetSignInOptions(httpContext));
+        }
+
         // The session's lifetime is the cookie's, not the one of the sign-in attempt
-        context.Properties!.IssuedUtc = null;
+        context.Properties.IssuedUtc = null;
         context.Properties.ExpiresUtc = null;
+    }
+
+    /// <summary>
+    /// Read the sign-in settings of the running application
+    /// </summary>
+    /// <param name="httpContext">Request</param>
+    /// <returns>Sign-in settings</returns>
+    private static SignInOptions GetSignInOptions(HttpContext httpContext)
+    {
+        return httpContext.RequestServices
+                          .GetRequiredService<IOptions<DockerUpdateGuardOptions>>()
+                          .Value
+                          .Authentication;
     }
 
     /// <summary>

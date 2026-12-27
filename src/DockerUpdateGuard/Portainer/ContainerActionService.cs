@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Security.Claims;
 
 using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.Data;
@@ -22,11 +23,6 @@ public sealed class ContainerActionService : IContainerActionService
     #region Constants
 
     /// <summary>
-    /// Value of RequestedBy of every run: no identity is recorded, also with sign-in
-    /// </summary>
-    private const string RequestedByUi = "UI";
-
-    /// <summary>
     /// Length of the host name Docker gives a container by default
     /// </summary>
     private const int DockerHostNameLength = 12;
@@ -45,6 +41,16 @@ public sealed class ContainerActionService : IContainerActionService
     /// Message of a container with an action in progress, as shown on page load
     /// </summary>
     private const string InProgressPageMessage = "An action is in progress for this container.";
+
+    /// <summary>
+    /// Message of an action of a user without the role, as shown on confirmation
+    /// </summary>
+    private const string RoleMissingRunMessage = "Not authorized: the role required for container actions is missing";
+
+    /// <summary>
+    /// Message for a user without the role, as shown on page load
+    /// </summary>
+    private const string RoleMissingPageMessage = "Your account does not have the role required for container actions.";
 
     /// <summary>
     /// Message of an action cancelled by an application stop before the request was sent
@@ -69,6 +75,11 @@ public sealed class ContainerActionService : IContainerActionService
     /// Options monitor
     /// </summary>
     private readonly IOptionsMonitor<DockerUpdateGuardOptions> _optionsMonitor;
+
+    /// <summary>
+    /// Access check of container actions
+    /// </summary>
+    private readonly ContainerActionAccess _access;
 
     /// <summary>
     /// Application lifetime
@@ -105,6 +116,7 @@ public sealed class ContainerActionService : IContainerActionService
     /// <param name="serviceScopeFactory">Service scope factory</param>
     /// <param name="portainerClient">Portainer client</param>
     /// <param name="optionsMonitor">Options monitor</param>
+    /// <param name="access">Access check of container actions</param>
     /// <param name="applicationLifetime">Application lifetime</param>
     /// <param name="configuration">Configuration</param>
     /// <param name="timeProvider">Time provider</param>
@@ -112,6 +124,7 @@ public sealed class ContainerActionService : IContainerActionService
     public ContainerActionService(IServiceScopeFactory serviceScopeFactory,
                                   IPortainerClient portainerClient,
                                   IOptionsMonitor<DockerUpdateGuardOptions> optionsMonitor,
+                                  ContainerActionAccess access,
                                   IHostApplicationLifetime applicationLifetime,
                                   IConfiguration configuration,
                                   TimeProvider timeProvider,
@@ -120,6 +133,7 @@ public sealed class ContainerActionService : IContainerActionService
         _serviceScopeFactory = serviceScopeFactory;
         _portainerClient = portainerClient;
         _optionsMonitor = optionsMonitor;
+        _access = access;
         _applicationLifetime = applicationLifetime;
         _configuration = configuration;
         _timeProvider = timeProvider;
@@ -142,6 +156,20 @@ public sealed class ContainerActionService : IContainerActionService
                    ContainerRuntimeStatus.Running or ContainerRuntimeStatus.Paused or ContainerRuntimeStatus.Restarting => [ContainerActionType.StopContainer, ContainerActionType.RestartContainer],
                    ContainerRuntimeStatus.Dead => [],
                    _ => [ContainerActionType.StartContainer],
+               };
+    }
+
+    /// <summary>
+    /// Create the availability for a user without the role: the panel with the note and no actions
+    /// </summary>
+    /// <returns>Availability data</returns>
+    private static ContainerActionAvailabilityData CreateRoleMissingAvailability()
+    {
+        return new ContainerActionAvailabilityData
+               {
+                   IsShown = true,
+                   IsRoleMissing = true,
+                   Message = RoleMissingPageMessage,
                };
     }
 
@@ -278,8 +306,13 @@ public sealed class ContainerActionService : IContainerActionService
     /// <param name="snapshot">Snapshot of the container</param>
     /// <param name="actionType">Action type</param>
     /// <param name="status">Initial status</param>
+    /// <param name="requestedBy">Requester, or null without a signed-in user</param>
     /// <returns>Run</returns>
-    private ContainerActionRun CreateRun(DockerInstance instance, ContainerSnapshot snapshot, ContainerActionType actionType, ContainerActionStatus status)
+    private ContainerActionRun CreateRun(DockerInstance instance,
+                                         ContainerSnapshot snapshot,
+                                         ContainerActionType actionType,
+                                         ContainerActionStatus status,
+                                         string? requestedBy)
     {
         return new ContainerActionRun
                {
@@ -290,7 +323,7 @@ public sealed class ContainerActionService : IContainerActionService
                    ResourceType = PortainerResourceType.Container,
                    Status = status,
                    ResourceName = snapshot.Name,
-                   RequestedBy = RequestedByUi,
+                   RequestedBy = requestedBy,
                    RequestedAtUtc = _timeProvider.GetUtcNow(),
                };
     }
@@ -303,16 +336,18 @@ public sealed class ContainerActionService : IContainerActionService
     /// <param name="actionType">Action type</param>
     /// <param name="check">Name of the check that rejected the action</param>
     /// <param name="message">Message of the run</param>
+    /// <param name="requestedBy">Requester, or null without a signed-in user</param>
     /// <returns>Failed result</returns>
     private async Task<ContainerActionRunResultData> RecordRejectionAsync(DockerInstance instance,
                                                                           ContainerSnapshot snapshot,
                                                                           ContainerActionType actionType,
                                                                           string check,
-                                                                          string message)
+                                                                          string message,
+                                                                          string? requestedBy)
     {
         _logger.ContainerActionRejected(actionType, snapshot.Name, instance.Name, check);
 
-        var run = CreateRun(instance, snapshot, actionType, ContainerActionStatus.Failed);
+        var run = CreateRun(instance, snapshot, actionType, ContainerActionStatus.Failed, requestedBy);
 
         run.ErrorMessage = message;
         run.CompletedAtUtc = run.RequestedAtUtc;
@@ -334,26 +369,28 @@ public sealed class ContainerActionService : IContainerActionService
     /// <param name="instanceOptions">Configuration of the instance; null when it is not configured</param>
     /// <param name="isCurrent">Whether the snapshot is in the latest runtime scan</param>
     /// <param name="actionType">Action type</param>
+    /// <param name="requestedBy">Requester of the run of a rejection</param>
     /// <returns>Failed result of the rejection; null when every check passed</returns>
     private async Task<ContainerActionRunResultData?> CheckTargetAsync(DockerInstance instance,
                                                                        ContainerSnapshot snapshot,
                                                                        DockerInstanceOptions? instanceOptions,
                                                                        bool isCurrent,
-                                                                       ContainerActionType actionType)
+                                                                       ContainerActionType actionType,
+                                                                       string? requestedBy)
     {
         if (instanceOptions is null || instanceOptions.Enabled == false)
         {
-            return await RecordRejectionAsync(instance, snapshot, actionType, "instance disabled", $"Docker instance '{instance.Name}' is disabled").ConfigureAwait(false);
+            return await RecordRejectionAsync(instance, snapshot, actionType, "instance disabled", $"Docker instance '{instance.Name}' is disabled", requestedBy).ConfigureAwait(false);
         }
 
         if (instanceOptions.Portainer.Enabled == false)
         {
-            return await RecordRejectionAsync(instance, snapshot, actionType, "portainer disabled", $"Portainer is not enabled for Docker instance '{instance.Name}'").ConfigureAwait(false);
+            return await RecordRejectionAsync(instance, snapshot, actionType, "portainer disabled", $"Portainer is not enabled for Docker instance '{instance.Name}'", requestedBy).ConfigureAwait(false);
         }
 
         if (isCurrent == false)
         {
-            return await RecordRejectionAsync(instance, snapshot, actionType, "not current", NotCurrentRunMessage).ConfigureAwait(false);
+            return await RecordRejectionAsync(instance, snapshot, actionType, "not current", NotCurrentRunMessage, requestedBy).ConfigureAwait(false);
         }
 
         return null;
@@ -366,13 +403,15 @@ public sealed class ContainerActionService : IContainerActionService
     /// <param name="snapshot">Snapshot of the container</param>
     /// <param name="instanceOptions">Configuration of the instance</param>
     /// <param name="actionType">Action type</param>
+    /// <param name="requestedBy">Requester of the run</param>
     /// <returns>Run result</returns>
     private async Task<ContainerActionRunResultData> RunActionAsync(DockerInstance instance,
                                                                     ContainerSnapshot snapshot,
                                                                     DockerInstanceOptions instanceOptions,
-                                                                    ContainerActionType actionType)
+                                                                    ContainerActionType actionType,
+                                                                    string? requestedBy)
     {
-        var run = CreateRun(instance, snapshot, actionType, ContainerActionStatus.Requested);
+        var run = CreateRun(instance, snapshot, actionType, ContainerActionStatus.Requested, requestedBy);
 
         await AddRunAsync(run, CancellationToken.None).ConfigureAwait(false);
         await UpdateRunAsync(run.Id, ContainerActionStatus.Running, null, null, CancellationToken.None).ConfigureAwait(false);
@@ -435,14 +474,19 @@ public sealed class ContainerActionService : IContainerActionService
     }
 
     /// <summary>
-    /// Execute an action: check the target, reserve the container and run the action
+    /// Execute an action: check the role and the target, reserve the container and run the action
     /// </summary>
     /// <param name="dockerInstanceId">Docker instance identifier</param>
     /// <param name="containerId">Container identifier</param>
     /// <param name="actionType">Action type</param>
+    /// <param name="user">Signed-in user, or null without one</param>
     /// <param name="activity">Activity of the action</param>
     /// <returns>Run result</returns>
-    private async Task<ContainerActionRunResultData> ExecuteCoreAsync(Guid dockerInstanceId, string containerId, ContainerActionType actionType, Activity? activity)
+    private async Task<ContainerActionRunResultData> ExecuteCoreAsync(Guid dockerInstanceId,
+                                                                      string containerId,
+                                                                      ContainerActionType actionType,
+                                                                      ClaimsPrincipal? user,
+                                                                      Activity? activity)
     {
         var options = _optionsMonitor.CurrentValue;
         (DockerInstance? Instance, ContainerSnapshot? Snapshot, bool IsCurrent) target;
@@ -472,7 +516,14 @@ public sealed class ContainerActionService : IContainerActionService
         activity?.SetTag(TelemetryTagNames.ActionType, actionType.ToString());
         activity?.SetTag(TelemetryTagNames.ContainerName, snapshot.Name);
 
-        var rejection = await CheckTargetAsync(instance, snapshot, instanceOptions, target.IsCurrent, actionType).ConfigureAwait(false);
+        var requestedBy = _access.GetRequester(user);
+
+        if (_access.IsAllowed(user) == false)
+        {
+            return await RecordRejectionAsync(instance, snapshot, actionType, "role missing", RoleMissingRunMessage, requestedBy).ConfigureAwait(false);
+        }
+
+        var rejection = await CheckTargetAsync(instance, snapshot, instanceOptions, target.IsCurrent, actionType, requestedBy).ConfigureAwait(false);
 
         if (rejection is not null)
         {
@@ -483,12 +534,12 @@ public sealed class ContainerActionService : IContainerActionService
 
         if (_actionsInProgress.TryAdd(key, 0) == false)
         {
-            return await RecordRejectionAsync(instance, snapshot, actionType, "in progress", InProgressRunMessage).ConfigureAwait(false);
+            return await RecordRejectionAsync(instance, snapshot, actionType, "in progress", InProgressRunMessage, requestedBy).ConfigureAwait(false);
         }
 
         try
         {
-            return await RunActionAsync(instance, snapshot, instanceOptions!, actionType).ConfigureAwait(false);
+            return await RunActionAsync(instance, snapshot, instanceOptions!, actionType, requestedBy).ConfigureAwait(false);
         }
         finally
         {
@@ -501,7 +552,7 @@ public sealed class ContainerActionService : IContainerActionService
     #region IContainerActionService
 
     /// <inheritdoc/>
-    public async Task<ContainerActionAvailabilityData> GetAvailabilityAsync(Guid dockerInstanceId, string containerId, CancellationToken cancellationToken = default)
+    public async Task<ContainerActionAvailabilityData> GetAvailabilityAsync(Guid dockerInstanceId, string containerId, ClaimsPrincipal? user, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(containerId);
 
@@ -523,6 +574,12 @@ public sealed class ContainerActionService : IContainerActionService
         if (instanceOptions is null || instanceOptions.Enabled == false || instanceOptions.Portainer.Enabled == false)
         {
             return new ContainerActionAvailabilityData();
+        }
+
+        // Before the currency check: the note wins over every other message, and Portainer is not contacted
+        if (_access.IsAllowed(user) == false)
+        {
+            return CreateRoleMissingAvailability();
         }
 
         var availability = new ContainerActionAvailabilityData
@@ -562,12 +619,12 @@ public sealed class ContainerActionService : IContainerActionService
     }
 
     /// <inheritdoc/>
-    public async Task<ContainerActionRunResultData> ExecuteAsync(Guid dockerInstanceId, string containerId, ContainerActionType actionType)
+    public async Task<ContainerActionRunResultData> ExecuteAsync(Guid dockerInstanceId, string containerId, ContainerActionType actionType, ClaimsPrincipal? user)
     {
         ArgumentNullException.ThrowIfNull(containerId);
 
         using var activity = DockerUpdateGuardTelemetry.ActivitySource.StartActivity(TelemetryActivityNames.PortainerAction, ActivityKind.Internal);
-        var result = await ExecuteCoreAsync(dockerInstanceId, containerId, actionType, activity).ConfigureAwait(false);
+        var result = await ExecuteCoreAsync(dockerInstanceId, containerId, actionType, user, activity).ConfigureAwait(false);
 
         activity?.SetTag(TelemetryTagNames.ResultStatus, result.Status.ToString());
 

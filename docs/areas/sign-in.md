@@ -2,8 +2,8 @@
 
 ## Scope
 
-The optional sign-in of the web UI at an OpenID Connect provider: its settings, the sign-in flow, which addresses are
-open, how a session is kept and ends, sign-out and failures. Operators rely on it to keep others out of the UI, users
+The optional sign-in of the web UI at an OpenID Connect provider: its settings, the sign-in flow, the role for
+container actions, which addresses are open, how a session is kept and ends, sign-out and failures. Operators rely on it to keep others out of the UI, users
 to sign in and out. It is off by default.
 
 ## Behavior
@@ -13,9 +13,9 @@ to sign in and out. It is off by default.
 - `DockerUpdateGuard:Authentication:Enabled` (`false`) switches the sign-in on. While it is off the UI has no sign-in,
   no user name and no *Sign out*, the addresses this area adds (`/sign-out`, `/signed-out` and the callbacks) show
   "Page not found", and everyone who reaches the application can see every page and start every action.
-- With the switch on, every account the provider lets in for this client may use the whole UI, container actions
-  included. There are no roles yet ([#752](https://github.com/LarsLaskowski/DockerUpdateGuard/issues/752));
-  restricting accounts is the provider's task until then.
+- With the switch on, every account the provider lets in for this client may use the whole UI, except that container
+  actions need the [role](#the-role-for-container-actions) ([who may run them](container-actions.md#who-may-run-actions)).
+  Restricting who may use the rest is the provider's task.
 
 ### Settings
 
@@ -31,11 +31,13 @@ variables the keys read `DockerUpdateGuard__Authentication__<Key>`.
 | `ClientSecret` | empty | Secret of that confidential client |
 | `Scopes` | `openid`, `profile` | Requested scopes; an empty list means the default, a configured list replaces it as a whole |
 | `SessionLifetimeMinutes` | `480` | Lifetime of a session, 5–43200 |
+| `RoleClaimType` | `roles` | Name of the ID token claim with the roles of the user |
+| `ContainerActionRole` | empty | Role required for container actions; required with `Enabled`, also without Portainer |
 
 With the switch on, an invalid section stops the start. All violations are reported together, each naming its key
 (prefix `DockerUpdateGuard:Authentication:`) and never the value:
 
-- `Authority`, `ClientId` or `ClientSecret` blank: `'<key>' must be configured when authentication is enabled`;
+- `Authority`, `ClientId`, `ClientSecret`, `RoleClaimType` or `ContainerActionRole` blank: `'<key>' must be configured when authentication is enabled`;
 - `Authority` not an absolute URL with a host, or with user info, an `@`, a query, a fragment, a backslash, white space
   or a control character: `'<key>' must be an absolute URL without user info, query or fragment`;
 - `Authority` with another scheme than `https`, or `http` without the opt-in:
@@ -63,6 +65,17 @@ token, UserInfo or pushed authorization endpoint on `http` is unusable.
   for another subject, the sign-in succeeds with the ID token's claims (event ID 1014 for a failure).
 - A new sign-in in a browser that still holds a session ends that session first.
 
+### The role for container actions
+
+- The role is checked at each sign-in, against the claims of the ID token only. A role that only the UserInfo endpoint
+  reports does not count.
+- `RoleClaimType` is the literal, case-sensitive name of a top-level claim: `https://example.org/roles` works, and
+  `realm_access.roles` does not reach into an object.
+- The claim may hold one string or a list of strings, and one of them must equal `ContainerActionRole` exactly, case
+  included. A single string is not split at spaces or commas. A number, boolean, null, object or nested list never
+  counts, and neither does a missing claim, a different case or a part of a value. Both settings are compared as
+  configured, without trimming.
+
 ### Open addresses
 
 Without a session only these answer: static assets, `/error`, `/not-found`, `/signed-out`, `/signin-oidc`,
@@ -77,6 +90,10 @@ session is answered 401, not redirected: a script cannot follow a redirect to an
 - The session cookie holds only a protected random session key; the claims the name needs and the ID token are kept
   with the session in the database, protected by the data protection keys. Access and refresh tokens are not kept. The
   size of the ID token therefore does not change the size of the cookie.
+- When the sign-in granted the role for container actions, the session also keeps the configured claim name and role,
+  and no other role. It has the role only while both settings still have those values, across a restart too; after a
+  change of one, and for a session made before the role existed, the user has to sign in again. A role granted or
+  withdrawn at the provider takes effect at the user's next sign-in; until then the session keeps what it had.
 - The cookie `DockerUpdateGuard.Session` and the provider's correlation and nonce cookies are `HttpOnly` and
   `SameSite=Lax`, and `Secure` exactly when the request is HTTPS (behind a trusted proxy: the forwarded scheme). The UI
   can therefore be used over plain HTTP under a LAN name or address.
@@ -137,7 +154,9 @@ lost once.
   and ends nothing, and the session is valid again afterwards. A page already open goes on; a page opening then ends.
 - **Logs and traces:** the client secret never appears in a page, trace or log, at any level. Authorization codes, tokens
   and cookie values never appear in a page or trace, nor in a log at the shipped log levels. Setting
-  `Microsoft.AspNetCore` to `Information` or lower makes the platform log codes and cookies.
+  `Microsoft.AspNetCore` to `Information` or lower makes the platform log codes and cookies. The user name and
+  the user's roles appear in no trace or metric and in no log entry of the application at any level, nor in one of the
+  platform at the shipped log levels.
 - **No central revocation:** an account disabled at the provider keeps its session until it expires;
   `SessionLifetimeMinutes` bounds that.
 - **One process:** a sign-out reaches the open pages of the process it arrives at; another process on the same database
@@ -153,6 +172,8 @@ lost once.
 - [0121](../decisions/0121-sessions-and-the-keys-that-protect-them-are-kept-in-the-database.md): sessions and keys are
   kept in the database.
 - [0122](../decisions/0122-a-page-is-bound-to-the-session-it-was-opened-under.md): a page is bound to its session.
+- [0124](../decisions/0124-the-role-for-container-actions-comes-from-the-id-token-and-is-proven-by-the-session.md): the
+  role for container actions comes from the ID token and is proven by the session.
 
 ## Not here
 

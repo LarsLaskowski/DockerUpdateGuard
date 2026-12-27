@@ -189,4 +189,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0121](0121-sessions-and-the-keys-that-protect-them-are-kept-in-the-database.md) | Sessions and the keys that protect them are kept in the database | Accepted | 2026-12-26 |
 | [0122](0122-a-page-is-bound-to-the-session-it-was-opened-under.md) | A page is bound to the session it was opened under | Accepted | 2026-12-26 |
 | [0123](0123-with-a-session-the-navigation-row-shows-from-1600-px.md) | With a session, the navigation row shows from 1600 px | Accepted | 2026-12-26 |
+| [0124](0124-the-role-for-container-actions-comes-from-the-id-token-and-is-proven-by-the-session.md) | The role for container actions comes from the ID token and is proven by the session | Accepted | 2026-12-27 |
+| [0125](0125-an-action-run-records-the-signed-in-users-name.md) | An action run records the signed-in user's name | Accepted | 2026-12-27 |
 <!-- project:end index -->

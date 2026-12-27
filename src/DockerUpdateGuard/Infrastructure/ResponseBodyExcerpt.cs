@@ -86,7 +86,7 @@ internal static class ResponseBodyExcerpt
         foreach (var rune in text.EnumerateRunes())
         {
             var length = rune.Utf16SequenceLength;
-            var isControl = IsControlCategory(Rune.GetUnicodeCategory(rune));
+            var isControl = IsControlCharacter(rune);
             var isLoneSurrogate = isControl == false
                                   && rune.Value == Rune.ReplacementChar.Value
                                   && char.IsSurrogate(text[index]);
@@ -105,6 +105,19 @@ internal static class ResponseBodyExcerpt
         }
 
         return builder is null ? text : builder.ToString();
+    }
+
+    /// <summary>
+    /// Check whether a character is replaced (control, format, line or paragraph separator)
+    /// </summary>
+    /// <param name="rune">Character</param>
+    /// <returns>True when the character is replaced</returns>
+    public static bool IsControlCharacter(Rune rune)
+    {
+        return Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control
+                                             or UnicodeCategory.Format
+                                             or UnicodeCategory.LineSeparator
+                                             or UnicodeCategory.ParagraphSeparator;
     }
 
     /// <summary>
@@ -151,19 +164,6 @@ internal static class ResponseBodyExcerpt
         }
 
         return string.Concat(ReplaceControlCharacters(text[..cut]), TruncationMarker);
-    }
-
-    /// <summary>
-    /// Check whether a Unicode category is replaced (control, format, line or paragraph separator)
-    /// </summary>
-    /// <param name="category">Unicode category</param>
-    /// <returns>True when characters of the category are replaced</returns>
-    private static bool IsControlCategory(UnicodeCategory category)
-    {
-        return category is UnicodeCategory.Control
-                        or UnicodeCategory.Format
-                        or UnicodeCategory.LineSeparator
-                        or UnicodeCategory.ParagraphSeparator;
     }
 
     #endregion // Methods

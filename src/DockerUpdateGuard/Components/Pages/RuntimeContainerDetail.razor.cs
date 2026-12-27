@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Security.Claims;
 
 using DockerUpdateGuard.Components.Common;
 using DockerUpdateGuard.Data.Entities;
@@ -10,6 +11,7 @@ using DockerUpdateGuard.Portainer.Interfaces;
 using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 
 using MudBlazor;
 
@@ -101,6 +103,12 @@ public sealed partial class RuntimeContainerDetail : IDisposable
     /// </summary>
     [Parameter]
     public string ContainerId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Authentication state, present only when the sign-in is enabled
+    /// </summary>
+    [CascadingParameter]
+    public Task<AuthenticationState>? AuthenticationState { get; set; }
 
     /// <summary>
     /// Application view service
@@ -368,6 +376,22 @@ public sealed partial class RuntimeContainerDetail : IDisposable
     }
 
     /// <summary>
+    /// Get the signed-in user
+    /// </summary>
+    /// <returns>User, or null while the sign-in is off</returns>
+    private async Task<ClaimsPrincipal?> GetUserAsync()
+    {
+        if (AuthenticationState is null)
+        {
+            return null;
+        }
+
+        var state = await AuthenticationState.ConfigureAwait(false);
+
+        return state.User;
+    }
+
+    /// <summary>
     /// Load the availability of container actions
     /// </summary>
     /// <returns>Task</returns>
@@ -378,7 +402,8 @@ public sealed partial class RuntimeContainerDetail : IDisposable
 
         try
         {
-            var availability = await ContainerActionService.GetAvailabilityAsync(dockerInstanceId, containerId)
+            var user = await GetUserAsync().ConfigureAwait(false);
+            var availability = await ContainerActionService.GetAvailabilityAsync(dockerInstanceId, containerId, user)
                                                            .ConfigureAwait(false);
 
             await InvokeAsync(() =>
@@ -526,7 +551,8 @@ public sealed partial class RuntimeContainerDetail : IDisposable
 
         try
         {
-            var outcome = await ContainerActionService.ExecuteAsync(dockerInstanceId, containerId, actionType)
+            var user = await GetUserAsync().ConfigureAwait(false);
+            var outcome = await ContainerActionService.ExecuteAsync(dockerInstanceId, containerId, actionType, user)
                                                       .ConfigureAwait(false);
 
             await InvokeAsync(() =>

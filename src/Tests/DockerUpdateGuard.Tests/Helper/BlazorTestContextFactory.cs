@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 
 using Bunit;
 using Bunit.TestDoubles;
@@ -60,13 +61,23 @@ internal static class BlazorTestContextFactory
     {
         var containerActionService = Substitute.For<IContainerActionService>();
 
-        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(new ContainerActionAvailabilityData());
 
         testContext.Services.AddSingleton(containerActionService);
         testContext.SetRendererInfo(new RendererInfo("Server", true));
 
         return containerActionService;
+    }
+
+    /// <summary>
+    /// Cascade a signed-in user to every component, as the application does with the sign-in on; nothing can be registered after the first render
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="user">Signed-in user</param>
+    public static void AddSignedInUser(this BunitContext testContext, ClaimsPrincipal user)
+    {
+        testContext.Services.AddCascadingValue(_ => Task.FromResult(new AuthenticationState(user)));
     }
 
     /// <summary>

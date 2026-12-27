@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 
 using AngleSharp.Dom;
@@ -686,7 +687,7 @@ public class RuntimeContainerDetailRenderTests
 
             var containerActionService = Substitute.For<IContainerActionService>();
 
-            containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                                   .Returns(withActions
                                                ? new ContainerActionAvailabilityData
                                                  {
@@ -1038,6 +1039,27 @@ public class RuntimeContainerDetailRenderTests
     }
 
     /// <summary>
+    /// Verify the requester carries the class whose text breaks inside a word, so that a long name stays inside its cell
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task RuntimeContainerDetailActionHistoryRequesterBreaksAnywhereAsync()
+    {
+        var requester = new string('W', 100);
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var component = await RenderActionHistoryAsync(testContext, requester).ConfigureAwait(false);
+            var line = FindPanel(component, "Container actions").QuerySelector("tbody td[data-label='Requested'] .table-secondary");
+
+            Assert.AreEqual($"by {requester}", line?.TextContent.Trim(), "The whole name must be shown");
+            Assert.Contains("dug-message-text", line?.ClassList.ToList() ?? [], "A name without spaces must break inside its cell");
+        }
+    }
+
+    /// <summary>
     /// Verify the request cell of the action history shows the time alone when the requester is null, empty or white space
     /// </summary>
     /// <param name="requestedBy">Requester of the action</param>
@@ -1377,7 +1399,7 @@ public class RuntimeContainerDetailRenderTests
 
         viewService.GetRuntimeContainerDetailAsync(detail.DockerInstanceId, ContainerId, Arg.Any<CancellationToken>())
                    .Returns(detail);
-        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(availability);
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(Substitute.For<IRuntimeContainerTagSelectionService>());

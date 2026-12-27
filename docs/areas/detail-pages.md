@@ -32,7 +32,8 @@ on it to find the state of a container, an image or an instance at a glance.
   sentence; every other status chip stays on one line.
   Run, action and assessment messages break anywhere, so a long one grows its row or card, never the table or the page.
   From 1200 px the time column of *Scan history* and *Check history* keeps its time on one line beside a long message.
-  The action history of *Container actions* stays inside its panel from 961 px too. The dates of all date columns
+  The action history of *Container actions* stays inside its panel from 961 px too; a long requester name breaks
+  inside its cell. The dates of all date columns
   (*Requested*, *Completed*, *Published*, *Recorded* and the observation time of *Running containers*) break only at a
   space, never at a hyphen.
 - Above 960 px image references, tags and container names in *Base image chain*, *Running containers*, *Update

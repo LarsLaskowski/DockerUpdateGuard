@@ -4,12 +4,26 @@
 
 The optional Portainer integration of a Docker instance: how a Portainer server is configured and mapped to a Docker
 instance, how DockerUpdateGuard authenticates against it, which container actions it executes through it (start, stop
-and restart), when the runtime container page offers them, and the action runs it records. Operators rely on it to
-configure Portainer access without weakening transport security and to know what enabling it allows: **anyone who can
-use the UI can start, stop and restart the containers of that Docker instance**; without [sign-in](sign-in.md) that is
-everyone who can reach it ([Hosting](hosting.md), *Security posture*).
+and restart), who may run them, when the runtime container page offers them, and the action runs it records. Operators
+rely on it to configure Portainer access without weakening transport security and to know what enabling it allows:
+starting, stopping and restarting the containers of that Docker instance. With [sign-in](sign-in.md) only a user with
+the configured role may do that; without it **everyone who can reach the UI** can ([Hosting](hosting.md), *Security
+posture*).
 
 ## Behavior
+
+### Who may run actions
+
+- With [sign-in](sign-in.md) on, an action needs a signed-in user whose sign-in granted the role named by
+  `ContainerActionRole` ([where the role comes from and how long a session keeps it](sign-in.md#the-role-for-container-actions)).
+  Whatever cannot be established (no user, no role in the ID token, a session without a proof for the current settings)
+  counts as no role.
+- The service decides at the moment of each action, on the server; the page only hides the buttons.
+- The role guards container actions only. Scans, rescans, registration, the pinned tag and the state actions of images
+  need no role.
+- With sign-in off there is no role to ask for: everyone who reaches the UI may run actions.
+- The settings are those read at startup; a change in the running application has no effect until a restart. Reasoning:
+  [0124](../decisions/0124-the-role-for-container-actions-comes-from-the-id-token-and-is-proven-by-the-session.md).
 
 ### Configuration and mapping
 
@@ -114,6 +128,9 @@ The runtime container page offers actions from the container's latest stored sna
 
 - Nothing is shown when the Docker instance or the container ID's snapshot is unknown, the instance is missing from
   the configuration or disabled, or Portainer is disabled for it.
+- Otherwise, for a user without the role ([Who may run actions](#who-may-run-actions)), the panel shows the note `Your
+  account does not have the role required for container actions.` in place of any action or other availability message,
+  and Portainer is not contacted. The history stays visible.
 - Otherwise a container that is not in the latest runtime scan of its instance shows `This container is not in the
   latest runtime scan of '<instance name>'; no actions are available.` and no action, and Portainer is not contacted.
   A container is in that scan when its latest snapshot belongs to the instance's latest runtime scan run that recorded
@@ -194,8 +211,16 @@ The runtime container page offers actions from the container's latest stored sna
   ([#474](https://github.com/LarsLaskowski/DockerUpdateGuard/issues/474)).
 - Only the runtime container page writes runs, one per confirmed action. A run holds the Docker instance, its stored
   Portainer endpoint when one exists, the container's snapshot (the latest of the container ID), the action type,
-  resource type *container*, the container name as resource name, the request time and the requester `UI`: no identity,
-  IP address or header is recorded, also with [sign-in](sign-in.md); without it the application knows no user at all.
+  resource type *container*, the container name as resource name, the request time and the requester. No IP address or
+  header is recorded.
+- **Requester.** With [sign-in](sign-in.md) off it is `UI`; the application knows no user then. With it on it is the
+  signed-in user's name as the navigation shows it, and empty for a request without a signed-in user. In the name, every
+  control, format, line-separator and paragraph-separator character becomes `?` and a lone surrogate U+FFFD, each as a
+  whole character; the result is then cut to 100 UTF-16 units, without an ellipsis and never inside a surrogate pair.
+  The name is the provider's display value, not a unique id: whoever can rename themselves there can choose it, `UI`
+  included. The history is visible to everyone who can use the UI, so once sign-in is switched off again, everyone who
+  reaches the application can read the recorded names. Runs written without sign-in keep `UI`. Reasoning:
+  [0125](../decisions/0125-an-action-run-records-the-signed-in-users-name.md).
 - **Status flow.** *Requested* is written before Portainer is contacted, *running* immediately afterwards, just before
   the Portainer client is called, then one terminal status with the completion time:
   - *succeeded* for a *succeeded* outcome;
@@ -216,6 +241,7 @@ The runtime container page offers actions from the container's latest stored sna
 
   | Check | Run message |
   | --- | --- |
+  | with sign-in on, the request has no signed-in user with the role (check name `role missing`) | `Not authorized: the role required for container actions is missing` |
   | the instance is missing from the configuration or disabled | `Docker instance '<instance name>' is disabled` |
   | Portainer is disabled for the instance | `Portainer is not enabled for Docker instance '<instance name>'` |
   | the container is not in the latest runtime scan of its instance | `Container is not in the latest runtime scan; run a runtime scan and try again` |
@@ -238,12 +264,13 @@ The runtime container page offers actions from the container's latest stored sna
   action completed` and the current time; EventId 3324 logs the count when any changed. A stop or restart of the
   application's own container ends this way, although Docker may have completed it.
 - **Retention.** Action runs are audit history: they are never cleaned up and are removed only with their Docker
-  instance. A container snapshot an action run references is never removed by retention
+  instance, so recorded user names stay until then. A container snapshot an action run references is never removed by retention
   ([Scan engine](scan-engine.md)); deleting the Portainer endpoint or the snapshot keeps the action run and clears the
   link. Disabling Portainer keeps the runs.
 - The service logs a request (EventId 3320) and a finished action (3321) with the action, container name, Docker
   instance name and status, and emits one trace activity ([Telemetry](telemetry.md#traces)); neither carries a message
-  or a credential. Reasoning for the run history:
+  or a credential. No log entry or trace of an executed or rejected action holds the user name or a role. Reasoning for
+  the run history:
   [0035](../decisions/0035-action-runs-are-an-audit-history-written-before-portainer-is-contacted.md).
 
 ## Limits and errors
@@ -288,6 +315,8 @@ The runtime container page offers actions from the container's latest stored sna
 - [0036 One container action at a time per container, guarded in the process](../decisions/0036-one-container-action-at-a-time-per-container-guarded-in-the-process.md)
 - [0037 Stop and restart requests wait up to 300 seconds beyond the request timeout](../decisions/0037-stop-and-restart-requests-wait-up-to-300-seconds-beyond-the-request-timeout.md)
 - [0103 An unknown configured Portainer environment lists the available ones](../decisions/0103-an-unknown-portainer-environment-lists-the-available-ones.md)
+- [0124 The role for container actions comes from the ID token and is proven by the session](../decisions/0124-the-role-for-container-actions-comes-from-the-id-token-and-is-proven-by-the-session.md)
+- [0125 An action run records the signed-in user's name](../decisions/0125-an-action-run-records-the-signed-in-users-name.md)
 
 ## Not here
 

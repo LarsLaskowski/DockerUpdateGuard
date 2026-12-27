@@ -147,6 +147,8 @@ Sign-in of the UI at an OpenID Connect provider. Off by default. A change needs 
 | `ClientSecret` | `DockerUpdateGuard__Authentication__ClientSecret` | empty | Client secret; required when enabled |
 | `Scopes` | `DockerUpdateGuard__Authentication__Scopes__0` | `openid`, `profile` | Requested scopes; must contain `openid` |
 | `SessionLifetimeMinutes` | `DockerUpdateGuard__Authentication__SessionLifetimeMinutes` | `480` | Lifetime of a session (5–43200) |
+| `RoleClaimType` | `DockerUpdateGuard__Authentication__RoleClaimType` | `roles` | ID token claim with the roles of the user; required when enabled |
+| `ContainerActionRole` | `DockerUpdateGuard__Authentication__ContainerActionRole` | empty | Role that may start, stop and restart containers; required when enabled |
 
 ### `DockerUpdateGuard:DockerHub`
 
@@ -245,10 +247,11 @@ Portainer settings are optional and are only needed when Portainer-backed action
 Rules: [Container actions](docs/areas/container-actions.md#configuration-and-mapping).
 
 Enabling Portainer for a Docker instance lets the runtime container detail page start, stop and restart that
-instance's containers through Portainer. Without [sign-in](docs/areas/sign-in.md) **anyone who can reach the UI can do this**, and with it every account the
-provider admits can;
-each action asks for confirmation and is recorded as an action run (requester `UI`, no identity), so run the
-application behind a trusted perimeter and set `AllowedHosts` ([Security posture](docs/areas/hosting.md#security-posture)). Portainer answers a
+instance's containers through Portainer. Without [sign-in](docs/areas/sign-in.md) **anyone who can reach the UI can do this**;
+with it only users with the configured role (`ContainerActionRole`) can.
+Each action asks for confirmation and is recorded as an action run with its requester (`UI` without sign-in, else the
+user's name), so run the application behind a trusted perimeter and set `AllowedHosts`
+([Security posture](docs/areas/hosting.md#security-posture)). Portainer answers a
 stop or restart only once the container has stopped, so these requests wait up to 300 seconds beyond
 `RequestTimeoutSeconds`. Redeploying stacks and updating services are not available.
 

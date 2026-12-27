@@ -279,6 +279,40 @@ public class RuntimeContainersTests
     }
 
     /// <summary>
+    /// Verify a signed-in user without the role for container actions runs the update check
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task RuntimeContainersWithoutRoleRunsUpdateCheckAsync()
+    {
+        var logger = new TestLogger<RuntimeContainers>();
+        var viewService = Substitute.For<IApplicationViewService>();
+        var orchestrator = Substitute.For<IRuntimeContainerScanOrchestrator>();
+        var testContext = BlazorTestContextFactory.Create();
+
+        viewService.GetRuntimeContainersAsync(Arg.Any<CancellationToken>())
+                   .Returns(CreateSingleContainerList("before-check"), CreateSingleContainerList("after-check"));
+
+        await using (testContext)
+        {
+            testContext.AddSignedInUser(SignedInUserFactory.Create("alice"));
+            testContext.Services.AddSingleton<ILogger<RuntimeContainers>>(logger);
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+            testContext.Services.AddSingleton(orchestrator);
+            testContext.Services.AddSingleton(viewService);
+
+            var page = testContext.Render<RuntimeContainers>();
+
+            await page.Find("div.dug-page-header__actions button").ClickAsync().ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.Contains("after-check", page.Markup, "The update check must reload the list"), TimeSpan.FromSeconds(DetailPageAssert.WaitSeconds)).ConfigureAwait(false);
+            await orchestrator.Received(1).ScanAllAsync(ScanTriggerSource.Manual, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+
+            Assert.IsEmpty(logger.Entries, "The update check must not fail without the role");
+        }
+    }
+
+    /// <summary>
     /// Verify an update check whose page ends first stores its result and logs nothing about the missing page
     /// </summary>
     /// <returns>Task</returns>

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Claims;
 
 using AngleSharp.Dom;
 
@@ -16,6 +17,7 @@ using DockerUpdateGuard.Tests.Helper;
 using DockerUpdateGuard.UI;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -57,6 +59,11 @@ public class RuntimeContainerDetailTests
     /// Message of a successful restart (E1)
     /// </summary>
     private const string RestartSucceededMessage = "Action 'restart' on 'api' executed successfully";
+
+    /// <summary>
+    /// Note for a user without the role
+    /// </summary>
+    private const string RoleMissingNote = "Your account does not have the role required for container actions.";
 
     /// <summary>
     /// Container identifier of the first route test container
@@ -358,6 +365,129 @@ public class RuntimeContainerDetailTests
     }
 
     /// <summary>
+    /// Verify the page passes its signed-in user to the availability check and to a confirmed action
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task RuntimeContainerDetailPassesSignedInUserToActionServiceAsync()
+    {
+        var user = SignedInUserFactory.Create("alice");
+        var containerActionService = CreateContainerActionService(CreateAvailability("Running"));
+        var testContext = CreateActionContext(containerActionService, CreateViewService(), new TestLogger<RuntimeContainerDetail>());
+
+        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer, Arg.Any<ClaimsPrincipal?>())
+                              .Returns(new ContainerActionRunResultData
+                                       {
+                                           Status = ContainerActionStatus.Succeeded,
+                                           Message = RestartSucceededMessage,
+                                       });
+
+        await using (testContext)
+        {
+            var provider = testContext.Render<MudDialogProvider>();
+            var page = RenderActionPage(testContext, user);
+
+            await ConfirmAsync(page, provider, "Restart", "Restart").ConfigureAwait(false);
+            await page.WaitForAssertionAsync(() => Assert.Contains(RestartSucceededMessage, page.Markup, "The confirmed action must have ended"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            Assert.AreSequenceEqual([user], GetPassedUsers(containerActionService, nameof(IContainerActionService.ExecuteAsync)), "The confirmed action must carry the signed-in user");
+            Assert.AreSequenceEqual([user], GetPassedUsers(containerActionService, nameof(IContainerActionService.GetAvailabilityAsync)).Distinct(), "Every availability check must carry the signed-in user");
+        }
+    }
+
+    /// <summary>
+    /// Verify a user without the role sees one informational note in place of the buttons, and the rest of the panel with the history stays
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task RuntimeContainerDetailWithoutRoleShowsNoteAndHistoryButNoButtonsAsync()
+    {
+        var viewService = CreateViewService();
+        var containerActionService = CreateContainerActionService(CreateAvailability("RoleMissing"));
+        var testContext = CreateActionContext(containerActionService, viewService, new TestLogger<RuntimeContainerDetail>());
+
+        viewService.GetRuntimeContainerDetailAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
+                   .Returns(CreateActionDetail([
+                                                   new ContainerActionRunViewData
+                                                   {
+                                                       Action = "Restart",
+                                                       Status = "Succeeded",
+                                                       RequestedAtUtc = _requestedAtUtc,
+                                                       RequestedBy = "bob",
+                                                   },
+                                               ]));
+
+        await using (testContext)
+        {
+            var page = RenderActionPage(testContext, SignedInUserFactory.Create("alice"));
+
+            await page.WaitForAssertionAsync(() => Assert.IsTrue(HasActionSection(page), "The panel must stay visible"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            var section = FindActionSection(page);
+            var alert = Assert.ContainsSingle(section.QuerySelectorAll(".mud-alert"), "The note must be the only message");
+
+            Assert.AreEqual(RoleMissingNote, alert.TextContent.Trim(), "The note must tell the user what is missing");
+            Assert.Contains("mud-alert-text-info", alert.ClassName ?? string.Empty, "A missing role is information, not a fault");
+            Assert.IsEmpty(GetActionButtonTexts(page), "No action may be offered without the role");
+            Assert.Contains("Start, stop or restart this container through Portainer.", section.TextContent, "The description must stay");
+            Assert.Contains("an action does not update it. Run ", section.TextContent, "The runtime status note must stay");
+            Assert.Contains("by bob", section.TextContent, "The history must stay visible");
+        }
+    }
+
+    /// <summary>
+    /// Verify a user without the role can still pin the running tag, pin a candidate, clear the pin and rescan
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task RuntimeContainerDetailWithoutRolePinsAndRescansAsync()
+    {
+        var viewService = CreateViewService();
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var logger = new TestLogger<RuntimeContainerDetail>();
+        var testContext = CreateActionContext(CreateContainerActionService(CreateAvailability("RoleMissing")), viewService, logger, null, enrichmentService);
+        var detail = CreateActionDetail([]);
+
+        detail.ImageVersionId = Guid.NewGuid();
+        detail.CurrentDigest = "sha256:100";
+        detail.CanPinCurrentTag = true;
+        detail.ManualSelectionImage = "ghcr.io/acme/api:1.2.0";
+        detail.PinState = ContainerPinState.Applies;
+        detail.AvailableTagCandidates = [
+                                            new TagCandidateViewData
+                                            {
+                                                Tag = "1.1.0",
+                                                Reason = "Newer patch release",
+                                            },
+                                        ];
+        viewService.GetRuntimeContainerDetailAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
+                   .Returns(detail);
+
+        await using (testContext)
+        {
+            var tagSelectionService = testContext.Services.GetRequiredService<IRuntimeContainerTagSelectionService>();
+            var page = RenderActionPage(testContext, SignedInUserFactory.Create("alice"));
+
+            await page.WaitForAssertionAsync(() => Assert.Contains(RoleMissingNote, page.Markup, "The page must know that the role is missing"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
+
+            await FindButton(page, "Pin current tag").ClickAsync().ConfigureAwait(false);
+            await FindButton(page, "Pin").ClickAsync().ConfigureAwait(false);
+            await FindButton(page, "Clear pin").ClickAsync().ConfigureAwait(false);
+            await FindButton(page, "Rescan").ClickAsync().ConfigureAwait(false);
+
+            await tagSelectionService.Received(1).SaveSelectionAsync(_actionInstanceId, ActionContainerId, "1.0.0", "sha256:100", Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            await tagSelectionService.Received(1).SaveSelectionAsync(_actionInstanceId, ActionContainerId, "1.1.0", Arg.Any<string?>(), Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            await tagSelectionService.Received(1).ClearSelectionAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+            await enrichmentService.Received(1).RefreshImageVersionAsync(detail.ImageVersionId, ScanTriggerSource.Manual, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+
+            Assert.IsEmpty(logger.Entries, "None of the functions may fail without the role");
+        }
+    }
+
+    /// <summary>
     /// Verify cancelling the confirmation dialog executes and records nothing
     /// </summary>
     /// <returns>Task</returns>
@@ -378,7 +508,7 @@ public class RuntimeContainerDetailTests
             await provider.WaitForAssertionAsync(() => Assert.IsEmpty(provider.FindAll(".mud-dialog"), "Cancel must close the dialog"), TimeSpan.FromSeconds(WaitSeconds)).ConfigureAwait(false);
 
             await containerActionService.DidNotReceive()
-                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>())
+                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>(), Arg.Any<ClaimsPrincipal?>())
                                         .ConfigureAwait(false);
         }
     }
@@ -395,7 +525,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateContainerActionService(CreateAvailability("Running"));
         var testContext = CreateActionContext(containerActionService, CreateViewService(), new TestLogger<RuntimeContainerDetail>());
 
-        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.StopContainer)
+        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.StopContainer, Arg.Any<ClaimsPrincipal?>())
                               .Returns(pending.Task);
 
         await using (testContext)
@@ -455,7 +585,7 @@ public class RuntimeContainerDetailTests
 
         viewService.GetRuntimeContainerDetailAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
                    .Returns(CreateActionDetail([]), CreateActionDetail(history));
-        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer)
+        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer, Arg.Any<ClaimsPrincipal?>())
                               .Returns(new ContainerActionRunResultData
                                        {
                                            Status = ContainerActionStatus.Succeeded,
@@ -495,7 +625,7 @@ public class RuntimeContainerDetailTests
                              .GetRuntimeContainerDetailAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
                              .ConfigureAwait(false);
             await containerActionService.Received(2)
-                                        .GetAvailabilityAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
+                                        .GetAvailabilityAsync(_actionInstanceId, ActionContainerId, Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                                         .ConfigureAwait(false);
         }
     }
@@ -536,7 +666,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateContainerActionService(CreateAvailability("Running"));
         var testContext = CreateActionContext(containerActionService, CreateViewService(), logger);
 
-        containerActionService.ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>())
+        containerActionService.ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>(), Arg.Any<ClaimsPrincipal?>())
                               .Returns(Task.FromException<ContainerActionRunResultData>(exception));
 
         await using (testContext)
@@ -673,7 +803,7 @@ public class RuntimeContainerDetailTests
             UserActionFailureAssert.AssertShown(page.Markup, "Container action failed: unexpected error", "db.internal.test", "refused");
             UserActionFailureAssert.AssertLogged(logger, "ContainerAction", exception);
             await containerActionService.DidNotReceive()
-                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>())
+                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>(), Arg.Any<ClaimsPrincipal?>())
                                         .ConfigureAwait(false);
         }
     }
@@ -702,7 +832,7 @@ public class RuntimeContainerDetailTests
             Assert.DoesNotContain("Container action failed", page.Markup, "A disposed page must show no failure");
             Assert.IsEmpty(logger.Entries, "A disposed page is not a failure and must not be logged");
             await containerActionService.DidNotReceive()
-                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>())
+                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>(), Arg.Any<ClaimsPrincipal?>())
                                         .ConfigureAwait(false);
         }
     }
@@ -719,7 +849,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateContainerActionService(CreateAvailability("Running"));
         var testContext = CreateActionContext(containerActionService, CreateViewService(), logger);
 
-        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer)
+        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer, Arg.Any<ClaimsPrincipal?>())
                               .Returns(Task.FromException<ContainerActionRunResultData>(new ObjectDisposedException("scope")));
 
         await using (testContext)
@@ -734,7 +864,7 @@ public class RuntimeContainerDetailTests
             Assert.DoesNotContain("Container action failed", page.Markup, "A disposed page must show no failure");
             Assert.IsEmpty(logger.Entries, "A disposed page is not a failure and must not be logged");
             await containerActionService.Received(1)
-                                        .ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer)
+                                        .ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer, Arg.Any<ClaimsPrincipal?>())
                                         .ConfigureAwait(false);
         }
     }
@@ -751,7 +881,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateContainerActionService(CreateAvailability("Running"));
         var testContext = CreateActionContext(containerActionService, CreateViewService(), new TestLogger<RuntimeContainerDetail>());
 
-        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer)
+        containerActionService.ExecuteAsync(_actionInstanceId, ActionContainerId, ContainerActionType.RestartContainer, Arg.Any<ClaimsPrincipal?>())
                               .Returns(new ContainerActionRunResultData
                                        {
                                            Status = ContainerActionStatus.Failed,
@@ -1071,7 +1201,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateRouteActionService(CreateAvailability("Running"), CreateAvailability("Running"));
         var testContext = CreateRouteContext(viewService, containerActionService, Substitute.For<IRuntimeContainerTagSelectionService>(), new TestLogger<RuntimeContainerDetail>());
 
-        containerActionService.ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.RestartContainer)
+        containerActionService.ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.RestartContainer, Arg.Any<ClaimsPrincipal?>())
                               .Returns(new ContainerActionRunResultData
                                        {
                                            Status = ContainerActionStatus.Succeeded,
@@ -1182,7 +1312,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateRouteActionService(CreateAvailability("Exited"), CreateAvailability("Exited"));
         var testContext = CreateRouteContext(viewService, containerActionService, Substitute.For<IRuntimeContainerTagSelectionService>(), new TestLogger<RuntimeContainerDetail>());
 
-        containerActionService.GetAvailabilityAsync(_routeInstanceId, RouteContainerA, Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(_routeInstanceId, RouteContainerA, Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(pendingA.Task);
 
         await using (testContext)
@@ -1215,7 +1345,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateRouteActionService(CreateAvailability("Exited"), CreateAvailability("Exited"));
         var testContext = CreateRouteContext(viewService, containerActionService, Substitute.For<IRuntimeContainerTagSelectionService>(), new TestLogger<RuntimeContainerDetail>());
 
-        containerActionService.GetAvailabilityAsync(_routeInstanceId, RouteContainerA, Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(_routeInstanceId, RouteContainerA, Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(pendingA.Task);
 
         await using (testContext)
@@ -1370,7 +1500,7 @@ public class RuntimeContainerDetailTests
             await SettleAsync(page).ConfigureAwait(false);
 
             await containerActionService.DidNotReceive()
-                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>())
+                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>(), Arg.Any<ClaimsPrincipal?>())
                                         .ConfigureAwait(false);
             Assert.IsEmpty(page.FindAll(".mud-alert"), "A confirmation after the route change must show no outcome or error");
         }
@@ -1408,7 +1538,7 @@ public class RuntimeContainerDetailTests
 
             Assert.IsEmpty(provider.FindAll(".mud-dialog"), "A detail of another container must not open the confirmation dialog");
             await containerActionService.DidNotReceive()
-                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>())
+                                        .ExecuteAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ContainerActionType>(), Arg.Any<ClaimsPrincipal?>())
                                         .ConfigureAwait(false);
             Assert.IsEmpty(page.FindAll(".mud-alert"), "A refused confirmation must show no outcome or error");
         }
@@ -1427,7 +1557,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateRouteActionService(CreateAvailability("Running"), CreateAvailability("Running"));
         var testContext = CreateRouteContext(viewService, containerActionService, Substitute.For<IRuntimeContainerTagSelectionService>(), new TestLogger<RuntimeContainerDetail>());
 
-        containerActionService.ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.StopContainer)
+        containerActionService.ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.StopContainer, Arg.Any<ClaimsPrincipal?>())
                               .Returns(pending.Task);
 
         await using (testContext)
@@ -1459,7 +1589,7 @@ public class RuntimeContainerDetailTests
             await SettleAsync(page).ConfigureAwait(false);
 
             await containerActionService.Received(1)
-                                        .ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.StopContainer)
+                                        .ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.StopContainer, Arg.Any<ClaimsPrincipal?>())
                                         .ConfigureAwait(false);
             Assert.IsEmpty(page.FindAll(".mud-alert"), "The outcome of the earlier container's action must not be shown on the new container's page");
             Assert.DoesNotContain("executed successfully", page.Markup, "The outcome text of the earlier container's action must not be shown");
@@ -1480,7 +1610,7 @@ public class RuntimeContainerDetailTests
         var containerActionService = CreateRouteActionService(CreateAvailability("Running"), CreateAvailability("Running"));
         var testContext = CreateRouteContext(viewService, containerActionService, Substitute.For<IRuntimeContainerTagSelectionService>(), logger);
 
-        containerActionService.ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.StopContainer)
+        containerActionService.ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.StopContainer, Arg.Any<ClaimsPrincipal?>())
                               .Returns(pending.Task);
 
         await using (testContext)
@@ -1502,7 +1632,7 @@ public class RuntimeContainerDetailTests
             await SettleAsync(page).ConfigureAwait(false);
 
             await containerActionService.Received(1)
-                                        .ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.StopContainer)
+                                        .ExecuteAsync(_routeInstanceId, RouteContainerA, ContainerActionType.StopContainer, Arg.Any<ClaimsPrincipal?>())
                                         .ConfigureAwait(false);
             Assert.DoesNotContain("Container action failed", page.Markup, "The failure of the earlier container's action must not be shown on the new container's page");
             Assert.IsEmpty(page.FindAll(".mud-alert"), "No alert may be shown on the new container's page");
@@ -2055,7 +2185,7 @@ public class RuntimeContainerDetailTests
                            {
                                IsShown = true,
                                IsCurrent = scenario != "NotCurrent",
-                               IsSupported = scenario != "Unsupported",
+                               IsSupported = scenario is not ("Unsupported" or "RoleMissing"),
                                IsInProgress = scenario == "InProgress",
                                EndpointId = "7",
                            };
@@ -2086,6 +2216,13 @@ public class RuntimeContainerDetailTests
                 }
                 break;
 
+            case "RoleMissing":
+                {
+                    availability.IsRoleMissing = true;
+                    availability.Message = RoleMissingNote;
+                }
+                break;
+
             case "Dead":
                 {
                     availability.OfferedActions = [];
@@ -2112,10 +2249,23 @@ public class RuntimeContainerDetailTests
     {
         var containerActionService = Substitute.For<IContainerActionService>();
 
-        containerActionService.GetAvailabilityAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(_actionInstanceId, ActionContainerId, Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(availability);
 
         return containerActionService;
+    }
+
+    /// <summary>
+    /// Read the users the page passed to a method of the container action service
+    /// </summary>
+    /// <param name="containerActionService">Container action service substitute</param>
+    /// <param name="methodName">Name of the method</param>
+    /// <returns>User of each call, or null where the page passed none</returns>
+    private static IEnumerable<ClaimsPrincipal?> GetPassedUsers(IContainerActionService containerActionService, string methodName)
+    {
+        return containerActionService.ReceivedCalls()
+                                     .Where(call => call.GetMethodInfo().Name == methodName)
+                                     .Select(call => call.GetArguments().OfType<ClaimsPrincipal>().SingleOrDefault());
     }
 
     /// <summary>
@@ -2127,7 +2277,7 @@ public class RuntimeContainerDetailTests
     {
         var containerActionService = Substitute.For<IContainerActionService>();
 
-        containerActionService.GetAvailabilityAsync(_actionInstanceId, ActionContainerId, Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(_actionInstanceId, ActionContainerId, Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(Task.FromException<ContainerActionAvailabilityData>(exception));
 
         return containerActionService;
@@ -2228,13 +2378,17 @@ public class RuntimeContainerDetailTests
     /// <param name="viewService">View service substitute</param>
     /// <param name="logger">Logger registered for the page</param>
     /// <param name="dialogService">Dialog service replacing MudBlazor's; null keeps MudBlazor's</param>
+    /// <param name="enrichmentService">Vulnerability enrichment service of the rescan; null registers none</param>
     /// <returns>Test context</returns>
     private static BunitContext CreateActionContext(IContainerActionService containerActionService,
                                                     IApplicationViewService viewService,
                                                     TestLogger<RuntimeContainerDetail> logger,
-                                                    IDialogService? dialogService = null)
+                                                    IDialogService? dialogService = null,
+                                                    IVulnerabilityEnrichmentService? enrichmentService = null)
     {
         var testContext = BlazorTestContextFactory.Create();
+
+        RegisterRescanServices(testContext, enrichmentService, null);
 
         testContext.Services.AddSingleton(viewService);
         testContext.Services.AddSingleton(Substitute.For<IRuntimeContainerTagSelectionService>());
@@ -2249,6 +2403,19 @@ public class RuntimeContainerDetailTests
         testContext.SetRendererInfo(new RendererInfo("Server", true));
 
         return testContext;
+    }
+
+    /// <summary>
+    /// Render the page of the container action tests for a signed-in user, as the application does with the sign-in on
+    /// </summary>
+    /// <param name="testContext">Test context</param>
+    /// <param name="user">Signed-in user</param>
+    /// <returns>Rendered page</returns>
+    private static IRenderedComponent<RuntimeContainerDetail> RenderActionPage(BunitContext testContext, ClaimsPrincipal user)
+    {
+        return testContext.Render<RuntimeContainerDetail>(parameters => parameters.Add(page => page.DockerInstanceId, _actionInstanceId)
+                                                                                  .Add(page => page.ContainerId, ActionContainerId)
+                                                                                  .AddCascadingValue(Task.FromResult(new AuthenticationState(user))));
     }
 
     /// <summary>
@@ -2418,9 +2585,9 @@ public class RuntimeContainerDetailTests
     {
         var containerActionService = Substitute.For<IContainerActionService>();
 
-        containerActionService.GetAvailabilityAsync(_routeInstanceId, RouteContainerA, Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(_routeInstanceId, RouteContainerA, Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(availabilityA);
-        containerActionService.GetAvailabilityAsync(_routeInstanceId, RouteContainerB, Arg.Any<CancellationToken>())
+        containerActionService.GetAvailabilityAsync(_routeInstanceId, RouteContainerB, Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>())
                               .Returns(availabilityB);
 
         return containerActionService;
