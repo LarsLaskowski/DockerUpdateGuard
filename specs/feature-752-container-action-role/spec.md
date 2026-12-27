@@ -59,8 +59,10 @@ application now knows.
 - N1: Security: the server decides on every request for an action; what the page shows is no protection. Only the
   configured claim of the validated ID token gives the role, never the user name or another claim.
 - N2: Configuration: `RoleClaimType` (default `roles`) and `ContainerActionRole` (default empty, required with
-  `Enabled`, also when no instance uses Portainer), read once at startup like the rest of the section.
-- N3: Privacy: roles other than the configured one are not stored with the session. Neither roles nor the user name
+  `Enabled`, also when no instance uses Portainer), read once at startup like the rest of the section: a change while
+  the application runs has no effect until the restart.
+- N3: Privacy: apart from the ID token, which the session already keeps encrypted for the sign-out, the session holds no
+  role other than the configured one. Neither roles nor the user name
   appear in this feature's logs and traces; a rejection is logged like today's rejected confirmations, naming the check.
 - N4: Compatibility: no database change; existing records keep `UI`. Sign-in is not in a release yet, so the newly
   required key breaks no released configuration.
@@ -80,10 +82,13 @@ application now knows.
 - AC5: With sign-in enabled, a blank `ContainerActionRole` or `RoleClaimType` fails the start with the message of S6;
   without configuration `RoleClaimType` is `roles` (S6, N2).
 - AC6: A sign-in gives the role exactly when the configured claim of the ID token has an entry equal to the configured
-  role; each form of E1 and E2 and a user name equal to the role is covered (E1, E2, N1).
+  role; each form of E1 and E2 and a user name equal to the role is covered, and an ID token with the claim `Roles`
+  instead of the configured `roles` gives no role (E1, E2, N1).
 - AC7: The role holds for the session as signed in; a session from before the feature or before a change of either key
-  is without it until the next sign-in (E3, E4).
-- AC8: The stored session holds no role other than the configured one, and no log entry or trace of an action or its
+  is without it until the next sign-in. Changing `Enabled`, `RoleClaimType` or `ContainerActionRole` in the running
+  application changes nothing until the restart (E3, E4, N2).
+- AC8: Apart from the ID token kept for the sign-out, the stored session holds no role other than the configured one
+  (tested on the claims of the stored ticket's user), and no log entry or trace of an action or its
   rejection holds a role or the user name (N3).
 - AC9: Without the role, every scan of S4 and pinning and clearing a tag work (S4).
 - AC10: A name of more than 100 characters, one with a surrogate pair at the cut and one with the characters of E7 are
@@ -116,3 +121,25 @@ application now knows.
 - [Hosting](../../docs/areas/hosting.md): security posture with sign-in and the role.
 - [Web UI](../../docs/areas/web-ui.md) and [Detail pages](../../docs/areas/detail-pages.md): the note in place of the
   buttons; the wrapping requester.
+
+Other places that state today's behavior and change with it:
+
+- `README.md`: two rows in the `DockerUpdateGuard:Authentication` table, and the Portainer paragraph (who may act, the
+  requester). `appsettings.json`: both keys in the `Authentication` section.
+- `docs/ARCHITECTURE.md`: security posture (sign-in "with no roles"; who may act through Portainer, requester `UI`) and
+  the sign-in row of the design decisions table. `.squad/project.md`: the sign-in guarantee names the role.
+- Decision records: a new one supersedes the part of 0035 (released) that fixes the requester to `UI`: it is the
+  signed-in user's name, or `UI` while sign-in is disabled. The consequence of 0108 (released) that a long requester
+  widens the column is superseded too. 0120 (unreleased) is edited in place: every account the provider lets in may use
+  the UI; container actions need the configured role.
+
+## Challenge
+
+- Major 1, N3 and AC8 cannot be met, because the kept ID token holds every role: accepted. Both now except the ID token,
+  and AC8 is tested on the claims of the stored ticket's user.
+- Minor 2, claim lookups of the platform ignore case in the claim name: accepted. AC6 has the case `Roles` for `roles`;
+  the plan compares the claim name ordinally.
+- Minor 3, a settings change in the running application: accepted. N2 and AC7 say it has no effect until the restart,
+  tested with a changed options monitor.
+- Minor 4, more documents state today's behavior: accepted, listed under *Area documents*.
+- Minor 5, decision records 0035, 0108 and 0120: accepted, listed under *Area documents*; the plan writes them.
