@@ -123,6 +123,13 @@ scan run:
   cancelled; on a timeout and a cancellation the killed Trivy process has exited before. Trivy follows `TMPDIR` on Unix
   only: on Windows its temporary files stay outside this directory, so they are not removed with it and a timeout does
   not name the Java DB.
+  The application holds `in-use.lock` in it open exclusively during the scan. On Linux, the next start removes
+  directories in its temporary directory named `dockerupdateguard-trivy-` plus six ASCII letters or digits that are
+  real directories of its own user, not empty and whose lock nobody holds, and logs their number; a held one is logged
+  and kept
+  ([0126](../decisions/0126-a-leftover-trivy-scan-directory-is-recognized-by-its-released-lock-and-removed-at-startup.md)).
+  Instances may share a temporary directory only where file locks work and `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` is not
+  set; otherwise a starting instance removes the directory of another's running scan.
 - A scan that starts while the background download of the Java DB (below) is requested or running also gets
   `TRIVY_SKIP_JAVA_DB_UPDATE=true`, so it uses the Java DB that is there, however old, and downloads none. When there
   is none and the scan needs it, Trivy exits non-zero with an error output that names `--skip-java-db-update`; the
@@ -295,11 +302,12 @@ The dashboard shows at most one hint about the vulnerability configuration:
   ([Integration failures](integration-failures.md#fixed-failure-reasons)); a Trivy process that cannot be started reads `Trivy
   scan failed: the Trivy executable could not be started`. When the temporary directory of a Trivy scan cannot be
   created, no process starts and the result is *failed*, `Trivy scan failed: the temporary directory of the scan could
-  not be created`. When the Docker configuration with the registry credentials cannot be written, no process starts
-  and the result is *failed*, `Trivy scan failed: the registry credentials of the scan could not be written`.
+  not be created`, also when it cannot be locked. When the Docker configuration with the registry credentials cannot be
+  written, no process starts and the result is *failed*, `Trivy scan failed: the registry credentials of the scan could not be written`.
   Cancellation is not converted.
 - A temporary directory of a Trivy scan that cannot be removed is only logged as a warning; the scan's result stays as
-  it is.
+  it is. At startup, a leftover that cannot be removed or locked, or a failed search, is a warning too; the start
+  continues.
 - An unexpected error during a refresh ends the scan run *failed* with `Vulnerability refresh failed: <reason>`; work
   saved before stays saved, and the changes of the step that was aborted, by an error or a cancellation, are discarded
   before the run's final state is saved ([decision 0041](../decisions/0041-an-aborted-vulnerability-refresh-discards-its-unsaved-changes-before-the-runs-final-save.md)).
@@ -351,6 +359,8 @@ The dashboard shows at most one hint about the vulnerability configuration:
   the Java DB is downloaded in the background into a staging directory after a scan timed out on it.
 - [0118](../decisions/0118-private-registry-credentials-reach-trivy-through-a-docker-configuration-of-the-scan.md):
   private registry credentials reach Trivy through a Docker configuration of the scan.
+- [0126](../decisions/0126-a-leftover-trivy-scan-directory-is-recognized-by-its-released-lock-and-removed-at-startup.md):
+  a leftover scan directory is recognized by its released lock and removed at startup.
 
 ## Not here
 

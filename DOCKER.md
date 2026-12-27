@@ -126,8 +126,8 @@ As environment variables, the first entry is
 
 - The credentials are plain configuration values like the other secrets. A read-only account is enough.
 - While a scan of an image from that registry runs, the password is on disk, in a Docker configuration file in the
-  scan's temporary directory. The directory is removed when the scan ends; it stays behind when the application is
-  killed during the scan or the removal fails.
+  scan's temporary directory. The directory is removed when the scan ends. One left because the application was
+  killed during the scan or the removal failed is removed at the next start.
 - The application container, not the Trivy server, needs network access to the registry: it pulls the image.
 - For such a scan Trivy's error output is withheld, so check a refused login with `docker login <registry>` and the
   same account.
@@ -188,7 +188,7 @@ The published image includes a small entrypoint script that trusts the CA certif
 - Private keys are never copied: only the certificate blocks are written, so a `.pem` holding a certificate and a key contributes the certificate only.
 - If `SSL_CERT_DIR` is already set, the private directory is appended after the existing value (the entrypoint says so); `SSL_CERT_FILE` is never read or changed.
 - If no certificates are provided, or none is usable, a message is printed and the container starts with the system CA certificates only.
-- With a read-only root filesystem (`--read-only`), provide a writable `/tmp` (for example `--tmpfs /tmp`); otherwise a message is printed and the mounted certificates are not used. Do not share `/tmp` between containers; directories of earlier starts are not removed.
+- With a read-only root filesystem (`--read-only`), provide a writable `/tmp` (for example `--tmpfs /tmp`); otherwise a message is printed and the mounted certificates are not used. Do not share `/tmp` between containers; certificate directories of earlier starts are not removed.
 
 Certificate formats and usage
 

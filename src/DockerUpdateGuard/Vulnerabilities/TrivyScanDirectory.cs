@@ -16,7 +16,12 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// <summary>
     /// Start of the name of every scan directory
     /// </summary>
-    private const string DirectoryPrefix = "dockerupdateguard-trivy-";
+    internal const string DirectoryPrefix = "dockerupdateguard-trivy-";
+
+    /// <summary>
+    /// Name of the file a running scan holds open in its directory
+    /// </summary>
+    internal const string LockFileName = "in-use.lock";
 
     /// <summary>
     /// Failure reason reported when the directory cannot be created
@@ -43,6 +48,11 @@ internal sealed class TrivyScanDirectory : IDisposable
     #region Fields
 
     /// <summary>
+    /// Lock file held open while the scan runs, so a starting instance keeps the directory
+    /// </summary>
+    private readonly FileStream _lockFile;
+
+    /// <summary>
     /// Logger
     /// </summary>
     private readonly ILogger _logger;
@@ -55,10 +65,12 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// Constructor
     /// </summary>
     /// <param name="fullPath">Full path of the created directory</param>
+    /// <param name="lockFile">Open lock file of the directory</param>
     /// <param name="logger">Logger</param>
-    private TrivyScanDirectory(string fullPath, ILogger logger)
+    private TrivyScanDirectory(string fullPath, FileStream lockFile, ILogger logger)
     {
         FullPath = fullPath;
+        _lockFile = lockFile;
         _logger = logger;
     }
 
@@ -84,11 +96,60 @@ internal sealed class TrivyScanDirectory : IDisposable
     {
         try
         {
-            return new TrivyScanDirectory(Directory.CreateTempSubdirectory(DirectoryPrefix).FullName, logger);
+            var directory = Directory.CreateTempSubdirectory(DirectoryPrefix).FullName;
+
+            return new TrivyScanDirectory(directory, Lock(directory), logger);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new ReportableException(NotCreatedReason, ex);
+        }
+    }
+
+    /// <summary>
+    /// Create the lock file of a scan directory and hold it open exclusively
+    /// </summary>
+    /// <param name="directory">Full path of the scan directory</param>
+    /// <returns>Open lock file, held until it is disposed</returns>
+    internal static FileStream Lock(string directory)
+    {
+        var path = Path.Combine(directory, LockFileName);
+        FileStream? lockFile = null;
+
+        try
+        {
+            lockFile = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+
+            // A starting instance can have removed the directory between creating and locking the file
+            if (File.Exists(path) == false)
+            {
+                throw new IOException("The lock file of the scan directory was removed before it was locked");
+            }
+
+            return lockFile;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            lockFile?.Dispose();
+            DeleteUnlockedDirectory(directory);
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Remove a scan directory that could not be locked, as far as possible
+    /// </summary>
+    /// <param name="directory">Full path of the scan directory</param>
+    private static void DeleteUnlockedDirectory(string directory)
+    {
+        try
+        {
+            Directory.Delete(directory, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The failure to lock is the one that is reported
         }
     }
 
@@ -166,6 +227,8 @@ internal sealed class TrivyScanDirectory : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        _lockFile.Dispose();
+
         try
         {
             Directory.Delete(FullPath, true);

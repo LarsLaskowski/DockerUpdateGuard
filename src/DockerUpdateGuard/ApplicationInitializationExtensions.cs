@@ -3,6 +3,7 @@ using DockerUpdateGuard.Data;
 using DockerUpdateGuard.Images;
 using DockerUpdateGuard.Images.Interfaces;
 using DockerUpdateGuard.Portainer;
+using DockerUpdateGuard.Vulnerabilities;
 
 using Microsoft.Extensions.Options;
 
@@ -24,11 +25,15 @@ public static class ApplicationInitializationExtensions
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        var scope = application.Services.CreateAsyncScope();
         var loggerFactory = application.Services.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger(typeof(ApplicationInitializationExtensions).FullName ?? nameof(ApplicationInitializationExtensions));
 
         logger.ApplicationInitializationStarted();
+
+        // Before the database steps, so a start that fails there leaves no registry password behind
+        TrivyScanDirectoryCleanup.RemoveLeftovers(Path.GetTempPath(), logger);
+
+        var scope = application.Services.CreateAsyncScope();
 
         await using (scope.ConfigureAwait(false))
         {
@@ -44,7 +49,7 @@ public static class ApplicationInitializationExtensions
                                   .ConfigureAwait(false);
             logger.ApplicationDatabaseMigrated();
 
-            // Only fast, local database work runs on the blocking startup path so the web server starts
+            // Only fast, local work runs on the blocking startup path so the web server starts
             // accepting requests immediately. Docker Hub account discovery is intentionally not awaited here:
             // it performs sequential network calls per repository and is already executed right after startup
             // by DockerHubAccountImageDiscoveryBackgroundService, which runs it in the background without

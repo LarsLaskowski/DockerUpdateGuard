@@ -38,7 +38,8 @@ into the scan's temporary directory and passes its directory as `DOCKER_CONFIG`.
 - The password is stored unencrypted on purpose, because Trivy has to read it: in a directory only the application's
   user can enter on Unix, removed with the scan's directory
   ([0116](0116-each-trivy-scan-gets-its-own-temporary-directory-and-the-java-db-stays-with-the-scan.md)). When the
-  application is killed during a scan, or the removal fails, the file stays until the container is recreated.
+  application is killed during a scan, or the removal fails, the file stays until the next start removes it
+  ([0126](0126-a-leftover-trivy-scan-directory-is-recognized-by-its-released-lock-and-removed-at-startup.md)).
 - For such a scan the file replaces a Docker configuration file the operator provides to Trivy; other scans keep it.
   An inherited `DOCKER_AUTH_CONFIG` is not replaced: Trivy prefers its entry for a registry to the one in the file.
 - A private mirror of the Java DB on another registry gets no credentials from the operator's file during such a scan.

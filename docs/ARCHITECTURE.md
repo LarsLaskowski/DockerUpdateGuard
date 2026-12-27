@@ -120,28 +120,32 @@ authentication and authorization, anti-forgery, static assets (open), Razor Comp
 
 After `WebApplication.Build()` and before `RunAsync()`, the host calls
 `ApplicationInitializationExtensions.InitializeDockerUpdateGuardAsync`,
-which blocks startup on five steps:
+which blocks startup on six steps:
 
-1. `DatabaseMigrator.MigrateAsync` — waits for the database, then applies
+1. `TrivyScanDirectoryCleanup.RemoveLeftovers` — removes the temporary
+   directories earlier Trivy scans left behind, before the database is
+   contacted (local file work;
+   [decision 0126](decisions/0126-a-leftover-trivy-scan-directory-is-recognized-by-its-released-lock-and-removed-at-startup.md)).
+2. `DatabaseMigrator.MigrateAsync` — waits for the database, then applies
    EF Core migrations under a PostgreSQL session-scoped advisory lock, so
    concurrently starting instances never migrate at the same time. The lock
    is polled until `MigrationLockTimeoutSeconds`
    ([decision 0032](decisions/0032-the-migration-lock-is-awaited-by-polling-against-its-own-deadline.md)).
    Each migration statement runs under `MigrationCommandTimeoutSeconds`
    ([decision 0033](decisions/0033-migration-statements-run-under-a-command-timeout-of-their-own.md)).
-2. `IInstanceDiscoveryService.SynchronizeConfiguredInstancesAsync` —
+3. `IInstanceDiscoveryService.SynchronizeConfiguredInstancesAsync` —
    reconciles the configured Docker instances against the database
    (local, DB-only work).
-3. `ContainerActionRunReconciler.ReconcileInterruptedRunsAsync` — turns the
+4. `ContainerActionRunReconciler.ReconcileInterruptedRunsAsync` — turns the
    container action runs the previous process left *requested* or *running*
    into *failed* "Interrupted" runs (local, DB-only work; §9,
    [decision 0035](decisions/0035-action-runs-are-an-audit-history-written-before-portainer-is-contacted.md)).
-4. `ImageCatalogCanonicalizer.CanonicalizeTrackedStateAsync` — moves the
+5. `ImageCatalogCanonicalizer.CanonicalizeTrackedStateAsync` — moves the
    current version of observed images and the container tag selections that
    still name a non-canonical Docker Hub spelling to the canonical catalog
    entries (local, DB-only work;
    [decision 0053](decisions/0053-tracked-state-moves-to-the-canonical-catalog-entries-at-startup.md)).
-5. `ApplicationTelemetry.RefreshInventoryMetricsAsync` — seeds the
+6. `ApplicationTelemetry.RefreshInventoryMetricsAsync` — seeds the
    inventory gauges (§10).
 
 Network-bound work (Docker Hub account discovery, scans) is deliberately
