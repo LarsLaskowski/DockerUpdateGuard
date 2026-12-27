@@ -51,12 +51,17 @@ public class DockerUpdateGuardOptionsValidatorSignInTests
     /// <param name="allowInsecureHttp">Value of the opt-in for plain HTTP</param>
     [TestMethod]
     [TestCategory("AC3")]
+    [TestCategory("AC5")]
     [DataRow("Authority", "", ConfiguredRequirement)]
     [DataRow("Authority", "   ", ConfiguredRequirement)]
     [DataRow("ClientId", "", ConfiguredRequirement)]
     [DataRow("ClientId", "   ", ConfiguredRequirement)]
     [DataRow("ClientSecret", "", ConfiguredRequirement)]
     [DataRow("ClientSecret", "   ", ConfiguredRequirement)]
+    [DataRow("RoleClaimType", "", ConfiguredRequirement)]
+    [DataRow("RoleClaimType", "   ", ConfiguredRequirement)]
+    [DataRow("ContainerActionRole", "", ConfiguredRequirement)]
+    [DataRow("ContainerActionRole", "   ", ConfiguredRequirement)]
     [DataRow("Authority", "id.example.test/realms/home", AbsoluteRequirement)]
     [DataRow("Authority", "/realms/home", AbsoluteRequirement)]
     [DataRow("Authority", "https:///realms/home", AbsoluteRequirement)]
@@ -101,13 +106,16 @@ public class DockerUpdateGuardOptionsValidatorSignInTests
     /// </summary>
     [TestMethod]
     [TestCategory("AC3")]
+    [TestCategory("AC5")]
     public void DockerUpdateGuardOptionsValidatorInvalidSignInSettingsAreReportedTogether()
     {
         var failures = Validate(("Authority", "http://id.example.test"),
                                 ("ClientId", string.Empty),
                                 ("ClientSecret", string.Empty),
                                 ("Scopes:0", "profile"),
-                                ("SessionLifetimeMinutes", "4"));
+                                ("SessionLifetimeMinutes", "4"),
+                                ("RoleClaimType", string.Empty),
+                                ("ContainerActionRole", string.Empty));
 
         Assert.AreSequenceEqual([
                                     $"'DockerUpdateGuard:Authentication:Authority' {SchemeRequirement}",
@@ -115,6 +123,8 @@ public class DockerUpdateGuardOptionsValidatorSignInTests
                                     $"'DockerUpdateGuard:Authentication:ClientSecret' {ConfiguredRequirement}",
                                     $"'DockerUpdateGuard:Authentication:Scopes' {ScopesRequirement}",
                                     $"'DockerUpdateGuard:Authentication:SessionLifetimeMinutes' {LifetimeRequirement}",
+                                    $"'DockerUpdateGuard:Authentication:RoleClaimType' {ConfiguredRequirement}",
+                                    $"'DockerUpdateGuard:Authentication:ContainerActionRole' {ConfiguredRequirement}",
                                 ],
                                 failures,
                                 SequenceOrder.InAnyOrder,
@@ -151,6 +161,7 @@ public class DockerUpdateGuardOptionsValidatorSignInTests
     /// <param name="authority">Provider address that is refused when the sign-in is on</param>
     [TestMethod]
     [TestCategory("AC3")]
+    [TestCategory("AC5")]
     [DataRow("")]
     [DataRow("https://admin:hunter2@id.example.test")]
     [DataRow("http://id.example.test")]
@@ -161,7 +172,9 @@ public class DockerUpdateGuardOptionsValidatorSignInTests
                                 ("ClientId", string.Empty),
                                 ("ClientSecret", string.Empty),
                                 ("Scopes:0", "profile"),
-                                ("SessionLifetimeMinutes", "4"));
+                                ("SessionLifetimeMinutes", "4"),
+                                ("RoleClaimType", string.Empty),
+                                ("ContainerActionRole", string.Empty));
 
         Assert.IsEmpty(failures, "Settings of a sign-in that is off must not stop the start");
     }
@@ -185,6 +198,7 @@ public class DockerUpdateGuardOptionsValidatorSignInTests
                          ["DockerUpdateGuard:Authentication:ClientId"] = "docker-update-guard",
                          ["DockerUpdateGuard:Authentication:ClientSecret"] = "client-credential",
                          ["DockerUpdateGuard:Authentication:Scopes:0"] = "openid",
+                         ["DockerUpdateGuard:Authentication:ContainerActionRole"] = "container-operators",
                      };
 
         foreach (var (key, value) in replacements)

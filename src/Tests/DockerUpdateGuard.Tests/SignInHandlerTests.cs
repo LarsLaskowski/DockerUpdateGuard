@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using DockerUpdateGuard.SignIn;
 using DockerUpdateGuard.Tests.Helper;
 
@@ -11,6 +13,15 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class SignInHandlerTests
 {
+    #region Constants
+
+    /// <summary>
+    /// Key of the setting that names the claim with the roles
+    /// </summary>
+    private const string RoleClaimTypeKey = "DockerUpdateGuard:Authentication:RoleClaimType";
+
+    #endregion // Constants
+
     #region Properties
 
     /// <summary>
@@ -165,6 +176,70 @@ public class SignInHandlerTests
             Assert.AreEqual("/", callback.Location, "The sign-in must succeed");
             Assert.AreEqual("Name of the ID token", user.Body, "The name of the ID token must be kept");
             Assert.HasCount(1, await harness.GetStoredSessionsAsync(), "The session must be stored although UserInfo used up its time");
+        }
+    }
+
+    /// <summary>
+    /// Verify the ID token's claim of the configured name grants the role, as a single string and as an entry of a list
+    /// </summary>
+    /// <param name="roleClaimType">Configured name of the claim</param>
+    /// <param name="claimValueJson">Value of the claim in the ID token</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("roles", """ "ops" """)]
+    [DataRow("roles", """ ["dev", "ops"] """)]
+    [DataRow("roles", """ [5, null, { "name": "dev" }, ["dev"], "ops", true] """)]
+    [DataRow("https://example.org/roles", """ ["ops"] """)]
+    [DataRow("email", """ "ops" """)]
+    public async Task SignInHandlerRoleComesFromIdTokenAsync(string roleClaimType, string claimValueJson)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub(), (RoleClaimTypeKey, roleClaimType));
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+            harness.Provider.IdTokenClaims[roleClaimType] = JsonSerializer.Deserialize<JsonElement>(claimValueJson);
+
+            var browser = harness.CreateBrowser();
+
+            await browser.SignInSuccessfullyAsync();
+
+            var role = await browser.GetAsync(SignInHarness.RolePath);
+
+            Assert.AreEqual(SignInHarness.RoleGranted, role.Body, "A user whose ID token carries the role must have it");
+        }
+    }
+
+    /// <summary>
+    /// Verify a role that only the UserInfo endpoint reports does not count, although the rest of its answer is used
+    /// </summary>
+    /// <param name="roleClaimType">Configured name of the claim</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("roles")]
+    [DataRow("email")]
+    public async Task SignInHandlerRoleOfUserInfoDoesNotCountAsync(string roleClaimType)
+    {
+        var harness = new SignInHarness(new OpenIdProviderStub(), (RoleClaimTypeKey, roleClaimType));
+
+        await using (harness)
+        {
+            await harness.StartAsync(TestContext.CancellationToken);
+            harness.Provider.IdTokenClaims = CreateClaims(null, string.Empty);
+            harness.Provider.UserInfoClaims["preferred_username"] = "Name of UserInfo";
+            harness.Provider.UserInfoClaims[roleClaimType] = SignInHarness.ContainerActionRoleName;
+
+            var browser = harness.CreateBrowser();
+
+            await browser.SignInAsync();
+
+            var user = await browser.GetAsync(SignInHarness.UserPath);
+            var role = await browser.GetAsync(SignInHarness.RolePath);
+
+            Assert.AreEqual("Name of UserInfo", user.Body, "The answer of UserInfo must have been used for the test to mean anything");
+            Assert.AreEqual(SignInHarness.RoleDenied, role.Body, "Only the ID token may grant the role");
         }
     }
 

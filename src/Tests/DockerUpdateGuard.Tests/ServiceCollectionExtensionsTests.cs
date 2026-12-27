@@ -604,6 +604,7 @@ public class ServiceCollectionExtensionsTests
     /// </summary>
     [TestMethod]
     [TestCategory("AC3")]
+    [TestCategory("AC5")]
     public void ServiceCollectionExtensionsShippedSettingsApplySignInDefaults()
     {
         var configuration = CreateShippedConfiguration();
@@ -625,6 +626,8 @@ public class ServiceCollectionExtensionsTests
         Assert.AreEqual(string.Empty, signIn.ClientSecret, "No client secret may be shipped");
         Assert.AreEqual(480, signIn.SessionLifetimeMinutes, "A session must last eight hours by default");
         Assert.AreSequenceEqual(["openid", "profile"], signIn.Scopes, "The shipped empty list must mean the default scopes");
+        Assert.AreEqual("roles", signIn.RoleClaimType, "The roles must be read from the common claim by default");
+        Assert.AreEqual(string.Empty, signIn.ContainerActionRole, "No role may be chosen for the operator");
     }
 
     /// <summary>

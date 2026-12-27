@@ -1,3 +1,4 @@
+using DockerUpdateGuard.Configuration;
 using DockerUpdateGuard.Data;
 using DockerUpdateGuard.Data.Entities;
 using DockerUpdateGuard.Images;
@@ -17,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 using OpenTelemetry.Trace;
 
@@ -38,6 +40,26 @@ internal sealed class SignInHarness : IAsyncDisposable
     /// Path of an added page that shows the anti-forgery token a form of the session's user carries
     /// </summary>
     public const string FormTokenPath = "/test/form-token";
+
+    /// <summary>
+    /// Path of an added page that shows whether the session's user has the role for container actions; it needs a session like any page
+    /// </summary>
+    public const string RolePath = "/test/role";
+
+    /// <summary>
+    /// Answer of the role page for a user with the role
+    /// </summary>
+    public const string RoleGranted = "granted";
+
+    /// <summary>
+    /// Answer of the role page for a user without the role
+    /// </summary>
+    public const string RoleDenied = "denied";
+
+    /// <summary>
+    /// Configured role for container actions
+    /// </summary>
+    public const string ContainerActionRoleName = "ops";
 
     /// <summary>
     /// Form field of the anti-forgery token
@@ -90,6 +112,7 @@ internal sealed class SignInHarness : IAsyncDisposable
                         [$"{SettingsPrefix}Authority"] = provider.Authority,
                         [$"{SettingsPrefix}ClientId"] = OpenIdProviderStub.ClientId,
                         [$"{SettingsPrefix}ClientSecret"] = OpenIdProviderStub.ClientSecret,
+                        [$"{SettingsPrefix}ContainerActionRole"] = ContainerActionRoleName,
                     };
 
         foreach (var (name, value) in settings)
@@ -149,7 +172,32 @@ internal sealed class SignInHarness : IAsyncDisposable
 
     #endregion // Properties
 
+    #region Static methods
+
+    /// <summary>
+    /// Describe whether the user of a request has the role for container actions
+    /// </summary>
+    /// <param name="context">Request</param>
+    /// <param name="options">Options of the running application</param>
+    /// <returns>Answer of the role page</returns>
+    private static string DescribeRole(HttpContext context, IOptions<DockerUpdateGuardOptions> options)
+    {
+        return ContainerActionRole.IsProven(context.User, options.Value.Authentication) ? RoleGranted : RoleDenied;
+    }
+
+    #endregion // Static methods
+
     #region Methods
+
+    /// <summary>
+    /// Change a setting; it takes effect at the next start
+    /// </summary>
+    /// <param name="name">Complete key of the setting</param>
+    /// <param name="value">New value</param>
+    public void ChangeSetting(string name, string value)
+    {
+        _settings[name] = value;
+    }
 
     /// <summary>
     /// Start the application; a second call replaces the running instance by a new one on the same database
@@ -183,6 +231,7 @@ internal sealed class SignInHarness : IAsyncDisposable
         _application.UseDockerUpdateGuardWebInterface();
         _application.MapGet(UserPath, (HttpContext context) => context.User.Identity?.Name ?? string.Empty);
         _application.MapGet(FormTokenPath, (HttpContext context, IAntiforgery antiforgery) => antiforgery.GetAndStoreTokens(context).RequestToken);
+        _application.MapGet(RolePath, DescribeRole);
 
         // Telemetry's hosted service, which would attach the tracing, does not run here
         _ = _application.Services.GetService<TracerProvider>();
