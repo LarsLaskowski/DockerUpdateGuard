@@ -99,6 +99,41 @@ public class ScanHistoryTests
     }
 
     /// <summary>
+    /// Verify a signed-in user without the role for container actions refreshes the vulnerabilities
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task ScanHistoryWithoutRoleRefreshesVulnerabilitiesAsync()
+    {
+        var logger = new TestLogger<ScanHistory>();
+        var viewService = Substitute.For<IApplicationViewService>();
+        var enrichmentService = Substitute.For<IVulnerabilityEnrichmentService>();
+        var testContext = BlazorTestContextFactory.Create();
+
+        viewService.GetScanHistoryAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        await using (testContext)
+        {
+            testContext.AddSignedInUser(SignedInUserFactory.Create("alice"));
+            testContext.Services.AddSingleton<ILogger<ScanHistory>>(logger);
+            testContext.Services.AddSingleton<IOptionsMonitor<DockerUpdateGuardOptions>>(CreateOptionsMonitor(enabled: true));
+            testContext.Services.AddSingleton(new DashboardRefreshState());
+            testContext.Services.AddSingleton(enrichmentService);
+            testContext.Services.AddSingleton(viewService);
+
+            var page = testContext.Render<ScanHistory>();
+            var refreshButton = page.FindAll("button").Single(button => button.TextContent.Contains("Refresh vulnerabilities"));
+
+            await refreshButton.ClickAsync().ConfigureAwait(false);
+
+            await enrichmentService.Received(1).RefreshAsync(ScanTriggerSource.Manual, Arg.Any<CancellationToken>()).ConfigureAwait(false);
+
+            Assert.IsEmpty(logger.Entries, "The refresh must not fail without the role");
+        }
+    }
+
+    /// <summary>
     /// Verify the refresh button is hidden when scanning is disabled
     /// </summary>
     /// <returns>Task</returns>
