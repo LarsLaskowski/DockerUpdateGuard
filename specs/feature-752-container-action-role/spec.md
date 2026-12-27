@@ -125,3 +125,52 @@ claim named by `RoleClaimType`.
 - `docs/areas/hosting.md` (*Security posture*) and `docs/areas/web-ui.md` (*Container actions section*): the changed
   statements, replaced rather than added to and pointing to the two documents above; both are close to the size limit.
 - `docs/areas/detail-pages.md`: the requester wraps inside the action history.
+
+## Challenge notes
+
+Mode `spec`, `/home/user/DockerUpdateGuard/specs/feature-752-container-action-role/spec.md`. The spec holds up: need, scope, scenarios and answered open questions fit the issue, #569 and the code. No major objection.
+
+Claims I checked and confirmed:
+- S6/N6: the sign-in commit b6627b5 is not in v1.4.1, so S6 breaks no released configuration.
+- E10: cards up to 960 px already break long text (`.section-table .mud-table-body .mud-table-cell` has `overflow-wrap: anywhere`), so limiting E10 to 961 px and up is right.
+- E8: `ExecuteCoreAsync` in `src/DockerUpdateGuard/Portainer/ContainerActionService.cs` records no run when there is no snapshot.
+
+**Minor objections (instructions for the Lead)**
+
+1. **`changes AC5`: no criterion covers "read once at startup" (N1), and the obvious build fails open.**
+   - Evidence: `ContainerActionService.ExecuteCoreAsync` reads `_optionsMonitor.CurrentValue`. `docs/areas/hosting.md` (*Configuration reload*) says `appsettings.json` is watched, while `:Authentication` is startup-only. The sign-in is registered once, in `ServiceCollectionExtensions.cs:79`.
+   - Consequence: if the role check uses the monitor, editing `Enabled` to `false` in the running application drops the check and records `UI`, while users are still signed in. AC1 to AC11 would all pass on that build.
+   - Instruction: add to AC5 that a change of `Enabled`, `RoleClaimType` or `ContainerActionRole` in the running application changes neither the role check nor the requester until a restart. Test it with an options monitor whose current value differs from the startup value.
+   - Why minor: N1 already states the right behavior; only the criterion is missing.
+
+2. **`changes AC7`: a UserInfo test with the default claim `roles` cannot catch a wrong build.**
+   - Evidence: I listed the default claim actions of `OpenIdConnectOptions` 11.0.1. Only `sub`, `name`, `given_name`, `family_name`, `profile` and `email` are copied from UserInfo, plus `preferred_username` from `SignInServiceCollectionExtensions.ConfigureProvider`. A `roles` value from UserInfo never reaches the principal, so a build that reads the merged principal in `ReplaceSessionAsync` passes too.
+   - Instruction: say in AC7 that E3 is also tested with a `RoleClaimType` that UserInfo does merge (for example `email` or `profile`), where the ID token lacks the role value and UserInfo supplies it.
+   - Why minor: E3 is correct; only the test choice matters.
+
+3. **`changes AC7`: E1 does not cover non-string entries, and nested values arrive as text.**
+   - Evidence: I ran both `JsonWebToken` and `JwtSecurityToken` on sample payloads. `{"k":"op"}` becomes one claim with the JSON text as its value (value type `JSON`), `[["op"]]` becomes `["op"]` (`JSON_ARRAY`), `5` becomes `5` (`integer32`), and `true` becomes `true` (`boolean`). Plain equality on `Claim.Value` therefore matches a number, a boolean, or the JSON text of an object.
+   - Instruction: state in E1 that only JSON strings count, as the single value or as direct list entries, and that a number, boolean, null, object or nested list never does. Cover a number and a list that mixes strings with an object.
+   - Why minor: it takes an unusual role name to matter.
+
+4. **N4 cannot be met as written.**
+   - Evidence: N4 says name and roles appear in "no log entry". The platform's OpenID Connect handler contains the log message `User information received: {User}`, which prints the UserInfo answer (found in the 11.0.1 assembly; to my knowledge logged at Trace, level not checked). `docs/areas/sign-in.md` (*Logs and traces*) already limits its own promise to "the shipped log levels".
+   - Instruction: word N4 as "in no log entry of the application at any level, and in no platform entry at the shipped log levels", and carry that wording into the area document.
+   - Why minor: AC11 is limited to the action's entries and stays valid.
+
+5. **E9: "as in Portainer environment names" misses some format characters.**
+   - Evidence: `PortainerClient.FormatEnvironmentName` checks each UTF-16 unit with `char.GetUnicodeCategory`. An invisible format character outside the basic plane (the tag characters from U+E0001) is seen as two surrogates and stays. That contradicts E9's "no name can … disguise its text". `Infrastructure/ResponseBodyExcerpt.cs` classifies by `Rune` instead.
+   - Instruction: drop the comparison or say "by whole character, supplementary planes included", and state that cleaning happens before the cut to 100. Add such a character to the AC9 test.
+   - Why minor: it is a detail of the cleaning.
+
+6. **N5 omits what happens when sign-in is switched off again.**
+   - Evidence: runs are never cleaned up, and with sign-in off the history is open to everyone who reaches the application. Recorded user names then become visible without a sign-in.
+   - Instruction: add this sentence to N5 and to the privacy statement in `docs/areas/container-actions.md`.
+   - Why minor: it is a consequence to document, not a behavior change.
+
+7. **The document list misses places that become untrue.**
+   - `README.md`, which the issue names: the `Authentication` key table (two new keys) and the Portainer paragraph ("with it every account the provider admits can", "requester `UI`, no identity").
+   - `docs/ARCHITECTURE.md`: "with no roles" and "with the requester `UI`" in the security section, and "off by default, with no roles" in the table near line 712.
+   - Decision 0120 (unreleased, edit in place): the sentence "Every account the provider lets in may do everything until #752 adds a role." Replace with: "Every account the provider lets in may use the whole UI; container actions also need the configured role."
+   - Decision 0035 is released (it is in v1.4.1) and decides "with `RequestedBy` `UI`". Do not edit that text; have the new decision record supersede that part.
+   - Why minor: these are documentation follow-ups for the plan.
