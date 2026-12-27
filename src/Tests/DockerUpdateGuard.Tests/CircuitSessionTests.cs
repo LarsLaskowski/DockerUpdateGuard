@@ -164,6 +164,32 @@ public class CircuitSessionTests
     }
 
     /// <summary>
+    /// Verify a page whose user carries no session key ends while it opens, whether the user is anonymous or authenticated by something else
+    /// </summary>
+    /// <param name="authenticationType">Authentication type of the user, null for an anonymous one</param>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow(null)]
+    [DataRow("provider")]
+    public async Task CircuitSessionUserWithoutSessionKeyEndsPage(string? authenticationType)
+    {
+        using (var harness = new OpenPageHarness(TestContext.CancellationToken))
+        {
+            var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("preferred_username", UserName)], authenticationType));
+            var page = harness.CreatePage(user);
+
+            await page.OpenAsync();
+
+            Assert.IsNull(page.Session.SessionKey, "The page must not be bound to a session its user does not carry");
+            Assert.IsTrue(page.Session.IsEnded, "Without a session nothing could ever end the page, so it must not start");
+            Assert.AreEqual(1, page.EndedCount, "The layout must learn that the page has ended");
+            Assert.IsFalse(await page.SendInputAsync(), "An ended page must react to nothing");
+            await Assert.ThrowsAsync<InvalidOperationException>(page.ConnectAsync, "The connection of an ended page must be refused");
+        }
+    }
+
+    /// <summary>
     /// Verify a page ends when its session was signed out between the page request and the moment the page starts to watch the session
     /// </summary>
     /// <returns>Task</returns>

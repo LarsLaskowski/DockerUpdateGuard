@@ -474,6 +474,53 @@ public class ObservedImagesTests
     }
 
     /// <summary>
+    /// Verify a successful registration on an open page scans the registered image, tells open dashboards once and opens the image's detail page
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC17")]
+    public async Task ObservedImagesSuccessfulRegistrationOpensImagePageAsync()
+    {
+        var testContext = BlazorTestContextFactory.Create();
+
+        await using (testContext)
+        {
+            var viewService = Substitute.For<IApplicationViewService>();
+            var registrationService = Substitute.For<IImageRegistrationService>();
+            var scanOrchestrator = Substitute.For<IImageScanOrchestrator>();
+            var refreshState = new DashboardRefreshState();
+            var logger = new TestLogger<ObservedImages>();
+            var observedImageId = Guid.NewGuid();
+            var notifications = 0;
+
+            refreshState.Changed += () => notifications++;
+            viewService.GetManualObservedImagesAsync(Arg.Any<CancellationToken>())
+                       .Returns([]);
+            registrationService.RegisterAsync(Arg.Any<ObservedImageRegistrationRequest>(), Arg.Any<CancellationToken>())
+                               .Returns(new ObservedImage
+                                        {
+                                            Id = observedImageId,
+                                        });
+
+            testContext.Services.AddSingleton(viewService);
+            testContext.Services.AddSingleton(registrationService);
+            testContext.Services.AddSingleton(scanOrchestrator);
+            testContext.Services.AddSingleton(refreshState);
+            testContext.Services.AddSingleton<ILogger<ObservedImages>>(logger);
+
+            await SubmitRegistrationAsync(testContext.Render<ObservedImages>());
+
+            var history = testContext.Services.GetRequiredService<BunitNavigationManager>().History;
+
+            Assert.HasCount(1, history, "The open page must navigate once");
+            Assert.AreEqual($"observed-images/{observedImageId}", history.Single().Uri, "The page must open the registered image");
+            Assert.AreEqual(1, notifications, "Open dashboards must be told about the result once");
+            Assert.IsEmpty(logger.Entries, "A successful registration must leave no log entry");
+            await scanOrchestrator.Received(1).ScanAsync(observedImageId, ScanTriggerSource.Manual, Arg.Any<CancellationToken>());
+        }
+    }
+
+    /// <summary>
     /// Verify a registration whose page ends during the scan stores image and scan result, and neither logs nor navigates for the missing page
     /// </summary>
     /// <returns>Task</returns>
