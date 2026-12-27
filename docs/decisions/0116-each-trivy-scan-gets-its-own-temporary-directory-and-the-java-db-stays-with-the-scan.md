@@ -43,7 +43,8 @@ behavior is stated in [Vulnerabilities](../areas/vulnerabilities.md#trivy).
 - A repeated download command makes timeouts rarer, not impossible: a Java scan between the Java DB's expiry and the next
   run still downloads it itself.
 - `TMPDIR` works on Unix only; on Windows neither the clean-up nor the recognition applies.
-- When the application itself is killed during a scan, that scan's directory stays until the container is recreated.
+- When the application itself is killed during a scan, or the removal fails, that scan's directory stays until the next
+  start removes it ([0126](0126-a-leftover-trivy-scan-directory-is-recognized-by-its-released-lock-and-removed-at-startup.md)).
 - Option 2 was added by [0117](0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md)
   without changing this decision's clean-up: a scan still downloads the Java DB itself first, and its timeout starts the
   background download.
