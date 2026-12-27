@@ -143,7 +143,11 @@
 
                         <span class="table-secondary">@($"Runtime status as of the last runtime scan ({TimestampFormatter.Format(_detail.RecordedAtUtc)}); an action does not update it. Run \"Check image updates\" on Runtime Containers to refresh it.")</span>
 
-                        @if (_availability.IsCurrent == false || _availability.IsSupported == false || _availability.IsInProgress)
+                        @if (_availability.IsRoleMissing)
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true">@_availability.Message</MudAlert>
+                        }
+                        else if (_availability.IsCurrent == false || _availability.IsSupported == false || _availability.IsInProgress)
                         {
                             <MudAlert Severity="@(_availability.IsCurrent == false || _availability.IsInProgress ? Severity.Info : Severity.Warning)" Dense="true">@_availability.Message</MudAlert>
                         }
@@ -204,7 +208,7 @@
                                             @TimestampFormatter.Format(context.RequestedAtUtc)
                                             @if (string.IsNullOrWhiteSpace(context.RequestedBy) == false)
                                             {
-                                                <span class="table-secondary">@($"by {context.RequestedBy}")</span>
+                                                <span class="table-secondary dug-message-text">@($"by {context.RequestedBy}")</span>
                                             }
                                         </div>
                                     </MudTd>

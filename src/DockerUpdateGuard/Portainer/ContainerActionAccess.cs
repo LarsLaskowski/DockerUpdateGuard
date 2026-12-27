@@ -1,6 +1,9 @@
 using System.Security.Claims;
+using System.Text;
 
 using DockerUpdateGuard.Configuration;
+using DockerUpdateGuard.Infrastructure;
+using DockerUpdateGuard.SignIn;
 
 using Microsoft.Extensions.Options;
 
@@ -11,14 +14,31 @@ namespace DockerUpdateGuard.Portainer;
 /// </summary>
 public sealed class ContainerActionAccess
 {
+    #region Constants
+
+    /// <summary>
+    /// Requester of every run while the sign-in is off
+    /// </summary>
+    private const string UiRequester = "UI";
+
+    /// <summary>
+    /// Longest requester a run can record
+    /// </summary>
+    private const int MaximumRequesterLength = 100;
+
+    /// <summary>
+    /// Character that replaces an invisible character of a user name; unlike a space it stays visible
+    /// </summary>
+    private const char InvisibleCharacterReplacement = '?';
+
+    #endregion // Constants
+
     #region Fields
 
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Options as read at startup
     /// </summary>
     private readonly IOptions<DockerUpdateGuardOptions> _options;
-#pragma warning restore S4487
 
     #endregion // Fields
 
@@ -35,9 +55,43 @@ public sealed class ContainerActionAccess
 
     #endregion // Constructors
 
+    #region Static methods
+
+    /// <summary>
+    /// Make a user name savable and readable: replace each invisible character, then cut without splitting a surrogate pair
+    /// </summary>
+    /// <param name="name">User name</param>
+    /// <returns>Cleaned name of at most <see cref="MaximumRequesterLength"/> UTF-16 units</returns>
+    private static string CleanName(string name)
+    {
+        var builder = new StringBuilder(name.Length);
+
+        foreach (var rune in name.EnumerateRunes())
+        {
+            if (ResponseBodyExcerpt.IsControlCharacter(rune))
+            {
+                builder.Append(InvisibleCharacterReplacement);
+            }
+            else
+            {
+                builder.Append(rune);
+            }
+        }
+
+        if (builder.Length <= MaximumRequesterLength)
+        {
+            return builder.ToString();
+        }
+
+        var length = char.IsHighSurrogate(builder[MaximumRequesterLength - 1]) ? MaximumRequesterLength - 1 : MaximumRequesterLength;
+
+        return builder.ToString(0, length);
+    }
+
+    #endregion // Static methods
+
     #region Methods
 
-#pragma warning disable S2325 // Skeleton: removed with the implementation
     /// <summary>
     /// Check whether a user may run container actions
     /// </summary>
@@ -45,11 +99,12 @@ public sealed class ContainerActionAccess
     /// <returns>True if the user may run container actions</returns>
     public bool IsAllowed(ClaimsPrincipal? user)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
-    }
-#pragma warning restore S2325
+        var signIn = _options.Value.Authentication;
 
-#pragma warning disable S2325 // Skeleton: removed with the implementation
+        return signIn.Enabled == false
+               || (user?.Identity?.IsAuthenticated == true && ContainerActionRole.IsProven(user, signIn));
+    }
+
     /// <summary>
     /// Get the name that a run of an action records as requester
     /// </summary>
@@ -57,9 +112,18 @@ public sealed class ContainerActionAccess
     /// <returns>Requester, or null without a signed-in user</returns>
     public string? GetRequester(ClaimsPrincipal? user)
     {
-        throw new InvalidOperationException("Skeleton: not implemented");
+        if (_options.Value.Authentication.Enabled == false)
+        {
+            return UiRequester;
+        }
+
+        if (user?.Identity is not { IsAuthenticated: true, Name: { } name })
+        {
+            return null;
+        }
+
+        return CleanName(name);
     }
-#pragma warning restore S2325
 
     #endregion // Methods
 }
