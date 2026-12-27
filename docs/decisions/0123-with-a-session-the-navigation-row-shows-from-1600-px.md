@@ -1,6 +1,6 @@
 # 0123: With a session, the navigation row shows from 1600 px
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Area:** Layout and navigation
 - **Source:** Issue #751

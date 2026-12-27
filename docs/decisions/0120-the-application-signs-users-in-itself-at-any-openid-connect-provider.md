@@ -1,6 +1,6 @@
 # 0120: The application signs users in itself, at any OpenID Connect provider
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Area:** Sign-in
 - **Source:** Issue #751

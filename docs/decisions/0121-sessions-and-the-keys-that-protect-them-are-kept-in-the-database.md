@@ -1,6 +1,6 @@
 # 0121: Sessions and the keys that protect them are kept in the database
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Area:** Sign-in
 - **Source:** Issue #751

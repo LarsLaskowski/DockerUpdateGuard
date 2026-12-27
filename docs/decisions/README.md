@@ -185,8 +185,8 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0117](0117-the-java-db-is-downloaded-in-the-background-into-a-staging-directory-after-a-scan-timed-out-on-it.md) | The Java DB is downloaded in the background into a staging directory after a scan timed out on it | Accepted | 2026-12-25 |
 | [0118](0118-private-registry-credentials-reach-trivy-through-a-docker-configuration-of-the-scan.md) | Private registry credentials reach Trivy through a Docker configuration of the scan | Accepted | 2026-12-26 |
 | [0119](0119-forwarded-headers-are-believed-only-from-configured-senders-in-a-pass-of-our-own.md) | Forwarded headers are believed only from configured senders, in a pass of our own | Accepted | 2026-12-26 |
-| [0120](0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md) | The application signs users in itself, at any OpenID Connect provider | Proposed | 2026-12-26 |
-| [0121](0121-sessions-and-the-keys-that-protect-them-are-kept-in-the-database.md) | Sessions and the keys that protect them are kept in the database | Proposed | 2026-12-26 |
-| [0122](0122-a-page-is-bound-to-the-session-it-was-opened-under.md) | A page is bound to the session it was opened under | Proposed | 2026-12-26 |
-| [0123](0123-with-a-session-the-navigation-row-shows-from-1600-px.md) | With a session, the navigation row shows from 1600 px | Proposed | 2026-12-26 |
+| [0120](0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md) | The application signs users in itself, at any OpenID Connect provider | Accepted | 2026-12-26 |
+| [0121](0121-sessions-and-the-keys-that-protect-them-are-kept-in-the-database.md) | Sessions and the keys that protect them are kept in the database | Accepted | 2026-12-26 |
+| [0122](0122-a-page-is-bound-to-the-session-it-was-opened-under.md) | A page is bound to the session it was opened under | Accepted | 2026-12-26 |
+| [0123](0123-with-a-session-the-navigation-row-shows-from-1600-px.md) | With a session, the navigation row shows from 1600 px | Accepted | 2026-12-26 |
 <!-- project:end index -->

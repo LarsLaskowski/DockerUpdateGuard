@@ -1,6 +1,6 @@
 # 0122: A page is bound to the session it was opened under
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Area:** Sign-in
 - **Source:** Issue #751
