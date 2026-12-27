@@ -95,6 +95,16 @@ MSTest with **NSubstitute** (`Substitute.For<T>()`) for collaborators that cross
 - `LocalTimeZoneScope` (`Helper/`) — the host's local time zone, switched for the scope through `TZ` (Linux only: tests using it carry `[OSCondition(OperatingSystems.Linux)]`); it throws where the switch does not take
 - `TagSelectionCommandInterceptor` (`Helper/`) — the database commands on tag pins: counts the reads and, once armed, deletes the row just before its update
 - `TagSelectionWriteFailingInterceptor` (`Helper/`) — the database save of a tag pin, which fails once when armed
+- `SignInHarness`, `SignInBrowser` (`Helper/`) — the complete application with sign-in; its browser
+- `OpenIdProviderStub` (`Helper/`) — the OpenID Connect provider
+- `AdvanceableTimeProvider` (`Helper/`) — the clock; `Advance` fires due timers
+- `SignInSessionFailingInterceptor` (`Helper/`) — database commands on sessions, failing or hanging
+- `OpenPageHarness`, `OpenPage` (`Helper/`) — the circuits of open pages
+- `EndingPageHarness` (`Helper/`) — a page ending during its scan
+- `InMemoryComponentStateStore`, `StubAntiforgeryStateProvider` (`Helper/`) — persisted component state; anti-forgery token
+- `RecordingLoggerProvider`, `SpanRecorder` (`Helper/`) — log and trace exporters
+- `InMemoryXmlRepository` (`Helper/`) — the data protection key store
+- `RecordingResponseFeature` (`Helper/`) — the response start
 
 ## Where tests live
 
@@ -327,8 +337,8 @@ markup it produces, and a private helper that no markup shows needs no test of i
 ## Time in tests
 
 Tests never depend on the real clock. New or changed time-dependent logic in services takes an injected
-`TimeProvider`; its tests substitute it with NSubstitute (`GetUtcNow` is virtual), as *Test doubles*
-does for every clock, and never wait with `Thread.Sleep` or `Task.Delay` for time to pass.
+`TimeProvider`; its tests substitute it with NSubstitute (`GetUtcNow` is virtual) or, where timers must fire,
+use `AdvanceableTimeProvider` (*Test doubles*), and never wait with `Thread.Sleep` or `Task.Delay` for time to pass.
 Existing services still read `DateTimeOffset.UtcNow` directly and move to `TimeProvider` when they are changed;
 entity timestamp defaults (`CreatedAtUtc = DateTimeOffset.UtcNow`) stay as they are. A `Task.Delay` inside a
 test double that simulates latency is fine; an assertion on elapsed wall-clock time is not.
