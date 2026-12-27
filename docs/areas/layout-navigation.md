@@ -75,7 +75,7 @@ shows no page content of its own.
   invisible.
 - The first interactive render of the layout adds a hidden marker to the page, which hides the notice for good, also
   one already shown. The marker stays during a reconnect, so a page that was connected once shows no connection
-  notice.
+  notice. A page whose session has ended holds the marker from the moment it ends, so it shows no connection notice.
 - The notice is a bar fixed at the bottom of the window, centered and at most 640 px wide, with the role `alert` and
   no close button. It reads "Interactive features are unavailable: the connection to the server could not be
   established. A reverse proxy in front of DockerUpdateGuard must forward WebSocket connections.", followed by the
