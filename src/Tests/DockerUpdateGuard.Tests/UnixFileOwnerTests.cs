@@ -85,5 +85,31 @@ public class UnixFileOwnerTests
         }
     }
 
+    /// <summary>
+    /// Verify a large file has no directory owner and its content is not read into memory
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [OSCondition(OperatingSystems.Linux)]
+    public void UnixFileOwnerGetDirectoryOwnerForLargeFileReturnsNullWithoutReadingIt()
+    {
+        using (var scope = new TemporaryDirectoryScope())
+        {
+            var file = Path.Combine(scope.FullPath, "large");
+
+            using (var stream = File.Create(file))
+            {
+                stream.SetLength(64L * 1024 * 1024);
+            }
+
+            var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+            var owner = UnixFileOwner.GetDirectoryOwner(file);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+            Assert.IsNull(owner, "A file is no directory with an owner");
+            Assert.IsLessThan(1024L * 1024, allocated, "The content of a file another user can put there must not be read into memory");
+        }
+    }
+
     #endregion // Methods
 }
