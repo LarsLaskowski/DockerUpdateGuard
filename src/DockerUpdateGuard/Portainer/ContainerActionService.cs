@@ -22,7 +22,7 @@ public sealed class ContainerActionService : IContainerActionService
     #region Constants
 
     /// <summary>
-    /// Value of RequestedBy of every run: the application has no sign-in
+    /// Value of RequestedBy of every run: no identity is recorded, also with sign-in
     /// </summary>
     private const string RequestedByUi = "UI";
 
