@@ -19,14 +19,18 @@ protected, the concrete types, files or endpoints, and a link to the area docume
 (`- Session tokens: issued in src/Auth/, checked by every /api route — [Sessions](../docs/areas/sessions.md)`); no
 limits, patterns or sequences. Paths below are under `src/DockerUpdateGuard/` unless they say otherwise.
 
-- **Secrets in configuration:** the Docker Hub PAT, Portainer password and API token, private registry passwords, database password — bound in
-  `Configuration/`, used in `DockerHub/`, `Portainer/`, `Vulnerabilities/` — [Hosting](../docs/areas/hosting.md#security-posture),
+- **Secrets in configuration:** the Docker Hub PAT, Portainer password and API token, private registry passwords, database password, sign-in
+  `ClientSecret` — bound in `Configuration/`, used in `DockerHub/`, `Portainer/`, `Vulnerabilities/`, `SignIn/` — [Hosting](../docs/areas/hosting.md#security-posture),
   [Telemetry](../docs/areas/telemetry.md#credentials-and-external-data)
-- **Configured URLs and their user info:** where a URL sends credentials and how it is output — `Configuration/DockerUpdateGuardOptionsValidator.cs`,
+- **Configured URLs and their user info:** where a URL sends credentials and how it is output, the sign-in `Authority` included —
+  `Configuration/DockerUpdateGuardOptionsValidator.cs`,
   `Infrastructure/UrlRedaction.cs` — [Hosting](../docs/areas/hosting.md#validation),
   [Telemetry](../docs/areas/telemetry.md#credentials-and-external-data)
 - **Host names the UI answers:** `AllowedHosts`, passed through in `docs/docker-compose.*.yml`
   and `docs/.env.example` — [Hosting](../docs/areas/hosting.md#security-posture), [decision 0065](../docs/decisions/0065-allowed-host-names-stay-open-by-default-and-optional-in-the-compose-files.md)
+- **Sign-in and sessions:** who may use the UI and how sessions are kept — `SignIn/`,
+  `Components/Layout/SessionGuard.razor`, the `SignInSessions` and `DataProtectionKeys` tables —
+  [Sign-in](../docs/areas/sign-in.md)
 - **Forwarded headers trust:** whose `X-Forwarded-*` headers are believed — `Configuration/ForwardedHeaderEntryParser.cs`,
   `Configuration/ForwardedHeadersConfiguration.cs`, `ApplicationPipelineExtensions.cs` —
   [Hosting](../docs/areas/hosting.md#security-posture)
@@ -62,8 +66,9 @@ limits, patterns or sequences. Paths below are under `src/DockerUpdateGuard/` un
 Deliberate behavior that must not change without the Product Manager. One line each: the guarantee in a few words,
 a link to its decision record where it was a real choice, and a link to the area document that states it.
 
-- No authentication or authorization in the app; it relies on a trusted network perimeter —
-  [Hosting](../docs/areas/hosting.md#security-posture)
+- No authentication or authorization unless sign-in is enabled; then every page and the UI connection need a session —
+  [decision 0120](../docs/decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md),
+  [Sign-in](../docs/areas/sign-in.md)
 - Integration calls answer expected failures with an outcome and a fixed reason, never an error's own text —
   [decision 0009](../docs/decisions/0009-integration-results-carry-fixed-failure-reasons.md),
   [Integration failures](../docs/areas/integration-failures.md)

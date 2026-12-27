@@ -51,6 +51,11 @@ public sealed partial class ObservedImages : IDisposable
     private bool _isBusy;
 
     /// <summary>
+    /// Set once the page has ended, so a scan that outlives it neither reloads nor navigates
+    /// </summary>
+    private bool _isDisposed;
+
+    /// <summary>
     /// Observed-image list
     /// </summary>
     private IReadOnlyList<ObservedImageListItemData>? _images;
@@ -65,16 +70,10 @@ public sealed partial class ObservedImages : IDisposable
     #region Properties
 
     /// <summary>
-    /// Image registration service
+    /// Factory of the scope a registration and its scan run in, so they can outlive the page
     /// </summary>
     [Inject]
-    public IImageRegistrationService ImageRegistrationService { get; set; } = null!;
-
-    /// <summary>
-    /// Image scan orchestrator
-    /// </summary>
-    [Inject]
-    public IImageScanOrchestrator ImageScanOrchestrator { get; set; } = null!;
+    public IServiceScopeFactory ServiceScopeFactory { get; set; } = null!;
 
     /// <summary>
     /// Navigation manager
@@ -148,15 +147,33 @@ public sealed partial class ObservedImages : IDisposable
 
         try
         {
-            var observedImage = await ImageRegistrationService.RegisterAsync(_request)
-                                                              .ConfigureAwait(false);
+            Guid observedImageId;
 
-            await ImageScanOrchestrator.ScanAsync(observedImage.Id, ScanTriggerSource.Manual)
-                                       .ConfigureAwait(false);
+            var scope = ServiceScopeFactory.CreateAsyncScope();
+
+            await using (scope.ConfigureAwait(false))
+            {
+                var registrationService = scope.ServiceProvider.GetRequiredService<IImageRegistrationService>();
+                var orchestrator = scope.ServiceProvider.GetRequiredService<IImageScanOrchestrator>();
+
+                var observedImage = await registrationService.RegisterAsync(_request)
+                                                             .ConfigureAwait(false);
+
+                observedImageId = observedImage.Id;
+
+                await orchestrator.ScanAsync(observedImageId, ScanTriggerSource.Manual)
+                                  .ConfigureAwait(false);
+            }
 
             DashboardRefreshState.NotifyChanged();
 
-            await InvokeAsync(() => NavigationManager.NavigateTo($"observed-images/{observedImage.Id}")).ConfigureAwait(false);
+            await InvokeAsync(() =>
+                              {
+                                  if (_isDisposed == false)
+                                  {
+                                      NavigationManager.NavigateTo($"observed-images/{observedImageId}");
+                                  }
+                              }).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -168,7 +185,10 @@ public sealed partial class ObservedImages : IDisposable
                                   _ownImageId = (exception as OwnImageAlreadyTrackedException)?.ObservedImageId;
                               }).ConfigureAwait(false);
 
-            await ReloadAfterFailedRegistrationAsync().ConfigureAwait(false);
+            if (_isDisposed == false)
+            {
+                await ReloadAfterFailedRegistrationAsync().ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -275,6 +295,8 @@ public sealed partial class ObservedImages : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        _isDisposed = true;
+
         _persistingSubscription.Dispose();
     }
 

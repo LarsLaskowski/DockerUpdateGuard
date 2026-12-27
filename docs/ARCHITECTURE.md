@@ -100,15 +100,21 @@ composition root, which in order:
    §6 to §8.
 6. With `DockerUpdateGuard:ForwardedHeaders:Enabled`, switches off the platform's registered forwarded-headers options,
    so that the platform's own switch adds no second pass (§11).
+7. With `DockerUpdateGuard:Authentication:Enabled`, `AddDockerUpdateGuardSignIn` registers data protection with its keys
+   in the database, the cookie and OpenID Connect schemes, the session store, a fallback policy that requires a user and
+   the per-page session ([Sign-in](areas/sign-in.md),
+   [decision 0120](decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md)).
 
-`Program.cs` then adds MudBlazor (`AddMudServices()`) and Razor Components
+`Program.cs` then calls `AddDockerUpdateGuardWebInterface`, which adds MudBlazor and Razor Components
 with **Interactive Server** rendering — Blazor Server only, no WebAssembly or
 Auto render mode anywhere in the app.
 
-The first part of the request pipeline is `ApplicationPipelineExtensions.UseDockerUpdateGuardRequestPipeline`:
-forwarded headers when enabled, then, outside `Development`, the exception handler, HSTS and the HTTPS redirect.
-It reads the validated options, so invalid configuration fails there, before the startup steps below. `Program.cs`
-adds the rest of the pipeline.
+The request pipeline is `UseDockerUpdateGuardWebInterface`. Its first part is
+`ApplicationPipelineExtensions.UseDockerUpdateGuardRequestPipeline`: forwarded headers when enabled, then, outside
+`Development`, the exception handler, HSTS and the HTTPS redirect. It reads the validated options, so invalid
+configuration fails there, before the startup steps below. Status pages follow, then with sign-in enabled
+authentication and authorization, anti-forgery, static assets (open), Razor Components and, with sign-in,
+`POST /sign-out`.
 
 After `WebApplication.Build()` and before `RunAsync()`, the host calls
 `ApplicationInitializationExtensions.InitializeDockerUpdateGuardAsync`,
@@ -143,8 +149,8 @@ unreachable remote system does not delay startup.
 
 The exact startup order, retry and timeout values, the middleware pipeline
 and error pages, and how configuration reload behaves are specified in
-[Hosting and configuration](areas/hosting.md). There is no authentication,
-authorization, health-check, or rate-limiting middleware (§11).
+[Hosting and configuration](areas/hosting.md). There is no health-check or rate-limiting middleware, and authentication
+and authorization are registered only with sign-in enabled (§11).
 
 ## 4. Configuration model
 
@@ -178,7 +184,8 @@ Architecturally relevant points:
   retry settings follow a configuration reload. Settings consumed while the
   container is composed (`HttpClient` base addresses and timeouts, the
   database, telemetry) are fixed until restart, and so is
-  `DockerUpdateGuard:ForwardedHeaders`, which the pipeline reads once through `IOptions`.
+  `DockerUpdateGuard:ForwardedHeaders` and `DockerUpdateGuard:Authentication`, which are read once through
+  `IOptions`. `Authentication` (`SignInOptions`) is the sign-in ([Sign-in](areas/sign-in.md)).
 - `DockerUpdateGuardConnectionStringResolver` is used identically by the DI
   registration and the validator, so the two can never disagree about which
   connection string is active.
@@ -186,7 +193,7 @@ Architecturally relevant points:
 ## 5. Data layer (`DockerUpdateGuard.Data`)
 
 EF Core over PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`).
-`DockerUpdateGuardDbContext` exposes 15 `DbSet<T>`; entity configuration
+`DockerUpdateGuardDbContext` exposes 17 `DbSet<T>`; entity configuration
 uses one `IEntityTypeConfiguration<T>` per entity under `Configurations\`,
 auto-discovered via `ApplyConfigurationsFromAssembly`.
 
@@ -208,6 +215,8 @@ auto-discovered via `ApplyConfigurationsFromAssembly`.
 | `ContainerActionRun` | The audit record of an action executed through Portainer: start, stop or restart of a container (a stack redeploy and a service update are stored types only). | [Container actions](areas/container-actions.md) |
 | `RuntimeContainerTagSelection` | The tag and digest a user pinned for a runtime container; a runtime scan evaluates the container against it. | [Update detection](areas/update-detection.md) |
 | `DockerInstanceResourceSample` / `RuntimeContainerResourceSample` | Instance-level and per-container CPU/memory/network time series. | [Docker instances](areas/docker-instances.md) |
+| `SignInSession` | A stored sign-in session: random key, encrypted ticket and expiry ([decision 0121](decisions/0121-sessions-and-the-keys-that-protect-them-are-kept-in-the-database.md)). | [Sign-in](areas/sign-in.md) |
+| `DataProtectionKey` | The platform's data protection keys, written only with sign-in enabled. | [Sign-in](areas/sign-in.md) |
 
 Every enum used by these entities lives alongside them in the `Entities`
 namespace. Entity enums are stored as their integer number, and the number of a
@@ -392,7 +401,7 @@ so neither the job nor the host stops
 | `RuntimeContainerRefreshBackgroundService` | Scans running containers (`RuntimeContainerScanOrchestrator.ScanAllAsync`). |
 | `ResourceStatisticsRefreshBackgroundService` | Samples Docker instance/container CPU/memory/network usage. |
 | `VulnerabilityRefreshBackgroundService` | Refreshes CVE findings via the resolved `IVulnerabilityProvider`. |
-| `ScanCleanupBackgroundService` | Repairs stale `Running` scan rows on startup, then purges history past retention. |
+| `ScanCleanupBackgroundService` | Repairs stale `Running` scan rows on startup, then purges history past retention and expired sign-in sessions. |
 
 Beside them runs `TrivyJavaDbDownloadBackgroundService` (`Vulnerabilities\`), a
 plain `BackgroundService` without an interval: it downloads Trivy's Java DB
@@ -464,6 +473,10 @@ Pages, routes and what each page shows or triggers are specified in
   the circuit ends on an unhandled error; `app.css` keeps it invisible beside the connection notice until that marker
   exists
   ([decision 0105](decisions/0105-the-circuit-error-notice-is-the-frameworks-error-element-and-yields-to-the-connection-notice.md)).
+  With a signed-in user `MainLayout` adds `UserMenu` and widens the row's breakpoint to 1600 px
+  ([decision 0123](decisions/0123-with-a-session-the-navigation-row-shows-from-1600-px.md)); `SessionGuard` ends a page
+  whose session has ended ([decision 0122](decisions/0122-a-page-is-bound-to-the-session-it-was-opened-under.md)).
+  Without a session the layout shows only the brand link and the page, without a render mode.
 - **Pages** (`Components\Pages`) have one `@page` route each.
 - **`IApplicationViewService` (`UI\ApplicationViewService`)** is the single
   facade every page depends on. It maps `DockerUpdateGuard.Data` entities
@@ -543,23 +556,25 @@ These are observed characteristics of the current implementation; the
 details are in [Hosting and configuration](areas/hosting.md) and the areas
 it links:
 
-- **No authentication or authorization layer.** The application is meant
+- **No authentication or authorization unless sign-in is enabled.** Disabled, the default, the application is meant
   to be deployed behind network-level access control (private network,
   VPN, or a reverse proxy that terminates auth) — a deployment
-  responsibility, not something the app enforces. See
+  responsibility, not something the app enforces. Enabled, every page and the UI connection need a session at an
+  OpenID Connect provider, with no roles ([Sign-in](areas/sign-in.md),
+  [decision 0120](decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md)). See
   [SECURITY.md](../SECURITY.md) for the vulnerability-reporting process.
 - **Host names are accepted unrestricted unless the deployment sets
   `AllowedHosts`**, its protection against DNS rebinding; the compose files
   pass it through from `.env` and leave it unset without a value
   ([Hosting and configuration](areas/hosting.md#security-posture),
   [decision 0065](decisions/0065-allowed-host-names-stay-open-by-default-and-optional-in-the-compose-files.md)).
-- **Enabling Portainer on a Docker instance lets anyone who reaches the UI
-  start, stop and restart that instance's containers**, because there is no
-  sign-in. Every action asks for confirmation, is checked again on the
+- **Enabling Portainer on a Docker instance lets anyone who can use the UI
+  start, stop and restart that instance's containers**: without sign-in anyone who reaches it, with it every account the
+  provider admits. Every action asks for confirmation, is checked again on the
   server (instance enabled, Portainer enabled, the container in the latest
   runtime scan, no other action in progress, the container addressed by its
   snapshot's ID) and is recorded as a run with the requester `UI`; the
-  perimeter above is what restricts who can do it
+  perimeter or the provider above is what restricts who can do it
   ([Container actions](areas/container-actions.md),
   [Hosting and configuration](areas/hosting.md#security-posture)).
 - **Forwarded headers are believed only from configured senders and loopback**, and only when
@@ -694,7 +709,7 @@ Summarized here for quick reference; details are in the sections above.
 | Update detection (`IUpdateDetectionService`) and tag comparison (`VersionTagResolutionHelper`) are pure, I/O-free | Lets the update-recommendation logic — including the deliberately conservative major-upgrade gating — be unit-tested exhaustively without mocking HTTP or the database. |
 | One shared `IImageCatalogRepository` for the `RegistryRepository`/`ImageVersion` catalog, but no repository for any other entity | Only the catalog has a get-or-create-with-dedup concern that benefits from a single enforced entry point (§5.2); other entities are written directly by the orchestrator that owns them. |
 | PostgreSQL advisory lock around migrations, but no distributed lock around scanning | Migrations are unsafe to run concurrently and are cheap to serialize once at startup; duplicate concurrent scans are wasteful but not unsafe (§11), so they were not made distributed. |
-| No authentication/authorization in the app itself | The app assumes a trusted network perimeter (reverse proxy, VPN, private network) rather than implementing its own auth layer (§11). |
+| Sign-in in the app is optional and off by default, with no roles | Disabled, the app assumes a trusted network perimeter (reverse proxy, VPN, private network); enabled, it signs users in itself at any OpenID Connect provider (§11, [decision 0120](decisions/0120-the-application-signs-users-in-itself-at-any-openid-connect-provider.md)). |
 <!-- project:end architecture -->
 
 ## Development process

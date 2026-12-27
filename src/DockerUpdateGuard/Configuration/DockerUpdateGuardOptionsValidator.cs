@@ -417,6 +417,103 @@ public class DockerUpdateGuardOptionsValidator : IValidateOptions<DockerUpdateGu
     }
 
     /// <summary>
+    /// Validate the sign-in settings; they are only checked when the sign-in is enabled, and an invalid value is not repeated
+    /// </summary>
+    /// <param name="options">Sign-in settings</param>
+    /// <param name="failures">Failure list</param>
+    private static void ValidateSignInOptions(SignInOptions options, List<string> failures)
+    {
+        const string sectionKey = $"{DockerUpdateGuardOptions.SectionName}:Authentication";
+
+        if (options.Enabled == false)
+        {
+            return;
+        }
+
+        ValidateAuthority(options, sectionKey, failures);
+        ValidateRequiredSignInValue(options.ClientId, $"{sectionKey}:ClientId", failures);
+        ValidateRequiredSignInValue(options.ClientSecret, $"{sectionKey}:ClientSecret", failures);
+
+        if (options.Scopes.Contains("openid") == false)
+        {
+            failures.Add($"'{sectionKey}:Scopes' must contain 'openid'");
+        }
+
+        ValidateRange(options.SessionLifetimeMinutes,
+                      5,
+                      43200,
+                      $"{sectionKey}:SessionLifetimeMinutes",
+                      failures);
+    }
+
+    /// <summary>
+    /// Validate that a value the sign-in needs is configured
+    /// </summary>
+    /// <param name="value">Value to validate</param>
+    /// <param name="propertyPath">Fully qualified configuration path</param>
+    /// <param name="failures">Failure list</param>
+    /// <returns>True when the value is configured</returns>
+    private static bool ValidateRequiredSignInValue(string value, string propertyPath, List<string> failures)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            failures.Add($"'{propertyPath}' must be configured when authentication is enabled");
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Validate the provider address: its form first, then its scheme
+    /// </summary>
+    /// <param name="options">Sign-in settings</param>
+    /// <param name="sectionKey">Configuration path of the section</param>
+    /// <param name="failures">Failure list</param>
+    private static void ValidateAuthority(SignInOptions options, string sectionKey, List<string> failures)
+    {
+        var propertyPath = $"{sectionKey}:Authority";
+
+        if (ValidateRequiredSignInValue(options.Authority, propertyPath, failures) == false)
+        {
+            return;
+        }
+
+        if (TryParseAuthority(options.Authority, out var authority) == false)
+        {
+            failures.Add($"'{propertyPath}' must be an absolute URL without user info, query or fragment");
+        }
+        else if (authority.Scheme != Uri.UriSchemeHttps
+                 && (authority.Scheme != Uri.UriSchemeHttp || options.AllowInsecureHttp == false))
+        {
+            failures.Add($"'{propertyPath}' must use https, or http when '{sectionKey}:AllowInsecureHttp' is set");
+        }
+    }
+
+    /// <summary>
+    /// Parse a provider address; the raw text is checked because the parser would repair or hide some of the refused forms
+    /// </summary>
+    /// <param name="value">Configured value</param>
+    /// <param name="authority">Parsed address</param>
+    /// <returns>True when the value is an absolute URL with a host and without user info, query or fragment</returns>
+    private static bool TryParseAuthority(string value, [NotNullWhen(true)] out Uri? authority)
+    {
+        authority = null;
+
+        if (value.Any(character => character is '@' or '?' or '#' or '\\'
+                                   || char.IsWhiteSpace(character)
+                                   || char.IsControl(character)))
+        {
+            return false;
+        }
+
+        return Uri.TryCreate(value, UriKind.Absolute, out authority)
+               && value.StartsWith($"{authority.Scheme}{Uri.SchemeDelimiter}", StringComparison.OrdinalIgnoreCase)
+               && string.IsNullOrEmpty(authority.Host) == false;
+    }
+
+    /// <summary>
     /// Validate each entry of a list and name an invalid one by its position
     /// </summary>
     /// <param name="entries">Configured entries</param>
@@ -663,6 +760,7 @@ public class DockerUpdateGuardOptionsValidator : IValidateOptions<DockerUpdateGu
         ValidateScanningOptions(options.Scanning, failures);
         ValidateDockerInstances(options.DockerInstances, failures);
         ValidateForwardedHeaderOptions(options.ForwardedHeaders, failures);
+        ValidateSignInOptions(options.Authentication, failures);
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }

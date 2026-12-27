@@ -5,9 +5,9 @@
 The optional Portainer integration of a Docker instance: how a Portainer server is configured and mapped to a Docker
 instance, how DockerUpdateGuard authenticates against it, which container actions it executes through it (start, stop
 and restart), when the runtime container page offers them, and the action runs it records. Operators rely on it to
-configure Portainer access without weakening transport security and to know what enabling it allows: **anyone who
-can reach the UI can start, stop and restart the containers of that Docker instance** ([Hosting](hosting.md), *Security
-posture*).
+configure Portainer access without weakening transport security and to know what enabling it allows: **anyone who can
+use the UI can start, stop and restart the containers of that Docker instance**; without [sign-in](sign-in.md) that is
+everyone who can reach it ([Hosting](hosting.md), *Security posture*).
 
 ## Behavior
 
@@ -194,8 +194,8 @@ The runtime container page offers actions from the container's latest stored sna
   ([#474](https://github.com/LarsLaskowski/DockerUpdateGuard/issues/474)).
 - Only the runtime container page writes runs, one per confirmed action. A run holds the Docker instance, its stored
   Portainer endpoint when one exists, the container's snapshot (the latest of the container ID), the action type,
-  resource type *container*, the container name as resource name, the request time and the requester `UI`: the
-  application has no sign-in, and no IP address or header is recorded.
+  resource type *container*, the container name as resource name, the request time and the requester `UI`: no identity,
+  IP address or header is recorded, also with [sign-in](sign-in.md); without it the application knows no user at all.
 - **Status flow.** *Requested* is written before Portainer is contacted, *running* immediately afterwards, just before
   the Portainer client is called, then one terminal status with the completion time:
   - *succeeded* for a *succeeded* outcome;

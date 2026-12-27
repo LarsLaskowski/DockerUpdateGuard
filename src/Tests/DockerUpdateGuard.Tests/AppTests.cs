@@ -144,7 +144,7 @@ public class AppTests
     }
 
     /// <summary>
-    /// Verify the document renders the connection notice directly before the interactive routes and without a render mode, so it exists without a circuit
+    /// Verify the document renders the connection notice before the interactive routes and without a render mode, so it exists without a circuit
     /// </summary>
     [TestMethod]
     [TestCategory("AC2")]
@@ -155,14 +155,15 @@ public class AppTests
                                     .Select(line => line.Trim())
                                     .ToList();
 
-        var routesIndex = lines.IndexOf("<Routes @rendermode=\"InteractiveServer\" />");
+        var noticeIndex = lines.IndexOf("<ConnectionNotice />");
+        var routesIndex = lines.FindIndex(line => line.StartsWith("<Routes @rendermode=", StringComparison.Ordinal));
 
-        Assert.IsGreaterThan(0, routesIndex, "The interactive routes must stay");
-        Assert.AreEqual("<ConnectionNotice />", lines[routesIndex - 1], "The notice must be rendered statically, directly before the interactive routes");
+        Assert.IsGreaterThan(0, noticeIndex, "The notice must be rendered statically, without a render mode");
+        Assert.IsGreaterThan(noticeIndex, routesIndex, "The routes must stay, with a render mode, and follow the notice");
     }
 
     /// <summary>
-    /// Verify the document renders the circuit error notice directly before the connection notice and without a render mode, so every page holds it outside the interactive routes
+    /// Verify the document renders the circuit error notice before the connection notice and without a render mode, so every page holds it outside the interactive routes
     /// </summary>
     [TestMethod]
     [TestCategory("AC1")]
@@ -174,9 +175,10 @@ public class AppTests
                                     .ToList();
 
         var connectionIndex = lines.IndexOf("<ConnectionNotice />");
+        var circuitErrorIndex = lines.IndexOf("<CircuitErrorNotice />");
 
-        Assert.IsGreaterThan(0, connectionIndex, "The connection notice must stay");
-        Assert.AreEqual("<CircuitErrorNotice />", lines[connectionIndex - 1], "The notice must be rendered statically, directly before the connection notice");
+        Assert.IsGreaterThan(0, circuitErrorIndex, "The notice must be rendered statically, without a render mode");
+        Assert.IsGreaterThan(circuitErrorIndex, connectionIndex, "The connection notice must stay and follow the notice");
     }
 
     /// <summary>

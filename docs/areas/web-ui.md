@@ -11,12 +11,9 @@ to read the state the other areas compute and to start manual scans; it computes
 ### General
 
 - The UI is a server-rendered web application. Every page is rendered on the server first and then stays
-  interactive over a persistent connection to the server; there is no client-side application logic beyond that
-  connection. Data loaded for the first render is reused when the page becomes interactive, not loaded twice.
-- There is no sign-in. Everyone who can reach the application can see every page and start every action
-  ([Hosting and configuration](hosting.md) owns the security posture).
-- The shared layout (the sticky header, the navigation row and drawer, the version line) is specified in
-  [Layout and navigation](layout-navigation.md).
+  interactive over a persistent connection to the server; there is no other client-side application logic. Data loaded for the first render is reused when the page becomes interactive, not loaded twice.
+- Without [sign-in](sign-in.md), anyone reaching the application sees every page and starts every action.
+- The shared layout is specified in [Layout and navigation](layout-navigation.md).
 - When the first load of the Dashboard, My Images, Observed Images, Runtime Containers, Docker Instances, Base Images,
   Vulnerabilities or Scan History page fails, the page shows an error alert in place of its loading skeleton
   (on Observed Images inside the *Manual images* section, the registration form stays usable) until a later load
@@ -24,7 +21,7 @@ to read the state the other areas compute and to start manual scans; it computes
   either fails. A reload that fails after a successful load keeps what is shown.
 - Timestamps are shown in UTC as `yyyy-MM-dd HH:mm UTC`, the same for every browser and independent of the time zone and
   culture of the server process.
-- While a page loads its data it shows placeholder skeletons; a list without data shows an explanatory empty state. A
+- A loading page shows placeholder skeletons; a list without data shows an explanatory empty state. A
   detail page (Docker instance, own image, observed image, runtime container) whose record does not exist shows a
   not-found note with a link back to its list instead, and keeps its route. When the page gets another route
   identifier, it clears its detail, its not-found note and its load error at once and shows the loading skeleton until
@@ -86,6 +83,7 @@ to read the state the other areas compute and to start manual scans; it computes
 | `/vulnerabilities` | Vulnerabilities | Active advisories across all images, one row per advisory, with severity and CVSS score, affected packages, fixed versions, number of affected images and running containers; a row expands to the affected images; a severity bar of all advisories ([List pages](list-pages.md)) |
 | `/scan-history` | Scan History | [List pages](list-pages.md#scan-history) |
 | `/error` | Error | "Unexpected error" — the request could not be completed; [Detail pages](detail-pages.md#error-and-not-found-pages) |
+| `/signed-out` | Signed out | [Sign-in](sign-in.md#sign-out) |
 | `/not-found` | Not found | "Page not found" with a link back to the dashboard; [Detail pages](detail-pages.md#error-and-not-found-pages) |
 
 - Detail routes accept only identifiers in GUID format (the container identifier of the runtime container route is
@@ -105,6 +103,8 @@ to read the state the other areas compute and to start manual scans; it computes
 | Pin current tag / Pin / Clear pin | Runtime Container detail | Stores or removes the [pinned tag](update-detection.md#pinned-tag); it does not change or redeploy the container |
 | Disable / Enable / Delete / Restore | Image lists and detail pages | [Image catalog](image-catalog.md#observed-images), [List pages](list-pages.md#status-column) |
 | Start / Stop / Restart | Runtime Container detail, *Container actions* section | Starts, stops or restarts that container through Portainer after a confirmation, and records the action as an action run ([Container actions](container-actions.md)) |
+
+*Register and scan* and *Check image updates* finish even if the page closes.
 
 - Every action runs while the user waits: its button is disabled and shows progress (not state buttons) until the action has finished,
   and the page then reloads its data. Starting the same action twice from one page is not possible while it runs.
@@ -372,5 +372,4 @@ never their values.
 - Container discovery and resource values in [Docker instances](docker-instances.md).
 - Scan runs, schedules and retention in [Scan engine](scan-engine.md).
 - Container actions through Portainer in [Container actions](container-actions.md).
-- Error and status-code middleware, HTTPS and the missing authentication in
-  [Hosting and configuration](hosting.md).
+- Error middleware and HTTPS: [Hosting](hosting.md); [Sign-in](sign-in.md).

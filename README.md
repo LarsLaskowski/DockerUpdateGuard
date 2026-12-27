@@ -31,6 +31,7 @@ DockerUpdateGuard expects:
 - A PostgreSQL database
 - Access to one or more Docker Engine endpoints
 - Optional Docker Hub credentials for authenticated registry access
+- Optional sign-in at your OpenID Connect provider, off by default
 - Optional Portainer access per Docker instance
 - Optional OTLP endpoint for telemetry export
 - Optional Trivy server when Trivy-based vulnerability scanning is enabled; scans run through the Trivy CLI in client mode, so the `trivy` binary must be available (bundled in the published container image)
@@ -131,6 +132,22 @@ restart. Rules: [Hosting and configuration](docs/areas/hosting.md#reverse-proxy)
 
 With `Enabled`, `KnownProxies` or `KnownNetworks` must have an entry.
 
+### `DockerUpdateGuard:Authentication`
+
+Sign-in of the UI at an OpenID Connect provider. Off by default. A change needs a restart. Register
+`/signin-oidc` and `/signout-callback-oidc` at the provider. Rules, limits and security notes:
+[Sign-in](docs/areas/sign-in.md).
+
+| Key | Environment variable | Default | Description |
+| --- | --- | --- | --- |
+| `Enabled` | `DockerUpdateGuard__Authentication__Enabled` | `false` | Requires a sign-in for every page |
+| `Authority` | `DockerUpdateGuard__Authentication__Authority` | empty | Provider address (issuer); required when enabled, `https` unless `AllowInsecureHttp` |
+| `AllowInsecureHttp` | `DockerUpdateGuard__Authentication__AllowInsecureHttp` | `false` | Allows an `http` provider; secret and tokens then travel unencrypted |
+| `ClientId` | `DockerUpdateGuard__Authentication__ClientId` | empty | Client id; required when enabled |
+| `ClientSecret` | `DockerUpdateGuard__Authentication__ClientSecret` | empty | Client secret; required when enabled |
+| `Scopes` | `DockerUpdateGuard__Authentication__Scopes__0` | `openid`, `profile` | Requested scopes; must contain `openid` |
+| `SessionLifetimeMinutes` | `DockerUpdateGuard__Authentication__SessionLifetimeMinutes` | `480` | Lifetime of a session (5–43200) |
+
 ### `DockerUpdateGuard:DockerHub`
 
 Rules: [Registries](docs/areas/registries.md).
@@ -228,7 +245,8 @@ Portainer settings are optional and are only needed when Portainer-backed action
 Rules: [Container actions](docs/areas/container-actions.md#configuration-and-mapping).
 
 Enabling Portainer for a Docker instance lets the runtime container detail page start, stop and restart that
-instance's containers through Portainer. The application has no sign-in, so **anyone who can reach the UI can do this**;
+instance's containers through Portainer. Without [sign-in](docs/areas/sign-in.md) **anyone who can reach the UI can do this**, and with it every account the
+provider admits can;
 each action asks for confirmation and is recorded as an action run (requester `UI`, no identity), so run the
 application behind a trusted perimeter and set `AllowedHosts` ([Security posture](docs/areas/hosting.md#security-posture)). Portainer answers a
 stop or restart only once the container has stopped, so these requests wait up to 300 seconds beyond

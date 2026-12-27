@@ -20,6 +20,58 @@ namespace DockerUpdateGuard.Tests;
 [TestClass]
 public class RuntimeContainersTests
 {
+    #region Properties
+
+    /// <summary>
+    /// Test context of the running test
+    /// </summary>
+    public Microsoft.VisualStudio.TestTools.UnitTesting.TestContext TestContext { get; set; } = null!;
+
+    #endregion // Properties
+
+    #region Static methods
+
+    /// <summary>
+    /// Render the page with an orchestrator and a view service of the scope they are resolved from
+    /// </summary>
+    /// <param name="harness">Harness of the ending page</param>
+    /// <param name="logger">Logger the page writes to</param>
+    /// <returns>Rendered page</returns>
+    private static IRenderedComponent<RuntimeContainers> RenderEndingPage(EndingPageHarness harness, TestLogger<RuntimeContainers> logger)
+    {
+        var services = harness.PageContext.Services;
+
+        services.AddSingleton<ILogger<RuntimeContainers>>(logger);
+        services.AddScoped(scope =>
+                           {
+                               var viewService = Substitute.For<IApplicationViewService>();
+
+                               viewService.GetRuntimeContainersAsync(Arg.Any<CancellationToken>())
+                                          .Returns(_ => harness.ReadEmptyListAsync<RuntimeContainerListItemData>(scope));
+
+                               return viewService;
+                           });
+        services.AddScoped(scope =>
+                           {
+                               var orchestrator = Substitute.For<IRuntimeContainerScanOrchestrator>();
+
+                               orchestrator.ScanAllAsync(Arg.Any<ScanTriggerSource>(), Arg.Any<CancellationToken>())
+                                           .Returns(call => harness.ScanAsync(scope,
+                                                                              new ScanRun
+                                                                              {
+                                                                                  Type = ScanRunType.RuntimeContainer,
+                                                                                  TriggerSource = call.Arg<ScanTriggerSource>(),
+                                                                              },
+                                                                              call.Arg<CancellationToken>()));
+
+                               return orchestrator;
+                           });
+
+        return harness.PageContext.Render<RuntimeContainers>();
+    }
+
+    #endregion // Static methods
+
     #region Methods
 
     /// <summary>
@@ -223,6 +275,54 @@ public class RuntimeContainersTests
 
             Assert.AreEqual(1, notifications, "The rescan must notify the dashboard exactly once");
             Assert.DoesNotContain("before-rescan", page.Markup, "The reloaded list must replace the old one");
+        }
+    }
+
+    /// <summary>
+    /// Verify an update check whose page ends first stores its result and logs nothing about the missing page
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC17")]
+    public async Task RuntimeContainersScanCompletesAfterPageEndedWithoutErrorAsync()
+    {
+        var logger = new TestLogger<RuntimeContainers>();
+        var harness = new EndingPageHarness(null, TestContext.CancellationToken);
+
+        await using (harness)
+        {
+            var page = RenderEndingPage(harness, logger);
+
+            await harness.EndPageDuringScanAsync(page.Find("div.dug-page-header__actions button").ClickAsync());
+
+            var scanRun = await harness.AssertSingleRunAsync(ScanRunStatus.Succeeded);
+
+            Assert.AreEqual(ScanRunType.RuntimeContainer, scanRun.Type, "The stored run must be the update check");
+            Assert.IsEmpty(logger.Entries, "The missing page must leave no log entry");
+            Assert.AreEqual(1, harness.DashboardNotifications, "Open dashboards must be told about the result once");
+        }
+    }
+
+    /// <summary>
+    /// Verify an update check that fails after its page ended logs its own failure once and nothing about the missing page
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC17")]
+    public async Task RuntimeContainersFailedScanAfterPageEndedIsLoggedAsync()
+    {
+        var exception = new InvalidOperationException("scan failed after the page ended");
+        var logger = new TestLogger<RuntimeContainers>();
+        var harness = new EndingPageHarness(exception, TestContext.CancellationToken);
+
+        await using (harness)
+        {
+            var page = RenderEndingPage(harness, logger);
+
+            await harness.EndPageDuringScanAsync(page.Find("div.dug-page-header__actions button").ClickAsync());
+            await harness.AssertSingleRunAsync(ScanRunStatus.Failed);
+
+            UserActionFailureAssert.AssertLogged(logger, "UpdateCheck", exception);
         }
     }
 

@@ -69,11 +69,13 @@ internal sealed class SqliteTestDatabase : IDisposable
     /// <summary>
     /// Create a database context that can order by timestamps; every context of the database must then be of this kind
     /// </summary>
+    /// <param name="interceptors">Interceptors that see the commands of the context</param>
     /// <returns>Database context sharing the same database</returns>
-    public SortableTimestampDbContext CreateSortableTimestampDbContext()
+    public SortableTimestampDbContext CreateSortableTimestampDbContext(params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseSqlite(_connection)
                                                                                .EnableSensitiveDataLogging()
+                                                                               .AddInterceptors(interceptors)
                                                                                .Options;
         var dbContext = new SortableTimestampDbContext(options);
 

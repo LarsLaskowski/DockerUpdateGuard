@@ -360,7 +360,10 @@ browsers use HTTPS for every port of that host name, and a set HTTPS port redire
 - Mounting `/var/run/docker.sock` grants the container root-equivalent
   access to the Docker host. Only run these compose files on trusted hosts.
 - Set a strong, unique `POSTGRES_PASSWORD`; do not commit your `.env` file.
-- The UI has no sign-in. Without `AllowedHosts` it accepts every host name,
+- The UI has no sign-in unless you switch on [sign-in at an OpenID Connect provider](docs/areas/sign-in.md), which is
+  off by default. With it, the database holds the keys that protect the sessions, unencrypted: whoever can read the
+  database or a backup of it can take over a session.
+- Without `AllowedHosts` the UI accepts every host name,
   which leaves it open to DNS rebinding from a page opened inside your
   network; see [Security posture](docs/areas/hosting.md#security-posture).
 - Pin image tags (e.g. `networlddev/dockerupdateguard:1.2.3` instead of

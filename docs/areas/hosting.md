@@ -41,7 +41,7 @@ every feature area relies on it for validated configuration and a migrated datab
   deliberately empty.
 - Any violation fails startup: the process exits before the database is contacted and before any request is served.
 - The `Telemetry` section is validated even earlier, while services are registered; see [Telemetry](telemetry.md).
-- Rules owned by this area:
+- Rules owned by this area (`Authentication`: [Sign-in](sign-in.md#settings)):
   - the forwarded headers settings `DockerUpdateGuard:ForwardedHeaders:*` (see *Reverse proxy*). A trusted address is
     complete, so that a typo never trusts another one, and an invalid value fails startup also with `Enabled: false`.
     Each failure names the key, with the position of a list entry, and never the value:
@@ -151,7 +151,7 @@ registry never delays or prevents startup.
   - the connection string, `DockerUpdateGuard:ConnectionStringName` and all `DockerUpdateGuard:Database:*` keys;
   - `DockerUpdateGuard:DockerHub:ApiBaseUrl`, `DockerUpdateGuard:DockerHub:RequestTimeoutSeconds` (also the request
     timeout for generic registries and release-metadata feeds) and `DockerUpdateGuard:ReleaseMetadata:*`;
-  - the whole `DockerUpdateGuard:ForwardedHeaders` section;
+  - the `DockerUpdateGuard:ForwardedHeaders` and `:Authentication` sections;
   - the whole `Telemetry` section.
 - A reloaded configuration is validated by the same rules as at startup when it is next read; a reload that fails
   validation raises an error where it is read: the host keeps running, the background jobs keep their last known
@@ -179,7 +179,8 @@ registry never delays or prevents startup.
 - In every environment, a response with an error status code and no body (such as `404`) is re-rendered as the
   `/not-found` page, and an unknown route inside the UI shows the same page. Both pages are described in
   [Web UI](web-ui.md).
-- Form posts are protected by anti-forgery validation.
+- Form posts are protected by anti-forgery validation. With [sign-in](sign-in.md), authentication follows the status
+  pages.
 
 ### Reverse proxy
 
@@ -194,7 +195,7 @@ Every page is interactive over a connection to `/_blazor`. A reverse proxy in fr
   request, and `X-Forwarded-Host` too when its `AllowedHosts` is used, replacing or appending to what the client sent:
   a value the proxy passes through unchanged is believed as if it were the proxy's own.
 
-The proxy adds no login of its own: the application still needs the trusted perimeter of
+The proxy adds no login: without [sign-in](sign-in.md), keep the perimeter of
 *Security posture*. TLS is the proxy's. HSTS and the redirect to HTTPS are the application's only when it processes
 the proxy's headers; otherwise it sees plain HTTP, and they are left to the proxy. The proxy forwards `Host`, so the
 top-level `AllowedHosts`, when set, lists the name in the browser's address bar.
@@ -327,10 +328,10 @@ Other proxies:
 
 These properties hold today and must be provided for by the deployment:
 
-- **No authentication or authorization.** Every page and every action (manual scans, tag selection, disabling,
-  enabling, deleting and restoring images, container actions) is available to anyone who can reach port `8080`. The application must run behind a trusted perimeter: a
-  private network, a VPN or a reverse proxy that authenticates users.
-- **Enabling Portainer for a Docker instance lets anyone who reaches the UI start, stop and restart that instance's
+- **No authentication or authorization without [sign-in](sign-in.md) (the default).** Every page and action is then
+  available to anyone who can reach port `8080`, so run the application behind a trusted perimeter: a private network,
+  a VPN or a reverse proxy that authenticates users.
+- **Enabling Portainer for a Docker instance lets anyone who can use the UI start, stop and restart that instance's
   containers** through the configured Portainer credentials, with a confirmation and a recorded run (requester `UI`)
   but no identity ([Container actions](container-actions.md)).
 - **Forwarded headers are trusted only by configuration.** Whoever can send requests from a trusted address can set

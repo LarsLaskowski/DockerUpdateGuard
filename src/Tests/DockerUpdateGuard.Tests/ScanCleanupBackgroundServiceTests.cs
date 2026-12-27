@@ -8,6 +8,7 @@ using DockerUpdateGuard.Tests.Data;
 using DockerUpdateGuard.Tests.Helper;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -40,7 +41,107 @@ public partial class ScanCleanupBackgroundServiceTests
 
     #endregion // Properties
 
+    #region Static methods
+
+    /// <summary>
+    /// Create the options of a new in-memory database
+    /// </summary>
+    /// <returns>Options</returns>
+    private static DbContextOptions<DockerUpdateGuardDbContext> CreateInMemoryOptions()
+    {
+        return new DbContextOptionsBuilder<DockerUpdateGuardDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString())
+                                                                        .Options;
+    }
+
+    /// <summary>
+    /// Create the services the cleanup job resolves
+    /// </summary>
+    /// <param name="createDbContext">Creates the database context of a scope</param>
+    /// <returns>Services</returns>
+    private static ServiceProvider CreateCleanupServices(Func<DockerUpdateGuardDbContext> createDbContext)
+    {
+        var services = new ServiceCollection();
+
+        services.AddScoped(_ => createDbContext());
+        services.AddScoped(_ => new ApplicationTelemetry());
+        services.AddScoped<ILiveImageInventoryQueryService, LiveImageInventoryQueryService>();
+
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>
+    /// Remove an expired session as a sign-out does, once the cleanup is about to save its own removal
+    /// </summary>
+    /// <param name="tracker">Changes the cleanup is about to save</param>
+    /// <param name="options">Options of the database</param>
+    /// <returns>Always <see langword="false"/>: the save itself runs</returns>
+    private static bool RemoveSessionBeforeSave(ChangeTracker tracker, DbContextOptions<DockerUpdateGuardDbContext> options)
+    {
+        if (tracker.Entries<SignInSession>().Any(entry => entry.State == EntityState.Deleted))
+        {
+            using (var dbContext = new DockerUpdateGuardDbContext(options))
+            {
+                dbContext.SignInSessions.RemoveRange(dbContext.SignInSessions.Where(entity => entity.Key == "expired-long-ago"));
+                dbContext.SaveChanges();
+            }
+        }
+
+        return false;
+    }
+
+    #endregion // Static methods
+
     #region Methods
+
+    /// <summary>
+    /// Verify cleanup removes the sign-in sessions past their expiry and keeps the valid ones
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    public async Task ScanCleanupBackgroundServiceRemovesExpiredSignInSessions()
+    {
+        var clock = new AdvanceableTimeProvider();
+        var options = CreateInMemoryOptions();
+        var services = CreateCleanupServices(() => new DockerUpdateGuardDbContext(options));
+
+        await using (services)
+        {
+            await SeedSignInSessionsAsync(options, clock.GetUtcNow());
+
+            await ExecuteCleanupAsync(services, clock, new TestLogger<ScanCleanupBackgroundService>());
+
+            Assert.AreSequenceEqual(["valid"], await GetSignInSessionKeysAsync(options), "Exactly the expired sessions must be removed");
+        }
+    }
+
+    /// <summary>
+    /// Verify a sign-out that removes an expired session while the cleanup is about to fails neither this pass nor the next one
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC15")]
+    public async Task ScanCleanupBackgroundServiceSessionRemovedMeanwhileCompletesAndNextPassRemovesRestAsync()
+    {
+        var clock = new AdvanceableTimeProvider();
+        var options = CreateInMemoryOptions();
+        var logger = new TestLogger<ScanCleanupBackgroundService>();
+        var services = CreateCleanupServices(() => new SaveChangesFailingDbContext(options)
+                                                   {
+                                                       FailWhen = tracker => RemoveSessionBeforeSave(tracker, options)
+                                                   });
+
+        await using (services)
+        {
+            await SeedSignInSessionsAsync(options, clock.GetUtcNow());
+
+            await ExecuteCleanupAsync(services, clock, logger);
+            await ExecuteCleanupAsync(services, clock, logger);
+
+            Assert.AreEqual(2, logger.Entries.Count(entry => entry.EventId.Id == 2020), "Both passes must complete");
+            Assert.AreSequenceEqual(["valid"], await GetSignInSessionKeysAsync(options), "The other expired session must be gone after the next pass at the latest");
+        }
+    }
 
     /// <summary>
     /// Verify cleanup keeps every scan run that completed within the retention period, even beyond 20 runs
@@ -877,6 +978,72 @@ public partial class ScanCleanupBackgroundServiceTests
 
         await dbContext.SaveChangesAsync(TestContext.CancellationToken)
                        .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Store two expired sign-in sessions and a valid one
+    /// </summary>
+    /// <param name="options">Options of the database</param>
+    /// <param name="utcNow">Current point in time</param>
+    /// <returns>Task</returns>
+    private async Task SeedSignInSessionsAsync(DbContextOptions<DockerUpdateGuardDbContext> options, DateTimeOffset utcNow)
+    {
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        await using (dbContext)
+        {
+            dbContext.SignInSessions.AddRange(new SignInSession
+                                              {
+                                                  Key = "expired-long-ago",
+                                                  ExpiresAtUtc = utcNow.AddDays(-2)
+                                              },
+                                              new SignInSession
+                                              {
+                                                  Key = "expired-just-now",
+                                                  ExpiresAtUtc = utcNow.AddSeconds(-1)
+                                              },
+                                              new SignInSession
+                                              {
+                                                  Key = "valid",
+                                                  ExpiresAtUtc = utcNow.AddMinutes(1)
+                                              });
+
+            await dbContext.SaveChangesAsync(TestContext.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Read the keys of the stored sign-in sessions
+    /// </summary>
+    /// <param name="options">Options of the database</param>
+    /// <returns>Keys</returns>
+    private async Task<List<string>> GetSignInSessionKeysAsync(DbContextOptions<DockerUpdateGuardDbContext> options)
+    {
+        var dbContext = new DockerUpdateGuardDbContext(options);
+
+        await using (dbContext)
+        {
+            return await dbContext.SignInSessions.Select(entity => entity.Key)
+                                                 .ToListAsync(TestContext.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Run one pass of the cleanup job
+    /// </summary>
+    /// <param name="services">Services of the job</param>
+    /// <param name="clock">Clock</param>
+    /// <param name="logger">Logger</param>
+    /// <returns>Task</returns>
+    private async Task ExecuteCleanupAsync(ServiceProvider services, AdvanceableTimeProvider clock, TestLogger<ScanCleanupBackgroundService> logger)
+    {
+        using (var service = new TestScanCleanupBackgroundService(logger,
+                                                                  new TestOptionsMonitor<DockerUpdateGuardOptions>(new DockerUpdateGuardOptions()),
+                                                                  services.GetRequiredService<IServiceScopeFactory>(),
+                                                                  clock))
+        {
+            await service.ExecuteOnceAsync(TestContext.CancellationToken);
+        }
     }
 
     #endregion // Methods

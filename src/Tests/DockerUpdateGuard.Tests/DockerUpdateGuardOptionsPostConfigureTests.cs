@@ -201,6 +201,21 @@ public class DockerUpdateGuardOptionsPostConfigureTests
     }
 
     /// <summary>
+    /// Verify an empty list of sign-in scopes gets the default scopes
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void DockerUpdateGuardOptionsPostConfigureEmptyScopesGetDefault()
+    {
+        var options = new DockerUpdateGuardOptions();
+        var postConfigure = new DockerUpdateGuardOptionsPostConfigure();
+
+        postConfigure.PostConfigure(null, options);
+
+        Assert.AreSequenceEqual(["openid", "profile"], options.Authentication.Scopes, "Without configured scopes the sign-in must request the default ones");
+    }
+
+    /// <summary>
     /// Verify missing options are rejected
     /// </summary>
     [TestMethod]

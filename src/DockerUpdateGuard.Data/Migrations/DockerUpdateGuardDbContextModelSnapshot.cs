@@ -16,7 +16,7 @@ partial class DockerUpdateGuardDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224053730_Update8";
+    public override string LastMigrationId => "20261226220912_Update9";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -607,6 +607,26 @@ partial class DockerUpdateGuardDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ScanRuns");
             });
 
+        modelBuilder.Entity("DockerUpdateGuard.Data.Entities.SignInSession", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTimeOffset>("ExpiresAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<byte[]>("ProtectedTicket")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.HasKey("Key");
+
+                b.HasIndex("ExpiresAtUtc");
+
+                b.ToTable("SignInSessions");
+            });
+
         modelBuilder.Entity("DockerUpdateGuard.Data.Entities.TagCandidate", b =>
             {
                 b.Property<Guid>("Id")
@@ -790,6 +810,25 @@ partial class DockerUpdateGuardDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ImageVersionId", "Severity", "IsActive");
 
                 b.ToTable("VulnerabilityFindings");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FriendlyName")
+                    .HasColumnType("text");
+
+                b.Property<string>("Xml")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.ToTable("DataProtectionKeys");
             });
 
         modelBuilder.Entity("DockerUpdateGuard.Data.Entities.ContainerActionRun", b =>

@@ -1,0 +1,11 @@
+@page "/signed-out"
+@attribute [AllowAnonymous]
+
+<PageTitle>Signed out</PageTitle>
+
+@if (AuthenticationState is not null)
+{
+    <MessagePanel Title="Signed out" Text="You are signed out of DockerUpdateGuard. You may still be signed in at your identity provider.">
+        <MudButton Href="/" data-enhance-nav="false" Variant="Variant.Outlined" Color="Color.Default">Sign in</MudButton>
+    </MessagePanel>
+}

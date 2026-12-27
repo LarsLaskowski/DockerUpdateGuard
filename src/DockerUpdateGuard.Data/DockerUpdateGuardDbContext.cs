@@ -1,5 +1,6 @@
 using DockerUpdateGuard.Data.Entities;
 
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace DockerUpdateGuard.Data;
@@ -7,7 +8,7 @@ namespace DockerUpdateGuard.Data;
 /// <summary>
 /// EF Core database context for DockerUpdateGuard
 /// </summary>
-public class DockerUpdateGuardDbContext : DbContext
+public class DockerUpdateGuardDbContext : DbContext, IDataProtectionKeyContext
 {
     #region Constructors
 
@@ -99,6 +100,11 @@ public class DockerUpdateGuardDbContext : DbContext
     /// </summary>
     public DbSet<RuntimeContainerResourceSample> RuntimeContainerResourceSamples => Set<RuntimeContainerResourceSample>();
 
+    /// <summary>
+    /// Sessions of signed-in users
+    /// </summary>
+    public DbSet<SignInSession> SignInSessions => Set<SignInSession>();
+
     #endregion // Properties
 
     #region DbContext
@@ -112,4 +118,11 @@ public class DockerUpdateGuardDbContext : DbContext
     }
 
     #endregion // DbContext
+
+    #region IDataProtectionKeyContext
+
+    /// <inheritdoc/>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    #endregion // IDataProtectionKeyContext
 }

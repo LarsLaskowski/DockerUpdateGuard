@@ -11,12 +11,15 @@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="icon" type="image/svg+xml" href="@Assets["favicon.svg"]" />
     <ImportMap />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet @rendermode="_renderMode" />
 </head>
 <body>
     <CircuitErrorNotice />
-    <ConnectionNotice />
-    <Routes @rendermode="InteractiveServer" />
+    @if (_renderMode is not null)
+    {
+        <ConnectionNotice />
+    }
+    <Routes @rendermode="_renderMode" />
     <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
