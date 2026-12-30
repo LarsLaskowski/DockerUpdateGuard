@@ -239,6 +239,19 @@ without handing back: pass `TestContext.CancellationToken` to every call that ac
 (MSTEST0049 / S8949), and use the specific `Assert` member instead of `Assert.IsTrue(...)` or
 `StringAssert` (MSTEST0037 / MSTEST0046).
 
+**Dialog tests.** A bUnit test of a component that asks through a dialog constrains neither how the click handler awaits
+its action nor when the component renders:
+
+- Start the click without awaiting it (`var click = ObservedImageActionAssert.ClickAsync(…);`), answer the dialog, then
+  await `click` with a time bound. bUnit's `ClickAsync` ends only when the handler is done, so a click awaited before the
+  answer hangs as soon as the handler awaits the dialog; one never awaited hides the handler's exception.
+- Wait for the outcome on a signal the component's callbacks complete (a `TaskCompletionSource`, as in
+  `ObservedImageStateControlTests`), not with `WaitForAssertionAsync` on the component: that checks again only when the
+  component renders, so it can force a `StateHasChanged` only the test needs. Wait on the markup only where the markup is
+  the asserted behavior. A cancelled dialog raises no callback: wait until the dialog provider shows no dialog.
+
+Existing tests that await the click first move to this form when they are changed.
+
 ## Skeleton
 
 New members with their full signature, XML docs and `#region` blocks, bodies
