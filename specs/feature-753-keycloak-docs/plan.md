@@ -20,7 +20,7 @@ digest checked) or from P1, the orchestrator's run of that image ([measurements.
 | 1 | The newest stable Keycloak on Docker Hub is 26.8.4 | tags listing of `keycloak/keycloak`, 2027-01-02 | confirmed |
 | 2 | The admin console cannot start over plain HTTP under a LAN address | admin UI initializes `keycloak-js` 26.2.2 with `login-required` and `pkceMethod: "S256"`; `createUUID` and the SHA-256 digest throw `Web Crypto API is not available.` outside a secure context | confirmed |
 | 3 | With `start-dev` and no `KC_HOSTNAME` Keycloak builds its addresses from each request, so console and application may use different ones | P1 (a) | confirmed |
-| 4 | The admin labels of *Approach* exist as texts | `messages_en.properties` and the sources in the source maps of `keycloak-admin-ui-26.8.4.jar` | confirmed |
+| 4 | The admin labels of the section exist as texts | `messages_en.properties` and the sources in the source maps of `keycloak-admin-ui-26.8.4.jar` | confirmed |
 | 5 | The mapper type is called `User Realm Role`, and *Multivalued* is on by default | `UserRealmRoleMappingMapper.class` | confirmed |
 | 6 | With it, the ID token carries `roles` as a top-level list | P1 (c) | confirmed |
 | 7 | The copy button fails over an insecure context, and works under `localhost` | `CopyToClipboardButton.tsx` uses `navigator.clipboard` | confirmed |
@@ -34,7 +34,7 @@ digest checked) or from P1, the orchestrator's run of that image ([measurements.
 | 15 | The container reaches the host's own LAN address | to verify: dry run, Product Manager, step 7 | unverified |
 | 16 | A first login of a user with e-mail, first and last name and a permanent password asks for nothing more; sign-out returns to `/signed-out` | to verify: dry run, Product Manager, step 7 | unverified |
 | 17 | `External requests` is a new realm's default | P1 (b) | confirmed |
-| 18 | The labels stand where *Approach* places them | to verify: dry run, Product Manager, step 7 | unverified |
+| 18 | The labels stand where the section places them | to verify: dry run, Product Manager, step 7 | unverified |
 | 19 | The console works under `http://localhost` through the tunnel | to verify: dry run, Product Manager, step 7 | unverified |
 
 ## Acceptance criteria
@@ -54,6 +54,7 @@ No unit test: see *Verification without tests*.
 | AC5 | check: the Reviewer | — |
 | AC6 | check: the Reviewer | — |
 | AC7 | check: the Reviewer | — |
+| AC8 | check: the Tester (compose lines, JSON block), the Reviewer (text) | — |
 
 ## Verification without tests
 
@@ -70,11 +71,15 @@ code.
   `KEYCLOAK_ADMIN_PASSWORD`, and (c) without `OIDC_AUTHORITY`: a non-zero exit naming the variable; (d) `ClientSecret`
   set: it arrives. In the output the Keycloak image has an exact version and its volume is a named one. The Tester also
   confirms that `.github/dependabot.yml` parses and its entry names the image exactly as the compose file does.
-- AC4: check: the Reviewer compares the section with *Approach* and the dry-run result.
+- AC4: check: the Reviewer compares the section with the criterion, *Security notes* and the dry-run result.
 - AC5: check: the Reviewer compares the list with `SignInServiceCollectionExtensions.cs` and `ContainerActionRole.cs`.
 - AC6: check: the Reviewer follows each link to its rule.
 - AC7: check: the Reviewer searches the named files for statements that still give the closed network as the only or
   the normal protection.
+- AC8: check: the Tester puts the section's lines into a scratch copy of `docs/docker-compose.minimal.yml` and runs
+  `docker compose config`: exit 0 with the secret set, a non-zero exit naming `OIDC_CLIENT_SECRET` without it. The `json`
+  block parses, and its keys exist in `src/DockerUpdateGuard/appsettings.json`. The Reviewer compares the section with *Existing realm* and follows its links. A run of the Product Manager against the
+  existing realm is further evidence here, but does not replace the *Dry run* below, which covers the example file.
 
 **Dry run.** Step 7, before the documentation is reviewed. On the LAN host: clone the branch, run `docker build -f
 src/DockerUpdateGuard/Dockerfile -t networlddev/dockerupdateguard:latest .`, and copy `docs/docker-compose.keycloak.yml`
@@ -110,49 +115,38 @@ administrator password and the client secret without a value, the latter with th
 **`.github/dependabot.yml`**, `docker-compose` entry: ignore `keycloak/keycloak` for `version-update:semver-minor` and
 `semver-major`, and name the reason in the comment above.
 
-**`INSTALL.md`**, new section `## Sign-in with Keycloak (example)` before *Behind a reverse proxy*; the sentence below
-the table of tiers points to it as an example, not a fourth tier. Headings `###`, numbered steps inside:
+**`INSTALL.md`**, section `## Sign-in with Keycloak (example)` before *Behind a reverse proxy*, linked below the table of
+tiers as an example, not a fourth tier. Built (G1): its eleven numbered steps now state the order, labels and values.
 
-1. *Before you start*: Linux host with Compose, its LAN address (`192.168.10.20` as the sample), SSH access or a browser
-   on the host, an existing Portainer for container actions; version 1.5.0 is the first with the sign-in, an older image
-   ignores the settings and stays open; existing installations take only the `DockerUpdateGuard__Authentication__*`
-   lines and do not start the example beside their own.
-2. *Download and configure*: new directory, the two downloads, `.env` with `POSTGRES_PASSWORD`, `DOCKER_GID`,
-   `KEYCLOAK_ADMIN_PASSWORD`, `AllowedHosts=192.168.10.20` (every name and address the UI is opened with),
-   `OIDC_AUTHORITY=http://192.168.10.20:8081/realms/dockerupdateguard`. One address for browser
-   and container, neither `localhost` nor the service name; a DNS name only if the container resolves it.
-3. *Start Keycloak*: `docker compose up -d keycloak`.
-4. *Open the admin console*: `ssh -L 8081:localhost:8081 <user>@192.168.10.20`, then `http://localhost:8081/admin`, user
-   `admin`, and why it has to be `localhost`. If port 8081 is taken on the own machine, another left-hand port works.
-5. *Set up the realm*, labels of Keycloak 26.8:
-   - **Manage realms** > **Create realm**: **Realm name** `dockerupdateguard`, **Create**.
-   - **Clients** > **Create client**: **Client ID** `dockerupdateguard`, **Next**; **Client authentication** on, only
-     **Standard flow** checked, **Next**; **Valid redirect URIs** `http://192.168.10.20:8080/signin-oidc`, **Valid post
-     logout redirect URIs** `http://192.168.10.20:8080/signout-callback-oidc`, **Save**. Exact addresses, no wildcard.
-   - **Realm roles** > **Create role**: **Role name** `container-operator`, **Save**.
-   - **Clients** > `dockerupdateguard` > **Client scopes** > `dockerupdateguard-dedicated` > **Configure a new mapper** >
-     **User Realm Role**: **Name** and **Token Claim Name** `roles`, **Multivalued** and **Add to ID token** on, **Save**.
-   - **Users**, two users: **Username**, **Email**, **First name**, **Last name**, **Create**; **Credentials** > **Set
-     password**, **Temporary** off. For one of them **Role mapping** > **Assign role** > **Realm roles** >
-     `container-operator` > **Assign**.
-6. *Start DockerUpdateGuard*: **Clients** > `dockerupdateguard` > **Credentials** > **Client Secret** into
-   `OIDC_CLIENT_SECRET`, then `docker compose up -d`.
-7. *Check*: from inside the container `docker compose exec dockerupdateguard sh -c 'wget -qO-
-   "$DockerUpdateGuard__Authentication__Authority/.well-known/openid-configuration"'`, whose `issuer` must equal
-   `OIDC_AUTHORITY`; then the UI in a private window must lead to the Keycloak login. If the UI opens at once, the image is
-   too old. Then both users, with the texts of S2 and S3.
-8. *Container actions*: the `DockerUpdateGuard__DockerInstances__0__Portainer__*` lines for an existing Portainer, linked to
-   the README keys; its transport warning stays there.
-9. *If something does not work*, a list: no way to the discovery address (host firewall), `HTTPS required` (the request came from an address that is not private, which **Realm
-   settings** > **General** > **Require SSL** refuses over plain HTTP; use a private address or HTTPS, and do not switch
-   the setting off), everyone without the role (the mapper; Keycloak's own claim is nested; a
-   new role counts at the next sign-in), the application restarting (client secret missing).
-10. *Before you rely on it*: plain HTTP exposes secret, tokens and passwords; the session cookie goes to every port of
-    the host name, Keycloak and Portainer included; every account of the realm may use the UI; `down` keeps the data,
-    `down -v` deletes it; replace the bootstrap administrator.
-11. *Other providers and networks*: link to the requirements in `sign-in.md`; private CA in `/app/certs` with an `https`
-    authority and `AllowInsecureHttp` off; the proxy with forwarded headers and both `AllowedHosts`, and the redirect URIs
-    then with the proxy's `https` address.
+**Existing realm** (G2): `INSTALL.md`, new section `## Sign-in with an existing Keycloak realm` between the example and
+*Behind a reverse proxy*. One sentence in the example's introduction and one in the existing-installation note of its
+step 1 link it. It repeats no admin label of the example, so a new Keycloak version is corrected in one place. Order:
+
+1. Needs: DockerUpdateGuard 1.5.0 or later (an older image ignores the settings and stays open); the realm's address,
+   reachable under the same name from browser and container. Nothing of `docs/docker-compose.keycloak.yml` is started.
+2. In the existing realm, items 2 to 4 of the example's step 5 (client, role, mapper), linked. Differences: no realm and
+   no users are created; the redirect addresses are the UI's own, with its scheme, host and port; labels are those of
+   26.8 and can differ; the mapper sits on this client's dedicated scope, so other clients' tokens do not change. Then
+   the role is assigned to those who may run container actions (item 6).
+3. The client secret as `OIDC_CLIENT_SECRET` in `.env`, and under `environment:` of `dockerupdateguard`, in a `yaml`
+   block: `Enabled: "true"`, `Authority: "https://keycloak.example.lan/realms/<realm>"`, `ClientId:
+   "dockerupdateguard"`, `ClientSecret: "${OIDC_CLIENT_SECRET:?Set OIDC_CLIENT_SECRET in .env}"`,
+   `ContainerActionRole: "container-operator"`.
+4. Or, with a mounted `appsettings.json`: a `json` block `"Authentication": { … }` with `Enabled` (`true`), `Authority`,
+   `ClientId` and `ContainerActionRole`, to go inside the file's existing `DockerUpdateGuard` object, other keys keep
+   their defaults. No `ClientSecret` in the file: it comes as the environment variable
+   `DockerUpdateGuard__Authentication__ClientSecret`, by the compose line of item 3 or, for `docker run`, from a file
+   through `--env-file`. Environment variables win over the file, so the other lines of item 3 are not set as well.
+5. For both, in the text and not in the blocks: `AllowInsecureHttp` only for an `http` address, with the warning of N4.
+   Private CA: link to step 11.
+6. Apply: the new variable needs the container recreated (`docker compose up -d`, or remove it and run it again with
+   its previous options); a later change of the file alone needs `docker compose restart dockerupdateguard` or `docker
+   restart`, since these settings are read only at startup.
+7. Check: the command of step 7 reads the address from an environment variable, which is missing with a file, so the
+   section gives its own, `docker exec <container> wget -qO- <Authority>/.well-known/openid-configuration`; the `issuer`
+   must equal `Authority`. Then the browser check of step 7, linked.
+8. Every account of the realm may use the UI, only container actions need the role; restricting it is Keycloak's task.
+   Links to steps 9 and 10.
 
 Early draft PR: no
 
@@ -189,7 +183,8 @@ None; no existing test reads these files.
 
 ## Areas
 
-- `docs/areas/sign-in.md` (+130 words): *Provider and sign-in flow* gets the complete list of AC5 and a link to the steps.
+- `docs/areas/sign-in.md` (+140 words): *Provider and sign-in flow* gets the complete list of AC5 and a link to the steps,
+  in G2 also one to the section on an existing realm.
 - `docs/areas/hosting.md` (+15 words): the first point of *Security posture* is reworded in place: the sign-in is the
   recommended protection, linked to the steps; the perimeter is for deployments without it. The file is 22 words below its
   limit, so nothing else is added there.
@@ -198,7 +193,7 @@ None; no existing test reads these files.
 
 All by the Dev:
 
-- `INSTALL.md`: the new section; the sentence at the tiers; *Security notes* recommends the sign-in and links the steps.
+- `INSTALL.md`: the new section, in G2 also the one on an existing realm with its two links; the sentence at the tiers; *Security notes* recommends the sign-in and links the steps.
 - `DOCKER.md`: the `DockerUpdateGuard:Authentication` row links the steps too; *Required configuration* recommends the
   sign-in next to `AllowedHosts`; *Networking* adds the optional OpenID Connect provider.
 - `README.md`: *Docker image* names the example; *`DockerUpdateGuard:Authentication`* links the steps; the sentence "so run

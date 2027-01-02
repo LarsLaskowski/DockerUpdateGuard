@@ -28,6 +28,10 @@ as the normal protection of the UI.
   TLS-terminating proxy, when the operator reads the section, then it names the setting for that case.
 - S7: Given an operator who wants no identity provider, when they start the minimal compose file as before, then the UI
   opens without a sign-in and no new variable is asked for.
+- S8: Given a running DockerUpdateGuard, configured by environment variables or by a mounted `appsettings.json`, and a
+  running Keycloak with a realm in use, when the operator follows the
+  section on an existing realm, then DockerUpdateGuard asks for a sign-in at that realm, without a second Keycloak, a
+  new realm or a change to the realm's other clients.
 
 ## Errors and edge cases
 
@@ -103,6 +107,15 @@ as the normal protection of the UI.
   network for deployments without it; `INSTALL.md`, `DOCKER.md`, `README.md`, `.env.example` and
   `docs/ARCHITECTURE.md` agree and lead
   to the steps (S5).
+- AC8: `INSTALL.md` has a section of its own on connecting an existing Keycloak realm, which the example's introduction
+  and its note on existing installations link. It links the example's steps for the client, its two redirect addresses,
+  the role and the mapper instead of repeating them, and names what differs: the realm and its users exist, and labels
+  can differ in another Keycloak version. It gives the settings for both kinds of installation, the
+  `DockerUpdateGuard__Authentication__*` lines and the `DockerUpdateGuard:Authentication` block of a mounted
+  `appsettings.json`, in both with the client secret from an environment variable, which wins over the file. It says
+  that a change needs a restart, and names `AllowInsecureHttp` for a realm without TLS only, the
+  private CA, version 1.5.0 as the first with the sign-in, that every account of the realm may use the UI, and how to
+  check the result (S8, E2, E5, E7, N4).
 
 ## Out of scope
 
@@ -145,3 +158,9 @@ as the normal protection of the UI.
   variable that stops Keycloak's start.
 - m10 (copy button over HTTP, users' first login): accepted for the plan, no criterion. The steps have the secret
   revealed and selected by hand and create users whose first login asks for nothing more; the dry run confirms both.
+
+## Amendments
+
+| Criterion | Change | Reason | Step | Decided by |
+| --------- | ------ | ------ | ---- | ---------- |
+| AC8 | added, with S8 | The Product Manager runs a Keycloak already and asked for a section on connecting its existing realm, also for its running container with an `appsettings.json` | 7 | Product Manager |
