@@ -1,7 +1,7 @@
 # Spec: Keycloak example and operator documentation for the sign-in
 
 Source: Issue #753
-Status: Draft
+Status: Approved by Product Manager
 
 ## Problem
 
@@ -63,6 +63,8 @@ as the normal protection of the UI.
 - N5: The steps are written for a Linux host with Docker Compose on the LAN, over plain HTTP, opened from another machine
   by IP address or DNS name. They need no DNS and no TLS: they use the host's IP address, and a DNS name
   only when the application container resolves it too. Container actions need an existing Portainer.
+  Keycloak's admin console does not start over plain HTTP under another name than `localhost`, so the steps open only
+  the console as `localhost`, through an SSH tunnel to the host; the sign-in itself uses the host's address.
 - N6: The steps use the exact menu and field labels of the pinned Keycloak version and name that version, since labels
   can change with a later one. The Product Manager's run confirms them before the documentation is reviewed.
   Dependabot raises only the patch version of the Keycloak image; a new minor or major version is raised by hand
