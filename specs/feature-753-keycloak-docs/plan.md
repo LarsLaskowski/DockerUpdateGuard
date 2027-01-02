@@ -98,16 +98,9 @@ the file. AC3 checks the compose part, the dry run the rest.
 
 **`docs/docker-compose.keycloak.yml`** is self-contained like the other three, from the minimal file plus Keycloak.
 
-- Header: an example, not for production, because of development mode with its built-in database, plain HTTP and a
-  bootstrap administrator; needs an image with the sign-in (1.5.0 or later); see `INSTALL.md`.
-- Service `keycloak`: `keycloak/keycloak:26.8.4`, `command: ["start-dev"]`, container name `dockerupdateguard-keycloak`,
-  restart as the others, port `8081:8080`, volume `dockerupdateguard-keycloak-data:/opt/keycloak/data`,
-  `KC_BOOTSTRAP_ADMIN_USERNAME: admin`, `KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?…}`. No `KC_HOSTNAME`
-  (fact 3).
-- Service `dockerupdateguard`: as in the minimal file, `AllowedHosts:` without a value included, plus
-  `DockerUpdateGuard__Authentication__` `Enabled: "true"`, `Authority: ${OIDC_AUTHORITY:?…}`, `AllowInsecureHttp: "true"`,
-  `ClientId: "dockerupdateguard"`, `ClientSecret: ${OIDC_CLIENT_SECRET:-}`, `ContainerActionRole: "container-operator"`.
-  No dependency on `keycloak`: the application starts without its provider.
+Built (G1): the file states the services and their settings. Three choices in it are deliberate: no `KC_HOSTNAME` (fact 3),
+no dependency of the application on `keycloak` (it starts without its provider), and an empty default for the client
+secret only (spec E1).
 
 **`docs/.env.example`** gets a last block "Sign-in with the Keycloak example", all three variables commented out, the
 administrator password and the client secret without a value, the latter with the note to fill it only with the real one.
@@ -126,8 +119,10 @@ step 1 link it. It repeats no admin label of the example, so a new Keycloak vers
    reachable under the same name from browser and container. Nothing of `docs/docker-compose.keycloak.yml` is started.
 2. In the existing realm, items 2 to 4 of the example's step 5 (client, role, mapper), linked. Differences: no realm and
    no users are created; the redirect addresses are the UI's own, with its scheme, host and port; labels are those of
-   26.8 and can differ; the mapper sits on this client's dedicated scope, so other clients' tokens do not change. Then
-   the role is assigned to those who may run container actions (item 6).
+   26.8 and can differ; the mapper sits on this client's dedicated scope, so other clients get no claim `roles` from it. The role
+   belongs to the whole realm and can appear in Keycloak's own role claim for other clients, so if the realm already has a
+   role `container-operator`, another name is used, also in `ContainerActionRole`. Then the role is assigned to those who may
+   run container actions (item 6).
 3. The client secret as `OIDC_CLIENT_SECRET` in `.env`, and under `environment:` of `dockerupdateguard`, in a `yaml`
    block: `Enabled: "true"`, `Authority: "https://keycloak.example.lan/realms/<realm>"`, `ClientId:
    "dockerupdateguard"`, `ClientSecret: "${OIDC_CLIENT_SECRET:?Set OIDC_CLIENT_SECRET in .env}"`,
@@ -144,7 +139,9 @@ step 1 link it. It repeats no admin label of the example, so a new Keycloak vers
    restart`, since these settings are read only at startup.
 7. Check: the command of step 7 reads the address from an environment variable, which is missing with a file, so the
    section gives its own, `docker exec <container> wget -qO- <Authority>/.well-known/openid-configuration`; the `issuer`
-   must equal `Authority`. Then the browser check of step 7, linked.
+   must equal `Authority`. With a private CA this command reports a certificate error even when all is well, because only
+   the application trusts `/app/certs`: the section says so, says not to switch to `http` for it, and relies on the browser
+   check and the application's log instead. Then the browser check of step 7, linked.
 8. Every account of the realm may use the UI, only container actions need the role; restricting it is Keycloak's task.
    Links to steps 9 and 10.
 
@@ -302,3 +299,47 @@ Relevant files:
 - /home/user/DockerUpdateGuard/docs/areas/hosting.md
 - /home/user/DockerUpdateGuard/docs/areas/sign-in.md
 - /home/user/DockerUpdateGuard/docs/.env.example
+
+Security plan review, feature 753-keycloak-docs, delta round. Reviewed at SHA ef3a070c4f8d75c1e96fb45533c27c6c6f2f75b2, `git diff ca5c0cb ef3a070 -- specs/` (working tree clean).
+
+**Result:** no blocking finding. There are two non-blocking findings, both exact edits of `plan.md`. The tier stays `standard`: G2 is documentation only, and the listed security areas cover it. All five findings of my first round are in the built files or the plan (`AllowedHosts`, **Require SSL**, empty placeholders, Keycloak minor versions, area list).
+
+### Checked and in order
+- **Client secret:** it is never put in `appsettings.json`; it comes from `.env` or from a file through `--env-file`, so not on a command line. I put item 3's lines into a scratch copy of `docs/docker-compose.minimal.yml` and ran `docker compose -f m.yml --env-file <e1|e2> config`:
+  - Without the secret: `required variable OIDC_CLIENT_SECRET is missing a value: Set OIDC_CLIENT_SECRET in .env`, exit 1.
+  - With it: the value arrives, exit 0.
+- **No silent opening:** with the file's `Enabled: true` and no secret, the start stops (`docs/areas/sign-in.md`, *Settings*). If the file is saved while the container still runs, the sign-in stays as it was at startup, and reads of the now invalid configuration fail until the container is recreated (`docs/areas/hosting.md`, *Configuration reload*). An image that is too old stays open; item 1 names this and the linked browser check catches it.
+- **Transport:** neither block contains `AllowInsecureHttp`, so the section defaults to `https`.
+- **Who gets in:** item 8 says that every account of the realm may use the UI. That matters more for a realm in use than for the example, and the plan covers it.
+
+### Findings
+
+**1. [NON-BLOCKING, verbatim] The discovery check fails with a private CA although the sign-in works.**
+- **Evidence:** `src/DockerUpdateGuard/entrypoint.sh` adds the CAs of `/app/certs` only by `export SSL_CERT_DIR` in its own process, just before `exec dotnet`. A `docker exec` process gets the container's configured environment, not that export, so `wget` in item 7 does not see the CA. An existing realm such as `https://keycloak.example.lan`, the section's own sample, often has such a certificate. The operator then sees a certificate error in a correct setup and may switch to `http` with `AllowInsecureHttp`. The `wget` failure itself was not run; that needs a Docker daemon, which this session does not have.
+- As it stands: ``   section gives its own, `docker exec <container> wget -qO- <Authority>/.well-known/openid-configuration`; the `issuer`
+   must equal `Authority`. Then the browser check of step 7, linked.``
+- As it should read: ``   section gives its own, `docker exec <container> wget -qO- <Authority>/.well-known/openid-configuration`; the `issuer`
+   must equal `Authority`. With a private CA this command reports a certificate error even when all is well, because only
+   the application trusts `/app/certs`: the section says so, says not to switch to `http` for it, and relies on the browser
+   check and the application's log instead. Then the browser check of step 7, linked.``
+- Recommendation: fix now
+
+**2. [NON-BLOCKING, verbatim] "Other clients' tokens do not change" is too strong.**
+- **Evidence:** item 2 creates a realm role and assigns it to users. The mapper does affect only this client, but Keycloak also puts a user's realm roles into its own nested claim `realm_access.roles`, by default in the access tokens of the realm's other clients. This is the nested claim that spec E3 and `INSTALL.md` step 5 describe. The new role name therefore appears there for the users who get it. In a realm in use, another application with a role of the same name would grant rights by it. The default for other clients is from my knowledge of Keycloak; I did not measure it.
+- As it stands: ``the mapper sits on this client's dedicated scope, so other clients' tokens do not change. Then
+   the role is assigned to those who may run container actions (item 6).``
+- As it should read: ``the mapper sits on this client's dedicated scope, so other clients get no claim `roles` from it. The role
+   belongs to the whole realm and can appear in Keycloak's own role claim for other clients, so if the realm already has a
+   role `container-operator`, another name is used, also in `ContainerActionRole`. Then the role is assigned to those who may
+   run container actions (item 6).``
+- Recommendation: fix now
+
+### Not run
+- The sign-in against an existing realm, and item 7's `wget` against a private CA. Both need a Docker daemon and a Keycloak. The Product Manager's run against the existing realm would show both, if that realm uses a private CA.
+
+Relevant files:
+- /home/user/DockerUpdateGuard/specs/feature-753-keycloak-docs/plan.md
+- /home/user/DockerUpdateGuard/specs/feature-753-keycloak-docs/spec.md
+- /home/user/DockerUpdateGuard/INSTALL.md
+- /home/user/DockerUpdateGuard/src/DockerUpdateGuard/entrypoint.sh
+- /home/user/DockerUpdateGuard/docs/areas/hosting.md
