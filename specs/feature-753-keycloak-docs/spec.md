@@ -35,26 +35,38 @@ as the normal protection of the UI.
   therefore start Keycloak first, and the compose file lets it start while the secret is not yet set.
 - E2: Browser and application container must reach Keycloak under the same address, since it is also the issuer.
   `localhost` and the compose service name each work for one of them only; the steps say so and use one address.
+  A host firewall can block the container's way to the host's own address while the browser gets through. The steps
+  check the discovery address from inside the application container before the first sign-in, and name the firewall as
+  a cause when it fails.
 - E3: Keycloak's own realm roles are nested and not in the flat `roles` claim of the ID token. Without the mapper
   sign-in works and every user is without the role; the section names this symptom and its cause.
 - E4: Without Portainer the UI shows no *Container actions* to anyone, so S2 and S3 cannot be seen; the steps say so.
 - E5: Every account of the realm may use the rest of the UI; the section says so and that restricting this is the
   provider's task.
+- E6: `docker compose down` followed by `up`, or recreating the Keycloak container, keeps the realm, client, role,
+  users and client secret: Keycloak's data is in a named volume. `down -v` deletes them, and the steps say so.
+- E7: An existing installation keeps its compose file and takes over only the `DockerUpdateGuard__Authentication__*`
+  lines. The steps say that the example is not started beside it, since container names and port collide.
 
 ## Non-functional requirements
 
 - N1: The Keycloak image is pinned to an exact version, never `latest`. The file's header calls it an example, names
   what makes it unfit for production, and points to `INSTALL.md`.
 - N2: No usable secret is committed: the Keycloak administrator password, database password and client secret come from
-  `.env`, and `.env.example` holds at most placeholders for them.
+  `.env`, and `.env.example`
+  leaves the client secret unset: a filled placeholder would pass validation and fail every sign-in.
 - N3: The other compose files, and the meaning of a `.env` written for them, do not change. No application code, setting
   or default changes.
 - N4: Plain HTTP appears only as the LAN case, with the warning that client secret, tokens and passwords travel
-  unencrypted.
+  unencrypted. The steps also name that Keycloak and every other web application under the same host name receive the
+  session cookie, linked to *Cookies across ports* in `sign-in.md`.
 - N5: The steps are written for a Linux host with Docker Compose on the LAN, over plain HTTP, opened from another machine
-  by IP address or DNS name. They need no DNS and no TLS. Container actions need an existing Portainer.
+  by IP address or DNS name. They need no DNS and no TLS: they use the host's IP address, and a DNS name
+  only when the application container resolves it too. Container actions need an existing Portainer.
 - N6: The steps use the exact menu and field labels of the pinned Keycloak version and name that version, since labels
   can change with a later one. The Product Manager's run confirms them before the documentation is reviewed.
+  Dependabot raises only the patch version of the Keycloak image; a new minor or major version is raised by hand
+  together with a check of the steps, as `docs/CONTRIBUTING.md` says. The steps name the minor version (such as `26.8`).
 
 ## Acceptance criteria
 
@@ -64,20 +76,30 @@ as the normal protection of the UI.
 - AC2: The minimal compose file is unchanged and runs without any identity provider, also with the new `.env.example`
   (S7, N3).
 - AC3: `docs/docker-compose.keycloak.yml` is valid on its own, pins Keycloak, is labeled an example, takes its secrets
-  from `.env`, and can start Keycloak before the client secret is set (S1, E1, N1, N2).
+  from `.env`, keeps Keycloak's data in a named volume, and can start Keycloak before the client secret is set.
+  Dependabot leaves minor and major versions of the image alone, and `docs/CONTRIBUTING.md` describes that update (S1,
+  E1, E6, N1, N2, N6).
 - AC4: `INSTALL.md` has the steps in the order they are run: one address for Keycloak, realm, confidential client,
   redirect URI `/signin-oidc`, post-logout redirect URI `/signout-callback-oidc`, role, the mapper that puts the roles
-  as a list into the top-level ID token claim `roles`, two users, the settings, the start and the check; with the notes
-  of E2 to E5 (S1, S2, S3, S4, E2, E3, E4, E5, N6).
-- AC5: The documentation lists what any provider must offer: a discovery document, the authorization code flow with
-  PKCE and `response_mode=query`, a confidential client whose secret is accepted in the token request's body, both
-  redirect URIs, and the role as a string or list of strings in a top-level ID token claim. An end-session page is
-  optional (S5).
+  as a list into the top-level ID token claim `roles`, two users, the settings, the start, the
+  check of the discovery address from inside the container, and the check that the UI asks for a sign-in. It names the
+  first version that has the sign-in and that an older image ignores the settings and stays open, and has the notes of
+  E2 to E7 and N4 (S1, S2, S3, S4, E2, E3, E4, E5, E6, E7, N4, N5,
+  N6).
+- AC5: The documentation lists what any provider must offer: a discovery document below the configured
+  `Authority`, reachable under that same address from the browser and from the application container, the
+  authorization code flow with PKCE and `response_mode=query`, a confidential client whose secret is accepted in
+  the token request's body, both
+  redirect URIs, and the role as a string or list of strings in a top-level ID token claim. It adds that
+  `openid` and `profile` are requested by default, that a provider tying the role claim to another scope needs
+  `Scopes`, and that an end-session page is optional (S5).
 - AC6: The documentation names, each linked to its existing rules: a private CA through `/app/certs`, a provider without
   TLS through `AllowInsecureHttp` with the warning of N4, and behind a proxy the forwarded headers together with
-  `AllowedHosts` (S6, N4).
+  the top-level `AllowedHosts`, and `ForwardedHeaders:AllowedHosts` when the proxy sends another `Host` than the
+  browser's (S6, N4).
 - AC7: *Security posture* in `hosting.md` recommends the sign-in as the protection of the UI and keeps the closed
-  network for deployments without it; `INSTALL.md`, `DOCKER.md`, `.env.example` and `docs/ARCHITECTURE.md` agree and lead
+  network for deployments without it; `INSTALL.md`, `DOCKER.md`, `README.md`, `.env.example` and
+  `docs/ARCHITECTURE.md` agree and lead
   to the steps (S5).
 
 ## Out of scope
@@ -101,3 +123,23 @@ as the normal protection of the UI.
   it.
 - `docs/areas/sign-in.md`, *Provider and sign-in flow*: the requirements on a provider, complete; link to the steps in
   `INSTALL.md`.
+
+## Challenge
+
+- M1 (Keycloak's data is lost with its container): accepted. E6 is new, AC3 requires the named volume.
+- M2 (Dependabot breaks the link between image and labels): accepted with the alternative. Only minor and major versions
+  are ignored, so security patches still arrive; the steps name the minor version (N6, AC3).
+- m1 (the check can pass on an open UI): accepted, AC4. The plan states how the branch image takes the place of
+  `networlddev/dockerupdateguard:latest` in the dry run, and that `docker compose pull` would undo it.
+- m2 (firewall between container and host): accepted, E2 and AC4.
+- m3 (DNS name inside the container): accepted, N5. The plan adds a note on Keycloak's *Require SSL*, which by default
+  allows plain HTTP only from private addresses; the dry run confirms its label and effect.
+- m4 (`README.md` missing): accepted, AC7.
+- m5 (two settings named `AllowedHosts`): accepted, AC6.
+- m6 (discovery address, scopes): accepted, AC5.
+- m7 (existing installations): accepted, E7 and AC4.
+- m8 (session cookie reaches other ports): accepted, N4.
+- m9 (client secret placeholder, no `:?`): accepted. N2 rules out the placeholder; E1 and AC3 already rule out a
+  variable that stops Keycloak's start.
+- m10 (copy button over HTTP, users' first login): accepted for the plan, no criterion. The steps have the secret
+  revealed and selected by hand and create users whose first login asks for nothing more; the dry run confirms both.
