@@ -258,7 +258,8 @@ non-root user; see [DOCKER.md](DOCKER.md).
 These steps start DockerUpdateGuard, PostgreSQL and a Keycloak server from `docs/docker-compose.keycloak.yml` and set
 up the sign-in. It is an example to learn and try the setup with, not for production: Keycloak runs in development mode
 with its built-in database, over plain HTTP and with a bootstrap administrator. The admin page labels below are those of
-Keycloak 26.8.
+Keycloak 26.8. If you already run Keycloak, follow [Sign-in with an existing Keycloak realm](#sign-in-with-an-existing-keycloak-realm)
+instead.
 
 ### 1. Before you start
 
@@ -270,6 +271,7 @@ Keycloak 26.8.
   open.**
 - If you already run DockerUpdateGuard, do not start this example beside it: the container names and port 8080
   collide. Keep your compose file and take over only the `DockerUpdateGuard__Authentication__*` lines of the example.
+  With a Keycloak of your own, see [Sign-in with an existing Keycloak realm](#sign-in-with-an-existing-keycloak-realm).
 
 ### 2. Download and configure
 
@@ -434,6 +436,102 @@ A role given to a signed-in user counts after signing out and in again.
   and `DockerUpdateGuard:ForwardedHeaders:AllowedHosts` when the proxy sends another `Host` than the browser's
   ([Behind a reverse proxy](#behind-a-reverse-proxy)). Register the two redirect addresses with the proxy's `https`
   address.
+
+## Sign-in with an existing Keycloak realm
+
+This connects a DockerUpdateGuard you already run to a realm of a Keycloak you already run. Nothing of
+`docs/docker-compose.keycloak.yml` is started.
+
+### What you need
+
+- DockerUpdateGuard 1.5.0 or later ([Updating](#updating)). **An older image ignores the sign-in settings and leaves the
+  UI open.**
+- The address of the realm, such as `https://keycloak.example.lan/realms/<realm>`, reachable under the same name from
+  your browser and from the application container.
+
+### In the realm
+
+Do items 2 to 4 of [step 5 of the example](#5-set-up-the-realm) in your realm: the client, the role and the mapper.
+What differs:
+
+- Create no realm and no users. Yours exist.
+- The two redirect addresses are those of your UI, with its scheme, host and port: its address followed by
+  `/signin-oidc` and by `/signout-callback-oidc`.
+- The labels there are those of Keycloak 26.8 and can differ in your version.
+- The mapper sits on this client's dedicated scope, so other clients get no claim `roles` from it.
+- The role belongs to the whole realm and can appear in Keycloak's own role claim for other clients. If the realm
+  already has a role `container-operator`, use another name, also in `ContainerActionRole`.
+
+Then assign the role to those who may run container actions, as in item 6 of that step.
+
+### Settings with environment variables
+
+Add the client secret, which Keycloak shows for the client ([step 6](#6-start-dockerupdateguard)), as
+`OIDC_CLIENT_SECRET` to the `.env` beside your compose file, and these lines under `environment:` of `dockerupdateguard`:
+
+```yaml
+      DockerUpdateGuard__Authentication__Enabled: "true"
+      DockerUpdateGuard__Authentication__Authority: "https://keycloak.example.lan/realms/<realm>"
+      DockerUpdateGuard__Authentication__ClientId: "dockerupdateguard"
+      DockerUpdateGuard__Authentication__ClientSecret: "${OIDC_CLIENT_SECRET:?Set OIDC_CLIENT_SECRET in .env}"
+      DockerUpdateGuard__Authentication__ContainerActionRole: "container-operator"
+```
+
+### Settings with a mounted `appsettings.json`
+
+Instead of the lines above, add the `Authentication` object inside the `DockerUpdateGuard` object your file already has.
+The keys not named here keep their defaults.
+
+```json
+{
+  "DockerUpdateGuard": {
+    "Authentication": {
+      "Enabled": true,
+      "Authority": "https://keycloak.example.lan/realms/<realm>",
+      "ClientId": "dockerupdateguard",
+      "ContainerActionRole": "container-operator"
+    }
+  }
+}
+```
+
+Keep the client secret out of the file and pass it as the environment variable
+`DockerUpdateGuard__Authentication__ClientSecret`: with Compose by the `ClientSecret` line above and `OIDC_CLIENT_SECRET`
+in `.env`, with `docker run` by a file only you can read, given as `--env-file`, holding the line
+`DockerUpdateGuard__Authentication__ClientSecret=<secret>` without quotes. An environment variable wins over the file,
+so do not set the other lines above as well.
+
+### A provider without TLS or with a private CA
+
+- Only if the realm's address starts with `http`, also set `AllowInsecureHttp` to `true`
+  (`DockerUpdateGuard__Authentication__AllowInsecureHttp: "true"`). The client secret, tokens and passwords then travel
+  unencrypted.
+- If Keycloak's certificate comes from a private CA, see [step 11 of the example](#11-other-providers-and-networks).
+
+### Apply and check
+
+The new environment variable needs the container recreated: `docker compose up -d`, or remove the container and run it
+again with its previous options. A later change of `appsettings.json` alone needs
+`docker compose restart dockerupdateguard` or `docker restart <container>`, since these settings are read only at
+startup.
+
+Then check that the application container reaches the realm, with your container's name and your `Authority`:
+
+```bash
+docker exec <container> wget -qO- <Authority>/.well-known/openid-configuration
+```
+
+The `issuer` in the answer must equal `Authority`. With a private CA this command reports a certificate error even when
+all is well, because only the application trusts `/app/certs`. Do not switch to `http` for it; rely on the browser check
+and on the application's log (`docker logs <container>`) instead.
+
+Then do the browser check of [step 7](#7-check): the UI must lead to your Keycloak login.
+
+### Before you rely on it
+
+Every account of the realm may use the UI; only container actions need the role. Restricting who may sign in is
+Keycloak's task. See also [if something does not work](#9-if-something-does-not-work) and
+[before you rely on it](#10-before-you-rely-on-it).
 
 ## Behind a reverse proxy
 

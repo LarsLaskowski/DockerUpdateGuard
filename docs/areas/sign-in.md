@@ -53,7 +53,8 @@ token, UserInfo or pushed authorization endpoint on `http` is unusable.
 ### Provider and sign-in flow
 
 - The provider is any OpenID Connect provider that offers all of the following
-  ([steps with Keycloak](../../INSTALL.md#sign-in-with-keycloak-example)):
+  ([steps with Keycloak](../../INSTALL.md#sign-in-with-keycloak-example),
+  [with an existing realm](../../INSTALL.md#sign-in-with-an-existing-keycloak-realm)):
   - a discovery document below the configured `Authority`, reachable under that same address from the browser and from
     the application container;
   - the authorization code flow with PKCE and `response_mode=query`;
