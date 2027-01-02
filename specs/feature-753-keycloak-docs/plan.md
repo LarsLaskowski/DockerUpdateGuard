@@ -13,19 +13,19 @@ The sign-in exists, but no document shows a working setup: see [spec.md](spec.md
 ## Verified facts
 
 Keycloak rows come from reading the files of `keycloak/keycloak:26.8.4` (Docker Hub, layer `sha256:14d013b4…`,
-digest checked); nothing of it was executed.
+digest checked) or from P1, the orchestrator's run of that image ([measurements.md](measurements.md)).
 
 | # | Claim | Evidence | Status |
 | - | ----- | -------- | ------ |
 | 1 | The newest stable Keycloak on Docker Hub is 26.8.4 | tags listing of `keycloak/keycloak`, 2027-01-02 | confirmed |
 | 2 | The admin console cannot start over plain HTTP under a LAN address | admin UI initializes `keycloak-js` 26.2.2 with `login-required` and `pkceMethod: "S256"`; `createUUID` and the SHA-256 digest throw `Web Crypto API is not available.` outside a secure context | confirmed |
-| 3 | Under `http://localhost` the console works, and with `start-dev` and no `KC_HOSTNAME` Keycloak builds its addresses from each request, so the console may use `localhost` while the application uses the host address | to verify: P1 (a), orchestrator, step 2 | unverified |
+| 3 | With `start-dev` and no `KC_HOSTNAME` Keycloak builds its addresses from each request, so console and application may use different ones | P1 (a) | confirmed |
 | 4 | The admin labels of *Approach* exist as texts | `messages_en.properties` and the sources in the source maps of `keycloak-admin-ui-26.8.4.jar` | confirmed |
 | 5 | The mapper type is called `User Realm Role`, and *Multivalued* is on by default | `UserRealmRoleMappingMapper.class` | confirmed |
-| 6 | With it, the ID token carries `roles` as a top-level list | to verify: P1, orchestrator, step 2 | unverified |
+| 6 | With it, the ID token carries `roles` as a top-level list | P1 (c) | confirmed |
 | 7 | The copy button fails over an insecure context, and works under `localhost` | `CopyToClipboardButton.tsx` uses `navigator.clipboard` | confirmed |
 | 8 | *Require SSL* has `External requests`, which lets private addresses use HTTP; a refusal reads `HTTPS required` | `SslRequired.isLocal` (loopback, site-local, link-local), login messages | confirmed |
-| 9 | A named volume on `/opt/keycloak/data` is writable for Keycloak and keeps the realm | to verify: P1 (d), orchestrator, step 2 (the directory is `1000:0`, mode 775, the image runs as `1000`) | unverified |
+| 9 | A named volume on `/opt/keycloak/data` is writable for Keycloak and keeps the realm | P1 (d) | confirmed |
 | 10 | Blank `ClientSecret` with sign-in on stops the start, naming the key | `docs/areas/sign-in.md`, *Settings* | confirmed |
 | 11 | The client secret goes in the token request's body | `OpenIdProviderStub.cs` line 345 reads it from the form | confirmed |
 | 12 | Without Portainer nobody sees *Container actions* | `docs/areas/container-actions.md` (Portainer disabled: nothing is shown) | confirmed |
@@ -33,16 +33,9 @@ digest checked); nothing of it was executed.
 | 14 | The application container has `wget` | to verify: dry run, Product Manager, step 7 (the runtime image is Alpine) | unverified |
 | 15 | The container reaches the host's own LAN address | to verify: dry run, Product Manager, step 7 | unverified |
 | 16 | A first login of a user with e-mail, first and last name and a permanent password asks for nothing more; sign-out returns to `/signed-out` | to verify: dry run, Product Manager, step 7 | unverified |
-| 17 | `External requests` is a new realm's default | to verify: P1 (b), orchestrator, step 2 | unverified |
+| 17 | `External requests` is a new realm's default | P1 (b) | confirmed |
 | 18 | The labels stand where *Approach* places them | to verify: dry run, Product Manager, step 7 | unverified |
-
-**P1** (orchestrator, before Security's plan review; the issue asks for running this pinned image, so no further leave):
-start `keycloak/keycloak:26.8.4` with `start-dev`, the two bootstrap variables and a named volume on
-`/opt/keycloak/data`; create the realm, client, role, mapper and a user with `kcadm.sh`, leaving *Require SSL* alone.
-Check: (a) discovery under `127.0.0.1` and under another address of the machine names the address asked for;
-(b) `sslRequired` of the realm; (c) the payload of an ID token (direct access grants on for the probe only) has `roles` as a
-top-level list; (d) realm and client secret survive removing and recreating the container. Commands and output go to
-`measurements.md`. A refuted row comes back to the Lead (mode `revise`).
+| 19 | The console works under `http://localhost` through the tunnel | to verify: dry run, Product Manager, step 7 | unverified |
 
 ## Acceptance criteria
 
@@ -87,7 +80,7 @@ code.
 src/DockerUpdateGuard/Dockerfile -t networlddev/dockerupdateguard:latest .`, and copy `docs/docker-compose.keycloak.yml`
 and `docs/.env.example` from the clone instead of the section's two downloads, which exist on `main` only after the
 merge. The local tag takes the place of the published image; `docker compose pull` would undo it and is run afterwards to
-return to it. Then the section from top to bottom, S1 to S4, each label compared, rows 14 to 16 and 18, and `docker
+return to it. Then the section from top to bottom, S1 to S4, each label compared, rows 14 to 16, 18 and 19, and `docker
 compose down` and `up -d` once (E6). A label or statement that differs goes to the Dev before the review.
 
 **Shell procedure** (spec E1). Manual work separates the blocks, so the section is never one paste. Every block is a

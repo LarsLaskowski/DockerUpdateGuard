@@ -2,7 +2,7 @@
 
 Plan: [plan.md](plan.md)
 
-No new API. P1 of the plan (orchestrator) runs in step 2, before Security's plan review.
+No new API. The Keycloak measurement is done: [measurements.md](measurements.md).
 
 | # | Group | Task | Files | Criteria | Depends on | Owner | Done |
 | - | ----- | ---- | ----- | -------- | ---------- | ----- | ---- |
