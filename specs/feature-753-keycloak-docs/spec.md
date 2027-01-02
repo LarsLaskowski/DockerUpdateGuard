@@ -51,8 +51,10 @@ as the normal protection of the UI.
   or default changes.
 - N4: Plain HTTP appears only as the LAN case, with the warning that client secret, tokens and passwords travel
   unencrypted.
-- N5: Target host: see *Open questions*, Q1.
-- N6: How far the steps rest on Keycloak's pages: see *Open questions*, Q2.
+- N5: The steps are written for a Linux host with Docker Compose on the LAN, over plain HTTP, opened from another machine
+  by IP address or DNS name. They need no DNS and no TLS. Container actions need an existing Portainer.
+- N6: The steps use the exact menu and field labels of the pinned Keycloak version and name that version, since labels
+  can change with a later one. The Product Manager's run confirms them before the documentation is reviewed.
 
 ## Acceptance criteria
 
@@ -87,11 +89,11 @@ as the normal protection of the UI.
 
 ## Open questions
 
-- Q1: What does the target host have: Linux with Docker Compose, browser on another machine, plain HTTP on the LAN,
-  a DNS name or only an IP address, a Portainer to test with, and can the Product Manager build the image of the branch
-  there? The published `latest` (1.4.1) has no sign-in, so AC1 cannot be checked with it before v1.5.0.
-- Q2: How far may the steps rest on Keycloak's admin pages: exact labels of the pinned version, only each page's name
-  and purpose, or a link to Keycloak's guide?
+- Q1: What does the target host have? Answered: (Product Manager) a Linux host with Docker Compose on the LAN, plain
+  HTTP, opened from another machine by IP address or DNS name, with an existing Portainer. The Product Manager builds the
+  image of the branch there for AC1, because the published `latest` (1.4.1) has no sign-in (N5).
+- Q2: How far may the steps rest on Keycloak's admin pages? Answered: (Product Manager) exact menu and field labels of
+  the pinned version, confirmed by the Product Manager's run (N6).
 
 ## Area documents
 
