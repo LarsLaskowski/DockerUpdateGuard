@@ -328,9 +328,10 @@ Other proxies:
 
 These properties hold today and must be provided for by the deployment:
 
-- **No authentication or authorization without [sign-in](sign-in.md) (the default).** Every page and action is then
-  available to anyone who can reach port `8080`, so run the application behind a trusted perimeter: a private network,
-  a VPN or a reverse proxy that authenticates users.
+- **No authentication or authorization without [sign-in](sign-in.md) (the default).** The sign-in is the recommended
+  protection ([steps](../../INSTALL.md#sign-in-with-keycloak-example)). Without it every page and action is available
+  to anyone who can reach port `8080`, so run the application behind a trusted perimeter: a private network, a VPN or a
+  reverse proxy that authenticates users.
 - **Enabling Portainer for a Docker instance lets UI users start, stop and restart its containers** through the
   configured Portainer credentials: everyone who reaches the UI, or with [sign-in](sign-in.md) only holders of the
   configured role ([Container actions](container-actions.md)).

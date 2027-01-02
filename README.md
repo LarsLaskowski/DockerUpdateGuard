@@ -54,6 +54,7 @@ dotnet test src\Tests\**\*.csproj -c Release --no-build --logger trx --collect:"
 ### Docker image
 
 For a full Docker Compose walkthrough (minimal setup, optional Trivy scanning, optional telemetry), see [INSTALL.md](INSTALL.md).
+It also has an [example with sign-in at Keycloak](INSTALL.md#sign-in-with-keycloak-example).
 
 The container image listens on port `8080` by default.
 
@@ -136,7 +137,8 @@ With `Enabled`, `KnownProxies` or `KnownNetworks` must have an entry.
 
 Sign-in of the UI at an OpenID Connect provider. Off by default. A change needs a restart. Register
 `/signin-oidc` and `/signout-callback-oidc` at the provider. Rules, limits and security notes:
-[Sign-in](docs/areas/sign-in.md).
+[Sign-in](docs/areas/sign-in.md). Steps with Keycloak:
+[Sign-in with Keycloak (example)](INSTALL.md#sign-in-with-keycloak-example).
 
 | Key | Environment variable | Default | Description |
 | --- | --- | --- | --- |
@@ -250,8 +252,9 @@ Enabling Portainer for a Docker instance lets the runtime container detail page 
 instance's containers through Portainer. Without [sign-in](docs/areas/sign-in.md) **anyone who can reach the UI can do this**;
 with it only users with the configured role (`ContainerActionRole`) can.
 Each action asks for confirmation and is recorded as an action run with its requester (`UI` without sign-in, else the
-user's name), so run the application behind a trusted perimeter and set `AllowedHosts`
-([Security posture](docs/areas/hosting.md#security-posture)). Portainer answers a
+user's name), so switch on the sign-in, the recommended protection
+([steps](INSTALL.md#sign-in-with-keycloak-example)), or else run the application behind a trusted perimeter, and set
+`AllowedHosts` ([Security posture](docs/areas/hosting.md#security-posture)). Portainer answers a
 stop or restart only once the container has stopped, so these requests wait up to 300 seconds beyond
 `RequestTimeoutSeconds`. Redeploying stacks and updating services are not available.
 
@@ -373,7 +376,7 @@ See the JSON example above for the exact keys and structure.
 - For TLS-secured remote engines, also mount the client certificate if `CertificatePath` is used; the container runs as a non-root user ([Container image](docs/areas/hosting.md#container-image))
 - To trust an internal CA, mount its PEM file into `/app/certs` (read-only; see [DOCKER.md](DOCKER.md))
 - Set `AllowedHosts` to every host name and IP address the UI is opened with; the compose files take it from `AllowedHosts` in `.env`, and unset every name is accepted ([Security posture](docs/areas/hosting.md#security-posture))
-- The application needs outbound network access to the configured registry, optional Portainer endpoint, optional Trivy server, and optional OTLP collector
+- The application needs outbound network access to the configured registry, optional Portainer endpoint, optional Trivy server, optional OTLP collector, and optional OpenID Connect provider
 
 ## License
 

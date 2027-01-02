@@ -52,8 +52,17 @@ token, UserInfo or pushed authorization endpoint on `http` is unusable.
 
 ### Provider and sign-in flow
 
-- The provider is any OpenID Connect provider that offers a discovery document and the authorization code flow. The
-  application is a confidential client; it uses the code flow with PKCE and `response_mode=query`.
+- The provider is any OpenID Connect provider that offers all of the following
+  ([steps with Keycloak](../../INSTALL.md#sign-in-with-keycloak-example)):
+  - a discovery document below the configured `Authority`, reachable under that same address from the browser and from
+    the application container;
+  - the authorization code flow with PKCE and `response_mode=query`;
+  - a confidential client, which the application is, whose secret the provider accepts in the body of the token request;
+  - the two redirect addresses below;
+  - for container actions, [the role](#the-role-for-container-actions) as a string or a list of strings in a top-level
+    ID token claim.
+- The scopes `openid` and `profile` are requested by default. A provider that puts the role claim into the ID token only
+  for another scope needs that scope in `Scopes`. An end-session page is optional ([Sign-out](#sign-out)).
 - Register the redirect address `/signin-oidc` and the post-logout redirect address `/signout-callback-oidc` there, with
   the scheme and host name the browser uses. The application builds both from the scheme and host of the request it
   sees; behind a TLS-terminating proxy that needs

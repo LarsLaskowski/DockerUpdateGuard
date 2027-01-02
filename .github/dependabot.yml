@@ -45,7 +45,9 @@ updates:
 
   # The images of the example compose files under docs/. aquasec/trivy moves together with the TRIVY_IMAGE of the
   # Dockerfile, which Dependabot does not read (docs/CONTRIBUTING.md, "Updating the bundled Trivy"); a PostgreSQL
-  # major needs a data migration of its own (decision record 0050).
+  # major needs a data migration of its own (decision record 0050). keycloak/keycloak gets patch versions only: the
+  # steps in INSTALL.md use the admin labels of its minor version, so a new minor or major is raised by hand together
+  # with them (docs/CONTRIBUTING.md, "Updating the Keycloak example").
   - package-ecosystem: docker-compose
     directory: "/docs"
     schedule:
@@ -54,3 +56,5 @@ updates:
       - dependency-name: "aquasec/trivy"
       - dependency-name: "postgres"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "keycloak/keycloak"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]

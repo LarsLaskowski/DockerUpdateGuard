@@ -23,6 +23,9 @@ name and IP address the UI is opened with, e.g. `AllowedHosts=dockerupdateguard.
 `appsettings.json`); otherwise every name is accepted and the UI is open to DNS
 rebinding ([Security posture](docs/areas/hosting.md#security-posture)).
 
+To protect the UI, switch on the [sign-in](docs/areas/sign-in.md), the recommended way
+([steps with Keycloak](INSTALL.md#sign-in-with-keycloak-example)); it is off by default.
+
 Example:
 
 ```bash
@@ -81,7 +84,7 @@ Common JSON paths:
 | `AllowedHosts` | Host names and IP addresses the UI answers, `;`-separated, without port; protection against DNS rebinding ([Security posture](docs/areas/hosting.md#security-posture)) |
 | `ConnectionStrings:DockerUpdateGuard` | PostgreSQL connection string |
 | `DockerUpdateGuard:ForwardedHeaders` | Behind a reverse proxy: whose `X-Forwarded-*` headers are believed ([Behind a reverse proxy](INSTALL.md#behind-a-reverse-proxy)) |
-| `DockerUpdateGuard:Authentication` | Optional sign-in at an OpenID Connect provider ([Sign-in](docs/areas/sign-in.md)) |
+| `DockerUpdateGuard:Authentication` | Optional sign-in at an OpenID Connect provider ([Sign-in](docs/areas/sign-in.md), [steps with Keycloak](INSTALL.md#sign-in-with-keycloak-example)) |
 | `DockerUpdateGuard:DockerInstances[0]:Name` | Display name of the first Docker instance |
 | `DockerUpdateGuard:DockerInstances[0]:BaseUrl` | Docker endpoint such as `unix:///var/run/docker.sock` |
 | `DockerUpdateGuard:DockerHub:UserName` | Optional Docker Hub username |
@@ -348,3 +351,4 @@ The image needs outbound access to:
 - optional Portainer
 - optional Trivy
 - optional OTLP collector
+- optional OpenID Connect provider for the sign-in

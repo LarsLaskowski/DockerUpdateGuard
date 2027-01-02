@@ -565,8 +565,9 @@ These are observed characteristics of the current implementation; the
 details are in [Hosting and configuration](areas/hosting.md) and the areas
 it links:
 
-- **No authentication or authorization unless sign-in is enabled.** Disabled, the default, the application is meant
-  to be deployed behind network-level access control (private network,
+- **No authentication or authorization unless sign-in is enabled.** The sign-in is the recommended protection of the
+  UI ([steps with Keycloak](../INSTALL.md#sign-in-with-keycloak-example)). Disabled, the default, the application is
+  meant to be deployed behind network-level access control (private network,
   VPN, or a reverse proxy that terminates auth) — a deployment
   responsibility, not something the app enforces. Enabled, every page and the UI connection need a session at an
   OpenID Connect provider, and container actions need a configured role ([Sign-in](areas/sign-in.md),
@@ -704,7 +705,9 @@ the two production projects that matter for this split:
   (collector + Grafana + Loki + Tempo + Prometheus/Mimir) for the OTLP
   telemetry described in §10. All three tiers use the same published
   image; nothing about the application changes between tiers beyond
-  configuration.
+  configuration. Beside the three tiers, `docs/docker-compose.keycloak.yml` is
+  an example of the sign-in, not for production: the minimal tier plus a
+  Keycloak server ([INSTALL.md](../INSTALL.md#sign-in-with-keycloak-example)).
 
 ## 14. Key design decisions
 

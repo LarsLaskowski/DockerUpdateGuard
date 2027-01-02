@@ -14,6 +14,10 @@ container image (`networlddev/dockerupdateguard`) documented in
 Pick the tier that matches your needs; each file is fully self-contained, so
 you only ever need to download one of them.
 
+The sign-in is the recommended protection of the UI. A fourth file,
+`docs/docker-compose.keycloak.yml`, is an example of it, not a fourth tier:
+[Sign-in with Keycloak (example)](#sign-in-with-keycloak-example).
+
 ## Prerequisites
 
 - Docker Engine 24+ with the Compose plugin (`docker compose version`)
@@ -247,6 +251,185 @@ the file's `AllowedHosts`; without one, the file decides.
 An internal CA is trusted by mounting its PEM file into `/app/certs` (read-only), also with the default
 non-root user; see [DOCKER.md](DOCKER.md).
 
+## Sign-in with Keycloak (example)
+
+These steps start DockerUpdateGuard, PostgreSQL and a Keycloak server from `docs/docker-compose.keycloak.yml` and set
+up the sign-in. It is an example to learn and try the setup with, not for production: Keycloak runs in development mode
+with its built-in database, over plain HTTP and with a bootstrap administrator. The admin page labels below are those of
+Keycloak 26.8.
+
+### 1. Before you start
+
+- A Linux host with Docker Engine and Compose ([Prerequisites](#prerequisites)) in your LAN. The steps use
+  `192.168.10.20` as its address; put in your own everywhere.
+- SSH access to that host from the machine with your browser, or a browser on the host itself.
+- For the container actions of step 8, an existing Portainer that manages the host.
+- The sign-in needs DockerUpdateGuard 1.5.0 or later. **An older image ignores the sign-in settings and leaves the UI
+  open.**
+- If you already run DockerUpdateGuard, do not start this example beside it: the container names and port 8080
+  collide. Keep your compose file and take over only the `DockerUpdateGuard__Authentication__*` lines of the example.
+
+### 2. Download and configure
+
+```bash
+mkdir dockerupdateguard && cd dockerupdateguard && \
+curl -fsSL -o docker-compose.yml \
+  https://raw.githubusercontent.com/LarsLaskowski/DockerUpdateGuard/main/docs/docker-compose.keycloak.yml && \
+curl -fsSL -o .env \
+  https://raw.githubusercontent.com/LarsLaskowski/DockerUpdateGuard/main/docs/.env.example
+```
+
+Open `.env`, replace the value of `POSTGRES_PASSWORD`, uncomment `KEYCLOAK_ADMIN_PASSWORD`, `AllowedHosts` and
+`OIDC_AUTHORITY`, and set them. Leave `OIDC_CLIENT_SECRET` commented out until step 6.
+
+```env
+POSTGRES_PASSWORD=change-me
+KEYCLOAK_ADMIN_PASSWORD=
+AllowedHosts=192.168.10.20
+OIDC_AUTHORITY=http://192.168.10.20:8081/realms/dockerupdateguard
+```
+
+- Choose both passwords yourself; compose does not start without `KEYCLOAK_ADMIN_PASSWORD`.
+- `AllowedHosts` lists every name and address the UI is opened with ([Security posture](docs/areas/hosting.md#security-posture)).
+  Each address you open the UI with also needs its own two redirect addresses in step 5.
+- `OIDC_AUTHORITY` is one address for two callers, your browser and the application container. `localhost` works only
+  for the first and the service name `keycloak` only for the second, so use the host's IP address, or a DNS name only
+  if the container resolves it too.
+
+Then add the group of the Docker socket, as in [step 3 of the quick start](#3-configure-env):
+
+```bash
+echo "DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)" >> .env
+```
+
+### 3. Start Keycloak
+
+The application needs a client secret that only Keycloak can issue, so Keycloak starts first:
+
+```bash
+docker compose up -d keycloak
+```
+
+Keycloak needs a moment before it answers.
+
+### 4. Open the admin console
+
+The admin console does not start over plain HTTP under any name but `localhost`, because the browser withholds the
+cryptography it needs there. Open an SSH tunnel from your machine and keep it open:
+
+```bash
+ssh -L 8081:localhost:8081 <user>@192.168.10.20
+```
+
+Then open <http://localhost:8081/admin> and sign in as `admin` with `KEYCLOAK_ADMIN_PASSWORD`. If port 8081 is taken
+on your machine, use another port on the left, for example `-L 18081:localhost:8081` and `http://localhost:18081/admin`.
+With a browser on the host itself, no tunnel is needed.
+
+Only the console is opened as `localhost`. The sign-in itself uses the host's address.
+
+### 5. Set up the realm
+
+1. Realm: **Manage realms** > **Create realm**. Set **Realm name** to `dockerupdateguard`, then **Create**.
+2. Client: **Clients** > **Create client**.
+   - Set **Client ID** to `dockerupdateguard`, then **Next**.
+   - Switch **Client authentication** on, check only **Standard flow**, then **Next**.
+   - Set **Valid redirect URIs** to `http://192.168.10.20:8080/signin-oidc` and **Valid post logout redirect URIs** to
+     `http://192.168.10.20:8080/signout-callback-oidc`, then **Save**. Enter the exact addresses, without a wildcard.
+3. Role: **Realm roles** > **Create role**. Set **Role name** to `container-operator`, then **Save**.
+4. Mapper: **Clients** > `dockerupdateguard` > **Client scopes** > `dockerupdateguard-dedicated` >
+   **Configure a new mapper** > **User Realm Role**. Set **Name** and **Token Claim Name** to `roles`, have
+   **Multivalued** and **Add to ID token** on, then **Save**.
+   Without this mapper the sign-in works but every user is without the role: Keycloak's own role claim is nested, and
+   the application reads only a top-level claim `roles` of the ID token.
+5. Two users: **Users** > **Create new user** (for the second one **Add user**). Fill **Username**, **Email**,
+   **First name** and **Last name**, then **Create**. Then **Credentials** > **Set password**: fill **Password** and
+   **Password confirmation**, switch **Temporary** off, **Save** and **Save password**.
+6. For one of the two users only: **Role mapping** > **Assign role** > **Realm roles**, select `container-operator`,
+   then **Assign**.
+
+### 6. Start DockerUpdateGuard
+
+Copy **Clients** > `dockerupdateguard` > **Credentials** > **Client Secret**, then uncomment `OIDC_CLIENT_SECRET` in
+`.env` and set it to that value. Then start the rest:
+
+```bash
+docker compose up -d
+```
+
+### 7. Check
+
+First check that the application container reaches Keycloak:
+
+```bash
+docker compose exec dockerupdateguard sh -c 'wget -qO- "$DockerUpdateGuard__Authentication__Authority/.well-known/openid-configuration"'
+```
+
+The `issuer` in the answer must equal `OIDC_AUTHORITY`. If there is no answer, see
+[step 9](#9-if-something-does-not-work).
+
+Then open `http://192.168.10.20:8080` in a private window. It must lead to the Keycloak login. **If the UI opens at
+once, there is no sign-in: the image is too old.** Sign in with one of the users: the page you asked for opens and shows
+the user's name. Choose *Sign out*: you end on `/signed-out`, possibly after confirming at Keycloak.
+
+### 8. Container actions
+
+Without Portainer nobody sees *Container actions* on a runtime container, with or without the role. To try the role, add
+these lines for your existing Portainer under `environment:` of `dockerupdateguard` in `docker-compose.yml`, and add
+`PORTAINER_API_TOKEN` to `.env`:
+
+```yaml
+      DockerUpdateGuard__DockerInstances__0__Portainer__Enabled: "true"
+      DockerUpdateGuard__DockerInstances__0__Portainer__BaseUrl: "https://portainer.example.lan:9443"
+      DockerUpdateGuard__DockerInstances__0__Portainer__ApiToken: "${PORTAINER_API_TOKEN:?Set PORTAINER_API_TOKEN in .env}"
+```
+
+The other keys, such as `EndpointId` for a Portainer with several environments, and the transport rules are in
+[Portainer settings](README.md#dockerupdateguarddockerinstancesportainer). Apply with `docker compose up -d`, then open
+a runtime container:
+
+- The user without the role sees `Your account does not have the role required for container actions.` under
+  *Container actions* and no button.
+- The user with the role is offered the actions and can run one.
+
+A role given to a signed-in user counts after signing out and in again.
+
+### 9. If something does not work
+
+- **The discovery check of step 7 gets no answer, but your browser reaches Keycloak:** a firewall on the host can block
+  the container's way to the host's own address. Allow it.
+- **Keycloak answers `HTTPS required`:** the request came from an address that is not private, which **Realm settings** >
+  **General** > **Require SSL** refuses over plain HTTP. Use a private address or HTTPS, and do not switch the setting
+  off.
+- **Every user is without the role:** check the mapper of step 5; Keycloak's own role claim is nested. A new role counts
+  at the next sign-in.
+- **The application restarts again and again:** `docker compose logs dockerupdateguard` names the missing key, typically
+  `DockerUpdateGuard:Authentication:ClientSecret`: set `OIDC_CLIENT_SECRET` and run `docker compose up -d`.
+
+### 10. Before you rely on it
+
+- Plain HTTP sends the client secret, tokens and passwords unencrypted. Use it only as the LAN case.
+- Browsers send cookies to every port of a host name, so Keycloak, Portainer and every other web application under the
+  same name or address receive the session cookie and can take over the session
+  ([Cookies across ports](docs/areas/sign-in.md#limits-and-errors)).
+- Every account of the realm may use the UI; only container actions need the role. Restricting who may sign in is the
+  provider's task.
+- `docker compose down` and `docker compose up -d` keep the realm, client, role, users and client secret, which are in the
+  volume `dockerupdateguard-keycloak-data`. `docker compose down -v` deletes them, together with the database.
+- Replace the bootstrap administrator `admin` with a permanent one.
+
+### 11. Other providers and networks
+
+- Another provider: [what a provider must offer](docs/areas/sign-in.md#provider-and-sign-in-flow).
+- A provider with a certificate of a private CA: mount the CA's PEM file into `/app/certs` (read-only, see
+  [Volumes and mounts](DOCKER.md#volumes-and-mounts)), use an `https` `Authority` and set
+  `AllowInsecureHttp` to `"false"` ([Settings](docs/areas/sign-in.md#settings)).
+- A provider on a LAN without TLS: `AllowInsecureHttp`, as in this example
+  ([Settings](docs/areas/sign-in.md#settings)); client secret, tokens and passwords then travel unencrypted.
+- DockerUpdateGuard behind a TLS-terminating proxy: enable the forwarded headers and set the top-level `AllowedHosts`,
+  and `DockerUpdateGuard:ForwardedHeaders:AllowedHosts` when the proxy sends another `Host` than the browser's
+  ([Behind a reverse proxy](#behind-a-reverse-proxy)). Register the two redirect addresses with the proxy's `https`
+  address.
+
 ## Behind a reverse proxy
 
 A reverse proxy that terminates TLS must forward WebSocket connections and set the headers
@@ -360,8 +543,9 @@ browsers use HTTPS for every port of that host name, and a set HTTPS port redire
 - Mounting `/var/run/docker.sock` grants the container root-equivalent
   access to the Docker host. Only run these compose files on trusted hosts.
 - Set a strong, unique `POSTGRES_PASSWORD`; do not commit your `.env` file.
-- The UI has no sign-in unless you switch on [sign-in at an OpenID Connect provider](docs/areas/sign-in.md), which is
-  off by default. With it, the database holds the keys that protect the sessions, unencrypted: whoever can read the
+- Protect the UI with the [sign-in at an OpenID Connect provider](docs/areas/sign-in.md), the recommended way
+  ([steps with Keycloak](#sign-in-with-keycloak-example)). It is off by default; without it the UI has no sign-in, so
+  keep it in a closed network. With it, the database holds the keys that protect the sessions, unencrypted: whoever can read the
   database or a backup of it can take over a session. The sign-in also needs the name of the role that may start, stop and
   restart containers (`DockerUpdateGuard__Authentication__ContainerActionRole`); without it the application does not start. The
   provider has to put that role into the ID token ([Sign-in](docs/areas/sign-in.md#the-role-for-container-actions)).

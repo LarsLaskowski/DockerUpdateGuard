@@ -206,6 +206,14 @@ version, so every new version is measured again before it is bundled, and the re
    [Hosting](areas/hosting.md#container-image) and in records 0005, 0015 and 0016: in place while a record is
    unreleased, through a new record that amends it once it is released ([Decision records](decisions/README.md)).
    A version named as the one a past measurement was made with (v0.58.1) stays.
+
+### Updating the Keycloak example
+
+Patch versions of `keycloak/keycloak` in `docs/docker-compose.keycloak.yml` come from Dependabot, which is told to
+leave minor and major versions alone (`.github/dependabot.yml`). Keycloak fixes vulnerabilities only in its current
+minor version and Dependabot does not report a new one, so look for one before every release. For a new minor or major
+version, go through [the steps](../INSTALL.md#sign-in-with-keycloak-example) with the new image, correct the labels and
+the version they name, and change the compose file and `INSTALL.md` together.
 <!-- project:end releases -->
 
 <!-- project:begin stability -->

@@ -1,0 +1,76 @@
+# DockerUpdateGuard - example with sign-in at Keycloak
+#
+# The minimal setup plus a Keycloak server as the OpenID Connect provider.
+#
+# An EXAMPLE, NOT FOR PRODUCTION: Keycloak runs in development mode with its
+# built-in database, over plain HTTP and with a bootstrap administrator.
+#
+# Needs a DockerUpdateGuard image with the sign-in (1.5.0 or later). An older
+# image ignores the settings and leaves the UI open.
+#
+# See INSTALL.md, "Sign-in with Keycloak (example)", for setup instructions.
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: dockerupdateguard-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dockerupdateguard}
+      POSTGRES_USER: ${POSTGRES_USER:-dockerupdateguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - dockerupdateguard-postgresql-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dockerupdateguard} -d ${POSTGRES_DB:-dockerupdateguard}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: keycloak/keycloak:26.8.4
+    container_name: dockerupdateguard-keycloak
+    restart: unless-stopped
+    command: ["start-dev"]
+    ports:
+      - "8081:8080"
+    volumes:
+      - dockerupdateguard-keycloak-data:/opt/keycloak/data
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+
+  dockerupdateguard:
+    image: networlddev/dockerupdateguard:latest
+    container_name: dockerupdateguard
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    group_add:
+      - "${DOCKER_GID:-0}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      # Host names the UI answers: taken from AllowedHosts in .env, unset without it.
+      AllowedHosts:
+      ConnectionStrings__DockerUpdateGuard: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-dockerupdateguard};Username=${POSTGRES_USER:-dockerupdateguard};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      DockerUpdateGuard__DockerInstances__0__Name: "Local Docker"
+      DockerUpdateGuard__DockerInstances__0__BaseUrl: "unix:///var/run/docker.sock"
+      DockerUpdateGuard__DockerInstances__0__Enabled: "true"
+      DockerUpdateGuard__DockerHub__UserName: "${DOCKERHUB_USERNAME:-}"
+      DockerUpdateGuard__DockerHub__Pat: "${DOCKERHUB_PAT:-}"
+      DockerUpdateGuard__Authentication__Enabled: "true"
+      # The one address of the realm, used by the browser and by this container.
+      DockerUpdateGuard__Authentication__Authority: ${OIDC_AUTHORITY:?Set OIDC_AUTHORITY in .env}
+      DockerUpdateGuard__Authentication__AllowInsecureHttp: "true"
+      DockerUpdateGuard__Authentication__ClientId: "dockerupdateguard"
+      # Empty until Keycloak has issued it; the application does not start without it.
+      DockerUpdateGuard__Authentication__ClientSecret: ${OIDC_CLIENT_SECRET:-}
+      DockerUpdateGuard__Authentication__ContainerActionRole: "container-operator"
+
+volumes:
+  dockerupdateguard-postgresql-data:
+  dockerupdateguard-keycloak-data:
