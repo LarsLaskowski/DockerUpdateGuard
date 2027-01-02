@@ -18,7 +18,8 @@ At minimum, provide:
 - at least one Docker instance definition
 
 Also set `AllowedHosts` (recommended) for `docker run` and mounted-`appsettings.json` deployments, to every host
-name and IP address the UI is opened with, e.g. `AllowedHosts=dockerupdateguard.example.lan;192.168.10.20`
+name and IP address of the DockerUpdateGuard server that the UI is opened with, e.g.
+`AllowedHosts=dockerupdateguard.example.lan;192.168.10.20`
 (`-e "AllowedHosts=dockerupdateguard.example.lan;192.168.10.20"`, quoted because of the `;`, or the key in
 `appsettings.json`); otherwise every name is accepted and the UI is open to DNS
 rebinding ([Security posture](docs/areas/hosting.md#security-posture)).

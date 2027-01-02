@@ -375,7 +375,7 @@ See the JSON example above for the exact keys and structure.
 - For Linux host monitoring, bind-mount `/var/run/docker.sock`
 - For TLS-secured remote engines, also mount the client certificate if `CertificatePath` is used; the container runs as a non-root user ([Container image](docs/areas/hosting.md#container-image))
 - To trust an internal CA, mount its PEM file into `/app/certs` (read-only; see [DOCKER.md](DOCKER.md))
-- Set `AllowedHosts` to every host name and IP address the UI is opened with; the compose files take it from `AllowedHosts` in `.env`, and unset every name is accepted ([Security posture](docs/areas/hosting.md#security-posture))
+- Set `AllowedHosts` to every host name and IP address of the DockerUpdateGuard server that the UI is opened with; the compose files take it from `AllowedHosts` in `.env`, and unset every name is accepted ([Security posture](docs/areas/hosting.md#security-posture))
 - The application needs outbound network access to the configured registry, optional Portainer endpoint, optional Trivy server, optional OTLP collector, and optional OpenID Connect provider
 
 ## License

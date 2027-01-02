@@ -87,8 +87,10 @@ this step can be skipped. See [DOCKER.md](DOCKER.md#linux-docker-socket-usage)
 for background on why the container needs this.
 
 Also set `AllowedHosts` (recommended): uncomment the line in `.env` and list
-every host name and IP address you open the UI with, separated by `;` and
-without port, e.g. `AllowedHosts=dockerupdateguard.example.lan;192.168.10.20;localhost;127.0.0.1`.
+every host name and IP address of the DockerUpdateGuard server that you type
+into the browser's address bar to open the UI (not those of the PCs, phones or
+tablets that use it), separated by `;` and without port, e.g.
+`AllowedHosts=dockerupdateguard.example.lan;192.168.10.20;localhost;127.0.0.1`.
 Requests with any other host name are answered with "Bad Request - Invalid
 Hostname", which protects the UI against DNS rebinding. Left unset, every
 name is accepted. Do not leave the line empty: an empty value accepts every
@@ -290,8 +292,11 @@ OIDC_AUTHORITY=http://192.168.10.20:8081/realms/dockerupdateguard
 ```
 
 - Choose both passwords yourself; compose does not start without `KEYCLOAK_ADMIN_PASSWORD`.
-- `AllowedHosts` lists every name and address the UI is opened with ([Security posture](docs/areas/hosting.md#security-posture)).
-  Each address you open the UI with also needs its own two redirect addresses in step 5.
+- `AllowedHosts` lists the names and IP addresses of the DockerUpdateGuard server as they stand in the browser's
+  address bar, never those of the PCs, phones or tablets that use it
+  ([Security posture](docs/areas/hosting.md#security-posture)). One address serves all devices. Only if you also open
+  the server under a second one, such as a DNS name beside its IP address, add that one here and register its own two
+  redirect addresses in step 5.
 - `OIDC_AUTHORITY` is one address for two callers, your browser and the application container. `localhost` works only
   for the first and the service name `keycloak` only for the second, so use the host's IP address, or a DNS name only
   if the container resolves it too.
