@@ -3,8 +3,8 @@
 Source: Issue #753 | [spec.md](spec.md)
 Tier: standard — an example compose file, a Dependabot rule and documentation, area documents included; no code, and no
 security control of the application is created or changed.
-Security areas touched: Secrets in configuration, Host names the UI answers, Sign-in and sessions, Insecure Portainer
-HTTP, Docker Engine access, CI configuration (`.github/dependabot.yml`), a new dependency (the Keycloak image)
+Security areas touched: Secrets in configuration, Configured URLs and their user info, Host names the UI answers, Sign-in
+and sessions, Forwarded headers trust, Insecure Portainer HTTP, Docker Engine access, Container actions, CI configuration (`.github/dependabot.yml`), a new dependency (the Keycloak image)
 
 ## Problem / root cause
 
@@ -112,7 +112,7 @@ the file. AC3 checks the compose part, the dry run the rest.
   No dependency on `keycloak`: the application starts without its provider.
 
 **`docs/.env.example`** gets a last block "Sign-in with the Keycloak example", all three variables commented out, the
-client secret without a value and with the note to fill it only with the real one.
+administrator password and the client secret without a value, the latter with the note to fill it only with the real one.
 
 **`.github/dependabot.yml`**, `docker-compose` entry: ignore `keycloak/keycloak` for `version-update:semver-minor` and
 `semver-major`, and name the reason in the comment above.
@@ -125,7 +125,8 @@ the table of tiers points to it as an example, not a fourth tier. Headings `###`
    ignores the settings and stays open; existing installations take only the `DockerUpdateGuard__Authentication__*`
    lines and do not start the example beside their own.
 2. *Download and configure*: new directory, the two downloads, `.env` with `POSTGRES_PASSWORD`, `DOCKER_GID`,
-   `KEYCLOAK_ADMIN_PASSWORD`, `OIDC_AUTHORITY=http://192.168.10.20:8081/realms/dockerupdateguard`. One address for browser
+   `KEYCLOAK_ADMIN_PASSWORD`, `AllowedHosts=192.168.10.20` (every name and address the UI is opened with),
+   `OIDC_AUTHORITY=http://192.168.10.20:8081/realms/dockerupdateguard`. One address for browser
    and container, neither `localhost` nor the service name; a DNS name only if the container resolves it.
 3. *Start Keycloak*: `docker compose up -d keycloak`.
 4. *Open the admin console*: `ssh -L 8081:localhost:8081 <user>@192.168.10.20`, then `http://localhost:8081/admin`, user
@@ -149,8 +150,9 @@ the table of tiers points to it as an example, not a fourth tier. Headings `###`
    too old. Then both users, with the texts of S2 and S3.
 8. *Container actions*: the `DockerUpdateGuard__DockerInstances__0__Portainer__*` lines for an existing Portainer, linked to
    the README keys; its transport warning stays there.
-9. *If something does not work*, a list: no way to the discovery address (host firewall), `HTTPS required` (**Realm
-   settings** > **General** > **Require SSL**), everyone without the role (the mapper; Keycloak's own claim is nested; a
+9. *If something does not work*, a list: no way to the discovery address (host firewall), `HTTPS required` (the request came from an address that is not private, which **Realm
+   settings** > **General** > **Require SSL** refuses over plain HTTP; use a private address or HTTPS, and do not switch
+   the setting off), everyone without the role (the mapper; Keycloak's own claim is nested; a
    new role counts at the next sign-in), the application restarting (client secret missing).
 10. *Before you rely on it*: plain HTTP exposes secret, tokens and passwords; the session cookie goes to every port of
     the host name, Keycloak and Portainer included; every account of the realm may use the UI; `down` keeps the data,
@@ -212,7 +214,8 @@ All by the Dev:
 - `docs/ARCHITECTURE.md`: §11, first point: the sign-in is the recommended protection; *Deployment tiers*: the Keycloak
   example beside the three tiers.
 - `docs/CONTRIBUTING.md`: new `### Updating the Keycloak example` after the Trivy section: patch versions come from
-  Dependabot; for a minor or major one, go through the steps with the new image, correct labels and the named version, and
+  Dependabot; Keycloak fixes vulnerabilities only in its current minor version and Dependabot does not report a new one, so
+  look for one before every release; for a minor or major one, go through the steps with the new image, correct labels and the named version, and
   change the compose file and `INSTALL.md` together.
 - `docs/areas/sign-in.md`, `docs/areas/hosting.md`: see *Areas*.
 
@@ -239,3 +242,75 @@ None: no record's decision changes. The Dependabot rule and its reason are in `d
 ## Out of scope / follow-ups
 
 As in the spec.
+
+## Security notes
+
+Security plan review, feature 753-keycloak-docs, round 1. Reviewed at SHA 3b4e9b3052583f112f165af9f8856c58ef5e5b90 (working tree clean).
+
+**Result:** no blocking finding. There are five non-blocking findings, each an exact edit of `plan.md`.
+
+### Tier
+`standard` holds. The change adds no code, default or setting. It applies the existing sign-in in a new opt-in example file, and the Dependabot rule grants no permission or trust. The example does publish a new port, 8081, but only for operators who choose the file. The plan names that under *Security considerations*. The Reviewer is therefore the diff's security review.
+
+### Checked and in order
+- **Secrets:** the client secret can be unset while Keycloak starts, and the other two variables stop compose. I ran `docker compose -f c.yml --env-file e config` (Compose v5.8.1) on a scratch file with the plan's three interpolations:
+  - Client secret unset: `S: ""`, exit 0.
+  - `KEYCLOAK_ADMIN_PASSWORD=` empty: `required variable KEYCLOAK_ADMIN_PASSWORD is missing a value`, exit 1.
+  - `OIDC_AUTHORITY` missing: `required variable OIDC_AUTHORITY is missing a value`, exit 1.
+- **No unprotected start:** an empty `ClientSecret` with `Enabled: "true"` stops the application (`docs/areas/sign-in.md`, *Settings*). An image without the sign-in does stay open. The plan names this, and step 7 checks it before Portainer is added in step 8.
+- **Provider requirements (AC5):** they match `SignInServiceCollectionExtensions.cs` (code flow, PKCE, `response_mode=query`) and `ContainerActionRole.cs` (string claims of the ID token only).
+- **P1:** read against its commands and output in `measurements.md`, not repeated. It supports rows 6, 9 and 17 and the issuer part of row 3. The console under `localhost` was not driven and stays with the dry run. These rows still say `unverified` in `plan.md`; that is bookkeeping for the Lead.
+- **Plain HTTP and cookies:** unencrypted secret, tokens and passwords, and the session cookie reaching Keycloak and Portainer on the same host name, are covered by step 10 and N4. The admin login goes through the SSH tunnel.
+- **Client settings:** redirect URIs are exact, and direct access grants are off.
+
+### Findings
+
+**1. [NON-BLOCKING, verbatim] The `HTTPS required` hint points at the setting to weaken, without a limit.**
+- **Evidence:** *Approach*, step 9, gives only the path to **Require SSL** as the answer to `HTTPS required`. P1 (a) shows that this refusal is the control working: a non-private client address got `HTTP 403 ... "HTTPS required"`. An operator who follows the hint sets it to none, and the realm then takes passwords over plain HTTP from any address.
+- As it stands: ``list: no way to the discovery address (host firewall), `HTTPS required` (**Realm settings** > **General** > **Require SSL**), everyone without the role``
+- As it should read: ``list: no way to the discovery address (host firewall), `HTTPS required` (the request came from an address that is not private, which **Realm settings** > **General** > **Require SSL** refuses over plain HTTP; use a private address or HTTPS, and do not switch the setting off), everyone without the role``
+- (The passage wraps in `plan.md`; "list" is the end of "a list".)
+- Recommendation: fix now
+
+**2. [NON-BLOCKING, verbatim] The steps leave out `AllowedHosts`.**
+- **Evidence:** *Approach*, step 2, lists every `.env` value to set, but not `AllowedHosts`. `docs/areas/hosting.md`, *Security posture*, recommends it "for every deployment" against DNS rebinding, and `INSTALL.md` step 3 does the same. The new section replaces that step for its reader, so the example runs with every host name accepted.
+- As it stands: ``   `KEYCLOAK_ADMIN_PASSWORD`, `OIDC_AUTHORITY=http://192.168.10.20:8081/realms/dockerupdateguard`. One address for browser``
+- As it should read: ``   `KEYCLOAK_ADMIN_PASSWORD`, `AllowedHosts=192.168.10.20` (every name and address the UI is opened with),
+   `OIDC_AUTHORITY=http://192.168.10.20:8081/realms/dockerupdateguard`. One address for browser``
+- Recommendation: fix now
+
+**3. [NON-BLOCKING, verbatim] The administrator password may get a filled placeholder.**
+- **Evidence:** the `.env.example` passage rules out a value only for the client secret, so the Dev may write `# KEYCLOAK_ADMIN_PASSWORD=change-me`, in the style of the existing `POSTGRES_PASSWORD=change-me`. Uncommented as it stands, that value passes the `:?` guard (my run: `PW: change-me`, exit 0). The Keycloak admin login on LAN port 8081 would then have a publicly known password. This contradicts N2 and the plan's own "No default password".
+- As it stands: ``all three variables commented out, the
+client secret without a value and with the note to fill it only with the real one.``
+- As it should read: ``all three variables commented out, the
+administrator password and the client secret without a value, the latter with the note to fill it only with the real one.``
+- Recommendation: fix now
+
+**4. [NON-BLOCKING, verbatim] Patch versions do not keep the Keycloak image patched.**
+- **Evidence:** spec M2 and option 6 rest on security patches still arriving through Dependabot. Keycloak's `SECURITY.md` says a vulnerability "may be fixed in the current `major.minor` release of Keycloak, or for lower severity vulnerabilities or hardening in the following `major.minor` release". The Docker Hub tags agree: the last 26.7 is 26.7.5 (2026-09-30), 26.8.0 followed on 2026-10-10, and no 26.7.x came after it. Once 26.9 exists, Dependabot goes silent and the pinned image gets no more fixes. Nothing in the planned `CONTRIBUTING.md` text says so.
+- As it stands (*Documentation updates*, `docs/CONTRIBUTING.md`): ``patch versions come from
+  Dependabot; for a minor or major one, go through the steps``
+- As it should read: ``patch versions come from
+  Dependabot; Keycloak fixes vulnerabilities only in its current minor version and Dependabot does not report a new one, so
+  look for one before every release; for a minor or major one, go through the steps``
+- Recommendation: fix now
+
+**5. [NON-BLOCKING, verbatim] Three touched security areas are not listed.**
+- **Evidence:** `.squad/project.md` names the sign-in `Authority` under *Configured URLs and their user info*, and the example sets it from `OIDC_AUTHORITY`. The example also sets `ContainerActionRole` (*Container actions*), and step 11 tells operators how to configure forwarded headers (*Forwarded headers trust*). At tier `standard` the Reviewer checks the diff against this list.
+- As it stands: ``Security areas touched: Secrets in configuration, Host names the UI answers, Sign-in and sessions, Insecure Portainer
+HTTP, Docker Engine access,``
+- As it should read: ``Security areas touched: Secrets in configuration, Configured URLs and their user info, Host names the UI answers, Sign-in
+and sessions, Forwarded headers trust, Insecure Portainer HTTP, Docker Engine access, Container actions,``
+- Recommendation: fix now
+
+### Not run
+- The sign-in flow in a browser, the admin console under `localhost`, the container's route to the host address, and `wget` in the image. This session has no Docker daemon (`docker info`: `failed to connect to the docker API`). Plan rows 14, 15, 16 and 18 assign the rest to the Product Manager's dry run, which also exercises the console. No security approval here depends on them.
+
+Relevant files:
+- /home/user/DockerUpdateGuard/specs/feature-753-keycloak-docs/plan.md
+- /home/user/DockerUpdateGuard/specs/feature-753-keycloak-docs/spec.md
+- /home/user/DockerUpdateGuard/specs/feature-753-keycloak-docs/measurements.md
+- /home/user/DockerUpdateGuard/docs/areas/hosting.md
+- /home/user/DockerUpdateGuard/docs/areas/sign-in.md
+- /home/user/DockerUpdateGuard/docs/.env.example
